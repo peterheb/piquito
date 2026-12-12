@@ -625,7 +625,7 @@ class MainActivity : ComponentActivity() {
                         if (review && t.segments.isNotEmpty() && t.transcribed > 0)
                             getString(
                                 R.string.stats_transcribed,
-                                clock(t.transcribed),
+                                took(t.transcribed),
                                 pace(t.done * t.duration, t.transcribed),
                                 Models.offers
                                     .find { it.name == t.model }
@@ -1101,6 +1101,18 @@ class MainActivity : ComponentActivity() {
         Player.changeSpeed(s)
         prefs.edit().putFloat("speed", s.toFloat()).apply()
     }
+
+    /**
+     * how long a transcription took: "3.42s" under ten seconds, "12.3s" under a minute, then the
+     * clock's (ui/app.js, statsHtml)
+     */
+    private fun took(secs: Double) =
+        if (secs < 60)
+            getString(
+                R.string.time_seconds,
+                String.format(Locale.getDefault(), if (secs < 10) "%.2f" else "%.1f", secs),
+            )
+        else clock(secs)
 
     /** how many seconds of audio a second's work transcribed (ui/app.js, realTime) */
     private fun pace(audio: Double, secs: Double) =

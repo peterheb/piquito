@@ -318,6 +318,7 @@
   "stop": "[Șțőp ·]",
   "time_left_minutes": "[ąbőűț %1$lld mįń łęfț ·····]",
   "time_left_seconds": "[ąbőűț %1$lld ș łęfț ····· ·]",
+  "time_seconds": "[%1$@ș]",
   "times_frames": "[Fřąmęș ···]",
   "times_frames_at": "[%1$@ ąț %2$@ fpș ·····]",
   "times_frames_at_video": "[%1$@ ąț %2$@ fpș, țhę vįďęő'ș ····· ···]",

@@ -358,6 +358,16 @@ final class AppState {
     }
 }
 
+/// How long a transcription took: "3.42s" under ten seconds, "12.3s" under a
+/// minute, then the clock's (app.js, statsHtml).
+func took(_ secs: Double) -> String {
+    secs < 60
+        ? L(
+            "time_seconds",
+            String(format: secs < 10 ? "%.2f" : "%.1f", locale: Locale.current, secs))
+        : clock(secs)
+}
+
 /// Work's pace, as the desktop's says it (app.js, pace): "12.3× real time",
 /// its decimal the locale's.
 func pace(_ audio: Double, _ took: Double) -> String {

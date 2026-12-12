@@ -64,6 +64,8 @@
     <string name="status_done">Done</string><!-- status.done -->
     <string name="status_failed">Couldn\'t transcribe</string><!-- transcribe.failed -->
     <string name="no_speech">No speech in this file</string>
+    <!-- a time under a minute, "3.42s"; %1$s the number, its decimal the locale's -->
+    <string name="time_seconds">%1$ss</string><!-- time.seconds -->
     <string name="real_time">%1$s× real time</string><!-- time.real_time -->
     <!-- under a finished transcript: %3$s the model, "Cohere nano"; %1$s the time; %2$s the pace, "85× real time" -->
     <string name="stats_transcribed">Transcribed by %3$s in %1$s, %2$s</string><!-- stats.transcribed -->

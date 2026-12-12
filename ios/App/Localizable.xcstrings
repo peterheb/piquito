@@ -3585,6 +3585,18 @@
         }
       }
     },
+    "time_seconds": {
+      "extractionState": "manual",
+      "comment": "a time under a minute, \"3.42s\"; %1$s the number, its decimal the locale's; the desktop's time.seconds",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@s"
+          }
+        }
+      }
+    },
     "times_frames": {
       "extractionState": "manual",
       "comment": "the desktop's times.frames",

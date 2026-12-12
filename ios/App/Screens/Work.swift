@@ -347,7 +347,7 @@ struct Work: View {
         let t = Transcriber.shared
         guard review && !t.segments.isEmpty && t.transcribed > 0 else { return nil }
         return L(
-            "stats_transcribed", clock(t.transcribed), pace(t.done * t.duration, t.transcribed),
+            "stats_transcribed", took(t.transcribed), pace(t.done * t.duration, t.transcribed),
             Models.shared.labelOf(t.transcript?.model ?? ""))
     }
 }
