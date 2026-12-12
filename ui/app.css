@@ -603,6 +603,24 @@ html[data-chrome="win"][data-head-under] .pk-head {
   cursor: pointer;
   box-shadow: inset 0 0 0 2px transparent;
 }
+/* first run's recommendation: one card, no radio, so its name and size
+   take the columns the radio's would start */
+.pk-choice.pk-rec {
+  grid-template-columns: 1fr auto;
+  padding: 18px 18px;
+}
+.pk-choice.pk-rec .pk-desc {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+.pk-setup-langs {
+  margin-bottom: 10px;
+}
+.pk-choice .pk-desc .pk-dots {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 10px;
+}
 .pk-choice.is-on {
   background: var(--ground);
   box-shadow: inset 0 0 0 2px var(--ink);
@@ -2104,7 +2122,91 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-manage-box {
   height: auto;
   max-height: min(760px, 100%);
-  width: min(480px, 100%);
+  width: min(560px, 100%);
+}
+/* with two languages or more, their columns side by side (the 1.0 mocks'
+   Models), as wide as the window allows */
+.pk-manage-box:has(.pk-models.is-two) {
+  width: min(960px, 100%);
+}
+/* the person's languages, each a chip with its ✕, and Add a language… */
+.pk-langchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.pk-langchips .pk-small {
+  margin-right: 4px;
+}
+.pk-langchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 6px 0 14px;
+  border-radius: 999px;
+  background: var(--tint);
+  font: 500 14px/1 var(--font-sans);
+}
+.pk-langchip:not(:has(button)) {
+  padding-right: 14px;
+}
+.pk-langchip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.pk-langchip-x:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.pk-langchip-x svg {
+  width: 12px;
+  height: 12px;
+}
+.pk-models {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 24px;
+}
+@media (min-width: 840px) {
+  .pk-models.is-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pk-models-lang {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.pk-models-h {
+  margin: 0 0 4px;
+  font: 700 13px/1.3 var(--font-sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}
+.pk-models-note {
+  margin: 4px 4px 0;
+}
+.pk-models-dl {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.pk-bar-sm {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
 }
 /* Transcribe again (the 1.0 mocks' Again): a sheet as Manage models is,
    560 wide; the language, the models as rows of a radio group, the chosen

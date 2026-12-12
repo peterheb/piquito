@@ -316,6 +316,10 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
         let released = m
             .get("released")
             .map_or(String::new(), |r| s(r, "a release"));
+        // its family, which Manage models finds its other size by, and its
+        // vendor, which the window names beside its release
+        let family = m.get("family").map_or(String::new(), |f| s(f, "a family"));
+        let by = m.get("by").map_or(String::new(), |b| s(b, "a vendor"));
         // which of best_for's tiers it is picked in: absent, the default's
         let pick = match m.get("pick").map(|p| s(p, "a pick")).as_deref() {
             None | Some("default") => "Pick::Default",
@@ -342,6 +346,8 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
             "];\npub const {upper}_LANGUAGES: &[&str] = &{languages:?};\n\
              pub const {upper}_MEASURED: &[(&str, f64)] = &[{}];\n\
              pub const {upper}_RELEASED: &str = {released:?};\n\
+             pub const {upper}_FAMILY: &str = {family:?};\n\
+             pub const {upper}_BY: &str = {by:?};\n\
              pub const {upper}_PICK: Pick = {pick};\n\
              pub const {upper}_PICKED: [&[&str]; 2] = [&{:?}, &{:?}];\n",
             measured.join(", "),

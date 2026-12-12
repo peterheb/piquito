@@ -131,6 +131,10 @@ pub struct Entry {
     /// picks the model for a language by.
     pub measured: &'static [(&'static str, f64)],
     pub released: &'static str,
+    /// Its family (models.json's family), which Manage models finds a
+    /// model's other size by, and its vendor (models.json's by).
+    pub family: &'static str,
+    pub by: &'static str,
     /// Which of best_for's tiers picks it (models.json's pick)
     pub pick: Pick,
     /// The languages PickBench's measured table starts a computer ([0])
@@ -332,6 +336,8 @@ pub const CATALOG: &[Entry] = &[
         accuracy: "",
         measured: PARAKEET_TDT_0_6B_V2_MEASURED,
         released: PARAKEET_TDT_0_6B_V2_RELEASED,
+        family: PARAKEET_TDT_0_6B_V2_FAMILY,
+        by: PARAKEET_TDT_0_6B_V2_BY,
         pick: PARAKEET_TDT_0_6B_V2_PICK,
         picked: PARAKEET_TDT_0_6B_V2_PICKED,
         editions: PARAKEET_TDT_0_6B_V2,
@@ -346,6 +352,8 @@ pub const CATALOG: &[Entry] = &[
         accuracy: "https://huggingface.co/moondream/parakeet-ultra#fleurs",
         measured: PARAKEET_ULTRA_MEASURED,
         released: PARAKEET_ULTRA_RELEASED,
+        family: PARAKEET_ULTRA_FAMILY,
+        by: PARAKEET_ULTRA_BY,
         pick: PARAKEET_ULTRA_PICK,
         picked: PARAKEET_ULTRA_PICKED,
         editions: PARAKEET_ULTRA,
@@ -359,6 +367,8 @@ pub const CATALOG: &[Entry] = &[
         accuracy: "",
         measured: COHERE_TRANSCRIBE_2_0_NANO_MEASURED,
         released: COHERE_TRANSCRIBE_2_0_NANO_RELEASED,
+        family: COHERE_TRANSCRIBE_2_0_NANO_FAMILY,
+        by: COHERE_TRANSCRIBE_2_0_NANO_BY,
         pick: COHERE_TRANSCRIBE_2_0_NANO_PICK,
         picked: COHERE_TRANSCRIBE_2_0_NANO_PICKED,
         editions: COHERE_TRANSCRIBE_2_0_NANO,
@@ -372,6 +382,8 @@ pub const CATALOG: &[Entry] = &[
         accuracy: "",
         measured: COHERE_TRANSCRIBE_2_0_MEASURED,
         released: COHERE_TRANSCRIBE_2_0_RELEASED,
+        family: COHERE_TRANSCRIBE_2_0_FAMILY,
+        by: COHERE_TRANSCRIBE_2_0_BY,
         pick: COHERE_TRANSCRIBE_2_0_PICK,
         picked: COHERE_TRANSCRIBE_2_0_PICKED,
         editions: COHERE_TRANSCRIBE_2_0,
@@ -399,6 +411,8 @@ pub const RETIRED: &[Retired] = &[Retired {
         accuracy: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3#multilingual-asr",
         measured: PARAKEET_TDT_0_6B_V3_MEASURED,
         released: PARAKEET_TDT_0_6B_V3_RELEASED,
+        family: PARAKEET_TDT_0_6B_V3_FAMILY,
+        by: PARAKEET_TDT_0_6B_V3_BY,
         pick: PARAKEET_TDT_0_6B_V3_PICK,
         picked: PARAKEET_TDT_0_6B_V3_PICKED,
         editions: PARAKEET_TDT_0_6B_V3,
@@ -869,6 +883,15 @@ pub struct Prefs {
     /// offers: a better model, a faster or newer edition, a speaker model),
     /// by its key: offered there again only when it is something else.
     pub offers_seen: Vec<String>,
+    /// The person's languages, Manage models' chips, the first the one a
+    /// new transcription's model is chosen for; empty until they change
+    /// them, the system's language then (app.js, myLangs).
+    pub languages: Vec<String>,
+    /// The model chosen in Manage models for each of them, by language:
+    /// the first language's is the model in use (choose_model), another's
+    /// what Transcribe again starts on for a transcript in it. A language
+    /// not here has editions::best_for's.
+    pub chosen: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Prefs {
@@ -886,6 +909,8 @@ impl Default for Prefs {
             names: false,
             recognized_seen: false,
             offers_seen: Vec::new(),
+            languages: Vec::new(),
+            chosen: Default::default(),
         }
     }
 }

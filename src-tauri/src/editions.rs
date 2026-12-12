@@ -1242,6 +1242,8 @@ mod tests {
                     accuracy: "",
                     measured,
                     released,
+                    family: "",
+                    by: "",
                     pick,
                     picked,
                     editions,
