@@ -437,20 +437,26 @@ private struct Header: View {
     }
 }
 
-/// Under a finished transcript's name, its language and the model that made
-/// it (the mocks' "English · Cohere nano"; the desktop's #made), a menu:
-/// Transcribe again, the whole recording with another model (Again), and
-/// where it has them, its earlier versions (VersionsSheet).
+/// Under a finished transcript's name, its language (the mocks' "English"),
+/// a menu: first the model that made it, as a line, then Transcribe again,
+/// the whole recording with another model (Again), and where it has them,
+/// its earlier versions (VersionsSheet). The language stays on screen because
+/// a wrong one is the likeliest bad transcript and the menu mends it; the
+/// model is one tap away, since most people never change it (Peter,
+/// 2026-12-12). A model of one language says it; one with no language heard
+/// gives its name.
 private struct Made: View {
     let model: String
 
     var body: some View {
         let t = Transcriber.shared
         let s = AppState.shared
-        let words =
-            ([t.language].filter { !$0.isEmpty }.map(languageName)
-            + [Models.shared.labelOf(model)]).joined(separator: dot)
+        let made = L("made_by", Models.shared.labelOf(model))
+        let only = Models.shared.offer(model)?.entry.languages
+        let lang = !t.language.isEmpty ? t.language : (only?.count == 1 ? only![0] : "")
+        let words = lang.isEmpty ? Models.shared.labelOf(model) : languageName(lang)
         Menu {
+            Text(made)
             Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
             if !t.earlier.isEmpty {
                 Button(L("versions_title")) { s.versions = true }
@@ -465,6 +471,7 @@ private struct Made: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel(words)
+        .accessibilityValue(made)
     }
 }
 

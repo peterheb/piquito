@@ -48,7 +48,8 @@ extension Models {
     /// (nothing more to download), else the measured pick.
     func used(for lang: String) -> String? {
         let covers = { (n: String?) in
-            n.map { n in self.offers.contains { $0.name == n && $0.entry.languages.contains(lang) } }
+            n.map { n in self.offers.contains { $0.name == n && $0.entry.languages.contains(lang) }
+            }
                 ?? false
         }
         if lang == languages.first, own == nil, covers(model) { return model }

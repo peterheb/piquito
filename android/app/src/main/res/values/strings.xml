@@ -165,13 +165,13 @@
     <string name="catalog_multilingual">Parakeet Ultra</string>
     <string name="catalog_multilingual_about">24 European languages</string>
     <string name="catalog_cohere_nano">Cohere nano</string>
-    <string name="catalog_cohere_nano_about">14 languages, Chinese, Japanese, Korean and Arabic among them</string>
+    <string name="catalog_cohere_nano_about">14 languages, including Chinese and Japanese</string>
     <string name="catalog_cohere">Cohere 2B</string>
-    <string name="catalog_cohere_about">14 languages, larger and more accurate than nano</string>
+    <string name="catalog_cohere_about">14 languages, more accurate than nano</string>
     <!-- Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12 -->
     <string name="mark_gap">No words for %1$s of speech</string><!-- mark.gap -->
     <string name="mark_sparse">Few words for %1$s of speech</string><!-- mark.sparse -->
-    <string name="mark_loop">The same words over and over for %1$s</string><!-- mark.loop -->
+    <string name="mark_loop">Repeated words for %1$s</string><!-- mark.loop -->
     <!-- under a mark's line: opens the Transcribe again sheet for that passage; no ellipsis on a phone -->
     <string name="mark_try">Try another model</string><!-- mark.try -->
     <!-- the transcript's menu item, and the sheet's title -->
@@ -190,10 +190,12 @@
     <string name="redo_accuracy">Accuracy %1$d of 5</string><!-- redo.accuracy -->
     <string name="redo_more">Show %1$d more</string><!-- redo.more -->
     <string name="redo_none">No other model here transcribes %1$s.</string><!-- redo.none -->
+    <!-- the first line of a transcript's menu (iOS: under its name; Android: its More menu), not a button -->
+    <string name="made_by">Made by %1$s</string>
     <!-- the sheet's note: the model that made the transcript, then what happens to it -->
-    <string name="redo_made">%1$s made this transcript.</string><!-- redo.made -->
-    <string name="redo_kept">The current version is kept, and you can switch back to it.</string><!-- redo.kept -->
-    <string name="redo_kept_passage">The rest of the transcript stays as it is. The current version is kept, and you can switch back to it.</string><!-- redo.kept_passage -->
+    <string name="redo_made">Made by %1$s.</string><!-- redo.made -->
+    <string name="redo_kept">You can switch back to this version.</string><!-- redo.kept -->
+    <string name="redo_kept_passage">Only this passage changes. You can switch back.</string><!-- redo.kept_passage -->
     <string name="redo_go">Transcribe</string><!-- redo.go -->
     <string name="redo_download_go">Download and transcribe</string><!-- redo.download_go -->
     <string name="redo_hearing">Transcribing the passage…</string><!-- redo.hearing -->
@@ -224,8 +226,8 @@
     <!-- %2$s is a language's name -->
     <string name="models_more">%1$d more for %2$s</string><!-- models.more -->
     <!-- under a model whose family has another size; %1$s is the other's name, "Cohere 2B" -->
-    <string name="models_larger">%1$s is larger and more accurate. Try both on your own recordings.</string><!-- models.larger -->
-    <string name="models_smaller">%1$s is smaller and faster. Try both on your own recordings.</string><!-- models.smaller -->
+    <string name="models_larger">%1$s is larger and more accurate.</string><!-- models.larger -->
+    <string name="models_smaller">%1$s is smaller and faster.</string><!-- models.smaller -->
     <string name="models_kept_phone">On this phone</string><!-- models.kept -->
     <string name="models_kept_tablet">On this tablet</string><!-- models.kept -->
     <string name="models_kept_computer">On this computer</string><!-- models.kept -->

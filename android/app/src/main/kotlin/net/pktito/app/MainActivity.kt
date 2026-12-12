@@ -716,6 +716,11 @@ class MainActivity : ComponentActivity() {
                                 if (t.step == "done" && t.earlier.isNotEmpty())
                                     ({ versionsOpen = true })
                                 else null,
+                            madeBy =
+                                Models.offers
+                                    .find { it.name == t.model }
+                                    ?.let { Models.label(resources, it.key) }
+                                    ?: t.model.substringAfterLast('/').substringBeforeLast('.'),
                         ),
                     spk =
                         SpeakersView(

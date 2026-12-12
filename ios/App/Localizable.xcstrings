@@ -244,7 +244,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "14 languages, larger and more accurate than nano"
+            "value": "14 languages, more accurate than nano"
           }
         }
       }
@@ -266,7 +266,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "14 languages, Chinese, Japanese, Korean and Arabic among them"
+            "value": "14 languages, including Chinese and Japanese"
           }
         }
       }
@@ -993,6 +993,18 @@
         }
       }
     },
+    "made_by": {
+      "extractionState": "manual",
+      "comment": "the first line of a transcript's menu (iOS: under its name; Android: its More menu), not a button",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Made by %1$@"
+          }
+        }
+      }
+    },
     "manage_ask_own_last": {
       "extractionState": "manual",
       "localizations": {
@@ -1448,7 +1460,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The same words over and over for %1$@"
+            "value": "Repeated words for %1$@"
           }
         }
       }
@@ -1633,7 +1645,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ is larger and more accurate. Try both on your own recordings."
+            "value": "%1$@ is larger and more accurate."
           }
         }
       }
@@ -1726,7 +1738,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ is smaller and faster. Try both on your own recordings."
+            "value": "%1$@ is smaller and faster."
           }
         }
       }
@@ -2627,7 +2639,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current version is kept, and you can switch back to it."
+            "value": "You can switch back to this version."
           }
         }
       }
@@ -2639,7 +2651,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The rest of the transcript stays as it is. The current version is kept, and you can switch back to it."
+            "value": "Only this passage changes. You can switch back."
           }
         }
       }
@@ -2663,7 +2675,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ made this transcript."
+            "value": "Made by %1$@."
           }
         }
       }
