@@ -701,17 +701,11 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         reveal: !in_package,
         media: decode::MEDIA,
         video: VIDEO,
-        best: {
-            let r = editions::Refusals::read(&dir);
-            model::CATALOG
-                .iter()
-                .flat_map(|e| e.languages.iter().copied())
-                .filter_map(|l| {
-                    editions::best_for(model::CATALOG, l, editions::Device::this(), &r)
-                        .map(|e| (l, e.name))
-                })
-                .collect()
-        },
+        best: editions::best_map(
+            model::CATALOG,
+            editions::Device::this(),
+            &editions::Refusals::read(&dir),
+        ),
         diarizer: speakers_offer(&data),
         voices: model::EMBEDDER.is_some() || model::embedder_file(&data).is_some(),
     })

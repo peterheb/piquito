@@ -107,7 +107,10 @@ struct AgainSheet: View {
         let t = Transcriber.shared
         let made = t.transcript?.model ?? ""
         let models = Again.models(lang, made: made)
-        let chosen = models.first { $0.name == pick } ?? models.first
+        // the person's model for the language (Manage models), else the first
+        let chosen =
+            models.first { $0.name == pick }
+            ?? models.first { $0.name == Models.shared.chosen(for: lang) } ?? models.first
         // the choice among those shown, however many Show more would leave out
         let at = chosen.flatMap { c in models.firstIndex { $0.name == c.name } } ?? 0
         let shown = more ? models : Array(models.prefix(max(2, at + 1)))
@@ -262,7 +265,7 @@ struct AgainSheet: View {
         let size =
             m.have
             ? L("redo_installed")
-            : L("redo_download_size", L("manage_size", mb(m.bytes - m.partial)))
+            : L("redo_download_size", sizeText(m.bytes - m.partial))
         let sub = (best ? [L("redo_best", languageName(lang))] : []) + [size]
         let n = Again.dots(m.entry, lang)
         return Button {

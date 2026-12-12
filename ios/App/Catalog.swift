@@ -74,6 +74,13 @@ struct ModelView: Decodable, Identifiable {
     /// RETIRED), the one that took its place: v3, the multilingual model until 0.9.9,
     /// and Parakeet Ultra; nil for the catalog's own
     let retired_by: String?
+    /// its family (models.json's family), which Manage models finds its
+    /// other size by: "cohere-asr" for nano and the 2B
+    let family: String
+    /// the languages the core's best_for starts on it on this device
+    /// (editions.rs, best_map): first run's card and Manage models' choice
+    /// for a language the person hasn't chosen one for
+    let best_in: [String]
 
     var id: String { name }
 

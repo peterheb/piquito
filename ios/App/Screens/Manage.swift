@@ -57,6 +57,18 @@ struct Manage: View {
                     .pk(PkType.ui)
                     .foregroundStyle(Pk.ink)
                     .accessibilityAddTraits(.isHeader)
+                // the model for each language first (ByLanguage), then what
+                // the device keeps
+                ByLanguage().padding(.top, 16)
+                Text(
+                    L(
+                        UIDevice.current.userInterfaceIdiom == .pad
+                            ? "models_kept_tablet" : "models_kept_phone")
+                )
+                .pk(PkType.ui)
+                .foregroundStyle(Pk.ink)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 24)
                 VStack(spacing: 0) {
                     if rows.isEmpty {
                         Text(L("manage_none"))

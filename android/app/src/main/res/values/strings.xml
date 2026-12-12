@@ -216,6 +216,19 @@
     <!-- Manage models (manage.*), which the desktop's Store edition has
          where the others show the folder; the Android-only ones say so -->
     <string name="manage_title">Manage models</string>
+    <!-- Manage models' language chips: the one that opens the list of every language to add or remove -->
+    <string name="models_more_langs">More languages</string>
+    <string name="models_langs_title">Your languages</string>
+    <string name="models_n_languages">%1$d languages</string><!-- models.n_languages -->
+    <string name="models_downloading">Downloading %1$d%%</string><!-- models.downloading -->
+    <!-- %2$s is a language's name -->
+    <string name="models_more">%1$d more for %2$s</string><!-- models.more -->
+    <!-- under a model whose family has another size; %1$s is the other's name, "Cohere 2B" -->
+    <string name="models_larger">%1$s is larger and more accurate. Try both on your own recordings.</string><!-- models.larger -->
+    <string name="models_smaller">%1$s is smaller and faster. Try both on your own recordings.</string><!-- models.smaller -->
+    <string name="models_kept_phone">On this phone</string><!-- models.kept -->
+    <string name="models_kept_tablet">On this tablet</string><!-- models.kept -->
+    <string name="models_kept_computer">On this computer</string><!-- models.kept -->
     <string name="manage_size">%1$s&#160;MB</string>
     <string name="manage_in_use">In use</string>
     <string name="manage_delete">Delete</string>
@@ -285,18 +298,24 @@
     <string name="manage_ask_own_title">Delete the copy of %1$s?</string>
     <string name="manage_ask_own_switch">Frees %1$s&#160;MB. pktito will use the %2$s model. Your original file stays.</string>
     <string name="manage_ask_own_last">Frees %1$s&#160;MB. It\'s your only model. Your original file stays.</string>
-    <string name="setup_title">Choose a speech model</string>
+    <string name="setup_title">Set up transcription</string><!-- setup.title -->
     <string name="setup_legend">Speech model</string>
     <string name="setup_size">%1$s&#160;MB</string>
-    <string name="setup_accuracy">Accuracy varies by language.</string>
-    <string name="setup_details">Details</string>
+    <string name="setup_size_gb">%1$s&#160;GB</string>
+    <!-- %1$s is a list of language names, "English and Spanish" -->
+    <string name="setup_your_langs">Your languages: %1$s</string><!-- setup.your_langs -->
+    <string name="setup_change">Change</string><!-- setup.change -->
+    <!-- under the recommended model; %1$s is a list of language names -->
+    <string name="setup_covers">Covers %1$s.</string><!-- setup.covers -->
+    <string name="setup_other">Choose a different model</string><!-- setup.other -->
     <plurals name="setup_waiting">
         <item quantity="one">%d file waiting</item>
         <item quantity="other">%d files waiting</item>
     </plurals>
     <string name="setup_use">Use %1$s</string>
-    <string name="setup_download">Download&#160;· %1$s&#160;MB</string>
-    <string name="setup_download_rest">Resume&#160;· %1$s&#160;MB&#160;left</string>
+    <!-- %1$s is a size with its unit, "502 MB" or "2.2 GB" -->
+    <string name="setup_download">Download&#160;· %1$s</string><!-- setup.download -->
+    <string name="setup_download_rest">Resume&#160;· %1$s&#160;left</string><!-- setup.download_rest -->
     <string name="setup_then_speakers">+ speaker models, %1$s&#160;MB</string>
     <string name="download_title">Downloading the %1$s model</string>
     <!-- the speaker models' download notification (Speakers) -->

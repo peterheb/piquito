@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.Resources
 import android.net.Uri
 import android.os.Handler
+import android.os.LocaleList
 import android.os.Looper
 import android.os.SystemClock
 import android.os.storage.StorageManager
@@ -96,6 +97,14 @@ class Offer(
      * (Redo).
      */
     val measured: Map<String, Double> = emptyMap(),
+    /**
+     * The languages editions::best_for starts on it on this phone (Engine.catalog's best_in, from
+     * PickBench's measured picks for phones): what first run recommends for the first of the
+     * person's languages, and what Manage models selects for a language not chosen yet.
+     */
+    val bestIn: List<String> = emptyList(),
+    /** Its family (models.json's family), which its other size is found by: "cohere-asr". */
+    val family: String = "",
 ) {
     val have: Boolean
         get() = runs != null
@@ -148,6 +157,15 @@ object Models {
     var copying by mutableStateOf<Copy?>(null)
     /** A word for the screen's toast once a model is in use: "English model ready". */
     var news by mutableStateOf<String?>(null)
+    /**
+     * The person's languages, in their order (the desktop's prefs.languages): the first's model is
+     * the model in use, which a new transcription runs (they run not told their language,
+     * libpktito's docs/COHERE.md); another's, what Transcribe again starts on for a transcript in
+     * it (chosen). Never empty once the catalog is read (languagesOf).
+     */
+    var languages by mutableStateOf<List<String>>(emptyList())
+    /** The model chosen for each language after the first, by name (the desktop's prefs.chosen). */
+    var chosen by mutableStateOf<Map<String, String>>(emptyMap())
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopCopy = false
@@ -253,6 +271,10 @@ object Models {
                         m.getJSONArray(i).let { it.getString(0) to it.getDouble(1) }
                     }
                 } ?: emptyMap(),
+            bestIn =
+                o.optJSONArray("best_in")?.let { b -> (0 until b.length()).map(b::getString) }
+                    ?: emptyList(),
+            family = o.optString("family"),
         )
     }
 
@@ -322,9 +344,127 @@ object Models {
                 retired = null
             }
         // a retired model in use as its successor, whose place the screen names
+        languages = languagesOf(p.getString("languages", null), offers)
+        // a model chosen for a language in Manage models that has landed since: the language's now
+        p.getString(PICKING, null)
+            ?.split('\t')
+            ?.takeIf { it.size == 2 }
+            ?.let { (lang, name) ->
+                val o = offers.find { it.name == name }
+                if (o == null) p.edit().remove(PICKING).apply()
+                else if (o.have && Downloads.state?.name != name) {
+                    p.edit().remove(PICKING).apply()
+                    settle(context, lang, name)
+                }
+            }
         model = p.getString("model", null)?.let { n -> all.find { it.name == n }?.retiredBy ?: n }
         own = p.getString("model_file", null)?.let(::File)?.takeIf { it.isFile }
         ready = usable(context)?.file
+        languages = languagesOf(p.getString("languages", null), offers)
+        chosen =
+            p.getString("chosen", null)
+                ?.let { runCatching { JSONObject(it) }.getOrNull() }
+                ?.let { j -> j.keys().asSequence().associateWith { j.getString(it) } } ?: emptyMap()
+    }
+
+    /** What a choice in Manage models waits for: "language\tmodel", the download it started. */
+    private const val PICKING = "picking"
+
+    /**
+     * The person's languages: those kept (a comma-separated list) that a model offered here writes,
+     * else the system's own languages, in its order, that one does, else English (app.js, myLangs).
+     */
+    private fun languagesOf(kept: String?, offers: List<Offer>): List<String> {
+        val offered = offers.flatMap { it.languages }.toSet()
+        kept
+            ?.split(',')
+            ?.filter { it in offered }
+            ?.distinct()
+            ?.takeIf { it.isNotEmpty() }
+            ?.let {
+                return it
+            }
+        val list = LocaleList.getDefault()
+        val system = (0 until list.size()).map { list[it].language }.filter { it in offered }
+        return system.distinct().ifEmpty { listOf("en") }
+    }
+
+    /** The person's languages set (at least one), the first the one the model in use is for. */
+    fun setLanguages(context: Context, langs: List<String>) {
+        if (langs.isEmpty()) return
+        prefs(context).edit().putString("languages", langs.joinToString(",")).apply()
+        languages = langs
+    }
+
+    /** The models offered for lang, ranked as Transcribe again ranks them (Redo.models). */
+    fun forLanguage(lang: String): List<Offer> = Redo.models(offers, lang, "")
+
+    /**
+     * The model for a language (app.js, usedFor): the first's is the one in use; another's the one
+     * chosen for it, else the one in use where it writes it (nothing more to download), else the
+     * one best_for picks, else the ranking's first.
+     */
+    fun usedFor(lang: String): String? {
+        val covers = { n: String? -> offers.any { it.name == n && lang in it.languages } }
+        if (lang == languages.firstOrNull() && own == null && covers(model)) return model
+        chosen[lang]?.takeIf(covers)?.let {
+            return it
+        }
+        if (own == null && covers(model)) return model
+        return offers.find { lang in it.bestIn }?.name ?: forLanguage(lang).firstOrNull()?.name
+    }
+
+    /**
+     * What first run recommends (app.js, chooseHtml): the model best_for picks on this phone for
+     * the first of the person's languages, else the first of its ranking, else the catalog's first.
+     */
+    fun recommended(): Offer? {
+        val first = languages.firstOrNull() ?: "en"
+        return offers.find { first in it.bestIn }
+            ?: forLanguage(first).firstOrNull()
+            ?: offers.firstOrNull()
+    }
+
+    /**
+     * The other size of o's family that writes lang, where its download is half or twice o's and
+     * more (app.js, otherSize): Cohere's nano and 2B; Parakeet v3 and Ultra are one size. Null for
+     * none.
+     */
+    fun otherSize(o: Offer, lang: String): Offer? = offers.find {
+        it.name != o.name &&
+            o.family.isNotEmpty() &&
+            it.family == o.family &&
+            lang in it.languages &&
+            maxOf(it.bytes, o.bytes) >= 2 * minOf(it.bytes, o.bytes)
+    }
+
+    /**
+     * A model chosen for a language in Manage models (app.js, pickModel): here, the language's now;
+     * not here, its download, the model in use staying in use (only), and the language's once it
+     * lands (refresh, PICKING). Never a download unasked: this is the person's tap.
+     */
+    fun pick(context: Context, lang: String, o: Offer) {
+        if (o.have) return settle(context, lang, o.name)
+        prefs(context).edit().putString(PICKING, "$lang\t${o.name}").apply()
+        Downloads.start(context, o, only = true)
+    }
+
+    /** name the model for lang: the first language's is the model in use (use). */
+    private fun settle(context: Context, lang: String, name: String) {
+        if (lang == languages.firstOrNull() || languages.isEmpty()) use(context, name)
+        else {
+            val c = chosen + (lang to name)
+            prefs(context).edit().putString("chosen", JSONObject(c).toString()).apply()
+            chosen = c
+        }
+        model = prefs(context).getString("model", null)
+        own = prefs(context).getString("model_file", null)?.let(::File)?.takeIf { it.isFile }
+        ready = usable(context)?.file
+    }
+
+    /** A choice waiting for its download, let go with the download's Cancel. */
+    fun forgetPick(context: Context) {
+        prefs(context).edit().remove(PICKING).apply()
     }
 
     /**

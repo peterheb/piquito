@@ -1556,6 +1556,18 @@
         }
       }
     },
+    "models_downloading": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.downloading",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading %1$lld%%"
+          }
+        }
+      }
+    },
     "models_intro": {
       "extractionState": "manual",
       "localizations": {
@@ -1567,6 +1579,65 @@
         }
       }
     },
+    "models_kept_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.kept",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this computer"
+          }
+        }
+      }
+    },
+    "models_kept_phone": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.kept",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this phone"
+          }
+        }
+      }
+    },
+    "models_kept_tablet": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.kept",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this tablet"
+          }
+        }
+      }
+    },
+    "models_langs_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your languages"
+          }
+        }
+      }
+    },
+    "models_larger": {
+      "extractionState": "manual",
+      "comment": "under a model whose family has another size; %1$s is the other's name, \"Cohere 2B\"; the desktop's models.larger",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is larger and more accurate. Try both on your own recordings."
+          }
+        }
+      }
+    },
     "models_manage": {
       "extractionState": "manual",
       "localizations": {
@@ -1574,6 +1645,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage models…"
+          }
+        }
+      }
+    },
+    "models_more": {
+      "extractionState": "manual",
+      "comment": "%2$s is a language's name; the desktop's models.more",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld more for %2$@"
+          }
+        }
+      }
+    },
+    "models_more_langs": {
+      "extractionState": "manual",
+      "comment": "Manage models' language chips: the one that opens the list of every language to add or remove",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More languages"
+          }
+        }
+      }
+    },
+    "models_n_languages": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.n_languages",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld languages"
           }
         }
       }
@@ -1608,6 +1715,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ replaces Parakeet v3"
+          }
+        }
+      }
+    },
+    "models_smaller": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.smaller",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ is smaller and faster. Try both on your own recordings."
           }
         }
       }
@@ -2681,46 +2800,50 @@
         }
       }
     },
-    "setup_accuracy": {
+    "setup_change": {
       "extractionState": "manual",
+      "comment": "the desktop's setup.change",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accuracy varies by language."
+            "value": "Change"
           }
         }
       }
     },
-    "setup_details": {
+    "setup_covers": {
       "extractionState": "manual",
+      "comment": "under the recommended model; %1$s is a list of language names; the desktop's setup.covers",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Details"
+            "value": "Covers %1$@."
           }
         }
       }
     },
     "setup_download": {
       "extractionState": "manual",
+      "comment": "%1$s is a size with its unit, \"502 MB\" or \"2.2 GB\"; the desktop's setup.download",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download · %1$@ MB"
+            "value": "Download · %1$@"
           }
         }
       }
     },
     "setup_download_rest": {
       "extractionState": "manual",
+      "comment": "the desktop's setup.download_rest",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume · %1$@ MB left"
+            "value": "Resume · %1$@ left"
           }
         }
       }
@@ -2736,6 +2859,18 @@
         }
       }
     },
+    "setup_other": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.other",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a different model"
+          }
+        }
+      }
+    },
     "setup_size": {
       "extractionState": "manual",
       "localizations": {
@@ -2743,6 +2878,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ MB"
+          }
+        }
+      }
+    },
+    "setup_size_gb": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ GB"
           }
         }
       }
@@ -2760,11 +2906,12 @@
     },
     "setup_title": {
       "extractionState": "manual",
+      "comment": "the desktop's setup.title",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a speech model"
+            "value": "Set up transcription"
           }
         }
       }
@@ -2799,6 +2946,18 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "setup_your_langs": {
+      "extractionState": "manual",
+      "comment": "%1$s is a list of language names, \"English and Spanish\"; the desktop's setup.your_langs",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your languages: %1$@"
           }
         }
       }

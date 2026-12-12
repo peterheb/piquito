@@ -424,6 +424,21 @@ pub fn best_for<'a>(
     }
 }
 
+/// best_for for every language the catalog lists, by language: what
+/// first run recommends and Manage models starts a language on, the
+/// window's status.best and each phone view's best_in.
+pub fn best_map<'a>(
+    catalog: &'a [Entry],
+    d: &Device,
+    r: &Refusals,
+) -> std::collections::BTreeMap<&'static str, &'a str> {
+    catalog
+        .iter()
+        .flat_map(|e| e.languages.iter().copied())
+        .filter_map(|l| best_for(catalog, l, d, r).map(|e| (l, e.name)))
+        .collect()
+}
+
 /// A model's measured error rate in a language, where it has a row for it.
 fn rate(e: &Entry, language: &str) -> Option<f64> {
     e.measured

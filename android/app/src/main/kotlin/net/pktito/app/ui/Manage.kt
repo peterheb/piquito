@@ -396,6 +396,7 @@ fun Manage(
     val panel =
         @Composable { top: Dp, edge: Dp ->
             Panel(
+                { ModelPicks(offers, download, running) },
                 rows,
                 rows.sumOf { it.bytes },
                 free,
@@ -600,6 +601,8 @@ private fun used(res: Resources, total: Long, free: Long): String {
  */
 @Composable
 private fun Panel(
+    /** The choice by language above what the app keeps (ModelPicks). */
+    picks: @Composable () -> Unit,
     rows: List<Kept>,
     total: Long,
     free: Long,
@@ -622,6 +625,21 @@ private fun Panel(
             style = Type.ui,
             color = p.ink,
             modifier = Modifier.semantics { heading() },
+        )
+        Box(Modifier.padding(top = 16.dp)) { picks() }
+        // what the app keeps, under the choice, as the desktop's "On this computer"
+        Text(
+            stringResource(
+                Editions.kind(
+                    LocalContext.current,
+                    R.string.models_kept_phone,
+                    R.string.models_kept_tablet,
+                    R.string.models_kept_computer,
+                )
+            ),
+            style = Type.ui,
+            color = p.ink,
+            modifier = Modifier.padding(top = 28.dp).semantics { heading() },
         )
         Column(Modifier.padding(top = 12.dp)) {
             if (rows.isEmpty())

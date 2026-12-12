@@ -259,6 +259,8 @@ object Downloads {
             only = null
             prefs(context).edit().remove(ONLY).apply()
         }
+        // a model chosen in Manage models, its download let go: nothing waits for it now
+        Models.forgetPick(context)
         if (Engine.cancelDownload(Models.dir(context).path, name, files)) return
         cancelJob(context)
         state = null

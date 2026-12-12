@@ -194,7 +194,10 @@ fun AgainSheet(
     // a download asked for here: once its model is here, it runs (app.js, redoDownload)
     var waiting by remember { mutableStateOf<String?>(null) }
     val models = Redo.models(offers, lang, made)
-    if (models.none { it.name == pick }) pick = models.firstOrNull()?.name
+    // the model chosen for the language in Manage models, where it writes it and did not make the
+    // transcript, else the ranking's first (app.js, renderRedo)
+    if (models.none { it.name == pick })
+        pick = (models.find { it.name == Models.chosen[lang] } ?: models.firstOrNull())?.name
     val chosen = models.find { it.name == pick }
     val dl = download?.takeIf { it.name == waiting }
     val going = dl != null || hearing
@@ -331,9 +334,9 @@ fun AgainSheet(
                                     else
                                         stringResource(
                                             R.string.redo_download_size,
-                                            stringResource(
-                                                R.string.manage_size,
-                                                mb(o.bytes - o.partial),
+                                            sizeOf(
+                                                LocalContext.current.resources,
+                                                o.bytes - o.partial,
                                             ),
                                         ),
                                 )
@@ -354,7 +357,7 @@ fun AgainSheet(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Radio(on)
+                            RadioDot(on)
                             Column(
                                 Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -475,9 +478,9 @@ fun AgainSheet(
     Sheet(compact, close) { edge -> panel(edge) }
 }
 
-/** A radio's circle, the ink's (the mock's accent-color). */
+/** A radio's circle, the ink's (the mock's accent-color); Manage models' too. */
 @Composable
-private fun Radio(on: Boolean) {
+fun RadioDot(on: Boolean) {
     val p = pk
     Box(
         Modifier.size(20.dp).border(2.dp, if (on) p.ink else p.inkMuted, CircleShape),
@@ -489,7 +492,7 @@ private fun Radio(on: Boolean) {
 
 /** Accuracy as five dots (Redo.dots), read as "Accuracy 3 of 5"; nothing for none. */
 @Composable
-private fun Dots(n: Int) {
+fun Dots(n: Int) {
     val p = pk
     val said = stringResource(R.string.redo_accuracy, n)
     Row(
@@ -499,7 +502,8 @@ private fun Dots(n: Int) {
     ) {
         if (n > 0)
             for (i in 1..5) Box(
-                Modifier.size(8.dp).background(if (i <= n) p.ink else p.wave, CircleShape)
+                Modifier.size(8.dp)
+                    .background(if (i <= n) p.ink else p.ink.copy(alpha = 0.25f), CircleShape)
             )
     }
 }
