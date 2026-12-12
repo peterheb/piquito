@@ -993,18 +993,6 @@
         }
       }
     },
-    "made_by": {
-      "extractionState": "manual",
-      "comment": "the first line of a transcript's menu (iOS: under its name; Android: its More menu), not a button",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Made by %1$@"
-          }
-        }
-      }
-    },
     "manage_ask_own_last": {
       "extractionState": "manual",
       "localizations": {
@@ -3486,12 +3474,12 @@
     },
     "stats_transcribed": {
       "extractionState": "manual",
-      "comment": "the desktop's stats.transcribed",
+      "comment": "under a finished transcript: %3$s the model, \"Cohere nano\"; %1$s the time; %2$s the pace, \"85× real time\"; the desktop's stats.transcribed",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcribed in %1$@, %2$@"
+            "value": "Transcribed by %3$@ in %1$@, %2$@"
           }
         }
       }

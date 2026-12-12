@@ -904,8 +904,6 @@ class WorkActions(
     val again: ((Mark?) -> Unit)? = null,
     /** Earlier versions, where Transcribe again has replaced the transcript; null for none */
     val versions: (() -> Unit)? = null,
-    /** the model that made the transcript, by its name on screen; the More menu's first line */
-    val madeBy: String? = null,
 )
 
 /** The formats Share offers, the desktop's Save as's, in its order. */
@@ -1428,9 +1426,8 @@ private fun SpeakersLine(
  * a folder. Ctrl+S still saves, where there are keys.
  */
 /**
- * More for the transcript: the model that made it, Transcribe again with the whole recording, and
- * Earlier versions where it replaced one (the desktop's name menu, app.js versionsMenu, and its
- * Transcribe again…).
+ * More for the transcript: Transcribe again with the whole recording, and Earlier versions where it
+ * replaced one (the desktop's name menu, app.js versionsMenu, and its Transcribe again…).
  */
 @Composable
 private fun More(name: String, a: WorkActions) {
@@ -1446,8 +1443,6 @@ private fun More(name: String, a: WorkActions) {
             kind = Kind.Ghost,
         )
         Menu(open, { open = false }) {
-            // who made it, a line and not a choice (iOS: Made)
-            a.madeBy?.let { Item(stringResource(R.string.made_by, it), null, enabled = false) {} }
             Item(stringResource(R.string.redo_title), null) {
                 open = false
                 again(null)

@@ -65,7 +65,8 @@
     <string name="status_failed">Couldn\'t transcribe</string><!-- transcribe.failed -->
     <string name="no_speech">No speech in this file</string>
     <string name="real_time">%1$s× real time</string><!-- time.real_time -->
-    <string name="stats_transcribed">Transcribed in %1$s, %2$s</string><!-- stats.transcribed -->
+    <!-- under a finished transcript: %3$s the model, "Cohere nano"; %1$s the time; %2$s the pace, "85× real time" -->
+    <string name="stats_transcribed">Transcribed by %3$s in %1$s, %2$s</string><!-- stats.transcribed -->
     <!-- The recent list (recent.*, ask.*, date.*) and its audio (play.*) -->
     <string name="recent_title">Recent</string>
     <string name="recent_clear">Clear</string>
@@ -190,8 +191,6 @@
     <string name="redo_accuracy">Accuracy %1$d of 5</string><!-- redo.accuracy -->
     <string name="redo_more">Show %1$d more</string><!-- redo.more -->
     <string name="redo_none">No other model here transcribes %1$s.</string><!-- redo.none -->
-    <!-- the first line of a transcript's menu (iOS: under its name; Android: its More menu), not a button -->
-    <string name="made_by">Made by %1$s</string>
     <!-- the sheet's note: the model that made the transcript, then what happens to it -->
     <string name="redo_made">Made by %1$s.</string><!-- redo.made -->
     <string name="redo_kept">You can switch back to this version.</string><!-- redo.kept -->

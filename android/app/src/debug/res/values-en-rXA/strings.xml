@@ -60,7 +60,7 @@
     <string name="status_failed">[Čőűłďń\'ț țřąńșčřįbę ····· ··]</string>
     <string name="no_speech">[Ńő șpęęčh įń țhįș fįłę ······]</string>
     <string name="real_time">[%1$s× řęął țįmę ····]</string>
-    <string name="stats_transcribed">[Țřąńșčřįbęď įń %1$s, %2$s ····· ··]</string>
+    <string name="stats_transcribed">[Țřąńșčřįbęď bý %3$s įń %1$s, %2$s ······]</string>
     <string name="recent_title">[Řęčęńț ···]</string>
     <string name="recent_clear">[Čłęąř ··]</string>
     <string name="recent_clear_label">[Čłęąř țhę řęčęńț łįșț ······]</string>
@@ -147,7 +147,6 @@
     <string name="redo_accuracy">[Ąččűřąčý %1$d őf 5 ······]</string>
     <string name="redo_more">[Șhőw %1$d mőřę ····· ·]</string>
     <string name="redo_none">[Ńő őțhęř mőďęł hęřę țřąńșčřįbęș %1$s. ····· ·····]</string>
-    <string name="made_by">[Mąďę bý %1$s ·····]</string>
     <string name="redo_made">[Mąďę bý %1$s. ······]</string>
     <string name="redo_kept">[Ýőű čąń șwįțčh bąčk țő țhįș vęřșįőń. ····· ······]</string>
     <string name="redo_kept_passage">[Őńłý țhįș pąșșągę čhąńgęș. Ýőű čąń șwįțčh bąčk. ····· ····· ····]</string>

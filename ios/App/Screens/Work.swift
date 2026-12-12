@@ -347,7 +347,8 @@ struct Work: View {
         let t = Transcriber.shared
         guard review && !t.segments.isEmpty && t.transcribed > 0 else { return nil }
         return L(
-            "stats_transcribed", clock(t.transcribed), pace(t.done * t.duration, t.transcribed))
+            "stats_transcribed", clock(t.transcribed), pace(t.done * t.duration, t.transcribed),
+            Models.shared.labelOf(t.transcript?.model ?? ""))
     }
 }
 
@@ -438,25 +439,22 @@ private struct Header: View {
 }
 
 /// Under a finished transcript's name, its language (the mocks' "English"),
-/// a menu: first the model that made it, as a line, then Transcribe again,
-/// the whole recording with another model (Again), and where it has them,
-/// its earlier versions (VersionsSheet). The language stays on screen because
-/// a wrong one is the likeliest bad transcript and the menu mends it; the
-/// model is one tap away, since most people never change it (Peter,
-/// 2026-12-12). A model of one language says it; one with no language heard
-/// gives its name.
+/// a menu: Transcribe again, the whole recording with another model (Again),
+/// and where it has them, its earlier versions (VersionsSheet). The language
+/// stays on screen because a wrong one is the likeliest bad transcript and
+/// the menu mends it; the model is in the stats under the transcript, since
+/// most people never change it (Peter, 2026-12-12). A model of one language
+/// says it; one with no language heard gives its name.
 private struct Made: View {
     let model: String
 
     var body: some View {
         let t = Transcriber.shared
         let s = AppState.shared
-        let made = L("made_by", Models.shared.labelOf(model))
         let only = Models.shared.offer(model)?.entry.languages
         let lang = !t.language.isEmpty ? t.language : (only?.count == 1 ? only![0] : "")
         let words = lang.isEmpty ? Models.shared.labelOf(model) : languageName(lang)
         Menu {
-            Text(made)
             Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
             if !t.earlier.isEmpty {
                 Button(L("versions_title")) { s.versions = true }
@@ -471,7 +469,6 @@ private struct Made: View {
             .contentShape(Rectangle())
         }
         .accessibilityLabel(words)
-        .accessibilityValue(made)
     }
 }
 

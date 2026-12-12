@@ -345,7 +345,7 @@
   "versions.tip": "Earlier versions",
   "versions.now": "Shown now",
   "versions.passage": "{model} for {range}",
-  "stats.transcribed": "Transcribed in {time}, {pace}",
+  "stats.transcribed": "Transcribed by {model} in {time}, {pace}",
   "stats.took": "Took {time}",
 
   "find.placeholder": "Find",

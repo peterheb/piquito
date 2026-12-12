@@ -3216,8 +3216,9 @@ function renderTranscript(f, mode) {
   $("msg-detail").textContent = detail;
 }
 
-/* What a transcript cost, after its last row and quiet: the transcription's
-   time and its pace. A transcript from before that was kept says what it
+/* What a transcript cost, after its last row and quiet: the model, the
+   transcription's time and its pace (the model here because the pace means
+   little without it, nano and 2B being some 3x apart). A transcript from before that was kept says what it
    took in all. */
 function statsHtml(f) {
   if (!f.took || !f.segments.length) return "";
@@ -3226,6 +3227,7 @@ function statsHtml(f) {
   const line =
     f.transcribed > 0
       ? t("stats.transcribed", {
+          model: nameOfModel(f.model),
           time: secs(f.transcribed),
           pace: realTime(f.duration, f.transcribed),
         })
