@@ -99,6 +99,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -949,6 +950,11 @@ fun Work(
     locate: (() -> Unit)?,
     stats: String?,
     pace: String?,
+    /**
+     * Under a finished transcript's name, its language ("English"), or the model's name where none
+     * was heard; the menu of Transcribe again and Earlier versions (iOS: Made)
+     */
+    made: String? = null,
     times: Boolean,
     playable: Boolean,
     playing: Boolean,
@@ -1017,21 +1023,25 @@ fun Work(
                                 )
                             }),
                     name = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Text(
-                                name,
-                                style = Type.ui,
-                                color = p.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.MiddleEllipsis,
-                                modifier = Modifier.weight(1f, fill = false),
-                            )
-                            // until the ring has progress: reading, the model loading, the first
-                            // chunk (Spinner)
-                            if (running && !(step == "transcribing" && done > 0)) Spinner()
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Text(
+                                    name,
+                                    style = Type.ui,
+                                    color = p.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.MiddleEllipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                // until the ring has progress: reading, the model loading, the
+                                // first
+                                // chunk (Spinner)
+                                if (running && !(step == "transcribing" && done > 0)) Spinner()
+                            }
+                            if (review && made != null) Made(made, a)
                         }
                     },
                     modifier =
@@ -1044,7 +1054,6 @@ fun Work(
                     if (review && rows.isNotEmpty()) {
                         IconBtn(Icons.copy, stringResource(R.string.copy_text), a.copy)
                         ShareAs(name, times, a)
-                        More(name, a)
                     }
                 }
             if (step != "error" && !makeRoom)
@@ -1419,29 +1428,28 @@ private fun SpeakersLine(
 }
 
 /**
- * Share, the plume button a finished transcript is for, and its menu of formats, the desktop's Save
- * as's: each sends the transcript as a file of its kind to the app picked in the system's share
- * sheet, which has Save file too (MainActivity.share). Where the desktop's button saves, a phone's
- * shares: on one a transcript goes to another app, Drive or a chat or mail, far more often than to
- * a folder. Ctrl+S still saves, where there are keys.
- */
-/**
- * More for the transcript: Transcribe again with the whole recording, and Earlier versions where it
- * replaced one (the desktop's name menu, app.js versionsMenu, and its Transcribe again…).
+ * Under a finished transcript's name, its language, a menu: Transcribe again with the whole
+ * recording, and Earlier versions where it replaced one (iOS: Made; the desktop's Transcribe again…
+ * and name menu, app.js versionsMenu). The language stays on screen because a wrong one is the
+ * likeliest bad transcript and this menu mends it; the model is in the stats under the transcript
+ * (Peter, 2026-12-12).
  */
 @Composable
-private fun More(name: String, a: WorkActions) {
+private fun Made(words: String, a: WorkActions) {
     val again = a.again ?: return
+    val p = pk
     var open by remember { mutableStateOf(false) }
     Box {
-        IconBtn(
-            Icons.dots,
-            stringResource(R.string.more_options),
-            { open = true },
-            // the last dot's ink on the screen's edge (Icons.dots: 3.6 from it)
-            Modifier.hang(end = inkInset(3.6f)),
-            kind = Kind.Ghost,
-        )
+        Row(
+            Modifier.heightIn(min = 28.dp)
+                .clickable(role = Role.Button) { open = true }
+                .semantics { contentDescription = words },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(words, style = Type.small, color = p.inkMuted, maxLines = 1)
+            Icon(Icons.down, null, tint = p.inkMuted, modifier = Modifier.size(14.dp))
+        }
         Menu(open, { open = false }) {
             Item(stringResource(R.string.redo_title), null) {
                 open = false
@@ -1457,6 +1465,13 @@ private fun More(name: String, a: WorkActions) {
     }
 }
 
+/**
+ * Share, the plume button a finished transcript is for, and its menu of formats, the desktop's Save
+ * as's: each sends the transcript as a file of its kind to the app picked in the system's share
+ * sheet, which has Save file too (MainActivity.share). Where the desktop's button saves, a phone's
+ * shares: on one a transcript goes to another app, Drive or a chat or mail, far more often than to
+ * a folder. Ctrl+S still saves, where there are keys.
+ */
 @Composable
 private fun ShareAs(name: String, times: Boolean, a: WorkActions) {
     var open by remember { mutableStateOf(false) }

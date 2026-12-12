@@ -200,8 +200,6 @@
     <string name="redo_hearing">Transcribing the passage…</string><!-- redo.hearing -->
     <!-- the transcript's menu item and its sheet: the transcripts a Transcribe again replaced -->
     <string name="versions_title">Earlier versions</string>
-    <!-- the transcript's menu button, read aloud: Transcribe again and Earlier versions -->
-    <string name="more_options">More options</string>
     <string name="versions_now">Shown now</string><!-- versions.now -->
     <!-- a version's line for a passage transcribed again: the model, then 3:24 to 4:36 -->
     <string name="versions_passage">%1$s for %2$s</string><!-- versions.passage -->

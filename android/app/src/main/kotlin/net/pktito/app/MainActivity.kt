@@ -608,6 +608,19 @@ class MainActivity : ComponentActivity() {
                     error = t.error,
                     why = t.why,
                     locate = if (t.locate) ({ locate.launch(MEDIA) }) else null,
+                    // the language heard, else the one a one-language model writes, else its name
+                    made =
+                        Models.offers
+                            .find { it.name == t.model }
+                            .let { o ->
+                                val one = o?.languages?.singleOrNull()
+                                when {
+                                    t.language.isNotEmpty() -> Redo.name(t.language)
+                                    one != null -> Redo.name(one)
+                                    o != null -> Models.label(resources, o.key)
+                                    else -> t.model.substringAfterLast('/').substringBeforeLast('.')
+                                }
+                            },
                     stats =
                         if (review && t.segments.isNotEmpty() && t.transcribed > 0)
                             getString(
