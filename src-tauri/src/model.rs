@@ -1744,7 +1744,11 @@ mod tests {
         assert!(retire(&data, |_| false).is_none());
         // v3 downloaded by pktito-cli beside v2 in use
         downloaded(&data, v3);
-        choose_file(&data, &file_in(&dir, &entry("parakeet-tdt-0.6b-v2").unwrap())).ok();
+        choose_file(
+            &data,
+            &file_in(&dir, &entry("parakeet-tdt-0.6b-v2").unwrap()),
+        )
+        .ok();
         let mut s = load_settings(&data);
         s.model = Some(entry("parakeet-tdt-0.6b-v2").unwrap().name.into());
         save_settings(&data, &s).unwrap();
@@ -1757,7 +1761,10 @@ mod tests {
     #[test]
     fn deleting_the_model_in_use_puts_another_downloaded_one_in_its_place() {
         let data = scratch("delete");
-        let (v2, multi) = (&entry("parakeet-tdt-0.6b-v2").unwrap(), &entry("parakeet-ultra").unwrap());
+        let (v2, multi) = (
+            &entry("parakeet-tdt-0.6b-v2").unwrap(),
+            &entry("parakeet-ultra").unwrap(),
+        );
         downloaded(&data, v2);
         downloaded(&data, multi);
         choose_file(&data, &file_in(&data.join("models"), v2)).unwrap();
@@ -1774,7 +1781,10 @@ mod tests {
     #[test]
     fn deleting_a_model_not_in_use_leaves_the_one_in_use() {
         let data = scratch("delete-other");
-        let (v2, multi) = (&entry("parakeet-tdt-0.6b-v2").unwrap(), &entry("parakeet-ultra").unwrap());
+        let (v2, multi) = (
+            &entry("parakeet-tdt-0.6b-v2").unwrap(),
+            &entry("parakeet-ultra").unwrap(),
+        );
         downloaded(&data, v2);
         downloaded(&data, multi);
         choose_file(&data, &file_in(&data.join("models"), v2)).unwrap();
