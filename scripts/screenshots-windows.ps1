@@ -49,7 +49,7 @@ $cache = "$env:LOCALAPPDATA\pktito-screenshots"
 $mp3 = "$cache\wonderland_ch_01_64kb.mp3"
 
 if (-not (Test-Path $App)) { throw "no ${App}: cargo tauri build --no-bundle first, or give -App" }
-if (-not (Test-Path "$data\models\parakeet-tdt-0.6b-v3.pkf")) { throw "the multilingual model isn't downloaded: pktito-cli download v3" }
+if (-not (Test-Path "$data\models\parakeet-tdt-0.6b-v3.pkf")) { throw "the multilingual model isn't downloaded: pktito-cli download parakeet-tdt-0.6b-v3" }
 New-Item -ItemType Directory -Force $Out, $cache | Out-Null
 if (-not (Test-Path $mp3) -or (Get-FileHash $mp3).Hash -ne $mp3Sha) {
     Invoke-WebRequest -UseBasicParsing $mp3Url -OutFile "$mp3.part"

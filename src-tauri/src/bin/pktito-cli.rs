@@ -8,7 +8,7 @@
 use pktito_app::{awake, decode, download, editions, format, model, pktito, score, transcribe};
 use std::fs;
 use std::io::{IsTerminal, Write};
-use std::path::{Path, PathBuf};
+use std::path::{Path, PathBuf, MAIN_SEPARATOR};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -22,8 +22,8 @@ usage: pktito-cli [options] FILE...        transcribe
 FILE is audio or video; one goes to stdout, several each beside its file.
 PATH is a file or a folder of them. Past --, every argument is a FILE.
 
-  -m, --model MODEL   name (see pktito-cli models) or .pkf file
-                      (default: the app's)
+  -m, --model MODEL   a model's name, as pktito-cli models lists it, or a
+                      .pkf file (default: the app's model)
       --txt, --md, --srt, --vtt, --json
                       the transcript's format (txt)
       --times         each sentence's start time, in txt and md
@@ -144,10 +144,18 @@ fn parse(args: &[String]) -> Result<Cmd, String> {
                 match a.as_str() {
                     "--cpu" => cpu = true,
                     "--to" => to = Some(PathBuf::from(rest.next().ok_or("--to needs a folder")?)),
+                    o if o.starts_with('-') => {
+                        return Err(format!("download takes --cpu and --to, not {o}"))
+                    }
+                    _ if name.is_some() => return Err("download takes one model".into()),
                     _ => name = Some(a),
                 }
             }
-            let name = name.ok_or("download needs a model name (see pktito-cli models)")?;
+            let name =
+                name.ok_or("download needs a model's name (pktito-cli models lists them)")?;
+            if speaker_model(name).is_none() {
+                entry(name)?;
+            }
             return Ok(Cmd::Download {
                 name: name.clone(),
                 cpu,
@@ -177,7 +185,16 @@ fn parse(args: &[String]) -> Result<Cmd, String> {
     while let Some(a) = it.next() {
         let mut value = |flag: &str| it.next().cloned().ok_or(format!("{flag} needs a value"));
         match a.as_str() {
-            "-m" | "--model" => o.model = Some(value(a)?),
+            "-m" | "--model" => {
+                let m = value(a)?;
+                // a name the catalog lacks is the same mistake on every
+                // computer, so it ends 2 here; a file is looked for when the
+                // run starts, and one that is not there ends 1
+                if !is_file(&m) {
+                    entry(&m)?;
+                }
+                o.model = Some(m)
+            }
             "--txt" | "--md" | "--srt" | "--vtt" | "--json" => o.ext = a[2..].into(),
             "--times" => o.times = true,
             "--speakers" => o.speakers = true,
@@ -376,11 +393,9 @@ fn speaker_name(d: &model::Diarizer) -> &'static str {
     d.model.file.strip_suffix(".pkf").unwrap_or(d.model.file)
 }
 
-/// The speaker model, if m names it: by its file's name or the model's own,
-/// in any case.
+/// The speaker model, if m is its name as pktito-cli models lists it
 fn speaker_model(m: &str) -> Option<model::Diarizer> {
-    model::DIARIZER
-        .filter(|d| m.eq_ignore_ascii_case(speaker_name(d)) || m.eq_ignore_ascii_case(d.name))
+    model::DIARIZER.filter(|d| m == speaker_name(d))
 }
 
 /// The speaker model downloaded as a speech model is (fetch): into the
@@ -869,12 +884,15 @@ fn model_path(arg: Option<&str>, whole: bool) -> Result<PathBuf, String> {
             })
             .map(|p| if whole { whole_beside(p) } else { p })
             .ok_or_else(|| {
-                "no model yet: choose one in the app, or pktito-cli download parakeet-tdt-0.6b-v2"
+                "no model yet: choose one in the app, or pktito-cli download cohere-transcribe-2.0-nano"
                     .into()
             });
     };
-    if Path::new(m).is_file() {
-        return Ok(PathBuf::from(m));
+    if is_file(m) {
+        return match Path::new(m).is_file() {
+            true => Ok(PathBuf::from(m)),
+            false => Err(format!("{m}: no such file")),
+        };
     }
     let e = entry(m)?;
     if model::have(&dir, e) {
@@ -912,16 +930,55 @@ fn neural(dir: &Path, e: &model::Entry) -> bool {
     model::neural() && model::have_neural(dir, e)
 }
 
-/// A catalog model by its name, its label ("english", "multilingual") or its
-/// name's last part ("v2", "ultra"); or a retired one, which the window no
-/// longer offers, by its name or its name's last part ("v3")
+/// Whether a model argument is a file: a .pkf, or a path with a folder in
+/// it. Anything else is a model's name.
+fn is_file(m: &str) -> bool {
+    m.to_ascii_lowercase().ends_with(".pkf") || m.contains('/') || m.contains(MAIN_SEPARATOR)
+}
+
+/// A model by its name, as pktito-cli models lists it: a catalog model, or a
+/// retired one, which the window no longer offers. A name is the one
+/// spelling: it carries the model's version and is never given to another,
+/// so a script that names one keeps that model from release to release,
+/// where a short form ("nano") would come to mean the next one. It is also
+/// the model's file name, its entry in models.json and the "model" of
+/// piquito/1.
 fn entry(m: &str) -> Result<&'static model::Entry, String> {
-    let is = |e: &model::Entry| e.name == m || e.name.rsplit('-').next() == Some(m);
-    model::CATALOG
-        .iter()
-        .find(|e| is(e) || e.label.eq_ignore_ascii_case(m))
-        .or_else(|| model::RETIRED.iter().map(|r| &r.entry).find(|e| is(e)))
-        .ok_or_else(|| format!("no model {m} (pktito-cli models shows the list)"))
+    if speaker_model(m).is_some() {
+        return Err(format!(
+            "{m} is the speaker model, which --speakers uses; -m takes a speech model"
+        ));
+    }
+    every().find(|e| e.name == m).ok_or_else(|| unknown(m))
+}
+
+/// Why m names no model, with the model it likely means where there is one:
+/// the only name that contains it ("nano", "v2"), or the model whose label
+/// or key it is, as the window and older versions named them ("Cohere 2B",
+/// "english"). A suggestion only; the command still ends 2.
+fn unknown(m: &str) -> String {
+    let low = m.to_lowercase();
+    let mut near: Vec<&str> = every()
+        .filter(|e| e.name.contains(&low))
+        .map(|e| e.name)
+        .chain(
+            model::DIARIZER
+                .iter()
+                .map(speaker_name)
+                .filter(|n| n.contains(&low)),
+        )
+        .collect();
+    if near.is_empty() {
+        near = model::CATALOG
+            .iter()
+            .filter(|e| e.label.eq_ignore_ascii_case(m) || e.key.eq_ignore_ascii_case(m))
+            .map(|e| e.name)
+            .collect();
+    }
+    match near.as_slice() {
+        [one] => format!("no model {m}; did you mean {one}? (pktito-cli models lists them)"),
+        _ => format!("no model {m} (pktito-cli models lists them)"),
+    }
 }
 
 /// The catalog's models, then the retired ones
@@ -937,6 +994,11 @@ fn models() -> Result<i32, String> {
     let s = model::load_settings(&data);
     let using = model::usable(&data, &s);
     let dir = data.join("models");
+    // each column as wide as its widest entry and two spaces, so that a long
+    // name (cohere-transcribe-2.0-nano, 26 letters) runs into no label; NAME
+    // is what -m and download take
+    let mut rows: Vec<[String; 5]> =
+        vec![["NAME", "IN THE APP", "ABOUT", "SIZE", "STATE"].map(String::from)];
     for e in every() {
         let (whole, ne) = (model::have(&dir, e), neural(&dir, e));
         let editions = match (whole, ne) {
@@ -956,16 +1018,13 @@ fn models() -> Result<i32, String> {
         } else {
             format!("downloaded{editions}")
         };
-        println!(
-            "{:<24}{:<14}{:<24}{:>4} MB  {state}",
-            e.name,
-            e.label,
-            e.about,
-            (e.whole().bytes as f64 / 1e6).round()
-        );
-    }
-    if let Some(own) = s.model_file.as_ref().filter(|p| p.is_file()) {
-        println!("{:<24}{}  in use", "your own file", own.display());
+        rows.push([
+            e.name.into(),
+            e.label.into(),
+            e.about.into(),
+            mb(e.whole().bytes),
+            state,
+        ]);
     }
     // the speaker model, --speakers': one for every speech model
     if let Some(d) = model::DIARIZER {
@@ -974,15 +1033,28 @@ fn models() -> Result<i32, String> {
         } else {
             "not downloaded"
         };
-        println!(
-            "{:<24}{:<14}{:<24}{:>4} MB  {state}",
-            speaker_name(&d),
-            "Speakers",
-            "for --speakers",
-            (d.model.bytes as f64 / 1e6).round()
-        );
+        rows.push([
+            speaker_name(&d).into(),
+            "Speakers".into(),
+            "for --speakers".into(),
+            mb(d.model.bytes),
+            state.into(),
+        ]);
+    }
+    let w = |i: usize| rows.iter().map(|r| r[i].chars().count()).max().unwrap_or(0) + 2;
+    let (name, label, about, size) = (w(0), w(1), w(2), w(3) - 2);
+    for [n, l, a, m, state] in &rows {
+        println!("{n:<name$}{l:<label$}{a:<about$}{m:>size$}  {state}");
+    }
+    if let Some(own) = s.model_file.as_ref().filter(|p| p.is_file()) {
+        println!("{:<name$}{}  in use", "your own file", own.display());
     }
     Ok(0)
+}
+
+/// A size in megabytes, as the models list gives it
+fn mb(bytes: u64) -> String {
+    format!("{} MB", (bytes as f64 / 1e6).round())
 }
 
 /// A model downloaded into the app's models folder, as the window does it:
@@ -1175,5 +1247,34 @@ mod tests {
         fs::write(&own, b"own").unwrap();
         assert_eq!(whole_beside(own.clone()), own);
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// -m and download take a model's name and nothing else that is not a
+    /// file; a short form, a label or a key ends 2 with the model it likely
+    /// means, and a word in two names with none.
+    #[test]
+    fn a_model_by_its_name_alone() {
+        for e in every() {
+            assert_eq!(entry(e.name).unwrap().name, e.name);
+        }
+        let nano = "cohere-transcribe-2.0-nano";
+        for (m, means) in [
+            ("nano", Some(nano)),
+            ("NANO", Some(nano)),
+            ("Cohere nano", Some(nano)),
+            ("cohere-nano", Some(nano)),
+            ("ultra", Some("parakeet-ultra")),
+            ("v2", Some("parakeet-tdt-0.6b-v2")),
+            ("cohere", None),
+            ("2.0", None),
+        ] {
+            let why = entry(m).err().expect(m);
+            match means {
+                Some(name) => assert!(why.contains(&format!("did you mean {name}?")), "{m}: {why}"),
+                None => assert!(!why.contains("did you mean"), "{m}: {why}"),
+            }
+        }
+        assert!(is_file("my.pkf") && is_file("My.PKF") && is_file("models/x"));
+        assert!(!is_file(nano) && !is_file("parakeet-tdt-0.6b-v2"));
     }
 }
