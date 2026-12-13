@@ -13,8 +13,8 @@
     Application to allow many instances, or makeappx refuses the manifest;
     the window still keeps to one, by tauri-plugin-single-instance.
   The data folder in AppData is the package's own, which uninstalling
-  deletes, unless the setup program's copy made it first (README.md, "Where
-  the data is"). runFullTrust is the one capability: a desktop program's.
+  deletes, unless the setup program's copy made it first (AGENT_NOTES.md,
+  "Transcripts"). runFullTrust is the one capability: a desktop program's.
 -->
 <Package
   xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"

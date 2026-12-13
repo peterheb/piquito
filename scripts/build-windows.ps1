@@ -1,5 +1,5 @@
 # The Windows setup program for one architecture, from any checkout, a fresh
-# clone included: the README's "Windows builds" steps in order.
+# clone included: AGENT_NOTES.md's Windows build steps in order.
 #
 #     scripts/build-windows.ps1 [-Arch x64|arm64] [-QnnSdk DIR] [-Config FILE ...]
 #
