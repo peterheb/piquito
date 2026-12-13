@@ -47,8 +47,8 @@ android {
         // untrusted_app_34, which its SELinux policy leaves out, and so
         // reaches no NPU there (2026-11-03)
         targetSdk = 37
-        versionCode = 15
-        versionName = "1.0.0-rc.1"
+        versionCode = 16
+        versionName = "1.0.0-rc.2"
         // the two native.sh builds the library for: without this AndroidX's
         // graphics-path library (Compose's) brought armeabi-v7a and x86 too,
         // and a 32-bit phone that Play offered the app to would have had
