@@ -1562,7 +1562,12 @@ mod tests {
     #[test]
     fn a_file_swap_cut_short_gets_its_record() {
         let dir = scratch("recover-file");
-        let graph = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap().editions[2].encoder.as_ref().unwrap();
+        let graph = crate::model::entry("parakeet-tdt-0.6b-v2")
+            .unwrap()
+            .editions[2]
+            .encoder
+            .as_ref()
+            .unwrap();
         put(&dir, graph, Some(&"0".repeat(64)));
         let next = next_of(&dir.join(graph.file));
         fs::write(marker_of(&next), format!("{}\n", graph.sha256)).unwrap();
@@ -1580,7 +1585,12 @@ mod tests {
     #[test]
     fn a_swap_cut_short_is_put_right() {
         let dir = scratch("recover");
-        let enc = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap().editions[1].encoder.as_ref().unwrap();
+        let enc = crate::model::entry("parakeet-tdt-0.6b-v2")
+            .unwrap()
+            .editions[1]
+            .encoder
+            .as_ref()
+            .unwrap();
         let at = installed(&dir, enc);
         let old = with_suffix(&at, ".old");
         fs::create_dir_all(&old).unwrap();
