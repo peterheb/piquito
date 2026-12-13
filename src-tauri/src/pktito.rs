@@ -359,6 +359,7 @@ extern "C" {
         out: *mut Sentence,
     ) -> c_long;
     fn pk_model_speakers(m: *const RawModel) -> c_int;
+    fn pk_model_has_encoder(m: *const RawModel) -> c_int;
     fn pk_diar_new(m: *const RawModel, threads: c_int) -> *mut RawDiar;
     fn pk_diar_free(d: *mut RawDiar);
     fn pk_diar_threads(d: *const RawDiar) -> c_int;
@@ -434,7 +435,6 @@ pub struct SpkSeg {
 // it is
 #[cfg(any(target_os = "macos", target_os = "ios"))]
 extern "C" {
-    fn pk_model_has_encoder(m: *const RawModel) -> c_int;
     fn pk_asr_use_ane(
         a: *mut RawAsr,
         path: *const c_char,
@@ -450,7 +450,6 @@ extern "C" {
 // model file, whose only encoder that graph is
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64")))]
 extern "C" {
-    fn pk_model_has_encoder(m: *const RawModel) -> c_int;
     fn pk_asr_use_qnn(
         a: *mut RawAsr,
         on: c_int,
@@ -881,12 +880,8 @@ impl Model {
     /// Whether the file holds the encoder: not a slim one (model.rs,
     /// Coreml), which transcribes only with a Core ML encoder (Asr::use_ane)
     /// or, on Android and Windows on Arm, an NPU's graph (Asr::use_qnn).
-    #[cfg(any(
-        target_os = "macos",
-        target_os = "ios",
-        target_os = "android",
-        all(windows, target_arch = "aarch64")
-    ))]
+    /// Every build asks it: a slim file copied to a machine with no NPU is
+    /// refused at load (main.rs, encoder_for), not run without an encoder.
     pub fn has_encoder(&self) -> bool {
         unsafe { pk_model_has_encoder(self.raw) != 0 }
     }
