@@ -1221,7 +1221,7 @@ mod tests {
         holds_to(TABLE, CATALOG);
         // a Mac below the floor, an iPhone below iOS 18; no phone's graph on
         // Windows, nor one where the Hexagon has less VTCM than it was built for
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         for d in [
             device("macos", (11, 0), None),
             device("ios", (17, 0), None),
@@ -1324,7 +1324,7 @@ mod tests {
     #[test]
     fn a_refusal_is_of_one_here_and_encoder() {
         let dir = scratch("refusal");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s24 = device("android", (36, 0), Some("57,75,8,1,0"));
         let g = choose(v2, &s24, &Refusals::default());
         let graph = g.encoder.as_ref().unwrap();
@@ -1357,7 +1357,7 @@ mod tests {
     #[test]
     fn a_refusal_with_nothing_else_here_leaves_nothing() {
         let dir = scratch("refusal-alone");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s24 = device("android", (36, 0), Some("57,75,8,1,0"));
         let g = choose(v2, &s24, &Refusals::default());
         let (slim, graph) = (&g.model, g.encoder.as_ref().unwrap());
@@ -1397,7 +1397,7 @@ mod tests {
     #[test]
     fn an_older_encoder_refused_blocks_nothing() {
         let dir = scratch("older-refused");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s24 = device("android", (36, 0), Some("57,75,8,1,0"));
         let g = choose(v2, &s24, &Refusals::default());
         let (slim, graph) = (&g.model, g.encoder.as_ref().unwrap());
@@ -1435,7 +1435,7 @@ mod tests {
     #[test]
     fn a_files_record_says_whether_it_is_the_catalogs() {
         let dir = scratch("states");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let (whole, mac) = (v2.whole(), device("macos", (15, 0), None));
         let coreml = choose(v2, &mac, &Refusals::default());
         let enc = coreml.encoder.as_ref().unwrap();
@@ -1460,7 +1460,7 @@ mod tests {
     #[test]
     fn adopt_reads_a_file_with_no_record_once() {
         let dir = scratch("adopt");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let slim = &v2.editions[1].model;
         put(&dir, slim, None);
         assert_eq!(have(&dir, slim), Have::Current);
@@ -1480,7 +1480,7 @@ mod tests {
     #[test]
     fn offers_download_faster_and_update() {
         let dir = scratch("offers");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s25 = device("android", (36, 0), Some("69,79,8,1,0"));
         let r = Refusals::default();
         let npu = choose(v2, &s25, &r);
@@ -1535,7 +1535,7 @@ mod tests {
     #[test]
     fn an_encoder_beside_the_whole_file_is_updated_and_kept() {
         let dir = scratch("mac-whole");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let mac = device("macos", (15, 0), None);
         let r = Refusals::default();
         let coreml = choose(v2, &mac, &r);
@@ -1562,7 +1562,7 @@ mod tests {
     #[test]
     fn a_file_swap_cut_short_gets_its_record() {
         let dir = scratch("recover-file");
-        let graph = CATALOG[0].editions[2].encoder.as_ref().unwrap();
+        let graph = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap().editions[2].encoder.as_ref().unwrap();
         put(&dir, graph, Some(&"0".repeat(64)));
         let next = next_of(&dir.join(graph.file));
         fs::write(marker_of(&next), format!("{}\n", graph.sha256)).unwrap();
@@ -1580,7 +1580,7 @@ mod tests {
     #[test]
     fn a_swap_cut_short_is_put_right() {
         let dir = scratch("recover");
-        let enc = CATALOG[0].editions[1].encoder.as_ref().unwrap();
+        let enc = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap().editions[1].encoder.as_ref().unwrap();
         let at = installed(&dir, enc);
         let old = with_suffix(&at, ".old");
         fs::create_dir_all(&old).unwrap();

@@ -326,38 +326,10 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// is a computer's for Greek, Arabic, Portuguese, Polish and Chinese, where
 /// it makes 20% fewer errors or clearly fewer bad failures; Parakeet v2 is
 /// chosen by hand. The table is pktito's tests/best.tsv.
+///
+/// The lists of models show them in this order: the recommended first,
+/// v2 last.
 pub const CATALOG: &[Entry] = &[
-    Entry {
-        name: "parakeet-tdt-0.6b-v2",
-        key: "english",
-        label: "Parakeet v2",
-        about: "English only",
-        languages: PARAKEET_TDT_0_6B_V2_LANGUAGES,
-        accuracy: "",
-        measured: PARAKEET_TDT_0_6B_V2_MEASURED,
-        released: PARAKEET_TDT_0_6B_V2_RELEASED,
-        family: PARAKEET_TDT_0_6B_V2_FAMILY,
-        by: PARAKEET_TDT_0_6B_V2_BY,
-        pick: PARAKEET_TDT_0_6B_V2_PICK,
-        picked: PARAKEET_TDT_0_6B_V2_PICKED,
-        editions: PARAKEET_TDT_0_6B_V2,
-    },
-    Entry {
-        name: "parakeet-ultra",
-        key: "multilingual",
-        label: "Parakeet Ultra",
-        about: "25 European languages",
-        languages: PARAKEET_ULTRA_LANGUAGES,
-        // the model card's table of each language's word error rate
-        accuracy: "https://huggingface.co/moondream/parakeet-ultra#fleurs",
-        measured: PARAKEET_ULTRA_MEASURED,
-        released: PARAKEET_ULTRA_RELEASED,
-        family: PARAKEET_ULTRA_FAMILY,
-        by: PARAKEET_ULTRA_BY,
-        pick: PARAKEET_ULTRA_PICK,
-        picked: PARAKEET_ULTRA_PICKED,
-        editions: PARAKEET_ULTRA,
-    },
     Entry {
         name: "cohere-transcribe-2.0-nano",
         key: "cohere-nano",
@@ -387,6 +359,37 @@ pub const CATALOG: &[Entry] = &[
         pick: COHERE_TRANSCRIBE_2_0_PICK,
         picked: COHERE_TRANSCRIBE_2_0_PICKED,
         editions: COHERE_TRANSCRIBE_2_0,
+    },
+    Entry {
+        name: "parakeet-ultra",
+        key: "multilingual",
+        label: "Parakeet Ultra",
+        about: "25 European languages",
+        languages: PARAKEET_ULTRA_LANGUAGES,
+        // the model card's table of each language's word error rate
+        accuracy: "https://huggingface.co/moondream/parakeet-ultra#fleurs",
+        measured: PARAKEET_ULTRA_MEASURED,
+        released: PARAKEET_ULTRA_RELEASED,
+        family: PARAKEET_ULTRA_FAMILY,
+        by: PARAKEET_ULTRA_BY,
+        pick: PARAKEET_ULTRA_PICK,
+        picked: PARAKEET_ULTRA_PICKED,
+        editions: PARAKEET_ULTRA,
+    },
+    Entry {
+        name: "parakeet-tdt-0.6b-v2",
+        key: "english",
+        label: "Parakeet v2",
+        about: "English only",
+        languages: PARAKEET_TDT_0_6B_V2_LANGUAGES,
+        accuracy: "",
+        measured: PARAKEET_TDT_0_6B_V2_MEASURED,
+        released: PARAKEET_TDT_0_6B_V2_RELEASED,
+        family: PARAKEET_TDT_0_6B_V2_FAMILY,
+        by: PARAKEET_TDT_0_6B_V2_BY,
+        pick: PARAKEET_TDT_0_6B_V2_PICK,
+        picked: PARAKEET_TDT_0_6B_V2_PICKED,
+        editions: PARAKEET_TDT_0_6B_V2,
     },
 ];
 
@@ -1571,12 +1574,12 @@ mod tests {
         let body = b"not a model, but the bytes it was published as";
         let sha = format!("{:x}", Sha256::digest(body));
         let w = Wanted {
-            name: CATALOG[0].name.into(),
+            name: entry("parakeet-tdt-0.6b-v2").unwrap().name.into(),
             url: String::new(),
             bytes: body.len() as u64,
             sha256: Box::leak(sha.clone().into_boxed_str()),
             part: dir.join("x.pkf.part"),
-            dst: file_in(&dir, &CATALOG[0]),
+            dst: file_in(&dir, &entry("parakeet-tdt-0.6b-v2").unwrap()),
         };
         fs::write(&w.part, body).unwrap();
         // the whole of it is here: no request is made
@@ -1588,7 +1591,7 @@ mod tests {
             fs::read_to_string(marker_of(&w.dst)).unwrap(),
             format!("{sha}\n")
         );
-        delete(&data, &CATALOG[0]).unwrap();
+        delete(&data, &entry("parakeet-tdt-0.6b-v2").unwrap()).unwrap();
         assert!(!w.dst.exists() && !marker_of(&w.dst).exists());
         let _ = fs::remove_dir_all(&data);
     }
@@ -1596,7 +1599,7 @@ mod tests {
     #[test]
     fn a_catalog_models_own_file_is_that_model() {
         let data = scratch("catalog");
-        let e = &CATALOG[1];
+        let e = &entry("parakeet-ultra").unwrap();
         choose_file(&data, &file_in(&data.join("models"), e)).unwrap();
         let s = load_settings(&data);
         assert_eq!((s.model.as_deref(), s.model_file), (Some(e.name), None));
@@ -1606,7 +1609,7 @@ mod tests {
     #[test]
     fn a_catalog_models_file_by_another_path_is_that_model() {
         let data = scratch("another-path");
-        let e = &CATALOG[0];
+        let e = &entry("parakeet-tdt-0.6b-v2").unwrap();
         let models = data.join("models");
         fs::create_dir_all(&models).unwrap();
         fs::write(file_in(&models, e), b"its bytes").unwrap();
@@ -1741,9 +1744,9 @@ mod tests {
         assert!(retire(&data, |_| false).is_none());
         // v3 downloaded by pktito-cli beside v2 in use
         downloaded(&data, v3);
-        choose_file(&data, &file_in(&dir, &CATALOG[0])).ok();
+        choose_file(&data, &file_in(&dir, &entry("parakeet-tdt-0.6b-v2").unwrap())).ok();
         let mut s = load_settings(&data);
-        s.model = Some(CATALOG[0].name.into());
+        s.model = Some(entry("parakeet-tdt-0.6b-v2").unwrap().name.into());
         save_settings(&data, &s).unwrap();
         assert!(successor_wanted(&data).is_none());
         assert!(retire(&data, |_| false).is_none());
@@ -1754,7 +1757,7 @@ mod tests {
     #[test]
     fn deleting_the_model_in_use_puts_another_downloaded_one_in_its_place() {
         let data = scratch("delete");
-        let (v2, multi) = (&CATALOG[0], &CATALOG[1]);
+        let (v2, multi) = (&entry("parakeet-tdt-0.6b-v2").unwrap(), &entry("parakeet-ultra").unwrap());
         downloaded(&data, v2);
         downloaded(&data, multi);
         choose_file(&data, &file_in(&data.join("models"), v2)).unwrap();
@@ -1771,7 +1774,7 @@ mod tests {
     #[test]
     fn deleting_a_model_not_in_use_leaves_the_one_in_use() {
         let data = scratch("delete-other");
-        let (v2, multi) = (&CATALOG[0], &CATALOG[1]);
+        let (v2, multi) = (&entry("parakeet-tdt-0.6b-v2").unwrap(), &entry("parakeet-ultra").unwrap());
         downloaded(&data, v2);
         downloaded(&data, multi);
         choose_file(&data, &file_in(&data.join("models"), v2)).unwrap();
