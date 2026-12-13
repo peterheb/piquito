@@ -29,8 +29,10 @@
 # it, and beside the setup program's copy.
 #
 # The version is Cargo.toml's with a fourth part of 0, which the Store keeps
-# for itself; -Version sets another, as a test package's must rise for
-# Windows to install it over the last and draw its icons afresh.
+# for itself, and without a pre-release's tag (1.0.0-rc.1 is 1.0.0.0), as an
+# MSIX version is four numbers; -Version sets another, as a test package's
+# must rise for Windows to install it over the last and draw its icons
+# afresh.
 #
 # -Bundle joins one package of each architecture into a .msixbundle, which
 # the Store takes as a single upload, with the packages' version.
@@ -136,7 +138,7 @@ try {
     if (-not $arch) { throw ('pktito-app.exe is for machine 0x{0:x4}, neither x64 nor arm64' -f $machine) }
 
     $version = if ($Version) { $Version } else {
-        (Select-String -Path "$tauri\Cargo.toml" -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value + '.0'
+        (Select-String -Path "$tauri\Cargo.toml" -Pattern '^version = "([0-9.]+)' | Select-Object -First 1).Matches[0].Groups[1].Value + '.0'
     }
     $id = $identities[$Identity]
     if (-not $Out) { $Out = Join-Path $root "pktito_${version}_$arch$(if ($Identity -ne 'store') { "-$Identity" }).msix" }

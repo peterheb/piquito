@@ -2527,7 +2527,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pktito-app"
-version = "0.9.9"
+version = "1.0.0-rc.1"
 dependencies = [
  "cc",
  "claxon",

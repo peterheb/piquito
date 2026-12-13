@@ -1,6 +1,6 @@
 [package]
 name = "pktito-app"
-version = "0.9.9"
+version = "1.0.0-rc.1"
 description = "pktito: drop an audio or video file, read its transcript. On this computer."
 license = "MIT"
 edition = "2021"
