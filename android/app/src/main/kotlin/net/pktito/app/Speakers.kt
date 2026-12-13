@@ -22,7 +22,7 @@ import org.json.JSONObject
 /**
  * Who said what (PKT-27; the speakers design, page version 7, every call Peter's of 2026-11-09), as
  * the desktop's window has it (ui/app.js, speakers). A segment says its speaker, numbered from 1 by
- * first word as pktito-c numbers them, eight at most, the diarizer's; a change of speaker ends a
+ * first word as piquito-c numbers them, eight at most, the diarizer's; a change of speaker ends a
  * sentence, so a turn is a speaker's segments in a row. The names are the file's own, speaker n's
  * at n - 1, "" for Speaker n; a speaker named in another recording is recognized by voice and has
  * that name here (Voices). The start screen's switch (on) alone decides whether a new transcription

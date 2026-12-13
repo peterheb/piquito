@@ -159,7 +159,7 @@ transcripts, not the models or the recordings' copies.
 A finished transcript reads as its sentences or as Captions: cues of one or
 two lines of 42 characters, each with when it starts and ends and a mark
 where it reads faster than 20 characters a second. Saving writes `.txt`,
-`.srt`, `.vtt`, `.md` or `.json` (piquito/1, the document pktito-c's
+`.srt`, `.vtt`, `.md` or `.json` (piquito/1, the document piquito-c's
 `--json` writes), and never writes over a file: a second save is "name 2.txt" ("name (2).txt" on
 Windows, as Explorer numbers copies).
 

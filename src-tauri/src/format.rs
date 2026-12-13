@@ -2,7 +2,7 @@
 //! alike, so that the two write the same bytes: text and Markdown of its
 //! sentences, each with its time if asked; SRT and WebVTT of its subtitle
 //! track, the engine's cues (pk_captions); and JSON, piquito/1, the
-//! document pktito-c's --json writes too: the sentences with every word's
+//! document piquito-c's --json writes too: the sentences with every word's
 //! time, the cues as their lines, and in piquito-cli's the chunks.
 
 use crate::model;
@@ -48,7 +48,7 @@ pub fn stem_of(original: &Path) -> String {
 /// there or empty, and the diarizer that found them, where it is known.
 /// Without names a file has no speakers, whatever its segments know of
 /// them. A lone voice is named in the text only with name_lone, as
-/// piquito-cli names it (pktito-c does too): the apps show one voice as they
+/// piquito-cli names it (piquito-c does too): the apps show one voice as they
 /// show none (Peter, 11-15), and their JSON keeps its speaker all the same.
 #[derive(Clone, Copy)]
 pub struct Transcript<'a> {
@@ -62,13 +62,13 @@ pub struct Transcript<'a> {
 }
 
 /// What the held voices that took no number are called in a file
-/// (pktito-c's OTHER): one name for what may be several voices.
+/// (piquito-c's OTHER): one name for what may be several voices.
 const OTHER: &str = "Other";
 
 impl Transcript<'_> {
     /// The speaker of a segment, where the file shows speakers: 0 for the
     /// held voices that took no number (pk_held_others), Other, named at
-    /// their turns as a speaker is and "speaker": 0 in the JSON, as pktito-c
+    /// their turns as a speaker is and "speaker": 0 in the JSON, as piquito-c
     /// writes them (its core/cli.c, OTHER).
     fn speaker(&self, s: &Segment) -> Option<u32> {
         self.names.and(s.speaker)
@@ -98,7 +98,7 @@ impl Transcript<'_> {
     }
 
     /// Speaker n's name: the one given, else "Speaker n", and 0's "Other",
-    /// as pktito-c writes them (its core/cli.c, --speakers). The files' own
+    /// as piquito-c writes them (its core/cli.c, --speakers). The files' own
     /// words, the same in every language of the window.
     fn name_of(&self, n: u32) -> String {
         if n == 0 {
@@ -142,7 +142,7 @@ pub fn text_windows(
         .collect();
     Ok(match ext {
         // a turn starts after a blank line, with its speaker's name, as
-        // pktito-c writes it (cli.c's print_sentences)
+        // piquito-c writes it (cli.c's print_sentences)
         "txt" => {
             let mut out = String::new();
             for (i, (s, name)) in segs.iter().zip(&turns).enumerate() {
@@ -196,7 +196,7 @@ pub fn text_windows(
                 )
             })
             .collect(),
-        // with speakers each cue names its voice too, as pktito-c's does
+        // with speakers each cue names its voice too, as piquito-c's does
         "vtt" => {
             let body: String = cues(t)?
                 .iter()
@@ -242,7 +242,7 @@ const PK_CUE_PAUSE: i32 = 8;
 /// and for any other the engine's own guess whether its words are English.
 /// With speakers, a change of speaker ends a cue, and the first word of each
 /// turn carries its speaker's name, "Speaker 1: ", so that its line counts
-/// the name (pk_captions; pktito-c's --srt writes the same).
+/// the name (pk_captions; piquito-c's --srt writes the same).
 pub fn cues(t: &Transcript) -> Result<Vec<Cue>, String> {
     let (timed, words, raw) = captioned(t)?;
     Ok(raw
@@ -274,7 +274,7 @@ pub fn cues(t: &Transcript) -> Result<Vec<Cue>, String> {
 
 /// The words' own language, before any name goes in: English for a model
 /// of English alone, else the engine's guess from all of them
-/// (pk_language_guess), as pktito-c's file_language has it.
+/// (pk_language_guess), as piquito-c's file_language has it.
 fn language(t: &Transcript, timed: &[pktito::TWord]) -> Option<String> {
     let english = match t.model.and_then(model::entry) {
         Some(e) if e.languages == ["en"] => 1,
@@ -323,8 +323,8 @@ fn captioned(
     Ok((timed, words.iter().map(|(_, s)| *s).collect(), raw))
 }
 
-/// The document pktito-c's --json writes too, piquito/1, byte for byte but
-/// for what only pktito-c adds (--fast's "fast", each chunk's tokens and
+/// The document piquito-c's --json writes too, piquito/1, byte for byte but
+/// for what only piquito-c adds (--fast's "fast", each chunk's tokens and
 /// -v's "run"): the file, its length, the model and the words' language;
 /// with speakers, the diarizer where it is known and each speaker present,
 /// by id, a lone voice's too; the segments, each with its words; the cues,
@@ -361,7 +361,7 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
     let present: std::collections::BTreeSet<u32> =
         t.segments.iter().filter_map(|s| t.speaker(s)).collect();
     // a diarizer ran: its name and the speakers, none where no one said a
-    // word, as pktito-c writes them; neither where the speakers are hidden
+    // word, as piquito-c writes them; neither where the speakers are hidden
     // (no names). Other is last, id 0 and "other": true, so that a reader
     // tells it from a speaker by neither its name nor its place.
     let mut list: Vec<String> = present
@@ -464,7 +464,7 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
 }
 
 /// A JSON list of items one to a line, indented under its key; a list of
-/// nothing is [], as pktito-c writes it.
+/// nothing is [], as piquito-c writes it.
 fn json_list(items: &[String]) -> String {
     if items.is_empty() {
         "[]".into()
@@ -718,7 +718,7 @@ mod tests {
 
     /// One voice: the apps' text and cues name no one, as with speakers off,
     /// and the JSON keeps the speaker; piquito-cli's (name_lone) name it, as
-    /// pktito-c's do.
+    /// piquito-c's do.
     #[test]
     fn a_lone_voice() {
         let segs = vec![
@@ -765,7 +765,7 @@ mod tests {
             .contains("\"lines\": [\"Speaker 1: Good morning."),);
     }
 
-    /// The whole document, piquito/1, as pktito-c's --json writes it too
+    /// The whole document, piquito/1, as piquito-c's --json writes it too
     /// (its tokens aside): with piquito-cli's chunks, one heard again.
     #[test]
     fn the_json_document() {
@@ -883,7 +883,7 @@ mod tests {
     }
 
     /// A diarizer that ran over a recording no one said a word in: it is
-    /// named and its speakers are none, as pktito-c writes them; hidden
+    /// named and its speakers are none, as piquito-c writes them; hidden
     /// (no names), neither is.
     #[test]
     fn no_one_spoke() {

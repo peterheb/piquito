@@ -27,15 +27,16 @@ dst="$here/${2:-vendor/pktito}"
 rm -rf "$dst"
 mkdir -p "$dst/core" "$dst/backend" "$dst/npu" "$dst/gpu" "$dst/tests"
 cp "$src"/core/*.c "$src"/core/*.h "$dst/core/"
-# pktito-c's own, not the library's: its command line, and its reading of
+# piquito-c's own, not the library's: its command line, and its reading of
 # models.json (the app's is editions.rs)
 rm -f "$dst/core/cli.c" "$dst/core/catalog.c" "$dst/core/editions.c" "$dst/core/editions.h"
 # the encoders on the Neural Engine (ane.m, through Core ML) and on a
 # Snapdragon's NPU (qnn.c, through QNN), which build.rs compiles only where
 # each runs
 cp "$src"/npu/*.h "$src"/npu/*.c "$src"/npu/*.m "$dst/npu/"
-# the encoders on a GPU through Vulkan (vk_*.c, with their shaders compiled
-# into shaders_spv.h), which build.rs compiles for Linux and Windows; gpu.c,
+# the encoders on a GPU through CUDA (cu_*.c, with their kernels compiled
+# into kernels_ptx.h) and Vulkan (vk_*.c, with their shaders compiled into
+# shaders_spv.h), which build.rs compiles for Linux and Windows; gpu.c,
 # what core/ calls, is in every build and says "no GPU" in the others
 cp "$src"/gpu/*.h "$src"/gpu/*.c "$dst/gpu/"
 cp "$src/backend/kernels.h" "$src/backend/kernels.c" "$dst/backend/"

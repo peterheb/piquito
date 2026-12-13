@@ -791,7 +791,7 @@ fn credits() -> &'static str {
 
 /// This machine's GPU as pktito found it (pktito::gpu), for About, which
 /// asks when it first opens: not part of status, since the first answer in
-/// a run of the app is pktito's probe, which opens Vulkan and may time the
+/// a run of the app is pktito's probe, which opens CUDA and Vulkan and may time the
 /// GPU against the CPU. Off the window's thread for that.
 #[tauri::command]
 async fn gpu() -> Option<pktito::Gpu> {

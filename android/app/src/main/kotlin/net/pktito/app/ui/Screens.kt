@@ -1574,7 +1574,7 @@ private fun Rows(
     // each row's key its time (the desktop's data-t), so that the list keeps
     // the rows in sight where they are as sentences above them are made one
     // again (Speakers.rejoin), and those after one slide up into its place
-    // (animateItem); a second row at one time, which pktito-c's sentences
+    // (animateItem); a second row at one time, which piquito-c's sentences
     // never have, keyed apart, for a key used twice stops the list
     val keys by
         remember(rows) {

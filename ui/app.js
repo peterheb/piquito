@@ -4476,7 +4476,7 @@ $("find").addEventListener("keydown", (e) => {
 
 /* Who said what (PKT-27; the speakers design, page version 7, every call
    Peter's of 2026-11-09). A segment says its speaker, numbered from 1 by
-   first word as pktito-c numbers them, eight at most, the diarizer's; a
+   first word as piquito-c numbers them, eight at most, the diarizer's; a
    change of speaker ends a sentence and a cue, so a turn is a speaker's
    segments in a row. The names are the file's own, speaker n's at n - 1,
    "" for "Speaker n": no voice is remembered between recordings. The
@@ -4525,7 +4525,7 @@ const nameOf = (f, n) =>
 /* the names a file is saved with: a lone voice's too, which format.rs
    leaves out of the text but keeps in the JSON; and none, not hidden,
    where the diarizer heard the recording and no one spoke: the JSON's
-   "speakers": [], as pktito-c's and piquito-cli's */
+   "speakers": [], as piquito-c's and piquito-cli's */
 const namesSaved = (f) =>
   spkShown(f) || (!!f && !f.hidden && !!f.diarizer) ? f.names || [] : null;
 const turnStarts = (segs, i) =>
@@ -6542,13 +6542,16 @@ let gpu;
 
 // About's version line: the engine's code for this processor by its name, all of
 // "neon-dp (ARMv8.2: SDOT)" in the tooltip; ", ANE" on a Mac whose Neural Engine runs the encoder,
-// as Android adds its NPU (PKT-39); ", Vulkan" where a GPU runs the transcription's encoder, with
-// the GPU by its name, its driver and its shaders' arithmetic in the tooltip. A GPU that runs the
-// speakers' model alone (one sharing the CPU's memory may) is in the tooltip and not on the line.
-// The arithmetic in words, not pktito's tier: "tier1-w8a16 (coop_matrix)" told nobody outside
-// gpu/CLIMB.md what the GPU does, and its Vulkan version doesn't say either (a 1.3 driver may have
-// tier 2 or not; tier 1 is an extension in 1.4 too)
+// as Android adds its NPU (PKT-39); ", CUDA" or ", Vulkan", the API pktito runs it through, where a
+// GPU runs the transcription's encoder, with the GPU by its name, its driver and its arithmetic in
+// the tooltip. A GPU that runs the speakers' model alone (one sharing the CPU's memory may) is in
+// the tooltip and not on the line. The arithmetic in words, not pktito's tier: "tier1-w8a16
+// (coop_matrix)" told nobody outside gpu/CLIMB.md what the GPU does, and its Vulkan version doesn't
+// say either (a 1.3 driver may have tier 2 or not; tier 1 is an extension in 1.4 too). CUDA has one
+// tier, "tier1-q8-tc (mma.sync)": int8 weights and activations on the tensor cores, which Vulkan's
+// tier 1 (16-bit) is not, so it has words of its own
 const GPU_TIER = /^tier([123])-/;
+const GPU_API = { cuda: "CUDA", vulkan: "Vulkan" };
 function aboutVersion() {
   const on = gpu?.status === "active";
   $("about-version").textContent = t(
@@ -6558,12 +6561,18 @@ function aboutVersion() {
       backend:
         st.backend.split(" (")[0] +
         (st.neural ? ", ANE" : "") +
-        (on && gpu.asr ? ", Vulkan" : ""),
+        (on && gpu.asr ? `, ${GPU_API[gpu.api] ?? gpu.api}` : ""),
     },
   );
   const tier = on && GPU_TIER.exec(gpu.tier);
+  const arithmetic =
+    gpu?.api === "cuda"
+      ? t("about.gpu_cuda")
+      : tier
+        ? t(`about.gpu_tier${tier[1]}`)
+        : gpu?.tier;
   $("about-version").title = on
-    ? `${st.backend}\n${gpu.device} (${gpu.driver}): ${tier ? t(`about.gpu_tier${tier[1]}`) : gpu.tier}`
+    ? `${st.backend}\n${gpu.device} (${gpu.driver}): ${arithmetic}`
     : st.backend;
 }
 

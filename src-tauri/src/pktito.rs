@@ -267,7 +267,7 @@ pub struct Sentence {
 /// A recording as the library reads it (pk_audio): n samples, 16 kHz mono,
 /// and a function it calls for a stretch of them. The app's are a decoded
 /// array's (pk_audio_floats): a desktop has the memory for one, and the
-/// boards pktito-c runs on are where reading a file a stretch at a time
+/// boards piquito-c runs on are where reading a file a stretch at a time
 /// pays (PKT-24).
 #[repr(C)]
 struct Audio {
@@ -637,7 +637,7 @@ pub fn compiler() -> String {
         .into_owned()
 }
 
-// pktito's gpu/: the encoders on a GPU (Vulkan, where build.rs builds it:
+// pktito's gpu/: the encoders on a GPU (CUDA and Vulkan, where build.rs builds them:
 // Linux and Windows), and what every build answers about one. pk_gpu_info,
 // field for field.
 #[repr(C)]
@@ -682,7 +682,7 @@ pub enum GpuMode {
 pub enum GpuStatus {
     /// a build without a GPU path (the Mac's, a phone's), or one told the CPU
     Off,
-    /// no GPU, or no Vulkan, here
+    /// no GPU, or no CUDA or Vulkan driver, here
     None,
     /// a GPU the CPU is kept over: no faster, or without the memory
     Rejected,
@@ -695,7 +695,7 @@ pub enum GpuStatus {
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Gpu {
     pub status: GpuStatus,
-    /// "vulkan", or nothing
+    /// "cuda", "vulkan", or nothing
     pub api: String,
     /// e.g. "NVIDIA GeForce RTX 5090"
     pub device: String,
@@ -742,8 +742,8 @@ impl Gpu {
 
 /// This machine's GPU (pk_gpu_describe), with no model loaded. The first
 /// call in a process runs pktito's probe, which the first model would have
-/// run: it opens Vulkan and, for a GPU it has no record of, times it against
-/// the CPU (0.35 to 0.39 s on a GB10 for the whole of `pktito-c info`,
+/// run: it opens CUDA and Vulkan and, for a GPU it has no record of, times it against
+/// the CPU (0.35 to 0.39 s on a GB10 for the whole of `piquito-c info`,
 /// 2026-12-02), so not on a thread that draws a window.
 pub fn gpu() -> Gpu {
     let mut g: RawGpu = unsafe { std::mem::zeroed() };

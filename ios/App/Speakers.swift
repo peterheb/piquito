@@ -4,7 +4,7 @@ import UIKit
 /// Who said what (PKT-27; the speakers design, page version 7, every call
 /// Peter's of 2026-11-09), as the desktop's window and Android's app have it
 /// (ui/app.js, speakers; Speakers.kt). A segment says its speaker, numbered
-/// from 1 by first word as pktito-c numbers them, eight at most, the
+/// from 1 by first word as piquito-c numbers them, eight at most, the
 /// diarizer's; a change of speaker ends a sentence, so a turn is a speaker's
 /// segments in a row. The names are the file's own, speaker n's at n - 1, ""
 /// for Speaker n; a speaker named is recognized in other recordings, and

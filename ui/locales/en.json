@@ -416,6 +416,7 @@
   "about.gpu_tier1": "16-bit matrix cores",
   "about.gpu_tier2": "8-bit integer dot products",
   "about.gpu_tier3": "16-bit floats",
+  "about.gpu_cuda": "8-bit integer matrix cores",
   "about.copyright_html": "Copyright (c) 2026 Peter Hebert, under the <a href=\"https://github.com/peterheb/pktito/blob/main/LICENSE\">MIT license</a>",
   "about.docs": "Documentation",
   "about.privacy": "Privacy",

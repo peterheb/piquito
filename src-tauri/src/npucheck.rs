@@ -8,8 +8,8 @@
 //! and its 2B on the X2 Elite), so the check is exact. The graph's
 //! transcript of check.wav, libpktito's tools/qnn/check.wav (a 9.84 s
 //! pangram, one chunk to every model), must have the SHA-256
-//! that models.json holds for it (Runtime::Qnn's check), which pktito-c
-//! gave on the chip the graph was compiled for; the text is pktito-c's
+//! that models.json holds for it (Runtime::Qnn's check), which piquito-c
+//! gave on the chip the graph was compiled for; the text is piquito-c's
 //! plain output, which this app's .txt is byte for byte. A graph that gives
 //! another transcript is refused where QNN's refusals are (model::
 //! refuse_npu on Windows, Engine.refuse on Android, each editions::refuse),
@@ -165,7 +165,7 @@ pub fn clear(dir: &Path, model: &str, edition: Option<&str>) {
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
 static CLIP: &[u8] = include_bytes!("check.lsc");
 
-/// The SHA-256, in hex, of asr's transcript of check.wav as pktito-c
+/// The SHA-256, in hex, of asr's transcript of check.wav as piquito-c
 /// prints it, a sentence a line: format.rs's .txt.
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
 pub fn heard(model: &crate::pktito::Model, asr: &mut crate::pktito::Asr) -> Result<String, String> {
@@ -174,7 +174,7 @@ pub fn heard(model: &crate::pktito::Model, asr: &mut crate::pktito::Asr) -> Resu
         Some((rate, x)) if rate as usize == crate::decode::RATE => x,
         _ => return Err("the NPU's check clip doesn't read".into()),
     };
-    // pktito-c's defaults: no language told (each run sets its own again)
+    // piquito-c's defaults: no language told (each run sets its own again)
     asr.set_language(model, None);
     let (segments, _) = crate::transcribe::run(model, asr, &x, None, |_, _| {}, || false)?;
     let name = model.name();
@@ -318,8 +318,8 @@ mod tests {
     }
 
     /// check.wav heard by nano on this computer's CPU gives the SHA-256
-    /// pktito-c gives (libpktito's tools/qnn/CLIMB.md, check.wav): the
-    /// app's text and pktito-c's are the same bytes. PKTITO_NANO names
+    /// piquito-c gives (libpktito's tools/qnn/CLIMB.md, check.wav): the
+    /// app's text and piquito-c's are the same bytes. PKTITO_NANO names
     /// nano's whole .pkf.
     #[test]
     #[ignore]

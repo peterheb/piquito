@@ -21,7 +21,7 @@ use std::path::Path;
 // 20 s, as before it, left 16 tails under 5 s on AliceBench's whole book
 // with v2 ("of the mock turtle's heavy sobs."). Over 343 h of other English
 // (lectures, two parliaments, meetings, doctor visits, courts, NASA; v2,
-// simulated on pktito-c's words, 2026-11-04) the break came 2.8 times an
+// simulated on piquito-c's words, 2026-11-04) the break came 2.8 times an
 // hour, every one at a , ; : or dash (52%) or a pause of 0.3 s or more
 // (47%), with 0.17 lines under 5 s beside a break an hour; the 20 s cut
 // broke 11.4 an hour, 79% at neither. Cutting at 20 s / 6-14, at 40 s /
@@ -385,7 +385,7 @@ pub struct Speakers<'a> {
     /// Whether a run heard the whole recording: not one stopped, nor one
     /// whose speakers were turned off partway. The transcript names its
     /// diarizer where it did, though no one spoke in it (the JSON's
-    /// "speakers": [], as pktito-c's)
+    /// "speakers": [], as piquito-c's)
     pub heard: bool,
     /// Whether the window's switch has turned speakers off partway (off_when)
     off: Option<Box<dyn Fn() -> bool + 'a>>,
@@ -1017,7 +1017,7 @@ impl Recording for &pktito::Growing {
 /// What a run with speakers keeps (Speakers): the held run (pktito::Hold,
 /// libpktito docs/SHORT_SPEAKERS.md), its rows so far, whether it has given
 /// them all, and each diarizer column's speaker, numbered from 1 in the
-/// order its first word comes (0 until it says one), as pktito-c numbers
+/// order its first word comes (0 until it says one), as piquito-c numbers
 /// them (cli.c's chunk_words); the library's columns are numbered by who
 /// speaks first. A voice under a minute that has gone quiet is taken out of
 /// the diarizer's numbers later in the run, and the rows from before its
@@ -1075,7 +1075,7 @@ impl<'h> Heard<'h> {
     /// The speaker of each of a chunk's words: the held run's rows asked
     /// for until they cover the 80 ms the chunk's last word ends in, or are
     /// all there are (pk_hold_to), then each word's by NeMo's rule
-    /// (pk_speakers), its samples from the recording's start, as pktito-c's
+    /// (pk_speakers), its samples from the recording's start, as piquito-c's
     /// are; once the run has ended, a held voice that took no number
     /// "other", 0. A word the model has no time for takes the samples where
     /// the word before it ended.
@@ -1228,7 +1228,7 @@ impl Open {
 /// Where each of a chunk's words ends, in ms of the recording: at its last
 /// token's end, but no later than the chunk's (the end of the audio it was
 /// heard in), nor than the next word's start, and no earlier than its own,
-/// as pktito-c's word_ends has it. A token's length is the model's guess,
+/// as piquito-c's word_ends has it. A token's length is the model's guess,
 /// and a chunk's last word often runs past the chunk (in 67 of a 37-minute
 /// podcast's 89 chunks, libpktito 3712e60), into the next chunk's first
 /// word. A chunk's words all start inside it. A word the model has no time

@@ -37,7 +37,7 @@ PATH is a file or a folder of them. Past --, every argument is a FILE.
                       chooses, as the app does
                         --cpu  the CPU: the same transcript on every computer
                                (with download, the model for any CPU)
-                        --gpu  a GPU, through Vulkan (Linux and Windows)
+                        --gpu  a GPU, through CUDA or Vulkan (Linux and Windows)
                         --npu  a Mac's Neural Engine, or on Windows on Arm
                                a Snapdragon's NPU
       --to DIR        with download, into DIR, apart from the app's models
@@ -307,7 +307,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 model: Some(name.as_str()),
                 segments: &segs,
                 // the default names, "Speaker 1" and on, a lone voice's
-                // too, as pktito-c names them
+                // too, as piquito-c names them
                 names: speakers.as_ref().map(|_| &[][..]),
                 diarizer: heard_by.as_deref(),
                 name_lone: true,
@@ -355,7 +355,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
 /// --gpu is that device or nothing, to a run's end as at its start. A GPU
 /// that fails partway is dropped and the CPU finishes (pk_asr_drop_gpu),
 /// so what the run wrote is whole; what it is not is the run that was asked
-/// for, and it ends 1, saying so, as pktito-c's does. `after` is each
+/// for, and it ends 1, saying so, as piquito-c's does. `after` is each
 /// model's gpu() when its work is done.
 fn gpu_left(o: &Opts, after: impl Iterator<Item = (bool, pktito::Gpu)>) -> bool {
     if !o.gpu {
@@ -828,7 +828,7 @@ fn encoder(
     }
 }
 
-/// Elsewhere the CPU's, or on Linux and Windows a GPU's through Vulkan where
+/// Elsewhere the CPU's, or on Linux and Windows a GPU's through CUDA or Vulkan where
 /// pktito's probe of this machine finds it faster (pktito's gpu/CLIMB.md)
 /// and --cpu doesn't say otherwise. The GPU's encoder is opened here, not at
 /// the first audio, so that bench says "GPU" only where it runs, and times

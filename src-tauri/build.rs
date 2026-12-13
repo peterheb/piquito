@@ -168,11 +168,11 @@ fn ident(name: &str) -> String {
 /// ident) and its languages (PARAKEET_TDT_0_6B_V2_LANGUAGES), none for a
 /// catalog that names none. Returns their names.
 ///
-/// It offers what pktito-c picks unasked (core/editions.c's may, unnamed):
+/// It offers what piquito-c picks unasked (core/editions.c's may, unnamed):
 /// a model that transcribes, stable, that this engine loads, and of its
 /// editions the stable ones this engine loads. An edition's status is its
 /// own, absent meaning stable; its needs are its own, else its model's. The
-/// rest, a preview or a diarizer or a model for a later pktito, `pktito-c
+/// rest, a preview or a diarizer or a model for a later pktito, `piquito-c
 /// models --all` lists and the app never sees. A runtime this doesn't know
 /// stops the build, since the app would offer an edition it can't run; so
 /// does a model offered without its CPU edition, which every model falls
@@ -363,7 +363,7 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
 }
 
 /// The catalog's models and editions, from pktito's models.json, which
-/// `pktito-c models` reads too, so the library and the app offer the same
+/// `piquito-c models` reads too, so the library and the app offer the same
 /// files: offered's consts, which model.rs's CATALOG gives with what the
 /// window says of each model; MODELS, their names, which a test holds
 /// CATALOG to; and DEFAULT_BASE, where the files are.
@@ -743,17 +743,25 @@ fn main() {
     }
     core.file(root.join("backend/ref/kernels.c"))
         .file(root.join("backend/kernels.c"))
-        // what core/ calls for a GPU: the Vulkan encoders where they are
-        // built, "no GPU" elsewhere
+        // what core/ calls for a GPU: the CUDA and Vulkan encoders where
+        // they are built, "no GPU" elsewhere
         .file(root.join("gpu/gpu.c"));
-    // The encoders on a GPU through Vulkan, where pktito's Makefile builds
-    // them (VULKAN=1): Linux and Windows, not the Mac, iOS or Android. No
-    // Vulkan SDK to build with (gpu/vk_min.h), and none to run: the
-    // system's loader is opened when a model first asks (dlopen of
-    // libvulkan.so.1, LoadLibraryA of vulkan-1.dll), and a machine without
-    // one, or with a GPU its probe finds no faster than the CPU, runs as it
-    // did. Their shaders are compiled in (gpu/shaders_spv.h)
+    // The encoders on a GPU, where pktito's Makefile builds them (CUDA=1,
+    // VULKAN=1): Linux and Windows, not the Mac, iOS or Android. gpu.c tries
+    // CUDA first, on an NVIDIA GPU from Ampere on, and Vulkan for any GPU
+    // CUDA does not take. Neither needs an SDK to build with (gpu/cu_min.h,
+    // gpu/vk_min.h) or anything installed to run: the driver's library is
+    // opened when a model first asks (dlopen of libcuda.so.1 and
+    // libvulkan.so.1; on Windows nvcuda.dll and vulkan-1.dll from System32
+    // alone), and a machine without one, or with a GPU its probe finds no
+    // faster than the CPU, runs on the CPU. CUDA's kernels are compiled in
+    // as PTX (gpu/kernels_ptx.h), Vulkan's shaders as SPIR-V
+    // (gpu/shaders_spv.h).
     if os == "linux" || os == "windows" {
+        for f in ["cu_device.c", "cu_parakeet.c", "cu_diar.c", "cu_cohere.c"] {
+            core.file(root.join("gpu").join(f));
+        }
+        core.define("PK_CUDA", None);
         for f in ["vk_device.c", "vk_parakeet.c", "vk_diar.c", "vk_cohere.c"] {
             core.file(root.join("gpu").join(f));
         }

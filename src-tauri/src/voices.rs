@@ -426,7 +426,10 @@ pub fn updating(data: &Path, model: &str) -> bool {
         .any(|h| h.voices.iter().any(|v| v.model != model && v.audio))
 }
 
-fn renew(data: &Path, model: &str, embed: &mut dyn FnMut(&[f32]) -> Result<Vec<f32>, String>) {
+/// What renew embeds a held clip with: the speaker embedder's run.
+type EmbedFn<'a> = dyn FnMut(&[f32]) -> Result<Vec<f32>, String> + 'a;
+
+fn renew(data: &Path, model: &str, embed: &mut EmbedFn) {
     if load_store(data).model.as_deref() == Some(model) {
         return;
     }
@@ -1239,7 +1242,7 @@ mod tests {
     }
 
     /// The cost of hearing a transcript's speakers: VOICES_WAV, a 16 kHz
-    /// mono WAV, with VOICES_TURNS, pktito-c speakers' "start end speaker"
+    /// mono WAV, with VOICES_TURNS, piquito-c speakers' "start end speaker"
     /// lines, through cut and hear with PKTITO_EMBEDDER's model.
     ///
     ///     VOICES_WAV=… VOICES_TURNS=… PKTITO_EMBEDDER=… \
@@ -1347,7 +1350,7 @@ mod tests {
     }
 
     /// Two recordings end to end: VOICES_A and VOICES_B, each a path
-    /// without its extension to a 16 kHz WAV and pktito-c speakers' turns
+    /// without its extension to a 16 kHz WAV and piquito-c speakers' turns
     /// (.wav, .tsv); VOICES_NAMES, "n=Name,..." for A's speakers. A heard
     /// and named, then B heard: B's names as proposed.
     #[test]

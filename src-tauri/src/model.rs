@@ -274,10 +274,10 @@ pub struct Part {
 // The models and their editions are pktito's models.json's: build.rs's
 // catalog writes those the app offers into OUT_DIR/catalog.rs, with each
 // model's languages and DEFAULT_BASE, where the files are. It offers what
-// pktito-c picks unasked: the stable models that transcribe, with their
+// piquito-c picks unasked: the stable models that transcribe, with their
 // stable editions, that the pktito vendored loads (its PKTITO_VERSION, each
 // one's `needs`). A preview, a diarizer, or a model for a later pktito is
-// pktito-c's to list (`pktito-c models --all`), not the app's. The CPU's
+// piquito-c's to list (`piquito-c models --all`), not the app's. The CPU's
 // edition is the whole .pkf. Every NPU's reads the slim file, the model without its
 // encoder (`pktito-tools slim`), with an encoder built for that NPU from the
 // same checkpoint, whose SHA-256 each names and pktito holds them to.

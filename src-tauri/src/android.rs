@@ -77,7 +77,7 @@ impl Transcript {
     /// switch shows them (speakers), as the window's formats have them; and
     /// with none where the diarizer heard the recording and no one spoke,
     /// which the screen has no switch for: the JSON's "speakers": [], as
-    /// pktito-c's and piquito-cli's.
+    /// piquito-c's and piquito-cli's.
     fn formatted<'t>(&'t self, name: &'t str, speakers: bool) -> format::Transcript<'t> {
         let speakers =
             speakers || format::no_one_spoke(&self.diarizer, self.hidden, &self.segments);
