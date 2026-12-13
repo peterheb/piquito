@@ -1119,6 +1119,15 @@ impl Asr {
         Ok(())
     }
 
+    /// The encoder on the CPU again, after a graph use_qnn gave it failed
+    /// its check (npucheck.rs). A slim model has no encoder of its own, and
+    /// then nothing transcribes until the whole file is loaded.
+    #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64")))]
+    pub fn stop_qnn(&mut self) {
+        let mut err = [0 as c_char; 256];
+        unsafe { pk_asr_use_qnn(self.raw, 0, std::ptr::null(), err.as_mut_ptr(), err.len()) };
+    }
+
     /// The threads its passes run on: one a core, or on a chip of two kinds
     /// the fast kind alone once a recording has timed it faster.
     pub fn threads(&self) -> i32 {

@@ -22,6 +22,7 @@ pub mod lsc;
 pub mod model;
 pub mod mp3;
 pub mod mp4;
+pub mod npucheck;
 // build.rs's comparison of pktito's versions, here for its tests alone
 #[cfg(test)]
 mod needs;

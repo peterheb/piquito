@@ -293,10 +293,13 @@ pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
-/// Engine.npu(handle, graph, libs): handle's encoder on the phone's NPU
-/// (pktito::Asr::use_qnn), the graph at graph, compiled for this chip:
-/// the seconds QNN took to read it, or an IOException with why where it
-/// refused it, the model's own encoder then the one, where it has one.
+/// Engine.npu(handle, graph, libs, device): handle's encoder on the
+/// phone's NPU (pktito::Asr::use_qnn), the graph at graph, compiled for
+/// this chip or another of its Hexagon, which is checked first, once on
+/// this phone (device, Editions.device's JSON; npucheck.rs): the seconds it
+/// took, or an IOException with why where QNN refused it or it failed its
+/// check, the model's own encoder then the one, where it has one; Kotlin
+/// records it as a refusal (Engine.refuse).
 /// Under PKTITO_REFUSE_NPU=1 (editions::refusing_for_test) every graph is
 /// refused, for a refusal's path on any phone.
 #[unsafe(no_mangle)]
@@ -306,7 +309,9 @@ pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
     handle: jlong,
     graph: JString<'a>,
     libs: JString<'a>,
+    device: JString<'a>,
 ) -> jdouble {
+    use crate::npucheck::{self, Before};
     unowned
         .with_env(|env| -> jni::errors::Result<jdouble> {
             let l = unsafe { &mut *(handle as *mut Loaded) };
@@ -314,15 +319,29 @@ pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
             if editions::refusing_for_test() {
                 return throw(env, "PKTITO_REFUSE_NPU=1").map(|_| 0.0);
             }
+            let d = match self::device(&device.try_to_string(env)?) {
+                Ok(d) => d,
+                Err(why) => return throw(env, &why).map(|_| 0.0),
+            };
+            let found = model::npu_edition(Path::new(&graph));
+            let before = found.map_or(Before::Run, |(dir, e, ed)| npucheck::before(dir, e, ed, &d));
+            if let Before::Refused(why) = before {
+                return throw(env, &why).map(|_| 0.0);
+            }
             npu_libs(&libs.try_to_string(env)?);
             let t = std::time::Instant::now();
-            match l.asr.use_qnn(Path::new(&graph)) {
-                Ok(()) => {
-                    l.npu = true;
-                    Ok(t.elapsed().as_secs_f64())
-                }
-                Err(why) => throw(env, &why).map(|_| 0.0),
+            if let Err(why) = l.asr.use_qnn(Path::new(&graph)) {
+                return throw(env, &why).map(|_| 0.0);
             }
+            if let (Before::Check(sha), Some((dir, e, ed))) = (&before, found) {
+                if let Err(why) = npucheck::run(dir, &l.model, &mut l.asr, sha) {
+                    l.asr.stop_qnn();
+                    return throw(env, &why).map(|_| 0.0);
+                }
+                npucheck::passed(dir, e, ed, &d);
+            }
+            l.npu = true;
+            Ok(t.elapsed().as_secs_f64())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }

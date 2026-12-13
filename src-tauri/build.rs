@@ -255,8 +255,11 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
                         .iter()
                         .map(|x| s(x, "a system"))
                         .collect();
+                    // the SHA-256 another chip of its Hexagon is held to
+                    // before its first run there (npucheck.rs)
+                    let check = r["check"].as_str().map(str::to_string);
                     format!(
-                        "Runtime::Qnn {{ chip: {:?}, systems: &{systems:?} }}",
+                        "Runtime::Qnn {{ chip: {:?}, systems: &{systems:?}, check: {check:?} }}",
                         s(&r["chip"], "a chip")
                     )
                 }

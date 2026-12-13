@@ -49,6 +49,10 @@ pub enum Runtime {
     Qnn {
         chip: &'static str,
         systems: &'static [&'static str],
+        /// The SHA-256 of check.wav's transcript with its graph on that
+        /// chip, which another chip of its Hexagon is held to before its
+        /// first run there (npucheck.rs); None where models.json has none.
+        check: Option<&'static str>,
     },
 }
 
@@ -305,7 +309,7 @@ pub fn fit(edition: &Edition, d: &Device) -> u8 {
             "ios" if d.os >= ios => 3,
             _ => 0,
         },
-        Runtime::Qnn { chip, systems } => {
+        Runtime::Qnn { chip, systems, .. } => {
             let Some(mine) = d.qnn.as_deref() else {
                 return 0;
             };
@@ -795,6 +799,7 @@ pub fn refuse(dir: &Path, e: &Entry, ed: &Edition, d: &Device, why: &str) {
     let Some(enc) = ed.encoder.as_ref() else {
         return;
     };
+    crate::npucheck::clear(dir, e.name, Some(ed.id));
     if have(dir, enc) == Have::Current {
         let mut r = Refusals::read(dir);
         r.0.retain(|x| !(x.model == e.name && x.edition == ed.id));
@@ -986,6 +991,7 @@ pub fn remove_part(dir: &Path, p: &Part) {
 
 /// e's refusals forgotten, as when it is deleted.
 pub fn forget(dir: &Path, e: &Entry) {
+    crate::npucheck::clear(dir, e.name, None);
     let mut r = Refusals::read(dir);
     let n = r.0.len();
     r.0.retain(|x| x.model != e.name);

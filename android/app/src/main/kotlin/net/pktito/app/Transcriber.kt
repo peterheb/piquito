@@ -434,7 +434,13 @@ object Transcriber {
             val o = use.offer
             if (graph != null && o != null)
                 try {
-                    val s = Engine.npu(handle, graph.path, Editions.libs(context))
+                    val s =
+                        Engine.npu(
+                            handle,
+                            graph.path,
+                            Editions.libs(context),
+                            Editions.device(context),
+                        )
                     Log.i(TAG, "the NPU's graph for ${o.name} in %.2f s".format(s))
                     onNpu = use
                 } catch (e: IOException) {

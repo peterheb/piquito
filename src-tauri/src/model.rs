@@ -571,6 +571,22 @@ pub fn ran_on_npu(data: &Path, path: &Path) {
     }
 }
 
+/// The models folder, catalog model and edition whose installed encoder is
+/// at encoder, where one is.
+pub fn npu_edition(encoder: &Path) -> Option<(&Path, &'static Entry, &'static editions::Edition)> {
+    let dir = encoder.parent()?;
+    CATALOG.iter().find_map(|e| {
+        e.editions
+            .iter()
+            .find(|ed| {
+                ed.encoder
+                    .as_ref()
+                    .is_some_and(|p| same_file(&editions::installed(dir, p), encoder))
+            })
+            .map(|ed| (dir, e, ed))
+    })
+}
+
 /// An NPU refused the encoder at encoder, a catalog model's (why):
 /// recorded for this computer, and the encoder deleted (editions::refuse).
 pub fn refuse_npu(encoder: &Path, why: &str) {

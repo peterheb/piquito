@@ -4,7 +4,8 @@
 # that build.rs makes the app's editions from, and tests/editions.tsv, what
 # each known device runs, which the app's tests hold editions.rs to, with
 # tests/editions-rules.json and .tsv, the made-up catalog that holds the
-# rules for preview and too-new editions. Record which commit they came
+# rules for preview and too-new editions, and tools/qnn/check.wav, the
+# clip an NPU's graph is checked with. Record which commit they came
 # from. The app builds from this copy alone; run this
 # again to take a newer pktito.
 #
@@ -47,6 +48,10 @@ cp "$src/models.json" "$dst/models.json"
 cp "$src/tests/editions.tsv" "$src/tests/editions-rules.json" "$src/tests/editions-rules.tsv" \
   "$src/tests/best.tsv" "$src/tests/best-rules.tsv" "$dst/tests/"
 cp "$src/LICENSE" "$dst/LICENSE"
+# check.wav, the clip another chip of a graph's Hexagon is checked with
+# before the graph's first run there (src-tauri/src/npucheck.rs)
+mkdir -p "$dst/tools/qnn"
+cp "$src/tools/qnn/check.wav" "$dst/tools/qnn/check.wav"
 commit=$(git -C "$src" rev-parse --short HEAD 2>/dev/null || echo unknown)
 dirty=$(git -C "$src" status --porcelain -- core backend npu gpu models.json tests/editions.tsv tests/editions-rules.json tests/editions-rules.tsv tests/best.tsv tests/best-rules.tsv 2>/dev/null | head -1)
 printf 'pktito %s%s, copied %s from %s\n' "$commit" "${dirty:+ (with uncommitted changes)}" "$(date -u +%Y-%m-%d)" "$src" > "$dst/VENDORED"

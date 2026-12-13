@@ -242,7 +242,9 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
     let model = pktito::Model::load(&path)?;
     let mut asr = pktito::Asr::new(&model, o.threads)?;
-    encoder(&mut asr, &model, &path, o)?;
+    // the display on while a Snapdragon's NPU runs the encoder
+    // (Awake::display)
+    _awake.display(encoder(&mut asr, &model, &path, o)? == "NPU");
     let name = model.name();
     // the diarizer, with --speakers: its own model and working memory
     let diarizer = match o.speakers {
@@ -456,6 +458,7 @@ fn bench_all(o: &Opts) -> Result<i32, String> {
     let model = pktito::Model::load(&path)?;
     let mut asr = pktito::Asr::new(&model, o.threads)?;
     let encoder = encoder(&mut asr, &model, &path, o)?;
+    _awake.display(encoder == "NPU");
     let json = o.ext == "json";
     let show = !o.quiet && std::io::stderr().is_terminal();
     let (version, name, backend, compiler, threads) = (
@@ -1268,7 +1271,7 @@ mod tests {
             ("cohere", None),
             ("2.0", None),
         ] {
-            let why = entry(m).err().expect(m);
+            let why = entry(m).expect_err(m);
             match means {
                 Some(name) => assert!(why.contains(&format!("did you mean {name}?")), "{m}: {why}"),
                 None => assert!(!why.contains("did you mean"), "{m}: {why}"),

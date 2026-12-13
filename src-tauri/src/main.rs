@@ -539,23 +539,45 @@ fn neural(
 
 /// On Windows on Arm, the encoder on a Snapdragon's NPU, the graph at
 /// encoder compiled for its Hexagon (model::encoder_of); whether it runs
-/// there. Where QNN refuses it, that is remembered (model::refuse_npu), and
-/// a whole model file runs its own encoder on the CPU; a slim one has none,
-/// and that is the error, after which Manage models offers the whole file.
+/// there. A graph made for another chip of this Hexagon is checked first,
+/// once (npucheck.rs). Where QNN refuses it or it fails its check, that is
+/// remembered (model::refuse_npu), and a whole model file
+/// runs its own encoder on the CPU; a slim one has none, and that is the
+/// error, after which Manage models offers the whole file.
 #[cfg(all(windows, target_arch = "aarch64"))]
 fn neural(
     asr: &mut pktito::Asr,
     m: &pktito::Model,
     encoder: Option<&Path>,
 ) -> Result<bool, String> {
+    use pktito_app::npucheck::{self, Before};
     let Some(graph) = encoder else {
         return Ok(false);
     };
+    let found = model::npu_edition(graph);
+    let before = found.map_or(Before::Run, |(dir, e, ed)| {
+        npucheck::before(dir, e, ed, editions::Device::this())
+    });
     let tried = if editions::refusing_for_test() {
         Err("PKTITO_REFUSE_NPU=1".to_string())
+    } else if let Before::Refused(why) = &before {
+        Err(why.clone())
     } else {
         asr.use_qnn(graph)
     };
+    let tried = tried.and_then(|()| match (&before, found) {
+        (Before::Check(sha), Some((dir, e, ed))) => match npucheck::run(dir, m, asr, sha) {
+            Ok(()) => {
+                npucheck::passed(dir, e, ed, editions::Device::this());
+                Ok(())
+            }
+            Err(why) => {
+                asr.stop_qnn();
+                Err(why)
+            }
+        },
+        _ => Ok(()),
+    });
     let Err(why) = tried else {
         return Ok(true);
     };
@@ -861,6 +883,23 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
     {
         return;
     }
+    // A graph for another chip of this Hexagon is checked at its first
+    // load (npucheck.rs), and that waits for a transcription, which a
+    // person starts with the screen on: a download can end with it off, a
+    // Windows laptop then in Modern Standby, where QNN's load gives up after
+    // 2 s and the check would read as a refusal (pktito-9950x on snappy's
+    // X1E, 2026-12-13: "Waiting unloaded timeout! (over 2000 ms)").
+    #[cfg(all(windows, target_arch = "aarch64"))]
+    if model::encoder_of(&data, &path)
+        .and_then(|g| model::npu_edition(&g).map(|(d, e, ed)| (d.to_path_buf(), e, ed)))
+        .is_some_and(|(d, e, ed)| pktito_app::npucheck::due(&d, e, ed, editions::Device::this()))
+    {
+        return;
+    }
+    // the computer awake, and its display, while the graph loads
+    // (Awake::display)
+    let awake = awake::awake("Piquito is preparing a model");
+    awake.display(true);
     let state = app.state::<AppState>();
     let _ = app.emit("preparing", true);
     let mut slot = state.engine.lock().unwrap();
@@ -1439,6 +1478,9 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 speakers: diarizer.is_some(),
                 ..Default::default()
             });
+            // the display on while a Snapdragon's NPU loads, checks and runs
+            // the encoder (Awake::display)
+            _awake.display(model::encoder_of(&data, &model_path).is_some());
             let Engine {
                 model, asr, neural, ..
             } = match ensure_engine(&mut slot, &data, &model_path) {
@@ -1458,6 +1500,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                     );
                 }
             };
+            _awake.display(*neural);
             // the language a person chose, or the model's own hearing
             asr.set_language(model, again_with.language.as_deref());
             // the diarizer's model's name, which the JSON names
@@ -1831,8 +1874,14 @@ fn rehear(app: &AppHandle, p: Rehear) -> Result<Opened, Problem> {
     };
     let _using = Using::new(&state.transcribing, &model_path);
     let mut slot = state.engine.lock().unwrap();
-    let Engine { model, asr, .. } = ensure_engine(&mut slot, &data, &model_path)
+    // the display on while a Snapdragon's NPU loads, checks and runs the
+    // encoder (Awake::display)
+    _awake.display(model::encoder_of(&data, &model_path).is_some());
+    let Engine {
+        model, asr, neural, ..
+    } = ensure_engine(&mut slot, &data, &model_path)
         .map_err(|why| Problem::new("transcribe.cant_load_model").detail(why))?;
+    _awake.display(*neural);
     asr.set_language(model, p.language.as_deref());
     recent::hear_again(model, asr, &x, &mut t, p.start, p.end).map_err(Problem::from)?;
     drop(slot);

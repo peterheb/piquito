@@ -80,11 +80,13 @@ object Engine {
     @JvmStatic external fun npuChip(libs: String): String
 
     /**
-     * handle's encoder on the phone's NPU: the graph at graph, compiled on a PC for this chip, read
-     * in a second or less; the seconds it took. Where QNN refuses it, an IOException with why, and
-     * handle's encoder stays the model's own, which a slim file has not.
+     * handle's encoder on the phone's NPU: the graph at graph, compiled on a PC for this chip or
+     * another of its Hexagon, read in a second or less; the seconds it took. A graph made for
+     * another chip is checked first, once on this phone (device, Editions.device; the core's
+     * npucheck.rs): a second more. Where QNN refuses it or it fails its check, an IOException with
+     * why, for refuse, and handle's encoder stays the model's own, which a slim file has not.
      */
-    @JvmStatic external fun npu(handle: Long, graph: String, libs: String): Double
+    @JvmStatic external fun npu(handle: Long, graph: String, libs: String, device: String): Double
 
     /** The model, the backend and the threads it runs on. */
     @JvmStatic external fun about(handle: Long): String
