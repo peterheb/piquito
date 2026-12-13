@@ -21,8 +21,8 @@ private let tstamp = PkType.stamp.font(13)
 /// waveform moves the playhead with the thumb, seeking where it lets go.
 ///
 /// With speakers, the speaker bar over the waveform (Who.swift, SpeakerBar).
-/// The strip is one height with the bar or without (Peter, 2026-11-15:
-/// turning speakers on moved the switch out from under the pointer that had
+/// The strip is one height with the bar or without
+/// (turning speakers on moved the switch out from under the pointer that had
 /// turned it on): the bar has the lane's top 18, and without it the
 /// waveform reaches up into them, 82 tall to the bar's 64 (74 and 56 with
 /// ticks). Play and the ring keep to the waveform's middle, so they move 9
@@ -75,7 +75,7 @@ struct Strip: View {
         let done = heard ?? t.done
         let at = scrub ?? (review ? (duration > 0 ? player.position / duration : 0) : done)
         // one gutter before play, between it and the waveform and after the
-        // waveform (Peter, 2026-11-18: 16, 24 and 16 read as uneven): 20,
+        // waveform (16, 24 and 16 read as uneven): 20,
         // where the speed under play keeps about 9 from the time's
         HStack(alignment: .top, spacing: 20) {
             if review && !silent {

@@ -151,9 +151,8 @@ object Editions {
     }
 
     /**
-     * Which of the words that name the device fits it, as iOS's say iPhone or iPad (Peter,
-     * 2026-11-03): a computer where Android says it is one (the Googlebook), a tablet from
-     * Material's 600 dp, else a phone.
+     * Which of the words that name the device fits it, as iOS's say iPhone or iPad: a computer
+     * where Android says it is one (the Googlebook), a tablet from Material's 600 dp, else a phone.
      */
     fun kind(context: Context, phone: Int, tablet: Int, computer: Int): Int =
         when {

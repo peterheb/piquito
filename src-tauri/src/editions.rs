@@ -897,7 +897,7 @@ pub struct Offer {
 }
 
 /// What Manage models offers for e, if anything. Only ever started by its
-/// user: nothing downloads by itself (Peter, 2026-11-05).
+/// user: nothing downloads by itself.
 pub fn offer(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Offer> {
     let chosen = choose(e, d, r);
     let own = |ed: &'static Edition| -> Vec<&'static Part> {
@@ -941,7 +941,7 @@ pub fn offer(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Offer> {
 
 /// A transcription ran on ed with the model file at model: once an NPU's
 /// edition has run with its own slim file, the CPU's whole .pkf goes, on
-/// every platform (Peter, 2026-11-07): v2 then takes 727 MB, where the
+/// every platform: v2 then takes 727 MB, where the
 /// whole file beside it takes 1,339. One that ran from the whole file keeps
 /// it. Whether the whole file went.
 pub fn ran(dir: &Path, e: &Entry, ed: &Edition, model: &Path) -> bool {

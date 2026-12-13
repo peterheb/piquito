@@ -103,9 +103,9 @@ private class Kept(
  * tablet, 440 put Delete and Close under their words (2026-10-31). While a transcription runs, the
  * model in use and the one it loaded, if another was chosen since, keep their Delete dimmed: the
  * second is mapped under the transcription (Models.delete), the first will be the next one's. Last,
- * the speaker model, counted in the total with them (Peter, 2026-11-14): downloaded, coming, or
- * what a download of it kept, its Delete dimmed while a transcription with speakers or a find has
- * it (speakersHeld). The toast is shown here while this is up, over the screen's.
+ * the speaker model, counted in the total with them: downloaded, coming, or what a download of it
+ * kept, its Delete dimmed while a transcription with speakers or a find has it (speakersHeld). The
+ * toast is shown here while this is up, over the screen's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -268,7 +268,7 @@ pub struct Sentence {
 /// and a function it calls for a stretch of them. The app's are a decoded
 /// array's (pk_audio_floats): a desktop has the memory for one, and the
 /// boards pktito-c runs on are where reading a file a stretch at a time
-/// pays (Peter, 2026-11-09, PKT-24).
+/// pays (PKT-24).
 #[repr(C)]
 struct Audio {
     n: i64,

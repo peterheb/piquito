@@ -97,8 +97,8 @@ class SpeakersView(
     val shown: Boolean,
     /**
      * the turns show, a second voice heard: one voice's transcript, bar and formats look as with
-     * the switch off, no "Speaker 1:" (Peter, 2026-11-15, with speakers on by default), while its
-     * name beside the switch says one was found (app.js, turnsShown)
+     * the switch off, no "Speaker 1:" (with speakers on by default), while its name beside the
+     * switch says one was found (app.js, turnsShown)
      */
     val turns: Boolean,
     /**
@@ -131,13 +131,13 @@ class SpeakersView(
     val running: Boolean = false,
     /**
      * that transcription goes on without them (Engine.quiet), this run alone: the start screen's
-     * switch stays as set (Peter, 2026-11-19)
+     * switch stays as set
      */
     val quiet: () -> Unit = {},
     /**
      * the last change to the speakers, as its toast said it, which the menu can still undo after
-     * the toast has gone, until the next change or another transcript (Peter, 2026-11-18: a move
-     * made by mistake, and no Undo seen)
+     * the toast has gone, until the next change or another transcript (a move made by mistake, and
+     * no Undo seen)
      */
     val undo: String? = null,
     val onUndo: () -> Unit = {},
@@ -147,14 +147,13 @@ class SpeakersView(
      * with a row's time over its text, the rows keep room before the text for the turns' lines:
      * only where there are lines or will be (the turns shown, the speakers being found, a
      * transcription finding them as it goes). A transcript without speakers has its text on the
-     * screen's edge, and wraps anew when they are turned on (Peter, 2026-11-20).
+     * screen's edge, and wraps anew when they are turned on.
      */
     val gutter: Boolean = false,
     /**
      * while speakers are found for a transcript already made, who was heard in a sentence so far
      * (heardIn), for the rows on the screen to fill in as the find reaches them, as a transcription
-     * with speakers draws them (Peter, 2026-11-20); null else, and for a sentence not yet wholly
-     * heard
+     * with speakers draws them; null else, and for a sentence not yet wholly heard
      */
     val said: (Seg) -> Int? = { null },
     /**
@@ -167,7 +166,7 @@ class SpeakersView(
     /**
      * the sentences that open a recognized speaker's first turn, by their place in the transcript:
      * where the name's mark stands in the text, there alone (at every turn it was 183 marks in one
-     * transcript, Peter, 2026-12-04)
+     * transcript)
      */
     val marked: Set<Int> = emptySet(),
     /** the line that says what the mark means, until Got it, once (RecognizedLine) */
@@ -241,8 +240,8 @@ private const val X_HEIGHT = 0.526f
  * in whole pixels, which a fraction draws soft. The three pairs closest in color cross that line:
  * magenta 4 with purple 6 and rose 8, violet 1 with purple 6. In a Row, its middle at the middle of
  * the name's lowercase letters, half the x-height above the baseline the name's Text aligns by
- * (alignBy(FirstBaseline)), and mark-gap after it: the design's Baseline rules (Peter, 2026-11-17:
- * "make swatch 0.75em centered around x-height"). At 13 sp a 10 dp circle 8 from the name.
+ * (alignBy(FirstBaseline)), and mark-gap after it: the design's Baseline rules ("make swatch 0.75em
+ * centered around x-height"). At 13 sp a 10 dp circle 8 from the name.
  */
 @Composable
 fun RowScope.Mark(n: Int, text: TextUnit = Type.ui.fontSize, gap: Boolean = true) {
@@ -310,9 +309,8 @@ fun markGap(text: TextUnit = Type.ui.fontSize): Dp =
  * field and the buttons it lines up with: at 8 the track of the views it stood beside was 36,
  * centred in their line's 40, and its gaps to the strip and the rows were 17.8 dp to the screen's
  * 16 (2026-11-01). busy, it waits for the finding or the download under way. One width on or off,
- * so that a second touch where the first was turns them off again (Peter, 2026-11-15): off, the
- * check keeps its place unseen and the word moves half of it over, to the middle, in the strip's
- * 150 ms.
+ * so that a second touch where the first was turns them off again: off, the check keeps its place
+ * unseen and the word moves half of it over, to the middle, in the strip's 150 ms.
  */
 @Composable
 fun SpeakersSwitch(
@@ -358,16 +356,16 @@ fun SpeakersSwitch(
 
 /**
  * On a phone, where the names over the transcript give way to the text (Chips), the switch while
- * speakers are shown opens this, where a touch had turned them off (Peter, 2026-11-18: "my
- * intuition is to click Speakers like I'll get a drop-down menu"): Hide speakers, then each
- * speaker's mark and name, which finds where they speak as a chip does (the one found checked), and
- * beside it a person with a pencil that opens their card (SpeakerCard); a name that was recognized
- * says so under it; then Saved speakers…, where the build recognizes them.
+ * speakers are shown opens this, where a touch had turned them off ("my intuition is to click
+ * Speakers like I'll get a drop-down menu"): Hide speakers, then each speaker's mark and name,
+ * which finds where they speak as a chip does (the one found checked), and beside it a person with
+ * a pencil that opens their card (SpeakerCard); a name that was recognized says so under it; then
+ * Saved speakers…, where the build recognizes them.
  *
  * Opened from the found speaker's own name under the search (WhoBadge; of, their number) it is that
  * speaker's: Rename them…, one tap, then the other speakers, to find one of them instead. What is
- * the transcript's stays the switch's menu, which the x beside the name brings back (Peter,
- * 2026-12-05: the two menus may differ, and a name tapped should offer to rename that speaker).
+ * the transcript's stays the switch's menu, which the x beside the name brings back (the two menus
+ * may differ, and a name tapped should offer to rename that speaker).
  */
 @Composable
 fun SpeakersMenu(open: Boolean, close: () -> Unit, spk: SpeakersView, found: Int, of: Int = 0) {
@@ -469,10 +467,10 @@ fun SpeakersMenu(open: Boolean, close: () -> Unit, spk: SpeakersView, found: Int
  * With the names shown on a screen wider than a phone's, each speaker's, in the order they first
  * speak (app.css, .pk-names): a chip renames its speaker. 32 dp tall, the desktop's 28 and a
  * little: at 48 for a finger the lines of a full eight were 50 dp apart with 16 of words, gappy
- * beside the desktop's (Peter, 2026-11-14). A finger's touch is still 48: Compose widens a smaller
- * target's reach to the system's least (ViewConfiguration.minimumTouchTargetSize), the nearer
- * target taking a touch two reach. A recognized name has its mark after it; Saved speakers… after
- * the names, where the build recognizes them (app.js, the names' line).
+ * beside the desktop's. A finger's touch is still 48: Compose widens a smaller target's reach to
+ * the system's least (ViewConfiguration.minimumTouchTargetSize), the nearer target taking a touch
+ * two reach. A recognized name has its mark after it; Saved speakers… after the names, where the
+ * build recognizes them (app.js, the names' line).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -541,8 +539,7 @@ fun Chips(
 /**
  * With all 8 of the diarizer's speakers in use, an (i) after their names (app.js, limitHtml): a
  * recording with more voices has some of them mixed up, which at 12 readers of 12 chapters looked
- * like a fault (Peter, 2026-11-14, Alice's chapter 11). A tap says so, in a menu's box as Who's
- * speaking is.
+ * like a fault (Alice's chapter 11). A tap says so, in a menu's box as Who's speaking is.
  */
 @Composable
 private fun Limit(tall: Dp) {
@@ -607,10 +604,10 @@ fun AnnotatedString.Builder.speakerName(
 }
 
 /**
- * A row's place in its speaker's turn, for the line beside its text (app.css, .pk-seg[data-spk];
- * Peter, 2026-11-15): a 3 dp line in the speaker's colour down each row of a turn, so that a turn
- * reads as a paragraph of its own and its name, at its top, says whose. It starts and ends 8 dp
- * inside the turn's first and last rows, 2 dp inside their text, round there.
+ * A row's place in its speaker's turn, for the line beside its text (app.css, .pk-seg[data-spk]): a
+ * 3 dp line in the speaker's colour down each row of a turn, so that a turn reads as a paragraph of
+ * its own and its name, at its top, says whose. It starts and ends 8 dp inside the turn's first and
+ * last rows, 2 dp inside their text, round there.
  */
 class TurnLine(val speaker: Int, val first: Boolean, val last: Boolean)
 
@@ -650,9 +647,9 @@ fun Modifier.turnLine(line: TurnLine, color: Color, mid: Dp): Modifier = drawBeh
 
 /**
  * Who's speaking for the turn whose name was tapped: on a phone a dialog in the middle of the
- * screen, where the names' chips no longer are (Peter, 2026-11-14: "maybe on mobile managing
- * speaker names is a dialog?"), as tall as eight speakers, Rename and New speaker need; on a wider
- * screen a menu under the name, as the desktop's.
+ * screen, where the names' chips no longer are ("maybe on mobile managing speaker names is a
+ * dialog?"), as tall as eight speakers, Rename and New speaker need; on a wider screen a menu under
+ * the name, as the desktop's.
  */
 @Composable
 fun WhoPicker(
@@ -768,8 +765,7 @@ private fun Radio(n: Int, name: String, checked: Boolean, onClick: () -> Unit) {
  * reads, about 14 s a dp on a 393 dp phone (its waveform's 257 dp), and a turn too short to win a
  * dp still gets the one at its middle; a run of one speaker's wider than 3 dp stands 1 dp clear of
  * the next either side. A second voice heard over the one talking has no line of its own: the
- * transcript has no words for it (Peter, 2026-11-15). 10 dp tall; the strip puts it 8 dp over the
- * waveform.
+ * transcript has no words for it. 10 dp tall; the strip puts it 8 dp over the waveform.
  */
 @Composable
 fun SpeakerBar(
@@ -862,9 +858,9 @@ fun UndoToast(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
 
 /**
  * While a transcription finds its speakers as it goes, the switch, which opens a menu of one: Turn
- * off speakers, which transcribes faster (Peter, 2026-11-18: for a long recording of one voice).
- * The speaker model takes as long again as the words or more on a phone: on a Galaxy S24 Ultra a
- * 39-minute podcast took 1.6 to 2.6 times as long with it, on an iPhone 16e 4.7 times.
+ * off speakers, which transcribes faster (for a long recording of one voice). The speaker model
+ * takes as long again as the words or more on a phone: on a Galaxy S24 Ultra a 39-minute podcast
+ * took 1.6 to 2.6 times as long with it, on an iPhone 16e 4.7 times.
  */
 @Composable
 fun RunningSpeakers(spk: SpeakersView, modifier: Modifier = Modifier) {

@@ -278,7 +278,7 @@ struct DownloadState {
 /// encoder unpacked once all are here (Core.settleNew); a failure of the
 /// network tried again by itself, 2 s after and doubling to 30, and a
 /// pause that keeps what came. Only ever started by its user: nothing
-/// downloads by itself (Peter, 2026-11-05). Once a first download is all
+/// downloads by itself. Once a first download is all
 /// here the model is in use, the toast says so, and its engine is
 /// prepared, once the app is on the screen; what replaces a file in use
 /// waits for the transcriber to let go of it (Core.settle). One at a

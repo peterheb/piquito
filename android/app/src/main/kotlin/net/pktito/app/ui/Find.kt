@@ -84,8 +84,8 @@ fun turnsOf(rows: List<Seg>, n: Int): List<Hit> =
 /**
  * Each match of query in rows, the sentences, as the desktop finds them (app.js, bodyHtml and
  * runFind): its words trimmed, without regard to case, each match at a word's start (startsWord)
- * and after the one before it; with a speaker found (who), in their sentences alone (Peter,
- * 2026-11-15: a speaker and a phrase of theirs).
+ * and after the one before it; with a speaker found (who), in their sentences alone (a speaker and
+ * a phrase of theirs).
  */
 fun findIn(rows: List<Seg>, query: String, who: Int = 0): List<Hit> {
     val sought = query.trim()
@@ -135,10 +135,9 @@ fun itemIn(shown: IntArray?, row: Int): Int =
 
 /**
  * Whether a match of q at j in text starts a word, as every match must: "cat" finds "Cat" and
- * "cats", not "concatenate" or "scat" (Peter, 2026-11-04; app.js, startsWord). At the text's start
- * or after a character that is no letter, digit or mark, an apostrophe too ("neill" finds
- * "O'Neill", "homme" "l'homme"); a search that itself begins with no letter or digit ("'s", "-19")
- * matches anywhere.
+ * "cats", not "concatenate" or "scat" (app.js, startsWord). At the text's start or after a
+ * character that is no letter, digit or mark, an apostrophe too ("neill" finds "O'Neill", "homme"
+ * "l'homme"); a search that itself begins with no letter or digit ("'s", "-19") matches anywhere.
  */
 fun startsWord(text: String, j: Int, q: String) =
     j == 0 || !wordChar(q[0]) || !wordChar(text[j - 1])
@@ -248,8 +247,8 @@ class Finder {
      * on the one the playhead last passed, so that a search typed as it plays or rests starts where
      * the listener is, the first where it has passed none (app.js, runFind). A search typed at rest
      * (seek, not null) takes the playhead to that match, as a step does: typing it says the
-     * listener means to go where it is (Peter, 2026-11-01). The same search's matches marked anew,
-     * after a change of speaker, leave the playhead where it is. The seek first, as a step's.
+     * listener means to go where it is. The same search's matches marked anew, after a change of
+     * speaker, leave the playhead where it is. The seek first, as a step's.
      */
     fun settle(hits: List<Hit>, position: Double, seek: ((Double) -> Unit)? = null) {
         val sought = sought()
@@ -276,9 +275,9 @@ class Finder {
 
     /**
      * The reader on the match the playhead last passed, the first where it has passed none, as a
-     * tick tapped puts them (Peter, 2026-10-26): as playback passes a match, and wherever a seek
-     * lands (jump), though it lands short of the next. A match stepped to stays until then. The
-     * rows stay where the playhead has them: no move to bring into sight.
+     * tick tapped puts them: as playback passes a match, and wherever a seek lands (jump), though
+     * it lands short of the next. A match stepped to stays until then. The rows stay where the
+     * playhead has them: no move to bring into sight.
      */
     fun follow(hits: List<Hit>, position: Double, jump: Boolean) {
         val k = passedAt(hits, position)
@@ -303,8 +302,8 @@ class Finder {
      * The next match, or the one before, round the end (app.js, stepHit), with the playhead taken
      * to it, as a tick takes it, so that the reader follows the playhead from there: at rest too,
      * where a transcript brought to a match looks ready to play from it, and Play from the old
-     * place read as a jump (Peter, 2026-11-01). The seek first, which puts the reader on the match
-     * it last passed, then this one, where two share its time.
+     * place read as a jump. The seek first, which puts the reader on the match it last passed, then
+     * this one, where two share its time.
      */
     fun step(hits: List<Hit>, d: Int, seek: (Double) -> Unit) {
         if (hits.isEmpty()) return
@@ -314,11 +313,11 @@ class Finder {
     }
 
     /**
-     * Speaker n found, as a search finds a word (app.js, findWho; Peter, 2026-11-15, naming his
-     * speakers: "who is this Speaker 4", needing "to hear their words and read the context"): their
-     * turns the matches, the field open with their name in it, without the keyboard, which would
-     * cover the turns; the arrows step from turn to turn with the playhead. Words typed then, or
-     * before, are sought in their sentences alone. Found again, let go, and the words kept.
+     * Speaker n found, as a search finds a word (app.js, findWho; naming his speakers: "who is this
+     * Speaker 4", needing "to hear their words and read the context"): their turns the matches, the
+     * field open with their name in it, without the keyboard, which would cover the turns; the
+     * arrows step from turn to turn with the playhead. Words typed then, or before, are sought in
+     * their sentences alone. Found again, let go, and the words kept.
      */
     fun findWho(n: Int) {
         if (who == n) return dropWho()
@@ -328,8 +327,7 @@ class Finder {
 
     /**
      * The speaker found let go and the words kept (FindField: their x, which a phone's keyboard
-     * needs, having no Backspace in an empty field; Peter, 2026-11-16); with no words, the search
-     * ends.
+     * needs, having no Backspace in an empty field); with no words, the search ends.
      */
     fun dropWho() {
         who = 0
@@ -375,8 +373,7 @@ fun FindField(
     nameOf: (Int) -> String = { "" },
     /**
      * the speaker found shown in the field, before the words; a phone's has them on the line under
-     * it instead (SpeakersLine), where in the field they left little room to type (Peter,
-     * 2026-11-18)
+     * it instead (SpeakersLine), where in the field they left little room to type
      */
     whoInside: Boolean = true,
 ) {
@@ -408,7 +405,7 @@ fun FindField(
             .then(if (f.typing) Modifier.border(2.dp, p.focus, Corner) else Modifier)
             .background(p.sunk, Corner)
             // the glass's ink and the x's on the content line, 16 dp in, as
-            // the strip's play and the rows' words are (Peter, 2026-10-27):
+            // the strip's play and the rows' words are:
             // the glass's is 4/3 dp into its 16, the x's 34/3 into its 32
             .padding(start = (16f - 4f / 3).dp, end = (16f - 34f / 3).dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -486,7 +483,7 @@ fun FindField(
             }
         }
         // and while the keys are in it, empty or not, the way out of it: a phone's field had none
-        // until something was typed (Peter, 2026-11-18)
+        // until something was typed
         if (has || f.open || f.typing)
             Step(Icons.x, stringResource(R.string.find_close), true, onClose)
     }

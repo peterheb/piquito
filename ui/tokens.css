@@ -34,8 +34,6 @@
   --scrim: rgba(16, 27, 51, 0.32);
   --focus: #101b33;
   --link: var(--ink);
-  /* "other": a voice held out of the numbers (PKT-49), gray in the
-     gutter and on the strip */
   --speaker-0: var(--ink-muted);
   --speaker-1: #806fcd;
   --speaker-2: #1d98a1;

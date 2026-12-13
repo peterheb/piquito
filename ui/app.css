@@ -288,8 +288,7 @@ button.pk-wm:focus-visible {
 }
 /* and a menu's button stays pressed while its menu is open (openMenu), as
    a menu title or a pop-up button does on macOS and Windows: the menu,
-   under its button and over what comes next, is plainly its own (Peter,
-   2026-11-01; the Android app's menus and Recent rows the same) */
+   under its button and over what comes next, is plainly its own (the Android app's menus and Recent rows the same) */
 :where([aria-haspopup="menu"])[aria-expanded="true"]:not([disabled]) {
   background-image: linear-gradient(var(--tint-press), var(--tint-press));
 }
@@ -307,7 +306,7 @@ html[data-chrome="mac"] {
   --lights: 100px;
 }
 /* How far down the window's own controls reach, which nothing laid over
-   the whole window may run under (Peter, 2026-11-05: the licenses' sheet
+   the whole window may run under (the licenses' sheet
    covered the lights in a short window): the lights' bottom, 38 px, and a
    gap, on a Mac; on Windows the caption buttons' 32 px and a gap; none
    where the system draws a title bar of its own, or in full screen */
@@ -521,7 +520,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
    a transcript's own looks (.pk-spk on its track), and the model's menu.
    With the model because both are the next transcription's, and in the top
    row because the side keeps that row beside an open file; the drop zone
-   says only where a file goes (Peter, 2026-11-19: a checkbox in the zone
+   says only where a file goes (a checkbox in the zone
    read as bolted on). */
 .pk-how {
   display: flex;
@@ -780,7 +779,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
 /* ready */
 /* with nothing on the recent list, its top row and zone together in the
    window's middle, as iOS's start screen: held 600 tall from its top, their
-   middle sat 235 px down an 800 px window (Peter, 2026-11-01) */
+   middle sat 235 px down an 800 px window */
 .pk-ready {
   height: auto;
   min-height: 0;
@@ -813,7 +812,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
 /* the prompt and its button in a drop zone, dashed as the drop over the
    whole window is: it says where a file goes, and gives the screen the
    contrast the empty strip above it once gave, which only looked like a
-   control (Peter, 2026-10-25). Its border 6.2:1 on the surface inside it and
+   control. Its border 6.2:1 on the surface inside it and
    6.8 on the ground outside (7.2 and 7.7 on the dark theme's), past the 3:1
    a boundary needs (WCAG 1.4.11), though the words say it. */
 .pk-ready-drop {
@@ -864,7 +863,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
 }
 /* the list's one action, a ghost button as Stop is, small for the header,
    its padding outside it so that its word ends over the dates, in their
-   grey: underlined, it read as a link beside a heading (Peter, 2026-10-22) */
+   grey: underlined, it read as a link beside a heading */
 #clear-recent {
   height: 28px;
   margin: -6px -8px -6px 0;
@@ -910,7 +909,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
    240, and the work at the 680 the window opens at; the side 300 from 980.
    One column left the transcript's text at its 560 from a window of about
    770, and everything past that empty beside it (436 px at 1160, where the
-   side first came; Peter, 2026-10-27). The work's narrow rules ask its own
+   side first came). The work's narrow rules ask its own
    width (.pk-work, a container), so beside the side it looks as a window
    of its width does. A transcript's row puts its times under its name,
    which has the side's width to itself. */
@@ -1184,7 +1183,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    scrolled down ran up against the line (Peter's screenshot, 2026-10-22).
    With the row's own 8 px over its text that is the gutter's 16 px to the
    text, and the playing row's box 8 px under the line; 16 px here put 24 px over the
-   first row's text, its padding a second gutter (Peter, 2026-11-05). 16 px under
+   first row's text, its padding a second gutter. 16 px under
    the last, outside it too, so that the rows stop short of the window's
    edge as they scroll by. Its rows on the strip's edges, 24 px in, and
    their times on play's, 16 px further: boxed 12 px past the strip, the
@@ -1228,8 +1227,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* Two or more files at once, under the header row a file's screen has (the
    way back, the batch's name, Stop and Save all), so that the arrow and the
    name stay where they are between the two: in the start screen's column,
-   centred, they moved to its edge and under the traffic lights (Peter,
-   2026-10-23). Below it, how far it has got over the files' rows, which
+   centred, they moved to its edge and under the traffic lights. Below it, how far it has got over the files' rows, which
    scroll, left under the header and as wide as a transcript's rows; more to
    add under them. */
 .pk-batch {
@@ -1577,7 +1575,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 /* While a search has ticks the waveform gives 8 px to the gaps round them,
    4 a side: at 3 the current tick, 3 px longer each way, met the bars above
-   and the times below, and the lane read as crowded (Peter, 2026-10-27).
+   and the times below, and the lane read as crowded.
    The strip keeps its height, so the transcript does not move when a search
    finds something, and play and the progress keep to the waveform's
    middle. */
@@ -1686,7 +1684,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* The strip's text all in term-ink, 14.3:1 on --term (16.3 on the dark
    theme's), past WCAG AA's 4.5:1 for 13 px text by far: which label leads
    is said by where it is, not by a dimmer shade for the rest, which read as
-   chosen at random (Peter, 2026-10-25). A speed changed from 1x is a button
+   chosen at random. A speed changed from 1x is a button
    as play is, its ground and its hover play's, and its text says it too, not
    its colour alone; at 1x it has only the hover. A disabled speed is dimmer,
    as WCAG allows an inactive one. */
@@ -2505,7 +2503,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* The speakers' names, for one who keeps them here (app.js,
    updateSpeakers), and, where the header hasn't the room for it
    (placeFind), Find: a field that says what it is, not an icon alone at
-   the line's far end, where it went unnoticed (Peter, 2026-10-31); nothing
+   the line's far end, where it went unnoticed; nothing
    at all while none of them shows.
 
    The names are one block, 2 px between their lines; Find with Only
@@ -2733,8 +2731,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    with hours, 11 from 10 hours or with frames counted, 7.8 px each (Commit
    Mono's 0.6 em at 13 px). The gutter is 46 px beside every file's times,
    so that a speaker's line, centred in it, stands as far from the times in
-   each, and the text takes what the times leave of the row (Peter,
-   2026-11-15). With one 112 px column for all, a short file's times ended
+   each, and the text takes what the times leave of the row. With one 112 px column for all, a short file's times ended
    36 px from the line and frame-counted times 12, the line's button 1.7 px
    from them (measured in WebKit, in the UI harness). A row is at most 716
    px, its padding, an hour's times and the gutter, and 560 px of text with
@@ -2753,7 +2750,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 /* 6 px over and under each row: sentences 12 apart, a turn's 16 more
    (.pk-turn). At 8, each sentence stood apart as a paragraph of its own,
-   which read a touch loose (Peter, 2026-11-15) */
+   which read a touch loose */
 .pk-seg {
   display: grid;
   grid-template-columns: var(--times-w) minmax(0, 1fr);
@@ -2809,7 +2806,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 /* the row playing: its time as every other's, the row's ground its mark.
    The beak's square after the time, as after the wordmark, went: beside
-   the speakers' marks it read as one of them (Peter, 2026-11-14). */
+   the speakers' marks it read as one of them. */
 .pk-seg p {
   font: 400 17px/1.6 var(--font-sans);
   color: var(--ink);
@@ -2830,7 +2827,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* A match: a highlighter's band reaching a little past the letters (a
    shadow, which moves no text), the current one in the full colour and the
    others paler, opaque so that a match's pieces meet without a seam. No
-   ring: it crossed the letters (Peter, 2026-10-22). The current one has a
+   ring: it crossed the letters. The current one has a
    bar of ink under its band instead, its own width, in the space between
    the lines: plume against the paler band is 1.4:1 on the light theme,
    under the 3:1 a state's cue needs (WCAG 1.4.11; the tokens' contrast,
@@ -3064,12 +3061,11 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    on the line under the strip. Folded to its icon under 860 px of the work, it was an
    icon alone in the header at the window's default 680 on Windows and
    Linux, where a reader might not see that the transcript can be searched
-   (Peter, 2026-10-31; the layout audit, 2026-11-01) */
+   (the layout audit, 2026-11-01) */
 
 /* ------------------------------------------------------------------ menus -- */
 /* its ring 1 px of menu-edge: sunk in light; in dark, where its shadow is
-   lost on the ground it shares with the window, the toast's edge (Peter,
-   2026-11-15) */
+   lost on the ground it shares with the window, the toast's edge */
 /* Back to the row playing (app.js, nowBtn): over the transcript's foot, in
    the middle, 12 px above its last line; a menu's floating box, 32 tall as
    the header's buttons. Above a toast while one shows, 12 px over its 40. */
@@ -3268,7 +3264,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   background: var(--term);
   color: var(--term-ink);
   /* and in dark its 1 px edge (toast-edge): term one step above the ground
-     left it all but unseen (Peter, 2026-11-01) */
+     left it all but unseen */
   box-shadow:
     var(--shadow-float),
     inset 0 0 0 1px var(--toast-edge);
@@ -3335,7 +3331,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   stroke-width: 2.5;
 }
 /* one width on or off, so that the click that turned speakers on can turn
-   them off again where it was (Peter, 2026-11-15): off, the check keeps its
+   them off again where it was: off, the check keeps its
    place unseen and the word moves half of it over, to the middle */
 .pk-spk[aria-pressed="false"] svg {
   visibility: hidden;
@@ -3415,7 +3411,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 
 /* A speaker's mark beside a name, in the names over the transcript and in
    Who's speaking: a swatch, not the transcript's line, which 3 px wide
-   beside a name read as a divider (Peter, 2026-11-15). A circle for
+   beside a name read as a divider. A circle for
    speakers 1 to 4 and a square a pixel smaller for 5 to 8, the same area. The three
    pairs closest in color cross that line: magenta 4 with purple 6 and
    rose 8, violet 1 with purple 6 (CIEDE2000 18.3 or more between any two
@@ -3423,7 +3419,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    and among the first five for color-blind readers). */
 /* Sized from the text beside it and inline in it, its middle at the middle
    of the lowercase letters (vertical-align: middle), mark-gap before the
-   name: the design's Baseline rules (Peter, 2026-11-17: "make swatch 0.75em
+   name: the design's Baseline rules ("make swatch 0.75em
    centered around x-height"). At 13 px a 9.75 px circle, 7.8 from the name. */
 .pk-mark {
   display: inline-block;
@@ -3472,7 +3468,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    the middle of the gutter, 21.5 px from the times and from the text: 4 px
    from the text, the line and its button sat crowded against it beside the
    times' wide gutter, and in the middle it stands as far from every file's
-   times (Peter, 2026-11-15). With the time above the text, at the row's
+   times. With the time above the text, at the row's
    left edge. */
 .pk-seg[data-spk],
 .pk-seg[data-dot] {
@@ -3643,8 +3639,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   color: var(--ink-muted);
 }
 
-/* The strip is one height with the speaker bar or without (Peter,
-   2026-11-15: turning speakers on moved the switch out from under the
+/* The strip is one height with the speaker bar or without (turning speakers on moved the switch out from under the
    pointer that had turned it on): the bar has the lane's top 18 px, and
    without it the waveform reaches up into them, 82 px tall to the bar's 64
    (74 and 56 while a search has ticks). It keeps its place while the
@@ -3704,7 +3699,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   border-radius: 2px;
 }
 /* a click on the bar, or between it and the waveform, puts the playhead
-   there as one on the waveform does (Peter, 2026-11-14): the waveform's
+   there as one on the waveform does: the waveform's
    button keeps the bar's place over the waveform, drawn after the bar, so
    that the bar shows through it */
 #strip .pk-wavebtn {

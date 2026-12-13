@@ -8,7 +8,7 @@ import UIKit
 /// speakers of a new transcript are heard once it is kept (hear), and one
 /// who is a saved person has that name, marked as recognized until it is
 /// given by hand. No question is asked first: it is on, and Saved speakers'
-/// switch turns it off (Peter, 2026-12-04). Nothing here leaves the device.
+/// switch turns it off. Nothing here leaves the device.
 ///
 /// The store's reads and writes run on Speakers.keeper, in order with the
 /// recent list's writes of a transcript's speakers.
@@ -19,7 +19,7 @@ final class Voices {
     /// The transcript whose speakers are being heard (hear): its clips
     /// embedded and matched with the saved people, seconds after the
     /// transcript is shown, during which a rename waits its turn on the
-    /// keeper. The screen says so (Peter, 2026-12-07: "the app just appears
+    /// keeper. The screen says so ("the app just appears
     /// hung"). "" for none.
     var hearing = ""
     /// And the saved voices made ready for a new embedder first, once.
@@ -243,7 +243,7 @@ final class Voices {
     /// Names like the one being typed, for a name field (app.js, namesLike):
     /// those that begin with it, then those with a later word that does; a
     /// few, and none before a letter is typed, so that a field is a field
-    /// and not a list (Peter, 2026-12-04).
+    /// and not a list.
     nonisolated static func like(_ typed: String, _ names: [String], most: Int = 4) -> [String] {
         let q = typed.trimmingCharacters(in: .whitespaces).lowercased()
         if q.isEmpty { return [] }

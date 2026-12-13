@@ -19,8 +19,8 @@ internal fun two(n: Long) = String.format(Locale.ROOT, "%02d", n)
 /**
  * hh:mm:ss, with the hours' digits that say something of the longest time shown with it (len): none
  * under an hour (10:40), one under ten (1:05:00), so that a file's rows keep one width and the
- * hours are not a wall of zeros (Peter, 2026-10-25); a length on its own is its own len. Without
- * len, all of them (ui/app.js, hms).
+ * hours are not a wall of zeros; a length on its own is its own len. Without len, all of them
+ * (ui/app.js, hms).
  */
 fun hms(s: Double, len: Double = 36000.0): String {
     val t = maxOf(0L, s.toLong())

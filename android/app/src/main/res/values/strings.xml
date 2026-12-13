@@ -76,7 +76,7 @@
     <string name="recent_remove">Delete the transcript of %1$s</string>
     <!-- recent.remove_tip, as a long press's menu has it: the saved
          transcript goes for good, and Piquito's copy of a shared recording
-         with it, but never the original (Peter, 2026-10-31) -->
+         with it, but never the original -->
     <string name="recent_remove_item">Delete transcript</string>
     <string name="recent_remove_note">Your original file isn\'t deleted</string>
     <string name="recent_unreadable">Can\'t read this transcript</string>

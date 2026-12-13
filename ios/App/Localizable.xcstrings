@@ -2492,7 +2492,7 @@
     },
     "recent_remove_item": {
       "extractionState": "manual",
-      "comment": "recent.remove_tip, as a long press's menu has it: the saved transcript goes for good, and Piquito's copy of a shared recording with it, but never the original (Peter, 2026-10-31)",
+      "comment": "recent.remove_tip, as a long press's menu has it: the saved transcript goes for good, and Piquito's copy of a shared recording with it, but never the original",
       "localizations": {
         "en": {
           "stringUnit": {

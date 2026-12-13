@@ -277,8 +277,8 @@ struct Manage: View {
                     s.deleted(m.deleteOwn())
                 })
         }
-        // the speaker model, last, counted in the total with the models
-        // (Peter, 2026-11-14): downloaded, coming, or what a download of it
+        // the speaker model, last, counted in the total with the models:
+        // downloaded, coming, or what a download of it
         // kept, its Delete dimmed while a transcription with speakers or a
         // find has it (Speakers.with)
         if let o = Speakers.shared.offer {

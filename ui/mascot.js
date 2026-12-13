@@ -553,7 +553,7 @@ function drawMascot(stage, canvas, { yaw: homeYaw = 0 } = {}) {
       } else if (S.yawDrag !== 0 || S.pitchDrag !== 0) {
         // until the turn home, the same frame each frame: none drawn, and
         // the loop woken when it's due (it drew 4.5 s of one frame, 270
-        // at 60 Hz, after a drag with no fling; Peter, 2026-11-02)
+        // at 60 Hz, after a drag with no fling)
         clearTimeout(homeTimer);
         homeTimer = setTimeout(wake, S.lastInteract + 4500 - now + 1);
       }

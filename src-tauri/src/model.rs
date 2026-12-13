@@ -202,7 +202,7 @@ pub fn embedder_file(data: &Path) -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
-/// The speaker models, a set (Peter, 2026-12-04: "they come as a set"):
+/// The speaker models, a set ("they come as a set"):
 /// the diarizer, which says who speaks when, and where the build has one
 /// the embedder, which recognizes a speaker across recordings. Speakers is
 /// on with all of them here and off without: they are asked for together,
@@ -402,8 +402,7 @@ pub struct Retired {
     pub by: &'static str,
 }
 
-/// v3, the multilingual model until 0.9.9, whose place Parakeet Ultra took (Peter,
-/// 2026-11-23: in its place by itself, with a line to say so).
+/// v3, the multilingual model until 0.9.9, whose place Parakeet Ultra took (in its place by itself, with a line to say so).
 pub const RETIRED: &[Retired] = &[Retired {
     entry: Entry {
         name: "parakeet-tdt-0.6b-v3",
@@ -455,7 +454,7 @@ pub fn in_use(dir: &Path, name: &str) -> Option<&'static Entry> {
 
 /// The successor to offer where the model settings name is a retired one:
 /// the retired model transcribes until the person downloads the successor,
-/// which is never downloaded unasked (Peter, 2026-11-26). A retired model
+/// which is never downloaded unasked. A retired model
 /// that is only here, which piquito-cli may have downloaded by name, is left
 /// alone.
 pub fn successor_wanted(data: &Path) -> Option<&'static Entry> {
@@ -517,7 +516,7 @@ pub fn choose_file(data: &Path, path: &Path) -> Result<(), String> {
             s.model_file = Some(path.to_path_buf());
             // a copy of a catalog model, downloaded by hand: on a Mac its
             // Core ML encoder serves it too (encoder_of), and Manage models
-            // offers it (Peter, 2026-11-02)
+            // offers it
             s.model_file_is = if neural() {
                 copy_of(path).map(|e| e.name.to_string())
             } else {
@@ -884,15 +883,13 @@ pub struct Prefs {
     /// Who said what: a transcription runs the diarizer too, once its model
     /// is here. The ready screen's switch, and only that: a transcript's
     /// own switch shows or hides its speakers and a running file's turns
-    /// them off or on for that file (Peter, 2026-11-19). On to begin with
-    /// on a desktop, one voice showing nothing more than without (Peter,
-    /// 2026-11-15); the phones begin with it off, where it takes about
+    /// them off or on for that file. On to begin with
+    /// on a desktop, one voice showing nothing more than without; the phones begin with it off, where it takes about
     /// twice as long (the S25: 54 to 57 s against 20 to 28 s).
     pub speakers: bool,
     /// The speakers' names in a line over the transcript, each of which
     /// finds where they speak. Off to begin with: they are in the Speakers
-    /// menu, and eight of them were two lines of a 680 px window (Peter,
-    /// 2026-11-21).
+    /// menu, and eight of them were two lines of a 680 px window.
     pub names: bool,
     /// What a recognized name's mark means has been read: the line that
     /// says so under the strip, the first time a name is recognized, was

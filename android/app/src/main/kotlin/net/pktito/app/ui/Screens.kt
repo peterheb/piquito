@@ -158,7 +158,7 @@ class ReadyActions(
  * Under the zone, what this build has for this device that is not here (Models.notices; app.js,
  * upgrade): the words, which wrap, then Manage models…, where it is downloaded and stays offered,
  * and Not now, which holds until a later build offers something else; the two whole, on the words'
- * line where they fit and under them where not. Nothing is downloaded unasked (Peter, 2026-11-26).
+ * line where they fit and under them where not. Nothing is downloaded unasked.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -183,7 +183,7 @@ private fun OfferLine(text: String, onManage: () -> Unit, onNotNow: () -> Unit) 
 
 /**
  * The start screen's switch, Tell speakers apart (Speakers.on): the one thing that decides whether
- * a new transcription finds the speakers (Peter, 2026-11-19). busy while their model downloads.
+ * a new transcription finds the speakers. busy while their model downloads.
  */
 class TellApart(val on: Boolean, val busy: Boolean, val set: (Boolean) -> Unit)
 
@@ -372,12 +372,12 @@ private fun Drop(a: ReadyActions, modifier: Modifier) {
         )
         PkButton(stringResource(R.string.choose), a.choose, kind = Kind.Primary, large = true)
         // beside where the file is chosen: as wide as its words and switch,
-        // in the middle under Choose as the prompt and Choose are (Peter,
-        // 2026-11-19: stretched to 360, its words at the left and the switch
+        // in the middle under Choose as the prompt and Choose are (stretched to 360, its words at
+        // the left and the switch
         // at the right, the zone's three rows looked haphazard)
         // 12 more above it than the zone's 16, 28 to Choose: a setting for
         // the files to come, a group of its own under the prompt and Choose
-        // (Peter, 2026-11-19: at 16 it felt crowded against Choose; iOS's
+        // (at 16 it felt crowded against Choose; iOS's
         // the same)
         a.speakers?.let { TellApartRow(it, Modifier.padding(top = 12.dp)) }
     }
@@ -641,7 +641,7 @@ private val figures = Type.stamp.copy(fontFeatureSettings = "tnum")
 /**
  * Between a row's times and its text, 46 dp, the desktop's (app.css, --gutter): the same beside
  * every file's times, so that a turn's line in its middle stands as far from them in each, and the
- * text takes what the times leave of the row (Peter, 2026-11-15).
+ * text takes what the times leave of the row.
  */
 private val GUTTER = 46.dp
 
@@ -926,12 +926,12 @@ val FORMATS =
  * keyboard is up for Find and leaves the rows under the floor (160 dp withText) below the header,
  * the strip and the line under it as they were last shown, those make room for it: the field takes
  * the top line and the rows the rest, as a phone's find in page takes its top; the keyboard put
- * away, or the search closed, they come back (the three apps, Peter, 2026-11-01). On its side the
- * emulator's Pixel 5 has 120 dp above the keyboard, where the three took 235 and left the field out
- * of sight and the transcript not a row; upright, 499 leave the rows 250 at the default text size,
- * and at twice it 164, under the floor's 297. The emulator's 1280 by 800 dp tablet makes room too
- * on its side, at the default text size: 408 dp above the keyboard, where the three as shown leave
- * the rows 152; upright, at twice the text size, it keeps 598 dp of rows.
+ * away, or the search closed, they come back (the three apps). On its side the emulator's Pixel 5
+ * has 120 dp above the keyboard, where the three took 235 and left the field out of sight and the
+ * transcript not a row; upright, 499 leave the rows 250 at the default text size, and at twice it
+ * 164, under the floor's 297. The emulator's 1280 by 800 dp tablet makes room too on its side, at
+ * the default text size: 408 dp above the keyboard, where the three as shown leave the rows 152;
+ * upright, at twice the text size, it keeps 598 dp of rows.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1058,8 +1058,8 @@ fun Work(
                 }
             if (step != "error" && !makeRoom)
                 // while the speakers are found, the ring in play's place and the waveform
-                // filling, as while it was transcribed (app.js, showFinding; Peter,
-                // 2026-11-14: a 3-hour file showed no progress)
+                // filling, as while it was transcribed (app.js, showFinding; a 3-hour file showed
+                // no progress)
                 Strip(
                     peaks = peaks,
                     review = review && spk.heard == null,
@@ -1108,7 +1108,7 @@ fun Work(
                         find.go(hits, k)
                     },
                     // 16 under the header's buttons, the one gap between the
-                    // screen's blocks (Peter, 2026-10-27): their 11 and 5
+                    // screen's blocks: their 11 and 5
                     modifier =
                         Modifier.onSizeChanged { strip = it.height }
                             .padding(start = edge, end = edge, top = 5.dp),
@@ -1264,7 +1264,7 @@ private fun Head(
             val bar = maxOf(bp.height, kp.height, c.minHeight)
             // the screen's one step between its blocks (Work): flush under
             // the buttons, the name's line sat on Share's edge at 1.3 times
-            // the text size on a fold's 337 dp cover (Peter, 2026-10-31)
+            // the text size on a fold's 337 dp cover
             val step = 16.dp.roundToPx()
             layout(c.maxWidth, bar + step + np.height) {
                 bp.place(0, (bar - bp.height) / 2)
@@ -1279,13 +1279,13 @@ private fun Head(
  * The line under the strip: the speakers' switch, where the build offers a diarizer, and the search
  * right after it, 12 dp apart, one group of the transcript's controls (app.css, .pk-spk-line and
  * .pk-find): alone at the line's far end, a reader might not see that the transcript can be
- * searched (Peter, 2026-10-31). Its field, which says Find, where that fits beside the switch, the
- * desktop's 200 dp and 280 with a search in it, grown with the text (withText): at twice the text
- * size a tablet's 280 left "rabbit" 53 dp and scrolled its first letter out (2026-10-31). Else the
- * glass, which opens the field across the line until the search is let go, as a phone's find in
- * page does. Alone, while the header and the strip make room for the keyboard (Work): the field by
- * itself across the line, the same field as beside the switch, so that it keeps the keys and the
- * keyboard stays up as it moves.
+ * searched. Its field, which says Find, where that fits beside the switch, the desktop's 200 dp and
+ * 280 with a search in it, grown with the text (withText): at twice the text size a tablet's 280
+ * left "rabbit" 53 dp and scrolled its first letter out (2026-10-31). Else the glass, which opens
+ * the field across the line until the search is let go, as a phone's find in page does. Alone,
+ * while the header and the strip make room for the keyboard (Work): the field by itself across the
+ * line, the same field as beside the switch, so that it keeps the keys and the keyboard stays up as
+ * it moves.
  *
  * While something is found, Only matches after the field, as the desktop has it after the names and
  * Find (app.js, applyOnly): on the field's line where it fits, else on a line of its own 16 dp
@@ -1431,8 +1431,7 @@ private fun SpeakersLine(
  * Under a finished transcript's name, its language, a menu: Transcribe again with the whole
  * recording, and Earlier versions where it replaced one (iOS: Made; the desktop's Transcribe again…
  * and name menu, app.js versionsMenu). The language stays on screen because a wrong one is the
- * likeliest bad transcript and this menu mends it; the model is in the stats under the transcript
- * (Peter, 2026-12-12).
+ * likeliest bad transcript and this menu mends it; the model is in the stats under the transcript.
  */
 @Composable
 private fun Made(words: String, a: WorkActions) {
@@ -1811,7 +1810,7 @@ private fun Rows(
             NowButton(
                 away < 0,
                 // whole seconds: the strip's hundredths running here as well, at the screen's
-                // top and its foot, drew the eye from the text (Peter, 2026-11-20)
+                // top and its foot, drew the eye from the text
                 hms(position, base.duration),
                 // over a toast at the screen's foot (its 24 and 48, and 12 between), not under it
                 Modifier.align(Alignment.BottomCenter)
@@ -1831,11 +1830,10 @@ private val INSET = 8.dp
 private val LINES = 16.dp
 
 /**
- * Back to the row playing, for a reader who has scrolled away from it while it plays (Peter,
- * 2026-11-18: "I find myself getting lost"): over the foot of the transcript, an arrow the way the
- * row is and the playhead's time, in the toast's floating box. The time says what the arrow points
- * at where no icon says "now". A touch brings the row to the top and follows it again
- * (Follow.back).
+ * Back to the row playing, for a reader who has scrolled away from it while it plays ("I find
+ * myself getting lost"): over the foot of the transcript, an arrow the way the row is and the
+ * playhead's time, in the toast's floating box. The time says what the arrow points at where no
+ * icon says "now". A touch brings the row to the top and follows it again (Follow.back).
  */
 @Composable
 private fun NowButton(up: Boolean, time: String, modifier: Modifier, onClick: () -> Unit) {
@@ -1895,7 +1893,7 @@ private fun SegRow(
     val p = pk
     // its time. The row playing is its ground alone: the beak's square after
     // its time went, as on the desktop, where beside the speakers' marks it
-    // read as one of them (Peter, 2026-11-14), and with the turn's line
+    // read as one of them, and with the turn's line
     // beside it here.
     val time =
         @Composable { mod: Modifier ->
@@ -1937,7 +1935,7 @@ private fun SegRow(
                 else Modifier
             )
     // a turn 16 dp under the one before (app.css, .pk-seg.pk-turn): with the
-    // rows' 6 dp, sentences 12 apart and turns 28 (Peter, 2026-11-15: at 8, a
+    // rows' 6 dp, sentences 12 apart and turns 28 (at 8, a
     // touch loose)
     val gap = if ((turn != null || apart) && !first) Modifier.padding(top = 16.dp) else Modifier
     // its turn's line in the middle of the gutter, past the row's 16 dp and

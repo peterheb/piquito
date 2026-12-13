@@ -40,6 +40,7 @@ class Palette(
     val scrim: Color,
     val focus: Color,
     val link: Color,
+    val speaker0: Color,
     val speaker1: Color,
     val speaker2: Color,
     val speaker3: Color,
@@ -48,6 +49,7 @@ class Palette(
     val speaker6: Color,
     val speaker7: Color,
     val speaker8: Color,
+    val speakerBar0: Color,
     val speakerBar1: Color,
     val speakerBar2: Color,
     val speakerBar3: Color,
@@ -86,6 +88,7 @@ val Light =
         scrim = Color(0xFF101B33).copy(alpha = 0.32f),
         focus = Color(0xFF101B33),
         link = Color(0xFF101B33), // {ink}
+        speaker0 = Color(0xFF4A5670), // {ink-muted}
         speaker1 = Color(0xFF806FCD),
         speaker2 = Color(0xFF1D98A1),
         speaker3 = Color(0xFF977E03),
@@ -94,6 +97,7 @@ val Light =
         speaker6 = Color(0xFF742AAF),
         speaker7 = Color(0xFF5F9753),
         speaker8 = Color(0xFFDF5B8B),
+        speakerBar0 = Color(0xFF8FA0BD), // {term-dim}
         speakerBar1 = Color(0xFF9281E1),
         speakerBar2 = Color(0xFF3AABB4),
         speakerBar3 = Color(0xFFAC9003),
@@ -132,6 +136,7 @@ val Dark =
         scrim = Color(0xFF000000).copy(alpha = 0.55f),
         focus = Color(0xFF6CC4F5),
         link = Color(0xFFE5EBF4), // {ink}
+        speaker0 = Color(0xFF9AA7BF), // {ink-muted}
         speaker1 = Color(0xFF9281E1),
         speaker2 = Color(0xFF3AABB4),
         speaker3 = Color(0xFFAC9003),
@@ -140,6 +145,7 @@ val Dark =
         speaker6 = Color(0xFF8B45C9),
         speaker7 = Color(0xFF71AA64),
         speaker8 = Color(0xFFF46F9E),
+        speakerBar0 = Color(0xFF8FA0BD), // {term-dim}
         speakerBar1 = Color(0xFF9281E1),
         speakerBar2 = Color(0xFF3AABB4),
         speakerBar3 = Color(0xFFAC9003),
@@ -168,7 +174,7 @@ object Fonts {
  * A line as CSS sets it, as the desktop's text has it: its leading split evenly above and below the
  * letters, and kept on the first line and the last. Compose's own (LineHeightStyle.Default in
  * ui-text 1.12.1) trims both, which set a row's time against its sentence, and a menu's items
- * against each other, closer than the desktop's (Peter, 2026-10-25).
+ * against each other, closer than the desktop's.
  */
 val CssLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 

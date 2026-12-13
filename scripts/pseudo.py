@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The apps' words in a pseudo-language, to see whether their screens hold a
-language less compact than English, up to a limit (Peter, 2026-10-31):
+language less compact than English, up to a limit:
 each string as long as its English length makes it, x2 to 10 characters,
 x1.6 to 20, x1.4 to 50, x1.3 past (German's "Copy" is "Kopieren"; its
 long sentences run about a third longer than English); its letters the

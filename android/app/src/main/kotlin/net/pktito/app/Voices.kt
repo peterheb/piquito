@@ -18,8 +18,8 @@ import org.json.JSONObject
  * voices; src-tauri/src/voices.rs is the store, the same on every platform). A speaker named by
  * hand is a saved person; the speakers of a new transcript are heard once it is kept (hear), and
  * one who is a saved person has that name, marked as recognized until it is given by hand. No
- * question is asked first: it is on, and Saved speakers' switch turns it off (Peter, 2026-12-04).
- * Nothing here leaves the phone.
+ * question is asked first: it is on, and Saved speakers' switch turns it off. Nothing here leaves
+ * the phone.
  *
  * The store's reads and writes run on Speakers.keeper, in order with the recent list's writes of a
  * transcript's speakers.
@@ -69,7 +69,7 @@ object Voices {
     /**
      * The transcript whose speakers are being heard (hear): its clips embedded and matched with the
      * saved people, seconds after the transcript is shown, during which a rename waits its turn on
-     * the keeper. The screen says so (Peter, 2026-12-07: "the app just appears hung"). "" for none.
+     * the keeper. The screen says so ("the app just appears hung"). "" for none.
      */
     var hearing by mutableStateOf("")
         private set
@@ -354,7 +354,7 @@ object Voices {
     /**
      * Names like the one being typed, for a name field (app.js, namesLike): those that begin with
      * it, then those with a later word that does; a few, and none before a letter is typed, so that
-     * a field is a field and not a list (Peter, 2026-12-04).
+     * a field is a field and not a list.
      */
     fun like(typed: String, names: List<String>, most: Int = 4): List<String> {
         val q = typed.trim().lowercase()

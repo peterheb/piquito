@@ -169,7 +169,7 @@ let st = null; // the Rust side's status: the model, the catalog, the platform
 let prefs = {}; // how transcripts are saved
 let dl = null; // the model download, as its last event told it
 /* The speaker model to download once the first model is in, in the setup's
-   place (Peter, 2026-11-15: fetched with the first model, deletable after);
+   place (fetched with the first model, deletable after);
    dl.speakers while it downloads. Elsewhere it comes with the switch. */
 let speakersNext = false;
 const wantSpeakers = () =>
@@ -192,7 +192,7 @@ const two = (n) => String(n).padStart(2, "0");
 /* hh:mm:ss, with the hours' digits that say something of the longest time
    shown with it (len): none under an hour (10:40), one under ten (1:05:00),
    so that a file's rows keep one width and the hours are not a wall of
-   zeros (Peter, 2026-10-25). Without len, all of them. */
+   zeros. Without len, all of them. */
 function hms(s, len = 36000) {
   s = Math.max(0, Math.floor(s));
   const h = Math.floor(s / 3600),
@@ -377,7 +377,7 @@ function sideMode(v = viewName()) {
    double-click there, as a Finder column is; kept between runs
    (prefs.side, 0 for 300 px). Never under 240, where the model's button
    meets the wordmark, nor over 480, nor past what leaves the work its 680
-   (Peter, 2026-10-27: a name a few pixels too long for 300). */
+   (a name a few pixels too long for 300). */
 const sideMax = () =>
   Math.max(SIDE_MIN, Math.min(SIDE_MAX, innerWidth - WORK_MIN));
 const sideWidth = (w = prefs.side || SIDE) =>
@@ -426,8 +426,7 @@ async function refresh() {
 }
 
 /* What this build has for this computer that is not here, each never
-   downloaded unasked (Peter, 2026-11-26) and all told the same way (Peter,
-   2026-12-04: one policy where each had its own): a retired model's
+   downloaded unasked and all told the same way (one policy where each had its own): a retired model's
    successor (st.upgrade: Parakeet Ultra in v3's place), an
    NPU's edition of a model that runs here, the catalog's newer files for
    one, and the speaker model an update of the app added to the set while
@@ -633,8 +632,7 @@ function modelMenu(anchor, keys) {
 
 /* ------------------------------------------------------------- models -- */
 
-/* Manage models' choice, by language (the 1.0 mocks' Models; Peter,
-   2026-12-10: a radio, no "Used for English"): the person's languages as
+/* Manage models' choice, by language (the 1.0 mocks' Models; a radio, no "Used for English"): the person's languages as
    chips, and under each the models that transcribe it, the most accurate
    first as Transcribe again ranks them (redoModels), the first two shown
    and the rest behind one row. The radio is the model for that language:
@@ -643,7 +641,7 @@ function modelMenu(anchor, keys) {
    what Transcribe again starts on for a transcript in it (prefs.chosen).
    A model not here is downloaded when chosen, in its row (pickDl), and is
    the language's once it is. Under a Cohere model, one line names its
-   other size, the person's recordings to decide (Peter, 2026-12-10). */
+   other size, the person's recordings to decide. */
 let pickDl = null; // { name, lang, step, got, total }
 let langsMore = {}; // a language's rows all shown
 
@@ -959,8 +957,8 @@ function renderManage() {
           `<button class="pk-btn" type="button" data-upgrade="1" aria-describedby="offer-upgrade">${esc(t("manage.get"))}</button></li>`,
       );
   }
-  // the speaker models, a set, in the same folder and the same total
-  // (Peter, 2026-11-14), and what a download of them that stopped kept; one
+  // the speaker models, a set, in the same folder and the same total,
+  // and what a download of them that stopped kept; one
   // under way is the switch's to show
   const d = st.diarizer;
   if (d && d.have) {
@@ -1009,7 +1007,7 @@ function renderManage() {
       ? `<ul class="pk-kept">${rows.join("")}</ul>`
       : `<p class="pk-small">${esc(t("manage.none"))}</p>`);
   // under the list: what they come to, and where they are, about 620 MB
-  // each and the files the CLI takes with -m (Peter, 2026-12-04: in the
+  // each and the files the CLI takes with -m (in the
   // model menu until then, "not worthy of being a menu item"); not in the
   // Store edition, whose are in its package, which Explorer can't show
   $("manage-foot").innerHTML =
@@ -1260,8 +1258,7 @@ const errOf = (m, lang) => {
 
 /* Accuracy as five dots, by how many more words in a hundred a model gets
    wrong than the most accurate model in the language: five within one,
-   then 2.5, 5 and 10. By the difference and not the ratio (Peter,
-   2026-12-11: they're all pretty good in English): a ratio gave v2 four to
+   then 2.5, 5 and 10. By the difference and not the ratio (they're all pretty good in English): a ratio gave v2 four to
    the 2B's five for 1.92% to 1.68%, a word in four hundred, where now all
    four have five; and a model that misses words a reader notices still
    shows it (Greek: nano 8.4% to the 2B's 4.9%, three; Polish: Ultra 5.7%
@@ -1303,8 +1300,7 @@ const redoLangs = () =>
    made the transcript, which is not offered. */
 // The most dots first, and among models with as many, one already here, then
 // the smaller, then the fewer errors: dots a point apart are as good as each
-// other, and in 1.0 every choice leans toward the smaller model (Peter,
-// 2026-12-11); ranked by errors alone, English opened on the 2B, a 2.2 GB
+// other, and in 1.0 every choice leans toward the smaller model; ranked by errors alone, English opened on the 2B, a 2.2 GB
 // download, over installed models with five dots too.
 function redoModels(lang) {
   return st.catalog
@@ -1528,7 +1524,7 @@ async function redoGo() {
   if (!redo.whole) return redoPassage(m, lang !== guess ? lang : null);
   closeRedo();
   // speakers as the transcript has them, not the ready screen's switch: a
-  // run again is a better version of the same transcript (Peter, 2026-12-11)
+  // run again is a better version of the same transcript
   f.redo = {
     model: m.name,
     language: lang !== guess ? lang : null,
@@ -1732,7 +1728,7 @@ function renderSetup() {
   updateDownload();
 }
 
-/* First run (the 1.0 mocks' FirstRun; Peter, 2026-12-10): the model
+/* First run (the 1.0 mocks' FirstRun): the model
    measured best for the person's first language on this computer
    (st.best, editions::best_for), in one card that says which of their
    languages it covers and, for a Cohere model, its other size; the
@@ -2032,8 +2028,7 @@ const liveHtml = (f, open = false) =>
 
 /* A batch on the start screen, under way or done since: how far it has
    got, all its files counted, and their length once every one is read. A
-   transcript opened from the list beside it is no part of it (Peter,
-   2026-10-27: a batch of two counted three, its bar with them). */
+   transcript opened from the list beside it is no part of it (a batch of two counted three, its bar with them). */
 function batchRowHtml(open = false) {
   const of = files.filter((x) => !x.lone),
     n = of.length,
@@ -3090,7 +3085,7 @@ function segHtml(s, i, filling, turn = -1, dot = false, spk = false) {
 /* Row i's text: each timed word in a span of its own, for the playhead,
    and with a search its matches marked, in the words' spans and between
    them. A search's marks once took the spans' place, and no word lit while
-   one was open (Peter, 2026-10-22). A match across words is a mark in each
+   one was open. A match across words is a mark in each
    piece: the first carries its place in the text (data-at), every piece its
    number (data-hit), so that the current one lights whole. */
 /* Row s's matches of the search, each [start, end) in its text and at a
@@ -3122,8 +3117,7 @@ function matchesIn(s) {
 }
 
 /* Whether a match of q at j in text starts a word, as every search's match
-   must: "cat" finds "Cat" and "cats", not "concatenate" or "scat" (Peter,
-   2026-11-04; Android's and iOS's Find the same). At the text's start or
+   must: "cat" finds "Cat" and "cats", not "concatenate" or "scat" (Android's and iOS's Find the same). At the text's start or
    after a character that is no letter, digit or mark, an apostrophe too
    ("neill" finds "O'Neill", "homme" "l'homme"); a search that itself begins
    with no letter or digit ("'s", "-19") matches anywhere. */
@@ -3822,7 +3816,7 @@ function showTime(t, follow = false) {
 
 /* Back to the row playing, for a reader who has scrolled away from it while
    it plays, or whom a turn renamed or a search stepped through left
-   elsewhere (Peter, 2026-11-20: "I get lost and can't find it again"; the
+   elsewhere ("I get lost and can't find it again"; the
    Android app's Now button, Screens.kt): over the transcript's foot, an
    arrow the way the row is and the playhead's time, which says what the
    arrow points at. A click brings the row to the middle, where playback
@@ -4085,8 +4079,8 @@ function runFind(sought) {
   // the time of the match the reader is on, before the search changes
   const was = hitTimes[hitAt];
   // the speaker found while their name shows, and the words in the field:
-  // with both, the words in the speaker's sentences (Peter, 2026-11-15:
-  // "show me everything Ed Elson said", and a phrase of theirs)
+  // with both, the words in the speaker's sentences
+  // ("show me everything Ed Elson said", and a phrase of theirs)
   if (who && !(spkShown(f) && present(f).includes(who))) who = 0;
   query = $("find").value.trim();
   const rows = f.segments;
@@ -4131,7 +4125,7 @@ function runFind(sought) {
     const k = kept >= 0 ? kept : Math.max(0, passed);
     // typed at rest, the playhead to the match the reader goes to, so that
     // Play starts where the transcript went: a search typed is a place
-    // sought (Peter, 2026-11-01); playing, it stays with the listener, and
+    // sought; playing, it stays with the listener, and
     // the reader follows it (followHit). Before goHit, as in stepHit: the
     // seek's follow would take the reader to the last of matches in one word
     if (sought && !playing) seek(hitTimes[k], false);
@@ -4140,7 +4134,7 @@ function runFind(sought) {
 }
 
 /* The reader on the match the playhead last passed, the first where it has
-   passed none, as a tick tapped puts them (Peter, 2026-10-26): as playback
+   passed none, as a tick tapped puts them: as playback
    passes a match, and wherever a seek lands (jump), though it lands short
    of the next. A match stepped to stays until then. The transcript stays
    where the playhead has it. */
@@ -4157,7 +4151,7 @@ function followHit(t, jump) {
    be taken back at the next match passed; at rest, so that Play starts at
    the word the transcript went to. A step at rest once only read, keeping
    the listener's place (2026-10-27), but with the transcript at the match
-   a Play from elsewhere felt like a mistake (Peter, 2026-11-01). */
+   a Play from elsewhere felt like a mistake. */
 function stepHit(d) {
   if (!hits.length) return;
   const k = (hitAt + d + hits.length) % hits.length;
@@ -4238,7 +4232,7 @@ function findCount() {
 }
 
 /* the speaker found before the field, an x after their name, which lets
-   them go and keeps the words (Peter, 2026-11-16: a phone's keyboard has
+   them go and keeps the words (a phone's keyboard has
    no Backspace for an empty field), and their name over the transcript
    pressed */
 function showWho() {
@@ -4491,7 +4485,7 @@ $("find").addEventListener("keydown", (e) => {
 const SPEAKERS = 8;
 /* a speaker's colour; 0 is "Other", the voices the held run kept from a
    number (libpktito pk_held_others, PKT-49): gray, and named "Other" at
-   their turns as a speaker is (Peter, 2026-12-06: a gray turn with no name
+   their turns as a speaker is (a gray turn with no name
    read as a glitch). Other is not one voice: no one to find or rename,
    and never heard for a saved speaker (voices.rs cuts numbered speakers'
    clips alone, as the diarizer found them, so a turn moved into Other or
@@ -4509,11 +4503,10 @@ function present(f) {
   return seen;
 }
 /* shown where found, one speaker as much as eight: the model may have
-   heard two voices as one, which New speaker puts right (Peter,
-   2026-11-14: the solo episode showed nothing, as if none were found).
+   heard two voices as one, which New speaker puts right (the solo episode showed nothing, as if none were found).
    Hidden for one transcript by its switch (f.hidden, kept with it on the
    recent list): what the next transcription does is the ready screen's
-   switch, prefs.speakers (Peter, 2026-11-19: one switch that hid these and
+   switch, prefs.speakers (one switch that hid these and
    slowed every later file had stopped being intuitive), but for Transcribe
    again, which finds speakers where the transcript shows them (redoGo) */
 const spkShown = (f) => !!f && !f.hidden && present(f).length > 0;
@@ -4521,7 +4514,7 @@ const spkShown = (f) => !!f && !f.hidden && present(f).length > 0;
    and the bar, one voice as much as eight. One voice's were hidden while
    every sentence had its name (2026-11-15); with the name once a turn, the
    bar shows where the voice was heard and where music or silence is, and
-   the name is there to rename (Peter, 2026-11-18). The saved files still
+   the name is there to rename. The saved files still
    name no one where there is one voice (format.rs). */
 const turnsShown = (f) => spkShown(f);
 const nameOf = (f, n) =>
@@ -4558,7 +4551,7 @@ function turnAt(f, i, alone = false) {
 /* A name recognized from another transcript (voices.rs) has a small mark
    after it, where the speakers are listed, in the Speakers menu and the
    legend, and at their first turn alone: at every turn it was 183 marks in
-   one transcript (Peter, 2026-12-04). The words of it are the mark's tip
+   one transcript. The words of it are the mark's tip
    and, for a reader of the screen, part of the name (recdName). */
 const isRecd = (f, n) => (f.proposed || []).includes(n);
 const recd = (f, n) =>
@@ -4578,7 +4571,7 @@ const nameBtn = (f, i) => {
 };
 /* A sentence's speaker, its mark on its turn's line: a
    click gives that sentence alone to another speaker, where the name
-   gives its whole turn (Peter, 2026-11-14: a sentence inside a turn had
+   gives its whole turn (a sentence inside a turn had
    nothing to click). Out of the tab order, as the times are: a turn's
    name is the keys'. */
 const dotBtn = (f, i) => {
@@ -4643,11 +4636,11 @@ let spkFor = null;
 
 /* The ready screen's switch, where the build offers a diarizer: whether a
    transcription finds the speakers too, which takes longer, as its tip
-   says (Peter, 2026-11-19: one choice for every new file, and the only
+   says (one choice for every new file, and the only
    place it is made). Without the speaker model it shows off, whatever
    prefs.speakers says, and turning it on asks before downloading: so too
    for an install updated from before the model, and for a model deleted
-   behind the app's back (Peter, 2026-11-21: a download is asked for, never
+   behind the app's back (a download is asked for, never
    begun at the first open). A transcription begun before the model is
    here goes without, as main.rs has it. */
 /* what turning Speakers on without its models asks: for all of them, or
@@ -4695,11 +4688,11 @@ $("ready-spk").onclick = async () => {
 /* The header's Speakers button, where the build offers a diarizer
    (main.rs, DiarizerOffer). A touch finds the speakers or shows them;
    with them shown it opens their menu (speakersMenu), as the phones' does
-   (Peter, 2026-11-18: "my intuition is to click Speakers like I'll get a
+   ("my intuition is to click Speakers like I'll get a
    drop-down menu"), and says so with Save as's arrow. Their names over the
    transcript, each of which finds their turns (findWho), are for one who
    asks for them in that menu: under the strip with eight names they were
-   two lines of every window, and the switch a third (Peter, 2026-11-21). */
+   two lines of every window, and the switch a third. */
 function updateSpeakers(f, review) {
   // and while a transcription runs, where turned off it stops that file's
   // speaker search at once (spkWhileRunning)
@@ -4762,7 +4755,7 @@ const spkMenu = (f) =>
    finds where they speak as a name over the transcript does, the one found
    checked, and at the row's end a pencil for their card (openCard), where
    they are named: from a turn's name alone, naming eight speakers was
-   eight hunts for a turn of each (Peter, 2026-12-04); with all 8 in use
+   eight hunts for a turn of each; with all 8 in use
    what the (i) after the names says; whether the names stay over the
    transcript; and Saved speakers. */
 function speakersMenu(f, anchor, keys) {
@@ -4819,14 +4812,13 @@ function speakersMenu(f, anchor, keys) {
 
 /* With every one of the diarizer's 8 speakers in use, an (i) after their
    names that says so: a recording with more voices has some of them mixed
-   up, which at 12 readers of 12 chapters looked like a fault (Peter,
-   2026-11-14, Alice's chapter 11). Its tooltip says what it is about, a
+   up, which at 12 readers of 12 chapters looked like a fault (Alice's chapter 11). Its tooltip says what it is about, a
    click the rest. */
 const limitHtml = () =>
   `<button class="pk-limit" type="button" aria-haspopup="dialog" aria-expanded="false" title="${esc(t("speakers.limit", { n: num(SPEAKERS) }))}">${ICON.info}</button>`;
 
 /* f drawn again after its speakers changed, where it shows, the reader
-   left where they were (Peter, 2026-11-15: a speaker changed from a
+   left where they were (a speaker changed from a
    sentence's mark snapped the transcript back to the playhead): row, the
    one just changed, where it was on the screen if it was in sight, else
    the first row in sight; a search kept with its match, as retime keeps
@@ -4947,7 +4939,7 @@ $("spk").onclick = async (e) => {
   findSpeakers(f);
 };
 
-/* The switch while f is transcribed (Peter, 2026-11-15: one who knows a
+/* The switch while f is transcribed (one who knows a
    recording has one voice can have it go at the transcription's speed).
    Off, its speaker search stops at the next chunk and what it found goes,
    so that its transcript is one without speakers (main.rs, quiet); on,
@@ -5077,8 +5069,7 @@ async function findSpeakers(f) {
 /* Speakers recognized across recordings (main.rs, voices.rs; PKT-48): a
    speaker named in one transcript is saved with their voice, and given
    their name in the next where they speak, with a small mark by it
-   (recd). Nothing is asked first and nothing confirmed after (Peter,
-   2026-12-04, with 24 podcasts: the question at the first rename read as
+   (recd). Nothing is asked first and nothing confirmed after (with 24 podcasts: the question at the first rename read as
    "the Legal Department wants me to agree to something", and the line of
    Not and Keep under every transcript as "ceremonial"): a name that is
    wrong is renamed, as any name is, and that is the correction. Turned off
@@ -5096,7 +5087,7 @@ async function voicesLoad() {
 
 /* the transcripts whose speakers are being recognized among the saved
    people (main.rs, hear_voices): seconds after a transcript is shown, said
-   beside its time (Peter, 2026-12-07: "the app just appears hung") */
+   beside its time ("the app just appears hung") */
 const recognizing = new Map(); // recent id → whether saved voices are updating
 listen("voices_hearing", (e) => {
   const r = e.payload;
@@ -5163,8 +5154,7 @@ $("recognized").onclick = (e) => {
 
 /* Names like the one being typed, for a name field: those that begin with
    it, then those with a later word that does; a few, and none before a
-   letter is typed, so that a field is a field and not a list (Peter,
-   2026-12-04, of a card that listed everyone at once: "everything looks
+   letter is typed, so that a field is a field and not a list (of a card that listed everyone at once: "everything looks
    like peers"). */
 function namesLike(typed, list, max = 4) {
   const q = typed.trim().toLowerCase();
@@ -5187,7 +5177,7 @@ function namesLike(typed, list, max = 4) {
    were heard, each with the recording it came from and Remove. A sheet as
    Manage models is. Before, a row a clip, the unnamed ones among them
    under "Others", and more words on a clip's file than on its person
-   (Peter, 2026-12-04: "what is anyone meant to do with the unnamed
+   ("what is anyone meant to do with the unnamed
    ones"). */
 let voicesFrom = null,
   voicesRenaming = "", // the person whose name is a field
@@ -5522,12 +5512,11 @@ listen("finding", (e) => {
   showFinding(f);
 });
 
-/* f's strip while its speakers are found, as while it was transcribed (Peter,
-   2026-11-14: a 3-hour file showed nothing once the toast had gone): the
+/* f's strip while its speakers are found, as while it was transcribed (a 3-hour file showed nothing once the toast had gone): the
    meter in play's place, the waveform filling as the diarizer hears the
    recording, and what is happening under it, with the time it has left in
    the meter's tooltip, and the speaker bar over it filling in as the
-   diarizer tells them apart (Peter, 2026-11-15). Then play, the time and the
+   diarizer tells them apart. Then play, the time and the
    volume again, and the playhead where it was. */
 function showFinding(f) {
   if (current() !== f || viewName() !== "work" || modeOf(f) !== "review")
@@ -5605,7 +5594,7 @@ function spkChanged(f, row, joined) {
 }
 
 /* A sentence a change of speaker cut, put back together once the change is
-   undone in effect (Peter, 2026-11-15): where a sentence has no end of its
+   undone in effect: where a sentence has no end of its
    own (. ? ! or …, a closing quote or bracket after it) and the next is now
    the same speaker's, the two are one again, and on along as many as follow,
    up to the 30 s libpktito's pk_sentences holds a sentence to. Only around
@@ -5742,7 +5731,7 @@ const joinee = (f, s, v) =>
    speaker: Play, their clip from this transcript, to hear who it is, and
    the name. Names like the one typed come up under it, this transcript's
    other speakers, whom the name joins, before the saved people; nothing
-   else stands in it (Peter, 2026-12-04, of a first card that had the
+   else stands in it (of a first card that had the
    people listed, Find and Not as well: "it is doing a lot of stuff at
    once", "everything looks like peers"). An emptied name is "Speaker n"
    again and, where the name was recognized, not that person (voices.rs,
@@ -5975,7 +5964,7 @@ $("chips").onclick = (e) => {
 };
 
 /* A name over the transcript finds that speaker, as Find finds a word
-   (Peter, 2026-11-15, naming his speakers: "who is this Speaker 4", and
+   (naming his speakers: "who is this Speaker 4", and
    "I need to hear their words and read the context to find their name"):
    their turns are the matches, each one's name marked, the count beside
    the field and a tick on the strip at each; Enter and the arrows step
@@ -5983,7 +5972,7 @@ $("chips").onclick = (e) => {
    words, and each comes to the middle of the transcript with what was said
    before it, where a name is often said. The others' words stay: they are
    the context. Words typed then are sought in their sentences alone, and
-   so are words typed before (Peter, 2026-11-15). The name again lets the
+   so are words typed before. The name again lets the
    speaker go and keeps the words, Esc both, and a turn's name has Rename
    (Who's speaking). Before, a name over the transcript renamed its
    speaker. */
@@ -6011,7 +6000,7 @@ function barShown(f) {
    still gets the one at its middle: a word given to another speaker shows,
    to be found and put right. A second voice heard over the one talking
    has no line of its own: the transcript has no words for it, so a mark
-   there led nowhere (Peter, 2026-11-15; 21 such marks in a 40-minute
+   there led nowhere (21 such marks in a 40-minute
    podcast, each under two thirds of a second, none with a word). Hidden,
    the bar keeps what it drew as it fades. */
 function drawBar(f) {
@@ -6034,7 +6023,7 @@ function drawBar(f) {
         .map((s) => ({ start: s.start, end: s.end, speaker: s.speaker }));
   // a speaker found: their turns alone, each at its own times from half a
   // tick before its start, so that it hangs from the same line as its
-  // match's tick and the playhead there (Peter, 2026-11-18; Android's
+  // match's tick and the playhead there (Android's
   // SpeakerBar, exact)
   if (who && !g) {
     const upto = running ? f.done * f.duration : Infinity;

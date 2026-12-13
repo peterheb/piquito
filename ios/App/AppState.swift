@@ -43,8 +43,7 @@ final class AppState {
     /// an edit of the speakers that Undo takes back, and what its toast says
     var undo: (text: String, before: Speakers.Before)?
     /// the last edit undo was, kept past its toast for the Speakers menu
-    /// (People.undo) until the next edit or another transcript (Peter,
-    /// 2026-11-18: a move made by mistake, and no Undo seen; Android's last)
+    /// (People.undo) until the next edit or another transcript (a move made by mistake, and no Undo seen; Android's last)
     var last: (text: String, before: Speakers.Before)?
     /// the speaker Rename is up for
     var renaming: Int?
@@ -274,8 +273,7 @@ final class AppState {
     }
 
     /// The Speakers switch on a finished transcript (app.js, the switch's
-    /// click), that transcript's alone, never the start screen's (Peter,
-    /// 2026-11-19): with none found yet, it finds them, which takes seconds,
+    /// click), that transcript's alone, never the start screen's: with none found yet, it finds them, which takes seconds,
     /// not a transcription again, the first time asking to download the
     /// speaker model; with speakers, it hides them from the screen and the
     /// formats, or shows them again, kept with the transcript

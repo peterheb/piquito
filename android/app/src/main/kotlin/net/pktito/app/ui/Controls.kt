@@ -112,7 +112,7 @@ const val DOT = " · "
  * keeps under the pointer. Held, while the menu it opened is up, it keeps its press, as every
  * menu's opener does (design/README.md, Hover and press), and as macOS's and Windows's menu titles
  * and pop-up buttons do: a recent row's menu lies under the row and over the next, and once the
- * finger was off, which of the two the menu would delete was unclear (Peter, 2026-11-01).
+ * finger was off, which of the two the menu would delete was unclear.
  */
 @Composable
 fun Modifier.control(
@@ -500,7 +500,7 @@ fun Modifier.floating(): Modifier {
  * asked for, in plume, and the keys start on it. Cancel first and the question's own button at the
  * end, where Android's dialogs put them (Material's: the dismissing action before the confirming
  * one), as the desktop's follow its system's (app.js, ask-btns: Cancel first on macOS and Linux,
- * last on Windows; Peter, 2026-11-14).
+ * last on Windows).
  */
 @Composable
 fun Confirm(
@@ -563,7 +563,7 @@ fun Confirm(
 /**
  * A word that comes and goes at the screen's foot, on term, as the desktop's toast, and in dark its
  * 1 dp edge inside it (toastEdge, app.css .pk-toast): term there is one step above the ground,
- * which left it all but unseen (Peter, 2026-11-01).
+ * which left it all but unseen.
  */
 @Composable
 fun Toast(text: String, modifier: Modifier = Modifier) {
@@ -583,10 +583,10 @@ fun Toast(text: String, modifier: Modifier = Modifier) {
 
 /**
  * The desktop's menu: on the ground, its corners the app's, a ring of menuEdge (sunk in light; in
- * dark the toast's edge, where the shadow is lost on the ground: Peter, 2026-11-15) and the shadow
- * of what floats, its items 6 dp in from its sides and 2 apart (app.css, .pk-menu), and Material's
- * 8 above and below them; at most 420 dp wide, or 480 for the time menu's rates (.pk-menu.is-wide).
- * Items are Item and Check below. What opened it keeps its press while it is up (control, held).
+ * dark the toast's edge, where the shadow is lost on the ground) and the shadow of what floats, its
+ * items 6 dp in from its sides and 2 apart (app.css, .pk-menu), and Material's 8 above and below
+ * them; at most 420 dp wide, or 480 for the time menu's rates (.pk-menu.is-wide). Items are Item
+ * and Check below. What opened it keeps its press while it is up (control, held).
  */
 @Composable
 fun Menu(

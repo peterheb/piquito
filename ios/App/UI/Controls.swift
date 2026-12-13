@@ -209,7 +209,7 @@ struct Toast: View {
         .frame(minHeight: 40)
         .background(Pk.term, in: RoundedRectangle(cornerRadius: Radius.radiusUi))
         // and in dark its 1 pt edge (toast-edge), term one step above the
-        // ground leaving it all but unseen (Peter, 2026-11-01)
+        // ground leaving it all but unseen
         .overlay(
             RoundedRectangle(cornerRadius: Radius.radiusUi).strokeBorder(Pk.toastEdge, lineWidth: 1)
         )

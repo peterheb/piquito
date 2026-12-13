@@ -206,8 +206,8 @@ class Follow(val list: LazyListState) {
 
     /**
      * Row at the list's top at once, for a thumb scrubbing the waveform: the sentence under the
-     * playhead it drags, to read while looking for a place (Peter, 2026-11-18). Not under the
-     * reader's own hand on the list.
+     * playhead it drags, to read while looking for a place. Not under the reader's own hand on the
+     * list.
      */
     fun show(row: Int) {
         back = null

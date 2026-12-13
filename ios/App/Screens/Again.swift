@@ -28,8 +28,7 @@ enum Again {
 
     /// Accuracy as five dots, by how many more words in a hundred a model
     /// gets wrong than the most accurate model in the language: five within
-    /// one, then 2.5, 5 and 10. By the difference and not the ratio (Peter,
-    /// 2026-12-11: they're all pretty good in English): a ratio gave v2 four
+    /// one, then 2.5, 5 and 10. By the difference and not the ratio (they're all pretty good in English): a ratio gave v2 four
     /// to the 2B's five for 1.92% to 1.68%, a word in four hundred, where now
     /// all four have five (app.js, dotsOf). 0, none drawn, for a model not
     /// measured in it.
@@ -51,7 +50,7 @@ enum Again {
     /// (app.js, redoModels): the most dots first, and among models with as
     /// many, one already here, then the smaller, then the fewer errors. Dots
     /// a point apart are as good as each other, and in 1.0 every choice leans
-    /// toward the smaller model (Peter, 2026-12-11): ranked by errors alone,
+    /// toward the smaller model: ranked by errors alone,
     /// English opened on the 2B, a 2 GB download, over installed models with
     /// five dots too.
     static func models(_ lang: String, made: String) -> [Offer] {

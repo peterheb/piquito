@@ -27,9 +27,9 @@ import org.json.JSONObject
  * at n - 1, "" for Speaker n; a speaker named in another recording is recognized by voice and has
  * that name here (Voices). The start screen's switch (on) alone decides whether a new transcription
  * finds them; the Speakers button on a transcript finds, hides or shows that transcript's alone
- * (Transcriber.hidden), and every format shared or copied has them while they show (Peter,
- * 2026-11-19). The transcript itself is Transcriber's; this changes its speakers and keeps them on
- * the recent list (Engine.keepSpeakers).
+ * (Transcriber.hidden), and every format shared or copied has them while they show. The transcript
+ * itself is Transcriber's; this changes its speakers and keeps them on the recent list
+ * (Engine.keepSpeakers).
  */
 object Speakers {
     /** The diarizer's most, and the colors' (the tokens' speaker1 to speaker8). */
@@ -69,7 +69,7 @@ object Speakers {
      * The start screen's switch, Tell speakers apart: whether a new transcription finds the
      * speakers, a recording shared in from another app too. Off at first on a phone, where the
      * speaker model takes as long again as the words or more (RunningSpeakers); nothing else turns
-     * it on or off, not the button on a transcript nor the menu while one runs (Peter, 2026-11-19).
+     * it on or off, not the button on a transcript nor the menu while one runs.
      */
     var on by mutableStateOf(false)
         private set
@@ -94,8 +94,7 @@ object Speakers {
 
     /**
      * While finding, the speaker bar so far: the stretches the diarizer has told apart, those ended
-     * and those going where it has got to (Engine.Heard), for the bar to fill in as they are heard
-     * (Peter, 2026-11-15).
+     * and those going where it has got to (Engine.Heard), for the bar to fill in as they are heard.
      */
     var growing by mutableStateOf<List<Stretch>>(emptyList())
         private set
@@ -115,8 +114,8 @@ object Speakers {
     /**
      * The switch as it was kept, and the offer as the models folder has it. The switch is off where
      * the set is not whole, after an update of the app that added to it: turned on, it asks for
-     * what is missing (Peter, 2026-12-04: "they come as a set"). Not while a download of the set
-     * goes on or has kept a part of it, which was asked for (Downloads.speakers, Offer.kept).
+     * what is missing ("they come as a set"). Not while a download of the set goes on or has kept a
+     * part of it, which was asked for (Downloads.speakers, Offer.kept).
      */
     fun load(context: Context) {
         on = prefs(context).getBoolean(PREF, false)
@@ -207,7 +206,7 @@ object Speakers {
     /**
      * Speaker n's name: the one given, else Speaker n; 0's, Other: the voices the held run kept
      * from a number, named at their turns as a speaker is and a choice in Who's speaking, but not
-     * one voice, so no one to find or rename (app.js, slotOf; Peter, 2026-12-06).
+     * one voice, so no one to find or rename (app.js, slotOf).
      */
     fun nameOf(res: Resources, names: List<String>, n: Int): String =
         if (n == 0) res.getString(R.string.speakers_other)
@@ -309,10 +308,9 @@ object Speakers {
     }
 
     /**
-     * Two speakers recognized as one person are one speaker (app.js, joinRecognized; Peter,
-     * 2026-12-04): each speaker of recognized whose name another speaker has joins that one, one
-     * named by hand before one recognized, else the lower number. Kept, with no Undo: the names
-     * came with it.
+     * Two speakers recognized as one person are one speaker (app.js, joinRecognized): each speaker
+     * of recognized whose name another speaker has joins that one, one named by hand before one
+     * recognized, else the lower number. Kept, with no Undo: the names came with it.
      */
     fun joinRecognized(context: Context, recognized: List<Int>) {
         val t = Transcriber

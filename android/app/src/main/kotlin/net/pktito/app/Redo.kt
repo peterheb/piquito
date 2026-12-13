@@ -83,8 +83,8 @@ object Redo {
     /**
      * Accuracy as five dots, by how many more words in a hundred a model gets wrong than the most
      * accurate model in the language: five within one, then 2.5, 5 and 10 (app.js, dotsOf). By the
-     * difference and not the ratio (Peter, 2026-12-11: they're all pretty good in English): a ratio
-     * gave v2 four to the 2B's five for 1.92% to 1.68%, a word in four hundred.
+     * difference and not the ratio (they're all pretty good in English): a ratio gave v2 four to
+     * the 2B's five for 1.92% to 1.68%, a word in four hundred.
      */
     val STEPS = doubleArrayOf(1.0, 2.5, 5.0, 10.0)
 
@@ -106,8 +106,8 @@ object Redo {
      * The models offered for lang, not made, the model that made the transcript (app.js,
      * redoModels): the most dots first, and among models with as many, one already here, then the
      * smaller, then the fewer errors. Dots a point apart are as good as each other, and in 1.0
-     * every choice leans toward the smaller model (Peter, 2026-12-11): ranked by errors alone,
-     * English opened on the 2B, a 2.2 GB download, over installed models with five dots too.
+     * every choice leans toward the smaller model: ranked by errors alone, English opened on the
+     * 2B, a 2.2 GB download, over installed models with five dots too.
      */
     fun models(all: List<Offer>, lang: String, made: String): List<Offer> =
         all.filter { lang in it.languages && it.name != made }

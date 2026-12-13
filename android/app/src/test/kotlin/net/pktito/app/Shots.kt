@@ -1314,7 +1314,7 @@ class Shots {
         shot("speakers-find", false, wide = true) { talk(find = f, hits = h) }
     }
 
-    // a speaker and words of theirs (Peter, 2026-11-15): "to" in Speaker 2's sentences alone, their
+    // a speaker and words of theirs: "to" in Speaker 2's sentences alone, their
     // name in a phone's field their mark alone
     private fun foundWords(n: Int, q: String, only: Boolean = false) =
         findIn(talkRows, q, n).let { h ->
@@ -1825,7 +1825,7 @@ class Shots {
         shot("voices-menu", true, act = speakersMenu) { talk(named, recognized = listOf(2)) }
 
     // the found speaker's own menu, from their name under the search: Rename them…, then the
-    // others (Peter, 2026-12-05)
+    // others
     @Test
     fun voicesFoundMenu() {
         val (f, h) = found(2)
@@ -2028,8 +2028,8 @@ class Shots {
             )
         }
 
-    // a retired model in use: its successor is offered, never downloaded unasked (Peter,
-    // 2026-11-26): the start screen's one line, and Manage models' row for it under the
+    // a retired model in use: its successor is offered, never downloaded unasked: the start
+    // screen's one line, and Manage models' row for it under the
     // retired model's own row
     private val better = "Parakeet Ultra, more accurate than Parakeet v3, is available."
 

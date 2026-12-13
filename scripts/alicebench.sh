@@ -43,7 +43,7 @@
 # sentences aside. An engine that isn't pktito's CPU engine bit for bit,
 # the Neural Engine's (pktito's npu/ane.m), differs from it by a comma here and
 # a word's spelling there, and the score says how much, so that a row of
-# it is measured, not failed (Peter, 2026-11-02). The line below each
+# it is measured, not failed. The line below each
 # chapter is the SHA-256 of the FLAC and of the WAV.
 #
 # -frame_size 4096: without it ffmpeg's FLAC encoder fixes its block size

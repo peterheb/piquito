@@ -132,7 +132,7 @@ kt += [
     " * evenly above and below the letters, and kept on the first line and the",
     " * last. Compose's own (LineHeightStyle.Default in ui-text 1.12.1) trims",
     " * both, which set a row's time against its sentence, and a menu's items",
-    " * against each other, closer than the desktop's (Peter, 2026-10-25).",
+    " * against each other, closer than the desktop's.",
     " */",
     "val CssLine = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)",
     "",

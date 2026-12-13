@@ -10,7 +10,7 @@
 //! the speaker's audio to play: naming needs neither the recording again.
 //!
 //! It is on unless turned off in Saved speakers, and nothing is asked
-//! (Peter, 2026-12-04, of the question it had at the first rename: "the
+//! (of the question it had at the first rename: "the
 //! Legal Department wants me to agree to something", in the middle of
 //! naming a speaker). A speaker named by hand is saved as a person, by
 //! that name, with their voice: the embedding of their first clip, and the
@@ -398,7 +398,7 @@ pub fn hear(data: &Path, id: &str, c: Cut, e: &mut Embed) -> Result<Option<Renam
 /// Whether hear will first make the saved voices again for model (renew):
 /// a voice saved, or a speaker kept, with another model's embedding. The
 /// apps say so while it runs, once, where it can take a minute: a voice a
-/// clip of 4 s, 106 ms each on a Galaxy S24 (Peter, 2026-12-07).
+/// clip of 4 s, 106 ms each on a Galaxy S24.
 pub fn updating(data: &Path, model: &str) -> bool {
     let store = load_store(data);
     if store.model.as_deref() == Some(model) {

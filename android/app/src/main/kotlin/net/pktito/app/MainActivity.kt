@@ -346,12 +346,12 @@ class MainActivity : ComponentActivity() {
         // who said what (Speakers): those of the transcript in the order they
         // first speak, their names shown with the switch on, one as much as
         // eight: the model may have heard two voices as one, which New
-        // speaker puts right (Peter, 2026-11-14). The turns and the bar with
-        // one voice too, which shows where it was heard (Peter, 2026-11-18);
+        // speaker puts right. The turns and the bar with
+        // one voice too, which shows where it was heard;
         // the formats name no one for one voice (app.js, turnsShown)
         val present by remember { derivedStateOf { Speakers.present(t.segments) } }
         // shown unless the button on the transcript hid them, whatever the
-        // start screen's switch (Peter, 2026-11-19)
+        // start screen's switch
         val spoken = !t.hidden && present.isNotEmpty()
         val turns = spoken
         // the bar: the transcript's turns, the speakers its text shows, a
@@ -748,7 +748,7 @@ class MainActivity : ComponentActivity() {
                             shown = spoken,
                             turns = turns,
                             // and a speaker found, one voice or more, whose own turns it shows
-                            // (Peter, 2026-11-18)
+                            //
                             place =
                                 (review && (turns || Speakers.finding)) ||
                                     (review && spoken && finder.who != 0) ||
@@ -778,7 +778,7 @@ class MainActivity : ComponentActivity() {
                             find = finder::findWho,
                             running = t.running && t.diarizing,
                             // this run's alone: the start screen's switch stays as
-                            // it was set (Peter, 2026-11-19)
+                            // it was set
                             quiet = {
                                 Engine.quiet()
                                 t.diarizing = false
@@ -1281,11 +1281,10 @@ class MainActivity : ComponentActivity() {
 
     /**
      * The Speakers button on a finished transcript (app.js, the switch's click), that transcript's
-     * alone, never the start screen's switch (Peter, 2026-11-19): with none found yet, it finds
-     * them, which takes seconds, not a transcription again, the first time asking to download the
-     * speaker model; with speakers, it hides them from the screen and the formats, or shows them
-     * again, kept with the transcript (Transcriber.hidden). While their model's download has
-     * failed, it tries again.
+     * alone, never the start screen's switch: with none found yet, it finds them, which takes
+     * seconds, not a transcription again, the first time asking to download the speaker model; with
+     * speakers, it hides them from the screen and the formats, or shows them again, kept with the
+     * transcript (Transcriber.hidden). While their model's download has failed, it tries again.
      */
     private fun toggleSpeakers() {
         val t = Transcriber

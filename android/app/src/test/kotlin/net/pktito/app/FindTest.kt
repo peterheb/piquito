@@ -44,8 +44,8 @@ class FindTest {
     }
 
     /**
-     * Found again, a speaker is let go, and words typed with them are kept (Peter, 2026-11-15: a
-     * speaker and a phrase of theirs); Esc lets all go, Only matches with it.
+     * Found again, a speaker is let go, and words typed with them are kept (a speaker and a phrase
+     * of theirs); Esc lets all go, Only matches with it.
      */
     @Test
     fun aSpeakerFound() {

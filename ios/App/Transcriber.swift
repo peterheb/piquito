@@ -32,7 +32,7 @@ final class Transcriber {
     /// Its speakers hidden by the Speakers switch on it, kept with it
     /// (recent.rs, hidden): this transcript's alone, never the start
     /// screen's switch (Speakers.on), which decides whether a new
-    /// transcription finds them (Peter, 2026-11-19).
+    /// transcription finds them.
     private(set) var hidden = false
     private(set) var stretches: [Stretch] = []
     /// whether this run finds the speakers as it goes, the switch on and
@@ -407,7 +407,7 @@ final class Transcriber {
         // the name the transcript had, again: a copy's file is the same
         let named = again != nil && !name.isEmpty ? name : url.lastPathComponent
         // again, the speakers as the transcript showed them, whatever the
-        // start screen's switch says (app.js, redoGo; Peter, 2026-12-11),
+        // start screen's switch says (app.js, redoGo),
         // read before begin lets its rows go
         let spoken = !hidden && !Speakers.present(segments).isEmpty
         // again, the path the list has for the transcript it takes the place
@@ -559,7 +559,7 @@ final class Transcriber {
 
     /// The transcription running goes on without its speakers, from its next
     /// chunk (Engine.quiet): this run's alone, the start screen's switch as
-    /// it was set (Peter, 2026-11-19).
+    /// it was set.
     func quiet() {
         Engine.quiet()
         diarizing = false
@@ -573,7 +573,7 @@ final class Transcriber {
     /// A transcription finished with the catalog model loaded: the core
     /// hears so (Core.ran), and once the Neural Engine's edition has run from
     /// its own slim file, the whole .pkf goes, 624 MB for English, as on
-    /// every platform (Peter, 2026-11-07). The engine holds the slim file,
+    /// every platform. The engine holds the slim file,
     /// not the whole one.
     private func ran() {
         guard let name = loadedName, let model = loadedModel, let edition,

@@ -141,7 +141,7 @@ object Transcriber {
     /**
      * Its speakers hidden by the Speakers button on the transcript, kept with it (recent.rs,
      * hidden): this transcript's alone, never the start screen's switch (Speakers.on), which
-     * decides whether a new transcription finds them (Peter, 2026-11-19).
+     * decides whether a new transcription finds them.
      */
     var hidden by mutableStateOf(false)
     /** A video's frame rate, for times in frames; 0 for audio. */
@@ -181,7 +181,7 @@ object Transcriber {
      * and the transcript it replaces, which is kept in the new one as an earlier version
      * (Engine.keep, again), the language it is told, "" for each chunk's own, and whether it finds
      * the speakers: as the transcript showed them, whatever the start screen's switch says (app.js,
-     * redoGo; Peter, 2026-12-11). Read once, by the service, as it starts.
+     * redoGo). Read once, by the service, as it starts.
      */
     class Again(val model: String, val from: String, val language: String, val speakers: Boolean)
 
@@ -248,9 +248,9 @@ object Transcriber {
      * The NPU's failure of uri's transcription with a slim model, which has no encoder of its own
      * to go on with, why its words (TranscribeService): its model is in its CPU's edition now, its
      * whole file downloading where it isn't here (npuFailed), and the recording is transcribed
-     * again once it is, as the words promise (Peter, 2026-11-04). Its words in a toast, and the
-     * start screen, the setup's while the file downloads, with the recording waiting there
-     * (resume). On the main thread.
+     * again once it is, as the words promise. Its words in a toast, and the start screen, the
+     * setup's while the file downloads, with the recording waiting there (resume). On the main
+     * thread.
      */
     fun again(uri: Uri, why: String) {
         clear()
@@ -593,10 +593,10 @@ object Transcriber {
      * The NPU's refusal of u's graph (Engine.npu), or its failure in a transcription
      * (Engine.transcribe's npu.failed), for why, told to the core (Engine.refuse): the graph
      * deleted, and where it was the catalog's the refusal recorded for this system and build, the
-     * model then the CPU's edition. Nothing downloads by itself (Peter, 2026-11-05): without the
-     * whole file, Manage models and the setup screen offer it, and the recording waits for it
-     * (again). Not tried twice: no failure of QNN's has been seen to pass. Whether it was the
-     * catalog's graph refused. Any thread.
+     * model then the CPU's edition. Nothing downloads by itself: without the whole file, Manage
+     * models and the setup screen offer it, and the recording waits for it (again). Not tried
+     * twice: no failure of QNN's has been seen to pass. Whether it was the catalog's graph refused.
+     * Any thread.
      */
     private fun refuse(context: Context, u: Models.Use, why: String): Boolean {
         val o = u.offer ?: return false

@@ -94,7 +94,7 @@ struct Drop: View {
             }
             // apart from Choose, 28 to the 16 between the prompt and Choose: a
             // setting for the files to come, not part of choosing this one; at
-            // 16 it read as crowding the button (Peter, 2026-11-19)
+            // 16 it read as crowding the button
             TellApart().padding(.top, 12)
         }
         .padding(.horizontal, 24)
@@ -116,7 +116,7 @@ struct Drop: View {
 /// (Models.notices; app.js, upgrade): the words, which wrap, then Manage
 /// models…, where it is downloaded and stays offered, and Not now, which
 /// holds until a later build offers something else. Nothing is downloaded
-/// unasked (Peter, 2026-11-26).
+/// unasked.
 private struct OfferLine: View {
     let text: String
 

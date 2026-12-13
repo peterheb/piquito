@@ -173,12 +173,11 @@ final class Models {
     }
 
     /// A retired model in use (old): it transcribes until its successor is
-    /// here, which is offered and never downloaded unasked (Peter,
-    /// 2026-11-26: "it began downloading the multilingual model immediately
+    /// here, which is offered and never downloaded unasked ("it began downloading the multilingual model immediately
     /// without asking -- rude!"; until then it came by itself on a network
     /// that isn't metered); then, while nothing transcribes, the successor
     /// is in use, the retired model's files go (Core.delete), and one line
-    /// says so (Peter, 2026-11-23), as the desktop's and Android's do
+    /// says so, as the desktop's and Android's do
     /// (model.rs, retire; Models.kt).
     private func retire(_ old: Offer) {
         guard let byName = old.entry.retired_by, let by = offer(byName) else { return }
@@ -257,7 +256,7 @@ final class Models {
     }
 
     /// What this build has for this device that is not here, each never
-    /// downloaded unasked and all told the same way (Peter, 2026-12-04: one
+    /// downloaded unasked and all told the same way (one
     /// policy where each had its own), as the desktop's (app.js, offers) and
     /// Android's (Models.notices): a retired model's successor, the Neural
     /// Engine's edition of a model that runs on the processor, the catalog's

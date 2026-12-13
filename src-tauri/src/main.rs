@@ -449,8 +449,7 @@ fn ensure_embedder<'a>(slot: &'a mut Option<Embedder>, data: &Path) -> Option<&'
 /// recent list let go too. With recognizing speakers turned off, none of
 /// it: no clip is kept and no model fetched. The window is told when it
 /// begins and ends ("voices_hearing"), and says so under the transcript:
-/// seconds in which nothing else showed that anything was happening (Peter,
-/// 2026-12-07, of the phones: "the app just appears hung").
+/// seconds in which nothing else showed that anything was happening (of the phones: "the app just appears hung").
 fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::Stretch]) {
     if stretches.iter().all(|g| g.speaker == 0) {
         return;
@@ -1802,7 +1801,7 @@ fn stop(state: State<'_, AppState>, id: u32) {
 
 /// The Speakers switch turned off while a transcription runs: from the
 /// chunk after the one it is on, it finds no speakers, and its transcript
-/// has none (Peter, 2026-11-15: one who knows a recording has one voice
+/// has none (one who knows a recording has one voice
 /// can have it go at the transcription's own speed).
 #[tauri::command]
 fn quiet(state: State<'_, AppState>, id: u32) {

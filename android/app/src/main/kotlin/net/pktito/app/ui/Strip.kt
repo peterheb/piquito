@@ -112,8 +112,7 @@ private class Held {
  * volume. At work the waveform fills to the playhead as the transcript does, and the time's place
  * says the step or the pace. A finished transcript whose recording does not play (why) has no play,
  * its waveform the whole width, and why in the times' place, with Locate… where the file can be
- * found again; a tap on the waveform still moves the playhead (Peter, 2026-10-26: "Just no play
- * button").
+ * found again; a tap on the waveform still moves the playhead ("Just no play button").
  *
  * A finger's strip (byFinger: no keyboard, so no trackpad, as on a phone or a tablet) is a thumb's:
  * play 48 dp, Android's least target, to the desktop's 40; no speaker or slider, as the device's
@@ -159,12 +158,12 @@ fun Strip(
     // while a search has ticks the waveform gives 8 dp to the gaps round them,
     // 7 a side for 3, as the desktop's does (app.css, #strip.has-ticks): at 3
     // the current tick, 3 dp longer each way than the others, met the bars
-    // above and the times' line below, and the desktop's lane read as crowded
-    // (Peter, 2026-10-27). The strip keeps its height, and play keeps to the
+    // above and the times' line below, and the desktop's lane read as crowded.
+    // The strip keeps its height, and play keeps to the
     // waveform's middle.
     val gap = if (ticks.isEmpty()) 3.dp else 7.dp
-    // The strip is one height with the speaker bar or without (Peter,
-    // 2026-11-15: turning speakers on moved the switch out from under the
+    // The strip is one height with the speaker bar or without (turning speakers on moved the switch
+    // out from under the
     // pointer that had turned it on): the bar has the lane's top 18 dp, and
     // without it the waveform reaches up into them, 82 dp tall to the bar's
     // 64 (74 and 56 with ticks). Play and the ring keep to the waveform's
@@ -205,7 +204,7 @@ fun Strip(
             .background(p.term, Corner)
             .padding(horizontal = GUTTER, vertical = 12.dp),
         // one gutter before play, between it and the waveform and after the
-        // waveform, the desktop's (app.css, #strip; Peter, 2026-11-18: 16, 24
+        // waveform, the desktop's (app.css, #strip; 16, 24
         // and 16 read as uneven): 20, where the speed under play, wider than
         // it from 1.25×, keeps about 9 px from the time's (at 14 it came
         // within 3)
@@ -639,10 +638,9 @@ private fun Why(why: String, locate: (() -> Unit)?) {
  * back. 25 dp tall in the times' 13, as the slider is, so that their line stays as tall as at work,
  * where they are hidden. Silent, muted or at none, it is lit, its × in the strip's ground on the
  * beak's orange: at 16 dp its three icons are too alike to tell silence by, and a mute that went
- * unseen kept the S25 silent (Peter, 2026-10-27). The orange on the strip, and the × on it, 4.02:1
- * in light and 7.59 in dark, past the 3:1 a control's state needs. Filled, where the × alone in
- * orange passed as well: a mute that is on deserves it (Peter, 2026-10-27), the one area the beak
- * fills (design/tokens.json).
+ * unseen kept the S25 silent. The orange on the strip, and the × on it, 4.02:1 in light and 7.59 in
+ * dark, past the 3:1 a control's state needs. Filled, where the × alone in orange passed as well: a
+ * mute that is on deserves it, the one area the beak fills (design/tokens.json).
  */
 @Composable
 private fun Speaker(sound: Sound, enabled: Boolean) {
@@ -806,14 +804,14 @@ private fun Ring(done: Double, side: Dp) {
  * under the loudest (audio.rs): from the outline's own 10th percentile to its 99.5th, which even
  * narration leaves room between, and 16 (3 dB) at the least. A recording quieter for minutes at a
  * time put more than a tenth of it under that floor, where it drew as silence: AliceBench's 12
- * chapters as one file (2:58:51) have chapter 4, 11% of it, 13 dB under the rest (Peter,
- * 2026-11-01). So the floor goes 3 dB under the quietest stretch of the file where that is lower:
- * each stretch a tenth of the file or 5 minutes of a recording seconds long, whichever is longer,
- * by its median, leaving out stretches more than 36 dB under the top (64), which are silence and
- * drew right. A file at one level keeps its floor (chapter 1 alone, 10:40, as before). Of the part
- * read so far, while a recording is read: the outline up to its last slice over 0, the ones still
- * to come being 0, which held the floor at 0 and the bars near the top until nine tenths were read
- * (Peter's iPhone, 2026-12-05).
+ * chapters as one file (2:58:51) have chapter 4, 11% of it, 13 dB under the rest. So the floor goes
+ * 3 dB under the quietest stretch of the file where that is lower: each stretch a tenth of the file
+ * or 5 minutes of a recording seconds long, whichever is longer, by its median, leaving out
+ * stretches more than 36 dB under the top (64), which are silence and drew right. A file at one
+ * level keeps its floor (chapter 1 alone, 10:40, as before). Of the part read so far, while a
+ * recording is read: the outline up to its last slice over 0, the ones still to come being 0, which
+ * held the floor at 0 and the bars near the top until nine tenths were read (Peter's iPhone,
+ * 2026-12-05).
  */
 internal fun rangeOf(all: ByteArray, seconds: Double): Pair<Double, Double> {
     val read = all.indexOfLast { it.toInt() != 0 } + 1

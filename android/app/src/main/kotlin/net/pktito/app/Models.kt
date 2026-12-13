@@ -470,11 +470,10 @@ object Models {
 
     /**
      * A retired model in use (old): it transcribes until its successor is here, which is offered
-     * and never downloaded unasked (Peter, 2026-11-26: "it began downloading the multilingual model
-     * immediately without asking -- rude!"; until then it came by itself on a network that isn't
-     * metered); then, while nothing transcribes, the successor is in use, the retired model's files
-     * go (Engine.delete), and one line says so (Peter, 2026-11-23), as the desktop's does
-     * (model.rs, retire).
+     * and never downloaded unasked ("it began downloading the multilingual model immediately
+     * without asking -- rude!"; until then it came by itself on a network that isn't metered);
+     * then, while nothing transcribes, the successor is in use, the retired model's files go
+     * (Engine.delete), and one line says so, as the desktop's does (model.rs, retire).
      */
     private fun retire(context: Context, old: Offer, all: List<Offer>) {
         val by = all.find { it.name == old.retiredBy } ?: return
@@ -501,11 +500,11 @@ object Models {
 
     /**
      * What this build has for this phone that is not here, each never downloaded unasked and all
-     * told the same way (Peter, 2026-12-04: one policy where each had its own), as the desktop's
-     * (app.js, offers): a retired model's successor, an NPU's edition of a model that runs here,
-     * the catalog's newer files for one, and what an update of the app added to the speaker models
-     * where some of them are here. The build's catalog against the models folder: nothing is asked
-     * of the network to know. One said Not now to stays unsaid until it is another (its key).
+     * told the same way (one policy where each had its own), as the desktop's (app.js, offers): a
+     * retired model's successor, an NPU's edition of a model that runs here, the catalog's newer
+     * files for one, and what an update of the app added to the speaker models where some of them
+     * are here. The build's catalog against the models folder: nothing is asked of the network to
+     * know. One said Not now to stays unsaid until it is another (its key).
      */
     fun notices(context: Context): List<Notice> {
         val res = context.resources

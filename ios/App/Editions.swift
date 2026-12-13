@@ -88,7 +88,7 @@ enum Editions {
     /// refuses it, the core keeps the refusal and deletes the encoder
     /// (Core.refuse), and the model goes on with the whole .pkf's own encoder
     /// where that is here; where only the slim file was, Refused, and
-    /// nothing downloads by itself (Peter, 2026-11-05): the setup screen
+    /// nothing downloads by itself: the setup screen
     /// offers the whole file. Off the main thread.
     static func engine(for v: ModelView) throws -> Loaded {
         guard let r = v.runs else { throw CoreError(L("no_model")) }
