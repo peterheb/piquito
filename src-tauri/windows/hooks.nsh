@@ -25,7 +25,11 @@
 ; POSTINSTALL then writes again). The data folder, $APPDATA\net.pktito.app,
 ; is both names' and stays, as that uninstaller always leaves it. _?= runs
 ; the uninstaller in place, so that ExecWait waits for it, and leaves the
-; uninstaller itself to delete after.
+; uninstaller itself to delete after. That delete is tried for up to 5 s: on
+; the X2 Elite (rc.2, 2026-12-13) the file was still held just after ExecWait
+; returned, likely by the old x64 uninstaller still exiting under emulation
+; or by Defender's scan of it. That left the old folder with that one file,
+; which deleted a minute later with nothing holding it. The 9950X never held it.
 !macro NSIS_HOOK_PREINSTALL
   ; the template's registers, as they were
   Push $R0
@@ -40,7 +44,19 @@
   ${If} $R0 != ""
   ${AndIf} ${FileExists} "$R0\uninstall.exe"
     ExecWait '"$R0\uninstall.exe" /S _?=$R0'
-    Delete "$R0\uninstall.exe"
+    StrCpy $R1 0
+    ${Do}
+      ClearErrors
+      Delete "$R0\uninstall.exe"
+      ${IfNot} ${Errors}
+        ${Break}
+      ${EndIf}
+      IntOp $R1 $R1 + 1
+      ${If} $R1 >= 10
+        ${Break}
+      ${EndIf}
+      Sleep 500
+    ${Loop}
     RMDir "$R0"
   ${EndIf}
   Pop $R1

@@ -757,7 +757,8 @@ fn encoder(
         if o.npu {
             Err(format!("--npu: {why}"))
         } else if whole {
-            Ok(if asr.gpu_open().0 { "GPU" } else { "CPU" })
+            let (on, g) = asr.gpu_open();
+            Ok(if on { gpu_named(&g) } else { "CPU" })
         } else {
             Err(why)
         }
@@ -850,7 +851,8 @@ fn encoder(
     if o.npu {
         return Err("--npu: piquito-cli runs no NPU's encoder on this system".into());
     }
-    Ok(if asr.gpu_open().0 { "GPU" } else { "CPU" })
+    let (on, g) = asr.gpu_open();
+    Ok(if on { gpu_named(&g) } else { "CPU" })
 }
 
 /// --gpu: the encoder on a GPU, or the reason there is none to run it.
@@ -858,9 +860,21 @@ fn on_gpu(asr: &mut pktito::Asr) -> Result<&'static str, String> {
     asr.set_gpu(pktito::GpuMode::Gpu);
     let (on, g) = asr.gpu_open();
     if on {
-        Ok("GPU")
+        Ok(gpu_named(&g))
     } else {
         Err(format!("--gpu: no GPU runs the encoder here: {}", g.reason))
+    }
+}
+
+/// The GPU bench names, with the API pktito runs it through, as About's
+/// version line does: on an NVIDIA GPU CUDA's and Vulkan's speeds differ
+/// (Ultra's AliceBench on the 5090, 3.83 s through CUDA and 5.70 s through
+/// Vulkan, rc.2), so a figure says which it was.
+fn gpu_named(g: &pktito::Gpu) -> &'static str {
+    match g.api.as_str() {
+        "cuda" => "GPU (CUDA)",
+        "vulkan" => "GPU (Vulkan)",
+        _ => "GPU",
     }
 }
 
