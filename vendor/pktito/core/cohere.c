@@ -483,6 +483,46 @@ static long make_prompt(const pk_model *m, const pk_cohere_opts *o, uint32_t *p)
 
 #define CO_PROMPT 6
 
+/* One lane borrows a worker for one chunk. Only that lane gets
+ * the owner and can touch its read state. All lanes share the
+ * mapping. Join before taking any queued chunk. */
+static int co_encode_chunk(pk_cohere *c, uint32_t T, pk_cohere *owner, int single) {
+#ifdef PK_WIN_PAGES
+    const int retry = single && c->retry_width;
+    if (!owner || !T || (owner->pages.map && !retry))
+        return co_encode(c, T);
+#ifdef PK_ANE
+    if (owner->ane)
+        return co_encode(c, T);
+#endif
+#ifdef PK_QNN
+    if (owner->qnn)
+        return co_encode(c, T);
+#endif
+    if (!pk_cohere_ensure_gpu(c)) {
+        /* A borrowed worker can change the encoder's first race.
+         * Repeat it once on reuse, never inside a team. Ten workers
+         * against four gave 1.39x on 12 s of warm nano on a Ryzen
+         * AI 9 365 (backend/avx2/CLIMB.md, 2026-12-12). */
+        if (retry) {
+            c->retry_width = 0;
+            c->tune_hybrid = 1;
+            return co_encode(c, T);
+        }
+        const int reading = pk_pages_begin(&owner->pages, c->pool, c->m);
+        if (reading && single && c->tune_hybrid)
+            c->retry_width = 1;
+        const int rc = co_encode(c, T);
+        pk_pages_end(&owner->pages, c->pool, reading);
+        return rc;
+    }
+#else
+    (void)owner;
+    (void)single;
+#endif
+    return co_encode(c, T);
+}
+
 /* x through the features, the encoder and the cross-attention's keys and
  * values: the frames, or -1 */
 static long hear(pk_cohere *c, const float *x, size_t n) {
@@ -496,7 +536,7 @@ static long hear(pk_cohere *c, const float *x, size_t n) {
     c->T = (uint32_t)T;
     if (getenv("PK_CO_FEAT")) { FILE *df = fopen(getenv("PK_CO_FEAT"), "wb"); fwrite(c->feat, sizeof(float), (size_t)T * c->m->n_mels, df); fclose(df); }
     t0 = pk_os_now();
-    if (co_encode(c, (uint32_t)T))
+    if (co_encode_chunk(c, (uint32_t)T, c, 1))
         return -1;
     c->times.encoder += pk_os_now() - t0;
     t0 = pk_os_now();
@@ -1352,6 +1392,18 @@ static int co_run_chunks_gpu(pk_cohere *c, const pk_audio *x, const pk_seg *segs
         return -1;
     }
 
+    /* Cross projections on the CPU can favor a different width
+     * from decoding alongside the GPU. Where measured, use the
+     * fast cores for both. Preserve the CPU path's tuning for a
+     * later run, including after a device failure or cancellation. */
+    const int fast = max_gb == 1 && pk_gpu_cohere_fast_cpu(c->gpu, c->fast_nth, c->nth);
+    const int save_wide = c->wide, save_dec = c->dec_wide, save_tune = c->tune_hybrid;
+    if (fast) {
+        c->wide = c->dec_wide = c->fast_nth;
+        c->tune_hybrid = 0;
+        pk_pool_set_active(c->pool, c->wide);
+    }
+
     const pk_model *m = c->m;
     const pk_coherew *w = c->w;
     size_t gpu_sent = 0, next_emit = 0;
@@ -1520,15 +1572,75 @@ static int co_run_chunks_gpu(pk_cohere *c, const pk_audio *x, const pk_seg *segs
 
     if (gpu_inflight)
         pk_pool_join(c->gpu_pool);
+    if (fast) {
+        c->wide = save_wide;
+        c->dec_wide = save_dec;
+        c->tune_hybrid = save_tune;
+        pk_pool_set_active(c->pool, c->wide);
+    }
     free(pcm);
     return rc;
 }
 
-static int co_lane_share(int total, int j, int L) {
-    return total / L + (j < total % L ? 1 : 0);
+/* When the queue holds just one chunk per lane, extras should go
+ * to the lanes with most audio per worker. Two workers per lane
+ * are guaranteed by co_lanes_pick and half the pool fits in each
+ * helper (co_lanes_ready). For more chunks, let the queue balance
+ * the work. On a 12900HK, test.wav's 28.6, 28.8 and 2.3 s chunks
+ * get 6, 6 and 2 workers (backend/avx2/CLIMB.md, 2026-12-11). */
+static void co_lane_shares(int *share, int total, int L, const pk_seg *segs, size_t nb) {
+    if (nb != (size_t)L || L == 2) {
+        for (int j = 0; j < L; j++)
+            share[j] = total / L + (j < total % L);
+        return;
+    }
+    for (int j = 0; j < L; j++)
+        share[j] = 2;
+    const int cap = (total + 1) / 2;
+    for (int t = 2 * L; t < total; t++) {
+        int next = 0;
+        double longest = -1.0;
+        for (int j = 0; j < L; j++) {
+            const double load = (double)(segs[j].end - segs[j].start) / share[j];
+            if (share[j] < cap && load > longest) {
+                longest = load;
+                next = j;
+            }
+        }
+        share[next]++;
+    }
 }
 
+#ifdef PK_WIN_PAGES
+/* With one chunk per team the slowest sets the finish. Lending
+ * from the first of 28 and 11 s cost 4% on a Ryzen AI 9 365
+ * (Cohere 2B, backend/avx2/CLIMB.md, 2026-12-12). Pick the
+ * least audio per remaining worker. With a queue keep the first
+ * team. pk_pages_begin also skips a team too small to lend. */
+static size_t co_lender(const int *share, int L, const pk_seg *segs, size_t nb) {
+    if (nb != (size_t)L)
+        return 0;
+    size_t lane = 0;
+    double least = 0.0;
+    for (int j = 0; j < L; j++) {
+        if (share[j] <= 2)
+            continue;
+        const double load = (double)(segs[j].end - segs[j].start) / (share[j] - 1);
+        if (!least || load < least) {
+            least = load;
+            lane = (size_t)j;
+        }
+    }
+    return lane;
+}
+#endif
+
 static int co_lanes_pick(const pk_cohere *c, size_t nb) {
+    /* Only the main lane can compare a GPU encode with the CPU.
+     * Helpers run on CPU alone and would skip their chunks' checks.
+     * A normal GPU run takes co_run_chunks_gpu instead. */
+    if (c->gpu && pk_env_on("PKTITO_GPU_CHECK"))
+        return 1;
     int L = pk_env_int("PKTITO_COHERE_LANES", 0);
     if (L <= 0) {
         if (c->nth >= 12)
@@ -1555,6 +1667,9 @@ typedef struct {
     const uint32_t *prompt;
     float *pcm_all;
     size_t longest, base, nb;
+#ifdef PK_WIN_PAGES
+    size_t lender;
+#endif
     pk_lock *io_lock;
     _Atomic size_t next;
     _Atomic int failed;
@@ -1563,7 +1678,8 @@ typedef struct {
 
 static int co_encode_one_slot(pk_cohere *lane, const pk_audio *x, pk_lock *io_lock, pk_seg seg,
                               size_t chunk_idx, co_slot *s, const uint32_t *prompt, float *pcm,
-                              double *t_mel, double *t_enc, double *t_cross, double *t_pre) {
+                              double *t_mel, double *t_enc, double *t_cross, double *t_pre,
+                              pk_cohere *owner) {
     const pk_model *m = lane->m;
     const pk_coherew *w = lane->w;
     const size_t cn = (size_t)(seg.end - seg.start);
@@ -1590,7 +1706,7 @@ static int co_encode_one_slot(pk_cohere *lane, const pk_audio *x, pk_lock *io_lo
     if (T == 0)
         return 0;
     t0 = pk_os_now();
-    if (co_encode(lane, (uint32_t)T))
+    if (co_encode_chunk(lane, (uint32_t)T, owner, 0))
         return -1;
     *t_enc += pk_os_now() - t0;
     if (!lane->A)
@@ -1613,15 +1729,19 @@ static void co_enc_lane_item(void *arg, int it, int th) {
     co_lane_enc_job *j = arg;
     pk_cohere *lane = it == 0 ? j->c : j->c->lanes[it];
     float *pcm = j->pcm_all + (size_t)it * j->longest;
-    for (;;) {
+    /* The first L chunks go to the lanes sized for them. */
+    for (size_t k = (size_t)it; k < j->nb;
+         k = atomic_fetch_add_explicit(&j->next, 1, memory_order_relaxed)) {
         if (atomic_load_explicit(&j->failed, memory_order_relaxed))
             break;
-        const size_t k = atomic_fetch_add_explicit(&j->next, 1, memory_order_relaxed);
-        if (k >= j->nb)
-            break;
+        pk_cohere *owner = NULL;
+#ifdef PK_WIN_PAGES
+        if (j->base + k == j->lender)
+            owner = j->c;
+#endif
         if (co_encode_one_slot(lane, j->x, j->io_lock, j->segs[j->base + k], j->base + k,
                                &j->slots[k], j->prompt, pcm,
-                               &j->mel_t[it], &j->enc_t[it], &j->cross_t[it], &j->pre_t[it])) {
+                               &j->mel_t[it], &j->enc_t[it], &j->cross_t[it], &j->pre_t[it], owner)) {
             atomic_store_explicit(&j->failed, 1, memory_order_relaxed);
             break;
         }
@@ -1642,6 +1762,49 @@ static int co_lanes_ready(pk_cohere *c, int L) {
         }
     }
     return L;
+}
+
+/* A small wave can be over before a long trial pays for itself.
+ * Time real decoder steps. After one warmup on the fast cores,
+ * keep the quicker of two more as the time to beat. All cores
+ * must beat that by 10% twice. Stop at the first miss and on a
+ * change of stream count. On the 12900HK an early average
+ * chose 14 workers even when six finished decoding 18% sooner
+ * (backend/avx2/CLIMB.md, 2026-12-12). */
+typedef struct {
+    int step;
+    size_t streams;
+    double fast;
+} co_trial;
+
+static void co_try_width(pk_cohere *c, co_trial *t, size_t streams, double dt) {
+    /* Leave the large comparison alone once it has timed even
+     * one side of a pair. Its warmups can still be the last
+     * steps with enough streams to start it. */
+    if (c->dec_pairs || c->dec_race_nrun) {
+        t->step = 0;
+        return;
+    }
+    if (streams >= CO_DEC_RACE_MIN)
+        return;
+    const int i = t->step++;
+    if (streams <= 1 || (i > 1 && streams != t->streams) || !(dt > 0.0)) {
+        c->wide = c->fast_nth;
+        t->step = 0;
+    } else if (i == 1) {
+        t->streams = streams;
+    } else if (i == 2) {
+        t->fast = dt;
+    } else if (i == 3) {
+        if (dt < t->fast)
+            t->fast = dt;
+        c->wide = c->nth;
+    } else if (dt >= 0.90 * t->fast) {
+        c->wide = c->fast_nth;
+        t->step = 0;
+    } else if (i == 5) {
+        t->step = 0;    /* both steps won, stay wide for this wave */
+    }
 }
 
 static int co_run_chunks_batch(pk_cohere *c, const pk_audio *x, const pk_seg *segs, size_t n,
@@ -1695,9 +1858,11 @@ static int co_run_chunks_batch(pk_cohere *c, const pk_audio *x, const pk_seg *se
                 const int save_wide = c->wide, save_dec = c->dec_wide;
                 const double pre0 = c->times.prefill;
                 c->tune_hybrid = 0;
+                int share[CO_LANES_MAX];
+                co_lane_shares(share, c->nth, L, segs + base, nb);
                 for (int j = 0; j < L; j++) {
                     pk_cohere *ln = j == 0 ? c : c->lanes[j];
-                    const int sw = co_lane_share(c->nth, j, L);
+                    const int sw = share[j];
                     ln->wide = sw;
                     ln->dec_wide = sw;
                     pk_pool_set_active(ln->pool, sw);
@@ -1707,7 +1872,11 @@ static int co_run_chunks_batch(pk_cohere *c, const pk_audio *x, const pk_seg *se
                     .pcm_all = pcm_all, .longest = longest, .base = base, .nb = nb,
                     .io_lock = io_lock,
                 };
-                atomic_init(&ej.next, 0);
+#ifdef PK_WIN_PAGES
+                if (!base && !c->pages.map)
+                    ej.lender = co_lender(share, L, segs, nb);
+#endif
+                atomic_init(&ej.next, (size_t)L);
                 atomic_init(&ej.failed, 0);
                 const double wt0 = pk_os_now();
                 pk_pool_set_active(c->lane_drive, L);
@@ -1741,7 +1910,7 @@ static int co_run_chunks_batch(pk_cohere *c, const pk_audio *x, const pk_seg *se
             for (size_t k = 0; k < nb && !rc; k++) {
                 double tm = 0, te = 0, tc = 0, tp = 0;
                 if (co_encode_one_slot(c, x, NULL, segs[base + k], base + k, &slots[k], prompt,
-                                       pcm_all, &tm, &te, &tc, &tp)) {
+                                       pcm_all, &tm, &te, &tc, &tp, base + k == 0 ? c : NULL)) {
                     rc = -1;
                     break;
                 }
@@ -1750,7 +1919,19 @@ static int co_run_chunks_batch(pk_cohere *c, const pk_audio *x, const pk_seg *se
                 c->times.cross += tc;
             }
         }
-        /* 2. Decode all chunks in this wave together until every one finishes. */
+        /* 2. Decode the wave together. Several encoder lanes share
+         * the whole pool without timing its two widths. Until the
+         * decoder chooses, keep the fast group between steps and
+         * count the streams that actually generated a token. On
+         * a GB10 a 2B wave fell from eight streams to five after
+         * one step. With ten workers it decoded in 0.25 s against
+         * 1.80 s on twenty (backend/neon-dp/CLIMB.md, 2026-12-12). */
+        const int enc_wide = c->wide;
+        co_trial trial = { 0 };
+        if (L > 1 && !c->dec_wide && !c->dec_pairs && !c->dec_race_nrun) {
+            c->wide = c->fast_nth;
+            trial.step = 1;
+        }
         while (!rc) {
             co_slot *act[CO_BATCH_MAX];
             uint32_t nact = 0;
@@ -1759,8 +1940,21 @@ static int co_run_chunks_batch(pk_cohere *c, const pk_audio *x, const pk_seg *se
                     act[nact++] = &slots[k];
             if (!nact)
                 break;
+            if (L > 1 && c->dec_wide)
+                c->wide = c->dec_wide;
+            const size_t tokens = c->times.tokens;
+            const double start = c->times.generate;
             if (co_slots_step(c, act, nact, w->max_tokens - CO_PROMPT))
                 rc = -1;
+            else if (trial.step)
+                co_try_width(c, &trial, c->times.tokens - tokens, c->times.generate - start);
+        }
+        if (L > 1) {
+            /* A trial can have picked a width for a next step the
+             * wave never took. Restore the pool from its actual width. */
+            c->wide = enc_wide;
+            if (pk_pool_active(c->pool) != enc_wide)
+                pk_pool_set_active(c->pool, enc_wide);
         }
         /* 3. Align and emit each chunk in order. */
         for (size_t k = 0; k < nb && !rc; k++) {

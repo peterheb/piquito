@@ -2,6 +2,7 @@
 #ifndef PK_VK_INTERNAL_H
 #define PK_VK_INTERNAL_H
 
+#include <stdatomic.h>
 #include "gpu.h"
 #include "pool.h"
 #include "vk_min.h"
@@ -40,13 +41,28 @@ typedef struct {
     int            device_only;/* 1 if pure DEVICE_LOCAL (requires staging copy) */
 } pk_vk_buf;
 
+typedef struct { uint32_t rows, frames; } pk_vk_tile;
+
 typedef struct {
     VkDescriptorSetLayout dsl;
     VkPipelineLayout      pl;
     VkPipeline            pipe;
     uint32_t              n_bindings;
     uint32_t              pc_size;
+    pk_vk_tile            xe; /* rows and frames per invocation, zero for the usual grid */
 } pk_vk_pipe;
+
+/* Intel's tier 2 tile visits frames first to reuse the weights.
+ * The probe, vkcheck and the three encoders must dispatch the same grid. */
+typedef struct { uint32_t x, y; } pk_vk_grid;
+
+static inline pk_vk_grid pk_vk_gemm_grid(const pk_vk_pipe *p, uint32_t R, uint32_t T) {
+    if (p->xe.rows) {
+        uint32_t rows = 64u * p->xe.rows, frames = p->xe.frames;
+        return (pk_vk_grid){ (T + frames - 1) / frames, (R + rows - 1) / rows };
+    }
+    return (pk_vk_grid){ (R + 63u) / 64u, (T + 63u) / 64u };
+}
 
 /* Shared push constant layouts (must match gpu/shaders) */
 typedef struct { uint32_t R, K, T, os, w_off, ws_off, bias_off, flags; } pk_vk_pc_gemm;
@@ -151,7 +167,11 @@ typedef struct {
     pk_lock         *q_lock;     /* serializes queue submits across threads */
     uint32_t         qfam;
     uint32_t         api_version;
+    uint32_t         inst_api;   /* what the instance was created at: 1.3, or 1.2 where the loader refused 1.3 */
+    _Atomic int      lost;       /* a submission failed (pk_vk_submit_locked): nothing more is submitted or
+                                  * destroyed. Set on the thread that submitted, read on any */
     uint32_t         dev_type;
+    uint32_t         device_id;
     uint32_t         vendor_id;  /* PCI's: 0x8086 Intel, 0x1002 AMD, 0x10de NVIDIA, 0x5143 Qualcomm */
     uint32_t         subg_size;
     uint32_t         max_ssbo_range;
@@ -206,12 +226,20 @@ int  pk_vk_pipe_create(pk_vk_ctx *c, pk_vk_pipe *p, const uint32_t *spv, size_t 
                        uint32_t n_bindings, uint32_t pc_size, uint32_t req_subg);
 void pk_vk_pipe_free(pk_vk_ctx *c, pk_vk_pipe *p);
 
+/* cmd submitted and waited for, for at most a time no submission should
+ * take, the queue's lock held by the caller. Anything but VK_SUCCESS sets
+ * c->lost (vk_device.c, "A device that is lost"). */
+VkResult pk_vk_submit_locked(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen);
+
 void pk_vk_write_ds(pk_vk_ctx *c, VkDescriptorSet ds, uint32_t n, const VkBuffer *bufs);
 int  pk_vk_submit_sync(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen);
 int  pk_vk_cmd_done(pk_vk_ctx *c, VkCommandBuffer cmd);
 int  pk_vk_submit_done(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen);
 
-/* Barrier helpers inside a recorded command buffer */
+/* GEMM and barriers inside a recorded command buffer */
+void pk_vk_cmd_gemm(pk_vk_ctx *c, VkCommandBuffer cmd, const pk_vk_pipe *gp,
+                    VkDescriptorSet ds, const pk_vk_pc_gemm *pc);
+
 void pk_vk_barrier_compute(pk_vk_ctx *c, VkCommandBuffer cmd);
 void pk_vk_barrier_xfer_to_compute(pk_vk_ctx *c, VkCommandBuffer cmd);
 void pk_vk_barrier_compute_to_xfer(pk_vk_ctx *c, VkCommandBuffer cmd);
@@ -250,6 +278,7 @@ int         pk_vk_diar_step(pk_vk_diar *g, const float *in, uint32_t T, float *p
 pk_vk_cohere *pk_vk_cohere_open(const pk_model *m, int mode, pk_gpu_info *info_out);
 void          pk_vk_cohere_free(pk_vk_cohere *g);
 int           pk_vk_cohere_info(const pk_vk_cohere *g, pk_gpu_info *out);
+int           pk_vk_cohere_fast_cpu(const pk_vk_cohere *g, int fast, int total);
 uint32_t      pk_vk_cohere_encode(pk_vk_cohere *g, const float *feat, uint32_t T0,
                                   float *x_out, float *hc_out, float *hb_out);
 int           pk_vk_cohere_encode_batch(pk_vk_cohere *g, uint32_t B, const float *const *feats,

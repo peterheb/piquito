@@ -5,8 +5,9 @@
  * more of them than a slow one (an i9-12900HK's P-cores and E-cores, or a
  * Pi whose other cores are busy) and none waits for a share it was given
  * in advance. The thread that calls pk_pool_run is one of the workers, and
- * it returns when every item is done. `thread` is in [0, threads), for
- * indexing per-thread scratch.
+ * it returns when every item is done. Any subset of the workers may
+ * do the job. An item must be able to finish without waiting for another
+ * worker. `thread` is in [0, threads), for indexing per-thread scratch.
  *
  * An item's result must not depend on which thread ran it, and nothing in
  * pktito's does: every output element is computed whole by one item, so a
@@ -14,6 +15,10 @@
  */
 #ifndef PK_POOL_H
 #define PK_POOL_H
+
+#ifdef _WIN32
+#include "os.h"
+#endif
 
 typedef void (*pk_job_fn)(void *arg, int item, int thread);
 typedef struct pk_pool pk_pool;
@@ -40,6 +45,12 @@ int      pk_pool_active(const pk_pool *p);
  * after the join. A pool of one thread runs fn in pk_pool_join. */
 void     pk_pool_aside(pk_pool *p, void (*fn)(void *), void *arg);
 void     pk_pool_join(pk_pool *p);
+
+#ifdef PK_WIN_PAGES
+/* As above, but the borrowed worker counts against the current
+ * share of the pool. Jobs get it back as soon as fn returns. */
+void pk_pool_aside_active(pk_pool *p, void (*fn)(void *), void *arg);
+#endif
 
 /* A lock for what several threads take turns at: a recording's reads in a
  * run of lanes (core/transcribe.c). NULL if memory runs out; with no

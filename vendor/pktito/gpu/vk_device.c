@@ -288,6 +288,10 @@ int pk_vk_buf_alloc(pk_vk_ctx *c, pk_vk_buf *b, VkDeviceSize size, VkFlags usage
 
 void pk_vk_buf_free(pk_vk_ctx *c, pk_vk_buf *b) {
     if (!b) return;
+    if (c->lost) {                  /* a lost device's objects are left alone */
+        memset(b, 0, sizeof *b);
+        return;
+    }
     if (b->mapped && b->mem) c->vkUnmapMemory(c->dev, b->mem);
     if (b->buf) c->vkDestroyBuffer(c->dev, b->buf, NULL);
     if (b->mem) c->vkFreeMemory(c->dev, b->mem, NULL);
@@ -296,6 +300,8 @@ void pk_vk_buf_free(pk_vk_ctx *c, pk_vk_buf *b) {
 
 static int vk_copy_sync(pk_vk_ctx *c, VkBuffer src, VkDeviceSize src_off,
                         VkBuffer dst, VkDeviceSize dst_off, VkDeviceSize size, int to_host) {
+    if (c->lost)
+        return -1;
     pk_lock_take(c->q_lock);
     c->vkResetCommandBuffer(c->xfer_cmd, 0);
     VkCommandBufferBeginInfo bi = {0};
@@ -307,14 +313,7 @@ static int vk_copy_sync(pk_vk_ctx *c, VkBuffer src, VkDeviceSize src_off,
     if (to_host)
         pk_vk_barrier_xfer_to_host(c, c->xfer_cmd);
     c->vkEndCommandBuffer(c->xfer_cmd);
-    c->vkResetFences(c->dev, 1, &c->xfer_fen);
-    VkSubmitInfo si = {0};
-    si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-    si.commandBufferCount = 1;
-    si.pCommandBuffers = &c->xfer_cmd;
-    VkResult vr = c->vkQueueSubmit(c->queue, 1, &si, c->xfer_fen);
-    if (vr == VK_SUCCESS)
-        vr = c->vkWaitForFences(c->dev, 1, &c->xfer_fen, VK_TRUE, UINT64_MAX);
+    VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
     pk_lock_give(c->q_lock);
     return vr == VK_SUCCESS ? 0 : -1;
 }
@@ -367,11 +366,42 @@ int pk_vk_buf_download(pk_vk_ctx *c, void *dst, pk_vk_buf *src, VkDeviceSize siz
     return rc;
 }
 
+/* The two Iris Xe drivers want different shapes. The 2 x 8 tile on
+ * Windows can lose to the ordinary shader (gpu/CLIMB.md, 2026-12-11).
+ * Use it only on the device and OS where it won. */
+static pk_vk_tile xe_tile(const pk_vk_ctx *c) {
+    if (c->is_unified && c->vendor_id == 0x8086u) {
+#ifdef _WIN32
+        if (c->device_id == 0x9a49u) /* Tiger Lake */
+            return (pk_vk_tile){ 1, 10 };
+#elif defined(__linux__)
+        if (c->device_id == 0x46a6u) /* Alder Lake */
+            return (pk_vk_tile){ 2, 8 };
+#endif
+    }
+    return (pk_vk_tile){ 0, 0 };
+}
+
 int pk_vk_pipe_create(pk_vk_ctx *c, pk_vk_pipe *p, const uint32_t *spv, size_t spv_bytes,
                       uint32_t n_bindings, uint32_t pc_size, uint32_t req_subg) {
     memset(p, 0, sizeof *p);
     p->n_bindings = n_bindings;
     p->pc_size = pc_size;
+
+    /* The probe and the encoder both build Tier 2 here. The shader's
+     * loop bounds and its dispatch grid come from the same tile. */
+    const VkSpecializationMapEntry entries[] = {
+        { 0, offsetof(pk_vk_tile, rows),   sizeof(uint32_t) },
+        { 1, offsetof(pk_vk_tile, frames), sizeof(uint32_t) }
+    };
+    const VkSpecializationInfo spec = { 2, entries, sizeof p->xe, &p->xe };
+    if (spv == pk_spv_gemm_q8_t2) {
+        p->xe = xe_tile(c);
+        if (p->xe.rows) {
+            spv = pk_spv_gemm_q8_t2_xe;
+            spv_bytes = sizeof pk_spv_gemm_q8_t2_xe;
+        }
+    }
 
     VkShaderModuleCreateInfo smci = {0};
     smci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
@@ -423,6 +453,8 @@ int pk_vk_pipe_create(pk_vk_ctx *c, pk_vk_pipe *p, const uint32_t *spv, size_t s
     cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
     cpci.stage.module = sm;
     cpci.stage.pName = "main";
+    if (p->xe.rows)
+        cpci.stage.pSpecializationInfo = &spec;
     if (req_subg && c->has_subg_ctrl) {
         cpci.stage.pNext = &rss;
         cpci.stage.flags = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT;
@@ -440,6 +472,10 @@ int pk_vk_pipe_create(pk_vk_ctx *c, pk_vk_pipe *p, const uint32_t *spv, size_t s
 
 void pk_vk_pipe_free(pk_vk_ctx *c, pk_vk_pipe *p) {
     if (!p) return;
+    if (c->lost) {                  /* a lost device's objects are left alone */
+        memset(p, 0, sizeof *p);
+        return;
+    }
     if (p->pipe) c->vkDestroyPipeline(c->dev, p->pipe, NULL);
     if (p->pl)   c->vkDestroyPipelineLayout(c->dev, p->pl, NULL);
     if (p->dsl)  c->vkDestroyDescriptorSetLayout(c->dev, p->dsl, NULL);
@@ -463,8 +499,50 @@ void pk_vk_write_ds(pk_vk_ctx *c, VkDescriptorSet ds, uint32_t n, const VkBuffer
     c->vkUpdateDescriptorSets(c->dev, n, wds, 0, NULL);
 }
 
-/* cmd submitted and waited for, the queue's lock held by the caller */
-static VkResult submit_locked(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
+/* A device that is lost. Windows resets a GPU it finds not answering (a
+ * TDR), and the Vulkan device on it is gone. On an RTX Spark N1X (Windows
+ * 11 on Arm, Vulkan 1.4.351) that happened to Cohere 2B five times in about
+ * 120 passes over a three-hour book, each with nvlddmkm's event 153 and a
+ * LiveKernelEvent 141 in Windows's logs, and with the validation layer
+ * finding nothing in what this program asked of the device. The batch
+ * failed, the encoder was freed so the CPU could finish, and
+ * vkDestroyCommandPool never came back: the calling thread inside the
+ * driver for as long as it was left (8,331 s once), the GPU idle
+ * (gpu/CLIMB.md, 2026-12-12).
+ *
+ * So a device one submission failed on is not touched again. c->lost stops
+ * every later submission and every destroy; the encoder's caller falls back
+ * to the CPU as for any failed encode; the next model to open gets a new
+ * device (reopen_locked); and what the lost one held is left to the
+ * process's end. Vulkan allows destroying
+ * a lost device's objects. That driver does not survive it, and the memory
+ * is not worth finding out which others do. The pass that lost its GPU
+ * with this in place ended in 82 s for the GPU's 50, its transcript whole.
+ *
+ * The wait is bounded for the same reason: a submission that never finishes
+ * may not hold a transcript for ever. 120 s is far past the longest a
+ * working device was seen to take over one (3.1 s, the N1X, same entry;
+ * an encode is cut into submissions of PK_VK_PART_S, 0.1 s), and as many
+ * times longer as the device measured slower than the CPU, for one forced
+ * with --gpu. PKTITO_GPU_STALL=n gives up on the process's nth wait at once, for
+ * the check (tests/check-c.sh), which is the same path as a lost device. */
+#define PK_VK_WAIT_S 120.0
+static uint64_t wait_ns(const pk_vk_ctx *c) {
+    static int n_waits;
+    const int stall = pk_env_int("PKTITO_GPU_STALL", 0);
+    if (stall && ++n_waits == stall)
+        return 0;
+    double s = PK_VK_WAIT_S;
+    if (c->info.gpu_gmac > 0.0 && c->info.cpu_gmac > c->info.gpu_gmac)
+        s *= c->info.cpu_gmac / c->info.gpu_gmac;
+    return (uint64_t)(s * 1e9);
+}
+
+/* cmd submitted and waited for, the queue's lock held by the caller.
+ * Anything but VK_SUCCESS loses the device (above). */
+VkResult pk_vk_submit_locked(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
+    if (c->lost)
+        return VK_ERROR_DEVICE_LOST;
     c->vkResetFences(c->dev, 1, &fen);
     VkSubmitInfo si = {0};
     si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
@@ -472,13 +550,15 @@ static VkResult submit_locked(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
     si.pCommandBuffers = &cmd;
     VkResult vr = c->vkQueueSubmit(c->queue, 1, &si, fen);
     if (vr == VK_SUCCESS)
-        vr = c->vkWaitForFences(c->dev, 1, &fen, VK_TRUE, UINT64_MAX);
+        vr = c->vkWaitForFences(c->dev, 1, &fen, VK_TRUE, wait_ns(c));
+    if (vr != VK_SUCCESS)
+        c->lost = 1;
     return vr;
 }
 
 int pk_vk_submit_sync(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
     pk_lock_take(c->q_lock);
-    VkResult vr = submit_locked(c, cmd, fen);
+    VkResult vr = pk_vk_submit_locked(c, cmd, fen);
     pk_lock_give(c->q_lock);
     return vr == VK_SUCCESS ? 0 : -1;
 }
@@ -550,11 +630,22 @@ int pk_vk_submit_done(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
     memcpy(c->done_dst.mapped, &got, sizeof got);
     flush_done(c, &c->done_src, 0);
     flush_done(c, &c->done_dst, 0);
-    VkResult vr = submit_locked(c, cmd, fen);
+    VkResult vr = pk_vk_submit_locked(c, cmd, fen);
     flush_done(c, &c->done_dst, 1);
     memcpy(&got, c->done_dst.mapped, sizeof got);
+    if (got != want)
+        c->lost = 1;                /* cut off: the submissions after it would be too */
     pk_lock_give(c->q_lock);
     return vr == VK_SUCCESS && got == want ? 0 : -1;
+}
+
+void pk_vk_cmd_gemm(pk_vk_ctx *c, VkCommandBuffer cmd, const pk_vk_pipe *gp,
+                    VkDescriptorSet ds, const pk_vk_pc_gemm *pc) {
+    const pk_vk_grid grid = pk_vk_gemm_grid(gp, pc->R, pc->T);
+    c->vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gp->pipe);
+    c->vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gp->pl, 0, 1, &ds, 0, NULL);
+    c->vkCmdPushConstants(cmd, gp->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof *pc, pc);
+    c->vkCmdDispatch(cmd, grid.x, grid.y, 1u);
 }
 
 void pk_vk_barrier_compute(pk_vk_ctx *c, VkCommandBuffer cmd) {
@@ -801,7 +892,7 @@ static int has_device_ext(pk_vk_ctx *c, VkPhysicalDevice phys, const char *want)
 }
 
 static void destroy_device_only(pk_vk_ctx *c) {
-    if (!c->dev) return;
+    if (!c->dev || c->lost) return;
     if (c->vkDeviceWaitIdle) c->vkDeviceWaitIdle(c->dev);
     free_pipes_locked(c);
     pk_vk_buf_free(c, &c->done_src);
@@ -893,8 +984,12 @@ static int open_physical_device(pk_vk_ctx *c, VkPhysicalDevice phys) {
     int is_unified = mem_types(&mp, p10.deviceType, &dev_mt, &host_mt);
     if (dev_mt == UINT32_MAX || host_mt == UINT32_MAX) return -1;
 
-    /* Query properties & features safely guarded by apiVersion */
-    int has_13 = (api_maj > 1) || (api_min >= 3);
+    /* What Vulkan 1.3 adds may be used only where the device and the
+     * instance both have it: an instance the loader would create at 1.2
+     * only (below, at vkCreateInstance) makes a 1.3 device a 1.2 one for
+     * this program, and a 1.3 struct in a chain is then one the driver was
+     * never told to expect. */
+    int has_13 = ((api_maj > 1) || (api_min >= 3)) && c->inst_api >= VK_API_VERSION_1_3;
     int has_coop_ext = has_13 && has_device_ext(c, phys, "VK_KHR_cooperative_matrix");
     int has_mem_budget = has_device_ext(c, phys, "VK_EXT_memory_budget");
 
@@ -930,7 +1025,10 @@ static int open_physical_device(pk_vk_ctx *c, VkPhysicalDevice phys) {
                      && (p13.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT)
                      && p13.minSubgroupSize <= 32u && p13.maxSubgroupSize >= 32u;
     int has_coop_f16 = 0;
-    if (has_coop_ext && fcm.cooperativeMatrix && c->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR) {
+    /* gemm_w8a16_t1 is the one shader in the Vulkan memory model (GLSL's
+     * cooperative matrices compile to it), so tier 1 needs that feature too */
+    if (has_coop_ext && fcm.cooperativeMatrix && f12.vulkanMemoryModel
+        && c->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR) {
         uint32_t nc = 0;
         if (c->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(phys, &nc, NULL) == VK_SUCCESS && nc > 0 && nc <= 256) {
             VkCooperativeMatrixPropertiesKHR *cm = calloc(nc, sizeof *cm);
@@ -959,9 +1057,35 @@ static int open_physical_device(pk_vk_ctx *c, VkPhysicalDevice phys) {
     if (!has_dot && !has_fp16)
         return -1;
 
-    /* Create logical device with only queried & supported features */
-    if (!has_coop_f16)
-        f13.pNext = NULL;
+    /* The device is created with the features the shaders use and no
+     * others: 16-bit storage and float16 (gemm_w8a16_t1, _t3), the 4x8
+     * integer dot product (gemm_q8_t2), the subgroup size the cooperative
+     * matrices need, the matrices themselves and the memory model their
+     * shader is compiled to. That list is the capabilities the modules in
+     * shaders_spv.h declare, and the validation layer holds it to them: it
+     * reports a module whose capability has no feature enabled
+     * (gpu/CLIMB.md, 2026-12-12). The structs the driver filled above name
+     * everything it has, and handing those back turned all of it on (ray
+     * queries, descriptor indexing, the rest): legal, and a larger surface
+     * than this program has any use for. */
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR ecm = {0};
+    ecm.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR;
+    ecm.cooperativeMatrix = has_coop_f16 ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan13Features e13 = {0};
+    e13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    e13.pNext = has_coop_f16 ? (void *)&ecm : NULL;
+    e13.shaderIntegerDotProduct = has_dot ? VK_TRUE : VK_FALSE;
+    e13.subgroupSizeControl = has_subg_ctrl ? VK_TRUE : VK_FALSE;
+    e13.computeFullSubgroups = has_subg_ctrl ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan12Features e12 = {0};
+    e12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    e12.pNext = has_13 ? (void *)&e13 : NULL;
+    e12.shaderFloat16 = has_fp16 ? VK_TRUE : VK_FALSE;
+    e12.vulkanMemoryModel = has_coop_f16 ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan11Features e11 = {0};
+    e11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
+    e11.pNext = &e12;
+    e11.storageBuffer16BitAccess = has_fp16 ? VK_TRUE : VK_FALSE;
 
     float prio = 1.0f;
     VkDeviceQueueCreateInfo qci = {0};
@@ -973,7 +1097,7 @@ static int open_physical_device(pk_vk_ctx *c, VkPhysicalDevice phys) {
     const char *exts[1] = { "VK_KHR_cooperative_matrix" };
     VkDeviceCreateInfo dci = {0};
     dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
-    dci.pNext = &f11;
+    dci.pNext = &e11;
     dci.queueCreateInfoCount = 1;
     dci.pQueueCreateInfos = &qci;
     if (has_coop_f16) {
@@ -997,6 +1121,7 @@ static int open_physical_device(pk_vk_ctx *c, VkPhysicalDevice phys) {
     c->qfam = qfam;
     c->api_version = p10.apiVersion;
     c->dev_type = p10.deviceType;
+    c->device_id = p10.deviceID;
     c->vendor_id = p10.vendorID;
     c->subg_size = p11.subgroupSize ? p11.subgroupSize : 32u;
     c->max_ssbo_range = p10.maxStorageBufferRange;
@@ -1081,10 +1206,6 @@ uint64_t pk_vk_avail_bytes(pk_vk_ctx *c) {
     return avail;
 }
 
-typedef struct {
-    uint32_t R, K, T, os, w_off, ws_off, bias_off, flags;
-} gemm_pc;
-
 /* Probe a single tier on open device `c`: runs a 64x64x64 sanity/exactness check,
  * then (unless `sanity_only` is set for a table-verified unified GPU) times
  * 4096x1024 T=256. Returns measured GMAC/s (or 1.0 when `sanity_only` passes),
@@ -1112,7 +1233,7 @@ static double probe_tier(pk_vk_ctx *c, int tier, int *exact_out, int sanity_only
     }
 
     pk_vk_pipe pipe;
-    if (pk_vk_pipe_create(c, &pipe, spv, spv_sz, nb, sizeof(gemm_pc), req_subg) != 0)
+    if (pk_vk_pipe_create(c, &pipe, spv, spv_sz, nb, sizeof(pk_vk_pc_gemm), req_subg) != 0)
         return 0.0;
 
     const uint32_t R = sanity_only ? 64u : 4096u;
@@ -1212,25 +1333,16 @@ static double probe_tier(pk_vk_ctx *c, int tier, int *exact_out, int sanity_only
 
         int sane = 0;
         if (up) {
-            gemm_pc pc = { sR, sK, sT, sR, 0, 0, 0, 0 };
+            pk_vk_pc_gemm pc = { sR, sK, sT, sR, 0, 0, 0, 0 };
             pk_lock_take(c->q_lock);
             c->vkResetCommandBuffer(c->xfer_cmd, 0);
             VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
                                             VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
             c->vkBeginCommandBuffer(c->xfer_cmd, &bi);
-            c->vkCmdBindPipeline(c->xfer_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pipe);
-            c->vkCmdBindDescriptorSets(c->xfer_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pl, 0, 1, &ds, 0, NULL);
-            c->vkCmdPushConstants(c->xfer_cmd, pipe.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
-            c->vkCmdDispatch(c->xfer_cmd, 1, 1, 1);
+            pk_vk_cmd_gemm(c, c->xfer_cmd, &pipe, ds, &pc);
             pk_vk_barrier_compute_to_host(c, c->xfer_cmd);
             c->vkEndCommandBuffer(c->xfer_cmd);
-            c->vkResetFences(c->dev, 1, &c->xfer_fen);
-            VkSubmitInfo si = {0};
-            si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-            si.commandBufferCount = 1; si.pCommandBuffers = &c->xfer_cmd;
-            VkResult vr = c->vkQueueSubmit(c->queue, 1, &si, c->xfer_fen);
-            if (vr == VK_SUCCESS)
-                vr = c->vkWaitForFences(c->dev, 1, &c->xfer_fen, VK_TRUE, UINT64_MAX);
+            VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
             pk_lock_give(c->q_lock);
 
             if (vr == VK_SUCCESS && pk_vk_buf_download(c, hout, &bo, sizeof hout, 0) == 0) {
@@ -1292,8 +1404,8 @@ static double probe_tier(pk_vk_ctx *c, int tier, int *exact_out, int sanity_only
                 free(zeros);
             }
 
-            gemm_pc pc = { R, K, T, R, 0, 0, 0, 0 };
-            uint32_t gx = (R + 63u) / 64u, gy = (T + 63u) / 64u;
+            pk_vk_pc_gemm pc = { R, K, T, R, 0, 0, 0, 0 };
+            const pk_vk_grid grid = pk_vk_gemm_grid(&pipe, R, T);
             double best = 1e30;
             int reps = 1;
             double p_start = pk_os_now();
@@ -1310,16 +1422,10 @@ static double probe_tier(pk_vk_ctx *c, int tier, int *exact_out, int sanity_only
                 c->vkCmdBindDescriptorSets(c->xfer_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pl, 0, 1, &ds, 0, NULL);
                 c->vkCmdPushConstants(c->xfer_cmd, pipe.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
                 for (int k = 0; k < reps; k++)
-                    c->vkCmdDispatch(c->xfer_cmd, gx, gy, 1);
+                    c->vkCmdDispatch(c->xfer_cmd, grid.x, grid.y, 1);
                 c->vkEndCommandBuffer(c->xfer_cmd);
-                c->vkResetFences(c->dev, 1, &c->xfer_fen);
-                VkSubmitInfo si = {0};
-                si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-                si.commandBufferCount = 1; si.pCommandBuffers = &c->xfer_cmd;
                 double t0 = pk_os_now();
-                VkResult vr = c->vkQueueSubmit(c->queue, 1, &si, c->xfer_fen);
-                if (vr == VK_SUCCESS)
-                    vr = c->vkWaitForFences(c->dev, 1, &c->xfer_fen, VK_TRUE, UINT64_MAX);
+                VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
                 double dt = (pk_os_now() - t0) / (double)reps;
                 pk_lock_give(c->q_lock);
                 if (vr != VK_SUCCESS) { best = 1e30; break; }
@@ -1340,7 +1446,7 @@ static double probe_tier(pk_vk_ctx *c, int tier, int *exact_out, int sanity_only
         }
     }
 
-    if (dp) c->vkDestroyDescriptorPool(c->dev, dp, NULL);
+    if (dp && !c->lost) c->vkDestroyDescriptorPool(c->dev, dp, NULL);
     pk_vk_buf_free(c, &bw);
     pk_vk_buf_free(c, &bf);
     pk_vk_buf_free(c, &ba);
@@ -1364,7 +1470,14 @@ static int              g_probed = 0;
 static int              g_listed = 0;   /* list_devices_locked has run */
 static VkPhysicalDevice g_pds[16];      /* the GPUs it found, software renderers left out */
 static uint32_t         g_nd = 0;
-static pk_vk_ctx        g_ctx;
+/* The context models open on: the first, or the one a lost device's
+ * successor was opened in (reopen_locked). A lost context is never freed
+ * or written again, since the encoders opened on it still point at it. */
+static pk_vk_ctx        g_ctx0;
+static pk_vk_ctx       *g_cur = &g_ctx0;
+#define g_ctx (*g_cur)
+static int              g_reopens = 0;
+static int              g_probe_lost = 0;   /* the probe itself lost the device: its answer stands */
 static VkPhysicalDevice g_best_phys = NULL;
 static int              g_best_tier = PK_VK_TIER_NONE;
 static int              g_best_exact = 0;
@@ -1410,6 +1523,13 @@ static const pk_vk_unified_dev k_unified_devs[] = {
       "gpu/CLIMB.md: Strix Halo GFX1151 (T2; diar 1.39x; ASR CPU)" },
     { 0x1002u, "RENOIR",  PK_VK_U_DIAR,               PK_VK_TIER_3_W8A16,      840.0,
       "gpu/CLIMB.md: Vega 8 RENOIR (T3; diar 1.29x; ASR CPU)" },
+    /* Listed to stay on the CPU. Its timing sits either side of the 1.50x an
+     * unlisted GPU needs (0.67 to 1.5x in 20 probes on a 12900HK, 1.3 to 2.4x
+     * in 12 on an 1185G7), so the same laptop's diarizer ran on the GPU in
+     * some runs and the CPU in others, for 1.06 to 1.08x when it did. --gpu
+     * still takes it, on this tier. */
+    { 0x8086u, "Xe Graphics", 0,                      PK_VK_TIER_2_Q8_DOT4X8, 1500.0,
+      "gpu/CLIMB.md: Iris Xe (T2; diar 1.06-1.08x and ASR on the CPU, 2026-12-12)" },
 };
 
 static const pk_vk_unified_dev *find_unified_dev(uint32_t vendor_id, const char *device_name) {
@@ -1474,6 +1594,7 @@ static void list_devices_locked(void) {
         app.apiVersion = VK_MAKE_API_VERSION(0, 1, 2, 0);
         vr = g_ctx.vkCreateInstance(&ici, NULL, &g_ctx.inst);
     }
+    g_ctx.inst_api = app.apiVersion;
     if (vr != VK_SUCCESS) {
         snprintf(info->reason, sizeof info->reason, "no Vulkan driver (vkCreateInstance=%d)", (int)vr);
         dl_close(g_ctx.lib); g_ctx.lib = NULL;
@@ -1487,16 +1608,19 @@ static void list_devices_locked(void) {
         return;
     }
 
-    uint32_t nd = 0;
-    if (g_ctx.vkEnumeratePhysicalDevices(g_ctx.inst, &nd, NULL) != VK_SUCCESS || nd == 0) {
+    /* Ask for the handles directly. Counting first cost another
+     * 1.1 s on the RTX Spark (gpu/CLIMB.md, 2026-12-12). On
+     * VK_INCOMPLETE, nd still says how many the driver wrote.
+     * As before, ignore devices past the first 16. */
+    uint32_t nd = (uint32_t)(sizeof g_pds / sizeof g_pds[0]);
+    VkPhysicalDevice *pds = g_pds;
+    vr = g_ctx.vkEnumeratePhysicalDevices(g_ctx.inst, &nd, pds);
+    if ((vr != VK_SUCCESS && vr != VK_INCOMPLETE) || nd == 0) {
         g_ctx.vkDestroyInstance(g_ctx.inst, NULL); g_ctx.inst = NULL;
         dl_close(g_ctx.lib); g_ctx.lib = NULL;
         snprintf(info->reason, sizeof info->reason, "no Vulkan physical devices");
         return;
     }
-    if (nd > 16) nd = 16;
-    VkPhysicalDevice *pds = g_pds;
-    g_ctx.vkEnumeratePhysicalDevices(g_ctx.inst, &nd, pds);
 
     /* Filter out software renderers (e.g. Mesa llvmpipe) up front so single-GPU
      * Linux systems keep the winning logical device open instead of destroying
@@ -1608,6 +1732,16 @@ static void run_probe_locked(void) {
                      VK_API_VERSION_PATCH(p10.apiVersion),
                      g_ctx.is_unified ? "unified" : "discrete");
         }
+        if (g_ctx.lost) {
+            /* a timing submission failed (pk_vk_submit_locked): the device is
+             * left as it is and no model is given it, or one opened in its
+             * place, which no timing has chosen */
+            g_probe_lost = 1;
+            info->status = PK_GPU_REJECTED;
+            snprintf(info->device, sizeof info->device, "%.127s", p10.deviceName);
+            snprintf(info->reason, sizeof info->reason, "it did not finish a submission");
+            return;
+        }
         /* Keep the winning device open on the last iteration to avoid redundant
          * destroy + recreate on single-GPU machines. */
         if (i + 1u < nd || (int)i != best_idx)
@@ -1666,9 +1800,12 @@ static void run_probe_locked(void) {
         destroy_device_only(&g_ctx);
         g_ctx.unified_flags = 0;
         info->status = PK_GPU_REJECTED;
-        snprintf(info->reason, sizeof info->reason,
-                 "GPU %.0f vs CPU %.0f GMAC/s (%.2fx < %.2fx)",
-                 best_gmac, cpu_gmac, ratio, adopt_floor);
+        if (best_verified)          /* listed for neither the diarizer nor Parakeet: no timing was run */
+            snprintf(info->reason, sizeof info->reason, "measured no faster than the CPU");
+        else
+            snprintf(info->reason, sizeof info->reason,
+                     "GPU %.0f vs CPU %.0f GMAC/s (%.2fx < %.2fx)",
+                     best_gmac, cpu_gmac, ratio, adopt_floor);
     }
 }
 
@@ -1730,11 +1867,55 @@ void pk_vk_probe(pk_gpu_info *out) {
     vk_unlock();
 }
 
+/* A new device where the last was lost, for the next model that opens. A
+ * program that stays up (the app, a server) would otherwise run on the CPU
+ * from one reset by Windows until it was restarted. The lost context
+ * stays as it is, with everything its device held (above, "A device that
+ * is lost"), and a new one takes its place: the same loader, instance and
+ * physical device, and the tier the probe chose, with a device, queue and
+ * pipelines of its own. Weights are uploaded again, since a model's cache
+ * is its context's (vk_cohere.c, get_co_model).
+ *
+ * PK_VK_REOPENS times a process: a GPU that is lost again and again ends
+ * on the CPU, and what each lost device held is not known to be given
+ * back before the process ends. Returns 1 with g_cur the new context. */
+#define PK_VK_REOPENS 3
+static int reopen_locked(void) {
+    pk_vk_ctx *old = g_cur;
+    if (g_probe_lost || g_reopens >= PK_VK_REOPENS || !old->inst || !old->phys)
+        return 0;
+    g_reopens++;
+    pk_vk_ctx *n = malloc(sizeof *n);
+    if (!n)
+        return 0;
+    memcpy(n, old, sizeof *n);
+    n->lost = 0;
+    n->dev = NULL;
+    n->queue = NULL;
+    n->q_lock = NULL;
+    n->xfer_pool = 0;
+    n->xfer_cmd = NULL;
+    n->xfer_fen = 0;
+    n->done_seq = 0;
+    memset(&n->done_src, 0, sizeof n->done_src);
+    memset(&n->done_dst, 0, sizeof n->done_dst);
+    memset(&n->pipes, 0, sizeof n->pipes);
+    if (open_physical_device(n, old->phys) != 0) {
+        free(n);
+        return 0;
+    }
+    g_cur = n;
+    return 1;
+}
+
 pk_vk_ctx *pk_vk_acquire(int mode, pk_gpu_info *info_out) {
     vk_lock();
     run_probe_locked();
     pk_vk_ctx *ret = NULL;
-    if (mode == PK_GPU_MODE_AUTO) {
+    const int lost = g_ctx.lost && !reopen_locked();
+    if (lost) {
+        /* no device answers: nothing opens on the GPU for the rest of the process */
+    } else if (mode == PK_GPU_MODE_AUTO) {
         if (g_ctx.info.status == PK_GPU_ACTIVE && g_ctx.dev)
             ret = &g_ctx;
     } else if (mode == PK_GPU_MODE_FORCE) {
@@ -1750,11 +1931,18 @@ pk_vk_ctx *pk_vk_acquire(int mode, pk_gpu_info *info_out) {
     }
     if (info_out) {
         *info_out = g_ctx.info;
-        if (ret && info_out->status == PK_GPU_REJECTED) {
+        if (lost && !g_probe_lost) {
+            info_out->status = PK_GPU_REJECTED;
+            snprintf(info_out->reason, sizeof info_out->reason, "it stopped answering %d time%s in this run",
+                     g_reopens + 1, g_reopens ? "s" : "");
+        } else if (ret && info_out->status == PK_GPU_REJECTED) {
             info_out->status = PK_GPU_ACTIVE;
-            snprintf(info_out->reason, sizeof info_out->reason,
-                     "forced (--gpu): GPU %.0f vs CPU %.0f GMAC/s",
-                     info_out->gpu_gmac, info_out->cpu_gmac);
+            if (info_out->cpu_gmac > 0.0)
+                snprintf(info_out->reason, sizeof info_out->reason,
+                         "forced (--gpu): GPU %.0f vs CPU %.0f GMAC/s",
+                         info_out->gpu_gmac, info_out->cpu_gmac);
+            else                    /* a listed GPU: its timing was never run */
+                snprintf(info_out->reason, sizeof info_out->reason, "forced (--gpu)");
         }
     }
     vk_unlock();

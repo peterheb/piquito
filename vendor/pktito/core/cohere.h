@@ -165,6 +165,8 @@ typedef struct {
 
 /* The tokens each side of co_generate's race times (core/cohere_decoder.c) */
 #define CO_TOK_RACE 8
+/* Active slots needed to start racing the two widths in co_slots_step */
+#define CO_DEC_RACE_MIN 6
 
 /* Multi-chunk batched decoding slot (core/cohere_decoder.c, core/cohere.c):
  * holds one chunk's saved features, alignment taps, self/cross KV caches, and
@@ -199,6 +201,10 @@ struct pk_cohere {
     const pk_model *m;
     const pk_coherew *w;
     pk_pool *pool;
+#ifdef PK_WIN_PAGES
+    pk_pages pages;                /* first use of a mapped model on CPU */
+    int retry_width;               /* one encoder trial without the reader */
+#endif
     int nth;                       /* pool capacity (threads allocated) */
     int wide;                      /* active worker count for single-chunk encoder */
     int fast_nth;                  /* non-slowest core count (when hybrid and > 1) */

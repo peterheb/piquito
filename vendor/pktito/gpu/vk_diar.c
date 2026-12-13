@@ -337,14 +337,7 @@ static vk_diar_model *upload_diar_model(pk_vk_ctx *c, const pk_model *m, int tie
             VkBufferCopy reg = { 0, 0, bsz };
             c->vkCmdCopyBuffer(c->xfer_cmd, stg.buf, dm->w_bufs[bi].buf, 1, &reg);
             c->vkEndCommandBuffer(c->xfer_cmd);
-            c->vkResetFences(c->dev, 1, &c->xfer_fen);
-            VkSubmitInfo si = {0};
-            si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
-            si.commandBufferCount = 1;
-            si.pCommandBuffers = &c->xfer_cmd;
-            VkResult vr = c->vkQueueSubmit(c->queue, 1, &si, c->xfer_fen);
-            if (vr == VK_SUCCESS)
-                vr = c->vkWaitForFences(c->dev, 1, &c->xfer_fen, VK_TRUE, UINT64_MAX);
+            VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
             pk_lock_give(c->q_lock);
             pk_vk_buf_free(c, &stg);
             if (vr != VK_SUCCESS) ok = 0;
@@ -365,7 +358,7 @@ static vk_diar_model *g_diar_cache = NULL;
 static vk_diar_model *get_diar_model(pk_vk_ctx *c, const pk_model *m, int tier) {
     cache_lock();
     for (vk_diar_model *p = g_diar_cache; p; p = p->next) {
-        if (p->m == m && p->tier == tier && !p->released) {
+        if (p->m == m && p->c == c && p->tier == tier && !p->released) {
             p->refs++;
             cache_unlock();
             return p;
@@ -378,7 +371,7 @@ static vk_diar_model *get_diar_model(pk_vk_ctx *c, const pk_model *m, int tier) 
 
     cache_lock();
     for (vk_diar_model *p = g_diar_cache; p; p = p->next) {
-        if (p->m == m && p->tier == tier && !p->released) {
+        if (p->m == m && p->c == c && p->tier == tier && !p->released) {
             p->refs++;
             cache_unlock();
             free_diar_model(dm);
@@ -602,10 +595,7 @@ static void cmd_gemm(pk_vk_ctx *c, VkCommandBuffer cmd, const pk_vk_pipe *gp,
                      VkDescriptorSet ds, const vk_mat *w, uint32_t T,
                      uint32_t bias_off, uint32_t flags) {
     pk_vk_pc_gemm pc = { w->R, w->K, T, w->R, w->w_off, w->ws_off, bias_off, flags };
-    c->vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gp->pipe);
-    c->vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gp->pl, 0, 1, &ds, 0, NULL);
-    c->vkCmdPushConstants(cmd, gp->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
-    c->vkCmdDispatch(cmd, (w->R + 63u) / 64u, (T + 63u) / 64u, 1u);
+    pk_vk_cmd_gemm(c, cmd, gp, ds, &pc);
 }
 
 static void cmd_qcast(pk_vk_ctx *c, VkCommandBuffer cmd, VkDescriptorSet ds,
@@ -794,9 +784,11 @@ void pk_vk_diar_free(pk_vk_diar *g) {
     pk_vk_ctx *c = g->c;
     if (c && c->dev) {
         free_ws(g);
-        if (g->fen) c->vkDestroyFence(c->dev, g->fen, NULL);
-        if (g->dp)  c->vkDestroyDescriptorPool(c->dev, g->dp, NULL);
-        if (g->cp)  c->vkDestroyCommandPool(c->dev, g->cp, NULL);
+        if (!c->lost) {             /* a lost device's objects are left alone (vk_device.c) */
+            if (g->fen) c->vkDestroyFence(c->dev, g->fen, NULL);
+            if (g->dp)  c->vkDestroyDescriptorPool(c->dev, g->dp, NULL);
+            if (g->cp)  c->vkDestroyCommandPool(c->dev, g->cp, NULL);
+        }
     }
     put_diar_model(g->dm);
     free(g);
@@ -810,6 +802,8 @@ int pk_vk_diar_info(const pk_vk_diar *g, pk_gpu_info *out) {
 
 int pk_vk_diar_step(pk_vk_diar *g, const float *in, uint32_t T, float *prob_out) {
     if (!g || !in || !prob_out || T == 0 || T > g->dm->tmax)
+        return -1;
+    if (g->c->lost)                 /* nothing of a lost device's is touched again (vk_device.c) */
         return -1;
     if (ensure_ws(g, T) != 0)
         return -1;
