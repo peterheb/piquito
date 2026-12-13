@@ -771,13 +771,59 @@ fn encoder(
             ),
         );
     };
-    match asr.use_qnn(&graph) {
+    // a graph made for another chip of this Hexagon, checked once as the
+    // app checks it (npucheck.rs), its record the app's; a check that began
+    // and never ended is the app's refusal to make. A graph that fails here
+    // is said and not used, and its record cleared, not made a refusal: the
+    // window refuses where it fails there, and over ssh a laptop in Modern
+    // Standby fails a load that runs when it is awake (QNN's 2000 ms
+    // timeout; libpktito's tools/qnn/CLIMB.md, 2026-12-13)
+    use pktito_app::npucheck::{self, Before};
+    let found = model::npu_edition(&graph);
+    let here = pktito_app::editions::Device::this();
+    let before = found.map_or(Before::Run, |(d, e, ed)| npucheck::before(d, e, ed, here));
+    if let Before::Refused(why) = &before {
+        return no_npu(asr, format!("the NPU's graph doesn't run here: {why}"));
+    }
+    let cleared = |why: String| {
+        if let (Before::Check(_), Some((d, e, ed))) = (&before, found) {
+            npucheck::clear(d, e.name, Some(ed.id));
+        }
+        why
+    };
+    let tried = asr
+        .use_qnn(&graph)
+        .map_err(|why| cleared(format!("the NPU can't run the encoder here: {why}")));
+    let tried = tried.and_then(|()| match (&before, found) {
+        (Before::Check(sha), Some((d, e, ed))) => {
+            let show = !o.quiet && std::io::stderr().is_terminal();
+            if show {
+                status("checking this PC's NPU with the model, once");
+            }
+            let r = npucheck::run(model, asr, sha);
+            if show {
+                status("");
+            }
+            match r {
+                Ok(()) => {
+                    npucheck::passed(d, e, ed, here);
+                    Ok(())
+                }
+                Err(why) => {
+                    asr.stop_qnn();
+                    Err(cleared(why))
+                }
+            }
+        }
+        _ => Ok(()),
+    });
+    match tried {
         Ok(()) => Ok("NPU"),
         Err(why) => {
             if whole && !o.npu {
-                eprintln!("pktito-cli: the NPU can't run the encoder here ({why}); not using it");
+                eprintln!("pktito-cli: {why}; not using the NPU");
             }
-            no_npu(asr, format!("the NPU can't run the encoder here: {why}"))
+            no_npu(asr, why)
         }
     }
 }
@@ -898,11 +944,12 @@ fn model_path(arg: Option<&str>, whole: bool) -> Result<PathBuf, String> {
         };
     }
     let e = entry(m)?;
-    if model::have(&dir, e) {
-        return Ok(model::file_in(&dir, e));
-    }
-    if neural(&dir, e) {
-        return Ok(model::slim_in(&dir, e));
+    // the file the app runs it with here (model::file_of): an NPU's edition
+    // where one is here and not refused, else the whole model; --cpu and
+    // --gpu the whole one beside it
+    let runs = model::file_of(&dir, e).or_else(|| neural(&dir, e).then(|| model::slim_in(&dir, e)));
+    if let Some(p) = runs {
+        return Ok(if whole { whole_beside(p) } else { p });
     }
     Err(format!(
         "{} isn't downloaded: pktito-cli download {}",
@@ -927,11 +974,23 @@ fn whole_beside(path: PathBuf) -> PathBuf {
         .unwrap_or(path)
 }
 
-/// Whether e's Neural Engine edition is in dir, on a Mac that runs it
-/// (model::neural).
+/// Whether e's NPU edition is in dir and runs here: the Neural Engine's on
+/// a Mac that runs it (model::neural); this PC's Snapdragon graph on
+/// Windows on Arm, where it is not refused (model::runs).
 fn neural(dir: &Path, e: &model::Entry) -> bool {
-    model::neural() && model::have_neural(dir, e)
+    if cfg!(target_os = "macos") {
+        model::neural() && model::have_neural(dir, e)
+    } else {
+        model::runs(dir, e).is_some_and(|r| r.encoder.is_some())
+    }
 }
+
+/// What models calls the NPU: Apple's name for it on a Mac.
+const NPU: &str = if cfg!(target_os = "macos") {
+    "Neural Engine"
+} else {
+    "NPU"
+};
 
 /// Whether a model argument is a file: a .pkf, or a path with a folder in
 /// it. Anything else is a model's name.
@@ -1005,10 +1064,17 @@ fn models() -> Result<i32, String> {
     for e in every() {
         let (whole, ne) = (model::have(&dir, e), neural(&dir, e));
         let editions = match (whole, ne) {
-            (true, true) => " (Neural Engine and CPU)",
-            (false, true) => " (Neural Engine)",
-            (true, false) if cfg!(target_os = "macos") => " (CPU)",
-            _ => "",
+            (true, true) => format!(" ({NPU} and CPU)"),
+            (false, true) => format!(" ({NPU})"),
+            (true, false)
+                if cfg!(any(
+                    target_os = "macos",
+                    all(windows, target_arch = "aarch64")
+                )) =>
+            {
+                " (CPU)".to_string()
+            }
+            _ => String::new(),
         };
         let in_use = using.as_deref().is_some_and(|u| {
             model::same_file(u, &model::file_in(&dir, e))

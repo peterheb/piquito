@@ -228,7 +228,13 @@ release, and it is also the file's name, its entry in models.json and the
 a file. A name the catalog lacks ends 2 with the likely one (`no model nano;
 did you mean cohere-transcribe-2.0-nano?`). `--txt`, `--md`, `--srt`,
 `--vtt` and `--json` are the formats; `--cpu`, `--gpu` and `--npu` say where
-the encoder runs (that device, or it says why and stops); `--times` puts
+the encoder runs (that device, or it says why and stops). On Windows on Arm
+it keeps the display on while the NPU runs, as the window does, so that the
+screen's timeout does not take the laptop into Modern Standby, where the
+X Elite's NPU runs about 4 times slower and the 2B's chunks pass the 2 s
+Windows allows a call (libpktito's tools/qnn/CLIMB.md, 2026-12-12). Over
+ssh Windows keeps no display on for a program, so a long `--npu` run there
+wants the laptop awake by other means; `--times` puts
 each sentence's time before it in `.txt` and `.md`; `-o` names the file, or
 for several files the folder, and nothing is written over. It ends 0, 1
 where a run failed, or 2 where the command line cannot be acted on. The

@@ -396,7 +396,7 @@ fn ensure_engine<'a>(
         let model = pktito::Model::load(path)?;
         #[allow(unused_mut)]
         let mut asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
-        let neural = neural(&mut asr, &model, encoder.as_deref())?;
+        let neural = encoder_for(&mut asr, &model, encoder.as_deref())?;
         *slot = Some(Engine {
             model,
             asr,
@@ -498,6 +498,27 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
         hearing(&app, &id, false, false);
         voices::prune(&data);
     });
+}
+
+/// The encoder an NPU runs, where one does (neural), as the engine loads a
+/// model: whether it runs there. A file without an encoder of its own (an
+/// NPU edition's) runs only with the NPU's, and without it that is the
+/// error here, not the "out of memory" pk_asr_transcribe's -1 would read as
+/// (an NPU's edition refused here leaves its slim file where no whole one
+/// is beside it; pktito-9950x on the X2 Elite, 2026-12-13).
+fn encoder_for(
+    asr: &mut pktito::Asr,
+    m: &pktito::Model,
+    encoder: Option<&Path>,
+) -> Result<bool, String> {
+    let on = neural(asr, m, encoder)?;
+    if !on && !m.has_encoder() {
+        return Err(format!(
+            "{}'s file here has no encoder of its own and no NPU here runs one: Manage models downloads the whole model",
+            m.name()
+        ));
+    }
+    Ok(on)
 }
 
 /// On a Mac, the encoder on the Neural Engine, the Core ML model at
@@ -2710,13 +2731,9 @@ fn headless(args: &[String]) -> Result<(), String> {
     let t1 = Instant::now();
     let model = pktito::Model::load(&model_path)?;
     let mut asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
-    if let Some(data) = model::data_dir() {
-        neural(
-            &mut asr,
-            &model,
-            model::encoder_of(&data, &model_path).as_deref(),
-        )?;
-    }
+    let data = model::data_dir();
+    let encoder = data.and_then(|d| model::encoder_of(&d, &model_path));
+    encoder_for(&mut asr, &model, encoder.as_deref())?;
     let (segs, _) = transcribe::run(
         &model,
         &mut asr,
