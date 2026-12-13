@@ -201,6 +201,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Downloads.watchNetwork(applicationContext)
         // the volume keys set playback's level while pktito is in front, playing
         // or not, as a player's do: on a finger's screen they are its only one
         volumeControlStream = AudioManager.STREAM_MUSIC

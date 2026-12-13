@@ -764,6 +764,18 @@
         }
       }
     },
+    "download_waiting": {
+      "extractionState": "manual",
+      "comment": "the phones' own: a download the phone holds until it has a network, in place of its progress",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for a connection"
+          }
+        }
+      }
+    },
     "find_close": {
       "extractionState": "manual",
       "localizations": {

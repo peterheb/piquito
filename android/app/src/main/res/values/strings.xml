@@ -331,6 +331,8 @@
     <string name="download_progress_paused">%1$s of %2$s&#160;MB&#160;· paused</string>
     <string name="download_progress_speed">%1$s of %2$s&#160;MB&#160;· %3$s&#160;MB/s&#160;· %4$s</string>
     <string name="download_checking">Checking</string>
+    <!-- the phones' own: a download the phone holds until it has a network, in place of its progress -->
+    <string name="download_waiting">Waiting for a connection</string>
     <string name="download_stopped_at">Stopped at %1$s of %2$s&#160;MB</string>
     <string name="download_nothing_yet">Nothing downloaded yet</string>
     <string name="download_details">Details</string>

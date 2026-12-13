@@ -179,6 +179,9 @@ private struct ModelCard: View {
             case .checking:
                 return L("download_checking")
             default:
+                if d.step == .downloading && !Downloads.shared.online {
+                    return L("download_waiting")
+                }
                 return L("models_downloading", Int(100 * fraction(d)))
             }
         }

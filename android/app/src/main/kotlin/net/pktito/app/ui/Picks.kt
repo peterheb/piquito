@@ -291,6 +291,8 @@ fun ModelCard(
                 }
             d.step == "checking" ->
                 buildAnnotatedString { append(stringResource(R.string.download_checking)) }
+            d.step == "downloading" && !Downloads.online ->
+                buildAnnotatedString { append(stringResource(R.string.download_waiting)) }
             else ->
                 buildAnnotatedString {
                     append(stringResource(R.string.models_downloading, pct ?: 0))

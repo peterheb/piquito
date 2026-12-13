@@ -14,6 +14,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Resources
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -116,6 +119,34 @@ object Downloads {
 
     val running: Boolean
         @Synchronized get() = worker?.isAlive == true
+
+    /**
+     * Whether the phone has a network that reaches the internet. Android holds the download's job
+     * until there is one, and a job held says nothing, so without this the screen read "0%" for as
+     * long as the phone was offline (pktito-9950x on an S26 Ultra, 2026-12-13). progress() says the
+     * download is waiting for a connection instead.
+     */
+    var online by mutableStateOf(true)
+        private set
+
+    /** Follows the default network for online, from the app's start. */
+    fun watchNetwork(context: Context) {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return
+        fun reaches(c: NetworkCapabilities?) =
+            c?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        online = reaches(cm.getNetworkCapabilities(cm.activeNetwork))
+        cm.registerDefaultNetworkCallback(
+            object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(n: Network, c: NetworkCapabilities) {
+                    main.post { online = reaches(c) }
+                }
+
+                override fun onLost(n: Network) {
+                    main.post { online = false }
+                }
+            }
+        )
+    }
 
     /**
      * Whether the download shown is of a model here, its NPU's edition or an update (Manage models,
@@ -514,6 +545,7 @@ fun progress(res: Resources, d: Download): String {
     return when {
         d.step == "checking" -> res.getString(R.string.download_checking)
         d.step == "paused" -> res.getString(R.string.download_progress_paused, got, total)
+        d.step == "downloading" && !Downloads.online -> res.getString(R.string.download_waiting)
         d.speed > 0 ->
             res.getString(
                 R.string.download_progress_speed,

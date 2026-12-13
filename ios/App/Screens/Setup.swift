@@ -481,6 +481,9 @@ private struct Downloading: View {
         case .checking: return L("download_checking")
         case .paused: return L("download_progress_paused", got, total)
         default:
+            if d.step == .downloading && !Downloads.shared.online {
+                return L("download_waiting")
+            }
             if d.speed > 0 {
                 return L(
                     "download_progress_speed", got, total,

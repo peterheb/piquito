@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import UIKit
 
 /// What went wrong with a download, by the desktop's key for its words
@@ -300,6 +301,23 @@ final class Downloads {
     /// it is not made the model in use, as the desktop's download_model with
     /// only (main.rs), and nothing is said of it (Again)
     private(set) var only: String?
+
+    /// Whether the phone has a path to the internet. The background session
+    /// holds a transfer until there is one and tells the app nothing
+    /// (taskIsWaitingForConnectivity is never sent to a background session),
+    /// so without this the screen read "0%" for as long as it was offline,
+    /// as Android's did on an S26 Ultra (2026-12-13). The progress line says
+    /// the download is waiting for a connection instead.
+    private(set) var online = true
+    private let path = NWPathMonitor()
+
+    private init() {
+        path.pathUpdateHandler = { p in
+            let reaches = p.status == .satisfied
+            Task { @MainActor in Downloads.shared.online = reaches }
+        }
+        path.start(queue: DispatchQueue(label: "net.pktito.app.path"))
+    }
 
     var running: Bool { work != nil }
 

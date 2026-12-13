@@ -257,6 +257,7 @@
     <string name="download_progress_paused">[%1$s őf %2$s&#160;MB&#160;· pąűșęď ······]</string>
     <string name="download_progress_speed">[%1$s őf %2$s&#160;MB&#160;· %3$s&#160;MB/ș&#160;· %4$s ······]</string>
     <string name="download_checking">[Čhęčkįńg ·····]</string>
+    <string name="download_waiting">[Wąįțįńg főř ą čőńńęčțįőń ····· ·]</string>
     <string name="download_stopped_at">[Șțőppęď ąț %1$s őf %2$s&#160;MB ····· ··]</string>
     <string name="download_nothing_yet">[Ńőțhįńg ďőwńłőąďęď ýęț ······]</string>
     <string name="download_details">[Ďęțąįłș ····]</string>
