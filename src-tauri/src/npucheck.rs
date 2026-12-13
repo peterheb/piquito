@@ -6,8 +6,8 @@
 //! version that runs it well (libpktito's tools/qnn/CLIMB.md, 2026-12-13:
 //! the X Elite's nano and Ultra on an S23 Ultra, the S26's nano on an S26+
 //! and its 2B on the X2 Elite), so the check is exact. The graph's
-//! transcript of check.wav, libpktito's tools/qnn/check.wav (the first
-//! 29.30 s of its tests/data/test.wav, one chunk), must have the SHA-256
+//! transcript of check.wav, libpktito's tools/qnn/check.wav (a 9.84 s
+//! pangram, one chunk to every model), must have the SHA-256
 //! that models.json holds for it (Runtime::Qnn's check), which pktito-c
 //! gave on the chip the graph was compiled for; the text is pktito-c's
 //! plain output, which this app's .txt is byte for byte. A graph that gives
@@ -159,26 +159,21 @@ pub fn clear(dir: &Path, model: &str, edition: Option<&str>) {
     }
 }
 
-/// check.wav, built into the apps that run QNN graphs (938 KB).
+/// check.wav as LSC1 (lsc.rs), built into the apps that run QNN graphs:
+/// 16-bit samples kept losslessly, which read back as the WAV's do, each
+/// over 32768 (the_clip_is_check_wav). Made by make_the_clip.
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
-static CLIP: &[u8] = include_bytes!("../../vendor/pktito/tools/qnn/check.wav");
+static CLIP: &[u8] = include_bytes!("check.lsc");
 
 /// The SHA-256, in hex, of asr's transcript of check.wav as pktito-c
-/// prints it, a sentence a line: format.rs's .txt. The clip is read as any
-/// WAV a user gives is (decode::decode), from a copy in dir, so that its
-/// samples are the ones pktito-c and pktito-cli read.
+/// prints it, a sentence a line: format.rs's .txt.
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
-pub fn heard(
-    dir: &Path,
-    model: &crate::pktito::Model,
-    asr: &mut crate::pktito::Asr,
-) -> Result<String, String> {
+pub fn heard(model: &crate::pktito::Model, asr: &mut crate::pktito::Asr) -> Result<String, String> {
     use sha2::{Digest, Sha256};
-    let at = dir.join("check.wav");
-    fs::write(&at, CLIP).map_err(|e| format!("couldn't write {}: {e}", at.display()))?;
-    let x = crate::decode::decode(&at).map_err(|e| e.message());
-    let _ = fs::remove_file(&at);
-    let x = x?;
+    let x = match crate::lsc::read_held(CLIP) {
+        Some((rate, x)) if rate as usize == crate::decode::RATE => x,
+        _ => return Err("the NPU's check clip doesn't read".into()),
+    };
     // pktito-c's defaults: no language told (each run sets its own again)
     asr.set_language(model, None);
     let (segments, _) = crate::transcribe::run(model, asr, &x, None, |_, _| {}, || false)?;
@@ -203,12 +198,11 @@ pub fn heard(
 /// its transcript of check.wav has the SHA-256 sha, else why.
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
 pub fn run(
-    dir: &Path,
     model: &crate::pktito::Model,
     asr: &mut crate::pktito::Asr,
     sha: &str,
 ) -> Result<(), String> {
-    let got = heard(dir, model, asr)?;
+    let got = heard(model, asr)?;
     if got == sha {
         Ok(())
     } else {
@@ -273,7 +267,7 @@ mod tests {
     /// is a refusal at the next run, as is one that failed.
     #[test]
     fn a_check_begun_then_passed_failed_or_left() {
-        const SHA: &str = "09a80a0f31ce77c66992b2eedf9c5fbbb2c6ee3f99e0c691f05cb46aa11905b4";
+        const SHA: &str = "86eeaf1816d3a0185c0ea6467cff0c1fd1dfd9918043a2b1dc3c9cf0dd7121ba";
         let (e, ed, other, own) = graph(Some(SHA));
         assert_eq!(editions::fit(ed, &other), 2);
         assert_eq!(before(&dir("own"), e, ed, &own), Before::Run);
@@ -333,7 +327,32 @@ mod tests {
         let m = PathBuf::from(std::env::var_os("PKTITO_NANO").expect("PKTITO_NANO"));
         let model = crate::pktito::Model::load(&m).unwrap();
         let mut asr = crate::pktito::Asr::new(&model, 0).unwrap();
-        let got = heard(&dir("cpu"), &model, &mut asr).unwrap();
-        assert!(got.starts_with("09a80a0f31ce"), "{got}");
+        let got = heard(&model, &mut asr).unwrap();
+        assert!(got.starts_with("86eeaf1816d3"), "{got}");
+    }
+
+    fn check_wav() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../vendor/pktito/tools/qnn/check.wav")
+    }
+
+    /// The clip built in reads as libpktito's check.wav reads, to the bit.
+    #[test]
+    fn the_clip_is_check_wav() {
+        let (rate, x) = crate::lsc::read_held(CLIP).unwrap();
+        let wav = crate::decode::decode(&check_wav()).unwrap();
+        assert_eq!(rate as usize, crate::decode::RATE);
+        assert_eq!(x.len(), wav.len());
+        assert!(x.iter().zip(&wav).all(|(a, b)| a.to_bits() == b.to_bits()));
+    }
+
+    /// src/check.lsc from libpktito's check.wav as vendored: run it after
+    /// vendoring a pktito whose check.wav changed.
+    #[test]
+    #[ignore]
+    fn make_the_clip() {
+        let x = crate::decode::decode(&check_wav()).unwrap();
+        let mut f =
+            fs::File::create(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/check.lsc")).unwrap();
+        crate::lsc::write(&mut f, crate::decode::RATE as u32, &x).unwrap();
     }
 }

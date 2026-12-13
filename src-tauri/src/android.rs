@@ -334,7 +334,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
                 return throw(env, &why).map(|_| 0.0);
             }
             if let (Before::Check(sha), Some((dir, e, ed))) = (&before, found) {
-                if let Err(why) = npucheck::run(dir, &l.model, &mut l.asr, sha) {
+                if let Err(why) = npucheck::run(&l.model, &mut l.asr, sha) {
                     l.asr.stop_qnn();
                     return throw(env, &why).map(|_| 0.0);
                 }

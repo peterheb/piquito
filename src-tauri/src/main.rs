@@ -566,7 +566,7 @@ fn neural(
         asr.use_qnn(graph)
     };
     let tried = tried.and_then(|()| match (&before, found) {
-        (Before::Check(sha), Some((dir, e, ed))) => match npucheck::run(dir, m, asr, sha) {
+        (Before::Check(sha), Some((dir, e, ed))) => match npucheck::run(m, asr, sha) {
             Ok(()) => {
                 npucheck::passed(dir, e, ed, editions::Device::this());
                 Ok(())
