@@ -95,11 +95,15 @@ impl Device {
             let system = std::env::consts::OS.to_string();
             let os = os_version();
             let cores = std::thread::available_parallelism().map_or(0, |n| n.get() as u32);
+            // the system's version where it is read (macOS), not a 0.0 that
+            // reads as one: "windows 1.0.0-rc.1 build 28000.3784 npu ..."
+            let version = match os {
+                (0, 0) => String::new(),
+                (major, minor) => format!(" {major}.{minor}"),
+            };
             Device {
                 here: format!(
-                    "{system} {}.{} {}{}",
-                    os.0,
-                    os.1,
+                    "{system}{version} {}{}",
                     env!("CARGO_PKG_VERSION"),
                     npu_here()
                 ),
