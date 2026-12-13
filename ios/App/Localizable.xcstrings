@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito's mascot, a budgie beside a speech bubble and a transcript"
+            "value": "Piquito's mascot, a budgie beside a speech bubble and a transcript"
           }
         }
       }
@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito runs models made by others, each under its own license."
+            "value": "Piquito runs models made by others, each under its own license."
           }
         }
       }
@@ -121,7 +121,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About pktito"
+            "value": "About Piquito"
           }
         }
       }
@@ -144,7 +144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A compact Parakeet implementation *(pronounced “pick-⁠a-⁠tito”)*\nSpeech to text on this device."
+            "value": "Speech to text on this device, with open models."
           }
         }
       }
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito"
+            "value": "Piquito"
           }
         }
       }
@@ -1010,7 +1010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. pktito will use the %2$@ model. Your original file stays."
+            "value": "Frees %1$@ MB. Piquito will use the %2$@ model. Your original file stays."
           }
         }
       }
@@ -1109,7 +1109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. pktito will use the %2$@ model."
+            "value": "Frees %1$@ MB. Piquito will use the %2$@ model."
           }
         }
       }
@@ -1505,7 +1505,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs a newer version of pktito"
+            "value": "Needs a newer version of Piquito"
           }
         }
       }
@@ -1516,7 +1516,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not a pktito model"
+            "value": "Not a Piquito model"
           }
         }
       }
@@ -1540,7 +1540,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modified by pktito: partly quantized to int8."
+            "value": "Modified by Piquito: partly quantized to int8."
           }
         }
       }
@@ -1574,7 +1574,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito uses these models. Each is provided as is, without warranties. pktito is not affiliated with or endorsed by their makers."
+            "value": "Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers."
           }
         }
       }
@@ -1836,7 +1836,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This build of pktito includes the following software and libraries:"
+            "value": "This build of Piquito includes the following software and libraries:"
           }
         }
       }
@@ -2163,7 +2163,7 @@
     },
     "play_no_access": {
       "extractionState": "manual",
-      "comment": "Android's own: a share's or Open with's access ends with its task, where the transcript is from before pktito kept a copy of a share",
+      "comment": "Android's own: a share's or Open with's access ends with its task, where the transcript is from before Piquito kept a copy of a share",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2227,7 +2227,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparing pktito for this %1$@…"
+            "value": "Preparing Piquito for this %1$@…"
           }
         }
       }
@@ -2271,7 +2271,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uninstalling pktito deletes its settings, its models and its recent transcripts from this device."
+            "value": "Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device."
           }
         }
       }
@@ -2283,7 +2283,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deleting pktito deletes its settings, its models and its recent transcripts from this device."
+            "value": "Deleting Piquito deletes its settings, its models and its recent transcripts from this device."
           }
         }
       }
@@ -2305,7 +2305,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Downloading a model.** pktito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
+            "value": "**Downloading a model.** Piquito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
           }
         }
       }
@@ -2327,7 +2327,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick."
+            "value": "Piquito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick."
           }
         }
       }
@@ -2349,7 +2349,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and pktito has no accounts, ads or tracking."
+            "value": "Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking."
           }
         }
       }
@@ -2360,7 +2360,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Links.** Links in pktito open in your browser, and each site's own privacy policy applies there."
+            "value": "**Links.** Links in Piquito open in your browser, and each site's own privacy policy applies there."
           }
         }
       }
@@ -2480,7 +2480,7 @@
     },
     "recent_remove_item": {
       "extractionState": "manual",
-      "comment": "recent.remove_tip, as a long press's menu has it: the saved transcript goes for good, and pktito's copy of a shared recording with it, but never the original (Peter, 2026-10-31)",
+      "comment": "recent.remove_tip, as a long press's menu has it: the saved transcript goes for good, and Piquito's copy of a shared recording with it, but never the original (Peter, 2026-10-31)",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3171,7 +3171,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito can tell up to %1$lld speakers apart. With more voices than that, some get mixed up."
+            "value": "Piquito can tell up to %1$lld speakers apart. With more voices than that, some get mixed up."
           }
         }
       }
@@ -3768,7 +3768,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito will forget every saved voice and its clips. The names stay in your transcripts."
+            "value": "Piquito will forget every saved voice and its clips. The names stay in your transcripts."
           }
         }
       }
@@ -3790,7 +3790,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito will forget their voice and stop recognizing them. The name stays in your transcripts."
+            "value": "Piquito will forget their voice and stop recognizing them. The name stays in your transcripts."
           }
         }
       }
@@ -3880,7 +3880,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voices pktito recognizes in new transcripts. Play a clip to check who it is."
+            "value": "Voices Piquito recognizes in new transcripts. Play a clip to check who it is."
           }
         }
       }
@@ -3914,7 +3914,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No saved speakers yet. Name a speaker in a transcript, and pktito gives them that name wherever it hears the same voice."
+            "value": "No saved speakers yet. Name a speaker in a transcript, and Piquito gives them that name wherever it hears the same voice."
           }
         }
       }
@@ -3925,14 +3925,14 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito recognizes %1$@ by these voices. If one is someone else, remove it."
+            "value": "Piquito recognizes %1$@ by these voices. If one is someone else, remove it."
           }
         }
       }
     },
     "voices_open": {
       "extractionState": "manual",
-      "comment": "Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever pktito hears the same voice",
+      "comment": "Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever Piquito hears the same voice",
       "localizations": {
         "en": {
           "stringUnit": {

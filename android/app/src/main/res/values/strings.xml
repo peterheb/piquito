@@ -2,7 +2,7 @@
 <!-- The desktop's words where the screen is the desktop's (ui/locales/en.json,
      by the key in each comment); Android's own where it differs. -->
 <resources>
-    <string name="app_name">pktito</string>
+    <string name="app_name">Piquito</string>
     <!-- a phone has nothing to drop: ready.drop's place says what the zone is for -->
     <string name="ready_lead">Transcribe audio or video</string>
     <string name="choose">Choose a file…</string>
@@ -75,7 +75,7 @@
     <string name="recent_clear_label">Clear the recent list</string>
     <string name="recent_remove">Delete the transcript of %1$s</string>
     <!-- recent.remove_tip, as a long press's menu has it: the saved
-         transcript goes for good, and pktito's copy of a shared recording
+         transcript goes for good, and Piquito's copy of a shared recording
          with it, but never the original (Peter, 2026-10-31) -->
     <string name="recent_remove_item">Delete transcript</string>
     <string name="recent_remove_note">Your original file isn\'t deleted</string>
@@ -93,20 +93,20 @@
     <string name="play_moved">Original not found</string>
     <string name="play_changed">Original changed since transcribing</string>
     <!-- Android's own: a share's or Open with's access ends with its task,
-         where the transcript is from before pktito kept a copy of a share -->
+         where the transcript is from before Piquito kept a copy of a share -->
     <string name="play_no_access">Shared file, no longer available</string>
     <string name="play_locate">Locate…</string>
     <string name="play_not_it">That\'s not the file transcribed: its size is different</string>
     <!-- About (about.*); the strings in CDATA are HTML, as the desktop's
          *_html are, for AnnotatedString.fromHtml -->
-    <string name="about_open">About pktito</string>
-    <string name="about_mascot">pktito\'s mascot, a budgie beside a speech bubble and a transcript</string>
+    <string name="about_open">About Piquito</string>
+    <string name="about_mascot">Piquito\'s mascot, a budgie beside a speech bubble and a transcript</string>
     <!-- the name's sound in one piece, a word joiner (&#8288;) after each of
          its hyphens: the desktop's broke "pick-a-" from "tito" at one width
          (the layout audit, 2026-11-01). Its space can still break: at twice
          the text size the whole of it is 310 dp (Archivo's advances, 15 sp
          at 27 dp), and a folded phone's cover has 305 for the words -->
-    <string name="about_tagline"><![CDATA[A compact Parakeet implementation <i>(pronounced “pick-&#8288;a-&#8288;tito”)</i><br>Speech to text on this device.]]></string>
+    <string name="about_tagline">Speech to text on this device, with open models.</string>
     <string name="about_version">Version %1$s&#160;· %2$s</string>
     <string name="about_copyright"><![CDATA[Copyright (c) 2026 Peter Hebert, under the <a href="https://github.com/peterheb/pktito/blob/main/LICENSE">MIT license</a>]]></string>
     <string name="about_docs">Documentation</string>
@@ -115,10 +115,10 @@
          the app can use, from the catalog (models.json: by, license,
          source, changes, notice), under what it does -->
     <string name="about_models_name">Models</string>
-    <string name="about_models_text">pktito runs models made by others, each under its own license.</string>
+    <string name="about_models_text">Piquito runs models made by others, each under its own license.</string>
     <string name="about_models_open">Model credits</string>
     <string name="models_title">Models</string>
-    <string name="models_intro">pktito uses these models. Each is provided as is, without warranties. pktito is not affiliated with or endorsed by their makers.</string>
+    <string name="models_intro">Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers.</string>
     <string name="models_task_transcribe">Speech to text</string>
     <string name="models_task_diarize">Speakers</string>
     <string name="models_task_vad">Voice detection</string>
@@ -126,7 +126,7 @@
     <!-- who a model is by (NVIDIA) and its license's short name (CC-BY-4.0), which is a link -->
     <string name="models_by">By %1$s, under %2$s</string>
     <!-- changes: int8 -->
-    <string name="models_changes_int8">Modified by pktito: partly quantized to int8.</string>
+    <string name="models_changes_int8">Modified by Piquito: partly quantized to int8.</string>
     <string name="about_else">Everything else</string>
     <!-- about.else_list: no Tauri on Android -->
     <string name="about_else_list">Jetpack Compose, Rust crates, typefaces, icons, etc.</string>
@@ -138,21 +138,21 @@
          the recent list (AndroidManifest.xml); pktito-site's policy
          (pktito.net/privacy) says the same -->
     <string name="privacy_title">Privacy</string>
-    <string name="privacy_intro">pktito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and pktito has no accounts, ads or tracking.</string>
+    <string name="privacy_intro">Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking.</string>
     <string name="privacy_internet">What reaches the internet</string>
-    <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> pktito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
-    <string name="privacy_links"><![CDATA[<b>Links.</b> Links in pktito open in your browser, and each site\'s own privacy policy applies there.]]></string>
+    <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
+    <string name="privacy_links"><![CDATA[<b>Links.</b> Links in Piquito open in your browser, and each site\'s own privacy policy applies there.]]></string>
     <string name="privacy_files">Your files</string>
-    <string name="privacy_files_text">pktito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick.</string>
+    <string name="privacy_files_text">Piquito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick.</string>
     <string name="privacy_choices">Your choices</string>
     <string name="privacy_choice_file">To skip the download, use a model file you already have: choose “Open a model file…”.</string>
-    <string name="privacy_choice_uninstall">Uninstalling pktito deletes its settings, its models and its recent transcripts from this device.</string>
+    <string name="privacy_choice_uninstall">Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <string name="privacy_questions">Questions</string>
     <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:peter.hebert@pktito.net">peter.hebert@pktito.net</a>, or on <a href="https://github.com/peterheb/pktito/issues">GitHub</a>. The full policy is at <a href="https://pktito.net/privacy">pktito.net/privacy</a>.]]></string>
     <string name="privacy_updated">Last updated November 1, 2026</string>
     <!-- the licenses (notices.*), from assets/notices.json (android/notices.py) -->
     <string name="notices_title">Licenses</string>
-    <string name="notices_intro">This build of pktito includes the following software and libraries:</string>
+    <string name="notices_intro">This build of Piquito includes the following software and libraries:</string>
     <string name="notices_type">Typefaces and icons</string>
     <string name="notices_libraries">Libraries (Android)</string>
     <string name="notices_texts">License texts</string>
@@ -239,7 +239,7 @@
     <string name="manage_none">No models downloaded</string>
     <string name="manage_ask_title">Delete the %1$s model?</string>
     <string name="manage_ask_text">Frees %1$s&#160;MB.</string>
-    <string name="manage_ask_text_switch">Frees %1$s&#160;MB. pktito will use the %2$s model.</string>
+    <string name="manage_ask_text_switch">Frees %1$s&#160;MB. Piquito will use the %2$s model.</string>
     <string name="manage_ask_text_last">Frees %1$s&#160;MB. It\'s your only model.</string>
     <string name="manage_ask_part_title">Delete the paused download?</string>
     <string name="manage_ask_part_text">Frees %1$s&#160;MB. The download starts over.</string>
@@ -297,7 +297,7 @@
     <string name="manage_free_gb">%1$s&#160;GB&#160;free</string>
     <string name="manage_downloading">Downloading&#160;· %1$s of %2$s&#160;MB</string>
     <string name="manage_ask_own_title">Delete the copy of %1$s?</string>
-    <string name="manage_ask_own_switch">Frees %1$s&#160;MB. pktito will use the %2$s model. Your original file stays.</string>
+    <string name="manage_ask_own_switch">Frees %1$s&#160;MB. Piquito will use the %2$s model. Your original file stays.</string>
     <string name="manage_ask_own_last">Frees %1$s&#160;MB. It\'s your only model. Your original file stays.</string>
     <string name="setup_title">Set up transcription</string><!-- setup.title -->
     <string name="setup_legend">Speech model</string>
@@ -349,8 +349,8 @@
     <!-- Android's own: a document is copied in, then checked, where the
          desktop uses a file where it is -->
     <string name="copy_title">Opening the model file</string>
-    <string name="model_file_newer">Needs a newer version of pktito</string>
-    <string name="model_file_not_model">Not a pktito model</string>
+    <string name="model_file_newer">Needs a newer version of Piquito</string>
+    <string name="model_file_not_model">Not a Piquito model</string>
     <string name="model_file_cant_open">Can\'t open the model file</string>
     <string name="model_file_damaged">Model file incomplete or damaged</string>
     <!-- a recording that can't be read, the desktop's decode.* (the core's
@@ -401,11 +401,11 @@
     <string name="speakers_same_here">in this transcript</string>
     <!-- in the card, where the field was emptied: %1$s is "Speaker 2" -->
     <string name="speakers_unnames">Goes back to %1$s</string>
-    <!-- Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever pktito hears the same voice -->
+    <!-- Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever Piquito hears the same voice -->
     <string name="voices_open">Saved speakers…</string>
     <string name="voices_title">Saved speakers</string>
-    <string name="voices_intro">Voices pktito recognizes in new transcripts. Play a clip to check who it is.</string>
-    <string name="voices_none">No saved speakers yet. Name a speaker in a transcript, and pktito gives them that name wherever it hears the same voice.</string>
+    <string name="voices_intro">Voices Piquito recognizes in new transcripts. Play a clip to check who it is.</string>
+    <string name="voices_none">No saved speakers yet. Name a speaker in a transcript, and Piquito gives them that name wherever it hears the same voice.</string>
     <string name="voices_search">Search</string>
     <plurals name="voices_in">
         <item quantity="one">In %d transcript</item>
@@ -421,13 +421,13 @@
     <!-- under the name's field, where the name typed is another saved person's -->
     <string name="voices_merges">Same person as %1$s. Their voices will be combined.</string>
     <string name="voices_delete_title">Forget %1$s?</string>
-    <string name="voices_delete_text">pktito will forget their voice and stop recognizing them. The name stays in your transcripts.</string>
+    <string name="voices_delete_text">Piquito will forget their voice and stop recognizing them. The name stays in your transcripts.</string>
     <string name="voices_delete_all">Forget all</string>
     <string name="voices_delete_all_title">Forget all saved speakers?</string>
-    <string name="voices_delete_all_text">pktito will forget every saved voice and its clips. The names stay in your transcripts.</string>
+    <string name="voices_delete_all_text">Piquito will forget every saved voice and its clips. The names stay in your transcripts.</string>
     <string name="voices_toggle">Recognize speakers in new transcripts</string>
     <string name="voices_back">All saved speakers</string>
-    <string name="voices_of_about">pktito recognizes %1$s by these voices. If one is someone else, remove it.</string>
+    <string name="voices_of_about">Piquito recognizes %1$s by these voices. If one is someone else, remove it.</string>
     <!-- a voice of a person's: %1$s is the file it was saved from -->
     <string name="voices_from">From %1$s</string>
     <string name="voices_from_gone">From a transcript no longer in your list</string>
@@ -455,6 +455,6 @@
     <string name="voices_updating">Updating saved speakers…</string>
     <!-- the (i) after the names with all of the model's speakers in use; %1$d is 8 -->
     <string name="speakers_limit">Up to %1$d speakers</string>
-    <string name="speakers_limit_about">pktito can tell up to %1$d speakers apart. With more voices than that, some get mixed up.</string>
+    <string name="speakers_limit_about">Piquito can tell up to %1$d speakers apart. With more voices than that, some get mixed up.</string>
     <string name="speakers_no_model">The speaker models aren’t downloaded</string>
 </resources>

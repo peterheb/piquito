@@ -223,7 +223,7 @@ private fun Choose(
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
     val first = langs.first()
-    val rec = Models.recommended() ?: return
+    val rec = Models.recommended(offers) ?: return
     var all by rememberSaveable { mutableStateOf(false) }
     var choice by rememberSaveable { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
@@ -267,7 +267,8 @@ private fun Choose(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         val ranked =
-                            Models.forLanguage(first) + offers.filter { first !in it.languages }
+                            Redo.models(offers, first, "") +
+                                offers.filter { first !in it.languages }
                         for (o in ranked) Card(o, o.name == chosen.name, first) { choice = o.name }
                     }
             }

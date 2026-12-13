@@ -19,7 +19,7 @@ struct CoreError: LocalizedError {
 /// T, or the core's error. The string is the core's to have been given and
 /// the caller's to free, here.
 private func take<T: Decodable>(_ s: UnsafeMutablePointer<CChar>?, as: T.Type) throws -> T {
-    guard let s else { throw CoreError("pktito's core gave no answer") }
+    guard let s else { throw CoreError("Piquito's core gave no answer") }
     defer { pkapp_free_string(s) }
     let data = Data(bytes: s, count: strlen(s))
     if let failed = try? JSONDecoder().decode(Failed.self, from: data) {

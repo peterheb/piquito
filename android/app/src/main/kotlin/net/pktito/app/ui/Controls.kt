@@ -317,7 +317,7 @@ fun IconBtn(
     }
 }
 
-/** pktito in Archivo 700, and the beak's square after it on the line. */
+/** Piquito in Archivo 700, and the beak's square after it on the line. */
 @Composable
 fun Wordmark(modifier: Modifier = Modifier, size: TextUnit = 20.sp) {
     val square = with(LocalDensity.current) { (size * 0.5f).toDp() }
@@ -333,7 +333,7 @@ fun Wordmark(modifier: Modifier = Modifier, size: TextUnit = 20.sp) {
         )
     Row(modifier) {
         Text(
-            "pktito",
+            "Piquito",
             style = style,
             color = pk.ink,
             modifier = Modifier.alignByBaseline().cssLine(style),

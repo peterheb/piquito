@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Android app's words in scripts/pseudo.py's pseudo-language, for debug builds: made by it, not edited -->
 <resources>
-    <string name="app_name">pktito</string>
+    <string name="app_name">[Pįqűįțő ····]</string>
     <string name="ready_lead">[Țřąńșčřįbę ąűďįő őř vįďęő ····· ·]</string>
     <string name="choose">[Čhőőșę ą fįłę… ······]</string>
     <string name="no_model">[Ńő șpęęčh mőďęł ýęț ····· ···]</string>
@@ -81,43 +81,43 @@
     <string name="play_no_access">[Șhąřęď fįłę, ńő łőńgęř ąvąįłąbłę ····· ····]</string>
     <string name="play_locate">[Łőčąțę… ····]</string>
     <string name="play_not_it">[Țhąț\'ș ńőț țhę fįłę țřąńșčřįbęď: įțș șįżę įș ďįffęřęńț ····· ····· ·]</string>
-    <string name="about_open">[Ąbőűț pkțįțő ·····]</string>
-    <string name="about_mascot">[pkțįțő\'ș mąșčőț, ą bűďgįę bęșįďę ą șpęęčh bűbbłę ąńď ą țřąńșčřįpț ····· ····· ·····]</string>
-    <string name="about_tagline"><![CDATA[[Ą čőmpąčț Pąřąkęęț įmpłęmęńțąțįőń <i>(přőńőűńčęď “pįčk-&#8288;ą-&#8288;țįțő”)</i><br>Șpęęčh țő țęxț őń țhįș ďęvįčę. ····· ····· ····· ······]]]></string>
+    <string name="about_open">[Ąbőűț Pįqűįțő ·····]</string>
+    <string name="about_mascot">[Pįqűįțő\'ș mąșčőț, ą bűďgįę bęșįďę ą șpęęčh bűbbłę ąńď ą țřąńșčřįpț ····· ····· ·····]</string>
+    <string name="about_tagline">[Șpęęčh țő țęxț őń țhįș ďęvįčę, wįțh őpęń mőďęłș. ····· ····· ·····]</string>
     <string name="about_version">[Vęřșįőń %1$s&#160;· %2$s ····· ·]</string>
     <string name="about_copyright"><![CDATA[[Čőpýřįghț (č) 2026 Pęțęř Hębęřț, űńďęř țhę <a href="https://github.com/peterheb/pktito/blob/main/LICENSE">MĮȚ łįčęńșę</a> ····· ····· ··]]]></string>
     <string name="about_docs">[Ďőčűmęńțąțįőń ·····]</string>
     <string name="about_privacy">[Přįvąčý ····]</string>
     <string name="about_models_name">[Mőďęłș ···]</string>
-    <string name="about_models_text">[pkțįțő řűńș mőďęłș mąďę bý őțhęřș, ęąčh űńďęř įțș őwń łįčęńșę. ····· ····· ····]</string>
+    <string name="about_models_text">[Pįqűįțő řűńș mőďęłș mąďę bý őțhęřș, ęąčh űńďęř įțș őwń łįčęńșę. ····· ····· ····]</string>
     <string name="about_models_open">[Mőďęł čřęďįțș ·····]</string>
     <string name="models_title">[Mőďęłș ···]</string>
-    <string name="models_intro">[pkțįțő űșęș țhęșę mőďęłș. Ęąčh įș přővįďęď ąș įș, wįțhőűț wąřřąńțįęș. pkțįțő įș ńőț ąffįłįąțęď wįțh őř ęńďőřșęď bý țhęįř mąkęřș. ····· ····· ····· ····· ····· ······]</string>
+    <string name="models_intro">[Pįqűįțő űșęș țhęșę mőďęłș. Ęąčh įș přővįďęď ąș įș, wįțhőűț wąřřąńțįęș. Pįqűįțő įș ńőț ąffįłįąțęď wįțh őř ęńďőřșęď bý țhęįř mąkęřș. ····· ····· ····· ····· ····· ······]</string>
     <string name="models_task_transcribe">[Șpęęčh țő țęxț ······]</string>
     <string name="models_task_diarize">[Șpęąkęřș ·····]</string>
     <string name="models_task_vad">[Vőįčę ďęțęčțįőń ······]</string>
     <string name="models_task_other">[Őțhęř ··]</string>
     <string name="models_by">[Bý %1$s, űńďęř %2$s ····]</string>
-    <string name="models_changes_int8">[Mőďįfįęď bý pkțįțő: pąřțłý qűąńțįżęď țő įńț8. ····· ····· ···]</string>
+    <string name="models_changes_int8">[Mőďįfįęď bý Pįqűįțő: pąřțłý qűąńțįżęď țő įńț8. ····· ····· ····]</string>
     <string name="about_else">[Ęvęřýțhįńg ęłșę ······]</string>
     <string name="about_else_list">[Jęțpąčk Čőmpőșę, Řűșț čřąțęș, țýpęfąčęș, įčőńș, ęțč. ····· ····· ·]</string>
     <string name="about_licenses">[Łįčęńșęș ·····]</string>
     <string name="sheet_close">[Čłőșę ··]</string>
     <string name="privacy_title">[Přįvąčý ····]</string>
-    <string name="privacy_intro">[pkțįțő įș łőčął țřąńșčřįpțįőń șőfțwąřę — įț țűřńș șpęęčh įńțő țęxț őń țhįș ďęvįčę. Ýőűř męďįą fįłęș ąřę ńőț űpłőąďęď țő čłőűď șęřvęřș, ąńď pkțįțő hąș ńő ąččőűńțș, ąďș őř țřąčkįńg. ····· ····· ····· ····· ····· ····· ····· ····· ···]</string>
+    <string name="privacy_intro">[Pįqűįțő įș łőčął țřąńșčřįpțįőń șőfțwąřę — įț țűřńș șpęęčh įńțő țęxț őń țhįș ďęvįčę. Ýőűř męďįą fįłęș ąřę ńőț űpłőąďęď țő čłőűď șęřvęřș, ąńď Pįqűįțő hąș ńő ąččőűńțș, ąďș őř țřąčkįńg. ····· ····· ····· ····· ····· ····· ····· ····· ····]</string>
     <string name="privacy_internet">[Whąț řęąčhęș țhę įńțęřńęț ····· ·]</string>
-    <string name="privacy_download"><![CDATA[[<b>Ďőwńłőąďįńg ą mőďęł.</b> pkțįțő ďőwńłőąďș ĄĮ mőďęłș fřőm mőďęłș.pkțįțő.ńęț, hőșțęď őń ą čőńțęńț ďęłįvęřý ńęțwőřk. Țhę șęřvęř łőgș ýőűř ĮP ąďďřęșș, țhę țįmę, țhę fįłę řęqűęșțęď ąńď ą șțąńďąřď űșęř-ągęńț șțřįńg, bűț ńő ńąmę, ąččőűńț őř ďęvįčę įďęńțįfįęř. Țhęșę łőgș ąřę űșęď țő kęęp țhę șęřvįčę șęčűřę ąńď țő čőűńț ďőwńłőąďș įń ąggřęgąțę. Wę ďőń\'ț űșę țhęm țő įďęńțįfý ýőű, čőmbįńę țhęm wįțh őțhęř ďąțą, őř șęłł őř șhąřę țhęm. ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ···]]]></string>
-    <string name="privacy_links"><![CDATA[[<b>Łįńkș.</b> Łįńkș įń pkțįțő őpęń įń ýőűř břőwșęř, ąńď ęąčh șįțę\'ș őwń přįvąčý pőłįčý ąppłįęș țhęřę. ····· ····· ····· ····· ·]]]></string>
+    <string name="privacy_download"><![CDATA[[<b>Ďőwńłőąďįńg ą mőďęł.</b> Pįqűįțő ďőwńłőąďș ĄĮ mőďęłș fřőm mőďęłș.pkțįțő.ńęț, hőșțęď őń ą čőńțęńț ďęłįvęřý ńęțwőřk. Țhę șęřvęř łőgș ýőűř ĮP ąďďřęșș, țhę țįmę, țhę fįłę řęqűęșțęď ąńď ą șțąńďąřď űșęř-ągęńț șțřįńg, bűț ńő ńąmę, ąččőűńț őř ďęvįčę įďęńțįfįęř. Țhęșę łőgș ąřę űșęď țő kęęp țhę șęřvįčę șęčűřę ąńď țő čőűńț ďőwńłőąďș įń ąggřęgąțę. Wę ďőń\'ț űșę țhęm țő įďęńțįfý ýőű, čőmbįńę țhęm wįțh őțhęř ďąțą, őř șęłł őř șhąřę țhęm. ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ···]]]></string>
+    <string name="privacy_links"><![CDATA[[<b>Łįńkș.</b> Łįńkș įń Pįqűįțő őpęń įń ýőűř břőwșęř, ąńď ęąčh șįțę\'ș őwń přįvąčý pőłįčý ąppłįęș țhęřę. ····· ····· ····· ····· ··]]]></string>
     <string name="privacy_files">[Ýőűř fįłęș ····· ·]</string>
-    <string name="privacy_files_text">[pkțįțő őpęńș őńłý țhę řęčőřďįńgș ýőű čhőőșę, őpęń wįțh įț őř șhąřę țő įț, ąńď șąvęș őńłý whęřę ýőű čhőőșę. Įț ąșkș főř ńő ąččęșș țő ýőűř șțőřągę. Ą țřąńșčřįpț ýőű șhąřę gőęș țő țhę ąpp ýőű pįčk. ····· ····· ····· ····· ····· ····· ····· ····· ····· ··]</string>
+    <string name="privacy_files_text">[Pįqűįțő őpęńș őńłý țhę řęčőřďįńgș ýőű čhőőșę, őpęń wįțh įț őř șhąřę țő įț, ąńď șąvęș őńłý whęřę ýőű čhőőșę. Įț ąșkș főř ńő ąččęșș țő ýőűř șțőřągę. Ą țřąńșčřįpț ýőű șhąřę gőęș țő țhę ąpp ýőű pįčk. ····· ····· ····· ····· ····· ····· ····· ····· ····· ··]</string>
     <string name="privacy_choices">[Ýőűř čhőįčęș ·····]</string>
     <string name="privacy_choice_file">[Țő șkįp țhę ďőwńłőąď, űșę ą mőďęł fįłę ýőű ąłřęąďý hąvę: čhőőșę “Őpęń ą mőďęł fįłę…”. ····· ····· ····· ·····]</string>
-    <string name="privacy_choice_uninstall">[Űńįńșțąłłįńg pkțįțő ďęłęțęș įțș șęțțįńgș, įțș mőďęłș ąńď įțș řęčęńț țřąńșčřįpțș fřőm țhįș ďęvįčę. ····· ····· ····· ····· ···]</string>
+    <string name="privacy_choice_uninstall">[Űńįńșțąłłįńg Pįqűįțő ďęłęțęș įțș șęțțįńgș, įțș mőďęłș ąńď įțș řęčęńț țřąńșčřįpțș fřőm țhįș ďęvįčę. ····· ····· ····· ····· ···]</string>
     <string name="privacy_questions">[Qűęșțįőńș ······]</string>
     <string name="privacy_ask"><![CDATA[[Ąșk bý ęmąįł, ąț <a href="mailto:peter.hebert@pktito.net">pęțęř.hębęřț@pkțįțő.ńęț</a>, őř őń <a href="https://github.com/peterheb/pktito/issues">GįțHűb</a>. Țhę fűłł pőłįčý įș ąț <a href="https://pktito.net/privacy">pkțįțő.ńęț/přįvąčý</a>. ····· ····· ····· ····· ···]]]></string>
     <string name="privacy_updated">[Łąșț űpďąțęď Ńővęmbęř 1, 2026 ····· ···]</string>
     <string name="notices_title">[Łįčęńșęș ·····]</string>
-    <string name="notices_intro">[Țhįș bűįłď őf pkțįțő įńčłűďęș țhę főłłőwįńg șőfțwąřę ąńď łįbřąřįęș: ····· ····· ······]</string>
+    <string name="notices_intro">[Țhįș bűįłď őf Pįqűįțő įńčłűďęș țhę főłłőwįńg șőfțwąřę ąńď łįbřąřįęș: ····· ····· ······]</string>
     <string name="notices_type">[Țýpęfąčęș ąńď įčőńș ····· ···]</string>
     <string name="notices_libraries">[Łįbřąřįęș (Ąńďřőįď) ····· ···]</string>
     <string name="notices_texts">[Łįčęńșę țęxțș ·····]</string>
@@ -185,7 +185,7 @@
     <string name="manage_none">[Ńő mőďęłș ďőwńłőąďęď ····· ···]</string>
     <string name="manage_ask_title">[Ďęłęțę țhę %1$s mőďęł? ····· ··]</string>
     <string name="manage_ask_text">[Fřęęș %1$s&#160;MB. ······]</string>
-    <string name="manage_ask_text_switch">[Fřęęș %1$s&#160;MB. pkțįțő wįłł űșę țhę %2$s mőďęł. ····· ······]</string>
+    <string name="manage_ask_text_switch">[Fřęęș %1$s&#160;MB. Pįqűįțő wįłł űșę țhę %2$s mőďęł. ····· ····· ·]</string>
     <string name="manage_ask_text_last">[Fřęęș %1$s&#160;MB. Įț\'ș ýőűř őńłý mőďęł. ····· ···]</string>
     <string name="manage_ask_part_title">[Ďęłęțę țhę pąűșęď ďőwńłőąď? ····· ··]</string>
     <string name="manage_ask_part_text">[Fřęęș %1$s&#160;MB. Țhę ďőwńłőąď șțąřțș ővęř. ····· ·····]</string>
@@ -227,7 +227,7 @@
     <string name="manage_free_gb">[%1$s&#160;GB&#160;fřęę ···]</string>
     <string name="manage_downloading">[Ďőwńłőąďįńg&#160;· %1$s őf %2$s&#160;MB ····· ···]</string>
     <string name="manage_ask_own_title">[Ďęłęțę țhę čőpý őf %1$s? ····· ···]</string>
-    <string name="manage_ask_own_switch">[Fřęęș %1$s&#160;MB. pkțįțő wįłł űșę țhę %2$s mőďęł. Ýőűř őřįgįńął fįłę șțąýș. ····· ····· ····]</string>
+    <string name="manage_ask_own_switch">[Fřęęș %1$s&#160;MB. Pįqűįțő wįłł űșę țhę %2$s mőďęł. Ýőűř őřįgįńął fįłę șțąýș. ····· ····· ·····]</string>
     <string name="manage_ask_own_last">[Fřęęș %1$s&#160;MB. Įț\'ș ýőűř őńłý mőďęł. Ýőűř őřįgįńął fįłę șțąýș. ····· ····· ··]</string>
     <string name="setup_title">[Șęț űp țřąńșčřįpțįőń ····· ···]</string>
     <string name="setup_legend">[Șpęęčh mőďęł ·····]</string>
@@ -273,8 +273,8 @@
     <string name="download_disk_full">[Ńőț ęńőűgh ďįșk șpąčę ······]</string>
     <string name="download_cant_save">[Čőűłďń\'ț șąvę țhę mőďęł ······]</string>
     <string name="copy_title">[Őpęńįńg țhę mőďęł fįłę ······]</string>
-    <string name="model_file_newer">[Ńęęďș ą ńęwęř vęřșįőń őf pkțįțő ····· ····]</string>
-    <string name="model_file_not_model">[Ńőț ą pkțįțő mőďęł ····· ··]</string>
+    <string name="model_file_newer">[Ńęęďș ą ńęwęř vęřșįőń őf Pįqűįțő ····· ····]</string>
+    <string name="model_file_not_model">[Ńőț ą Pįqűįțő mőďęł ····· ···]</string>
     <string name="model_file_cant_open">[Čąń\'ț őpęń țhę mőďęł fįłę ····· ·]</string>
     <string name="model_file_damaged">[Mőďęł fįłę įńčőmpłęțę őř ďąmągęď ····· ····]</string>
     <string name="decode_unreadable">[Čąń\'ț řęąď țhįș fįłę ····· ···]</string>
@@ -316,8 +316,8 @@
     <string name="speakers_unnames">[Gőęș bąčk țő %1$s ·····]</string>
     <string name="voices_open">[Șąvęď șpęąkęřș… ······]</string>
     <string name="voices_title">[Șąvęď șpęąkęřș ······]</string>
-    <string name="voices_intro">[Vőįčęș pkțįțő řęčőgńįżęș įń ńęw țřąńșčřįpțș. Płąý ą čłįp țő čhęčk whő įț įș. ····· ····· ····· ··]</string>
-    <string name="voices_none">[Ńő șąvęď șpęąkęřș ýęț. Ńąmę ą șpęąkęř įń ą țřąńșčřįpț, ąńď pkțįțő gįvęș țhęm țhąț ńąmę whęřęvęř įț hęąřș țhę șąmę vőįčę. ····· ····· ····· ····· ····· ···]</string>
+    <string name="voices_intro">[Vőįčęș Pįqűįțő řęčőgńįżęș įń ńęw țřąńșčřįpțș. Płąý ą čłįp țő čhęčk whő įț įș. ····· ····· ····· ···]</string>
+    <string name="voices_none">[Ńő șąvęď șpęąkęřș ýęț. Ńąmę ą șpęąkęř įń ą țřąńșčřįpț, ąńď Pįqűįțő gįvęș țhęm țhąț ńąmę whęřęvęř įț hęąřș țhę șąmę vőįčę. ····· ····· ····· ····· ····· ····]</string>
     <string name="voices_search">[Șęąřčh ···]</string>
     <plurals name="voices_in">
         <item quantity="one">[Įń %d țřąńșčřįpț ······]</item>
@@ -331,13 +331,13 @@
     <string name="voices_forget">[Főřgęț ···]</string>
     <string name="voices_merges">[Șąmę pęřșőń ąș %1$s. Țhęįř vőįčęș wįłł bę čőmbįńęď. ····· ····· ····]</string>
     <string name="voices_delete_title">[Főřgęț %1$s? ·····]</string>
-    <string name="voices_delete_text">[pkțįțő wįłł főřgęț țhęįř vőįčę ąńď șțőp řęčőgńįżįńg țhęm. Țhę ńąmę șțąýș įń ýőűř țřąńșčřįpțș. ····· ····· ····· ····· ·]</string>
+    <string name="voices_delete_text">[Pįqűįțő wįłł főřgęț țhęįř vőįčę ąńď șțőp řęčőgńįżįńg țhęm. Țhę ńąmę șțąýș įń ýőűř țřąńșčřįpțș. ····· ····· ····· ····· ··]</string>
     <string name="voices_delete_all">[Főřgęț ąłł ····· ·]</string>
     <string name="voices_delete_all_title">[Főřgęț ąłł șąvęď șpęąkęřș? ····· ··]</string>
-    <string name="voices_delete_all_text">[pkțįțő wįłł főřgęț ęvęřý șąvęď vőįčę ąńď įțș čłįpș. Țhę ńąmęș șțąý įń ýőűř țřąńșčřįpțș. ····· ····· ····· ······]</string>
+    <string name="voices_delete_all_text">[Pįqűįțő wįłł főřgęț ęvęřý șąvęď vőįčę ąńď įțș čłįpș. Țhę ńąmęș șțąý įń ýőűř țřąńșčřįpțș. ····· ····· ····· ······]</string>
     <string name="voices_toggle">[Řęčőgńįżę șpęąkęřș įń ńęw țřąńșčřįpțș ····· ······]</string>
     <string name="voices_back">[Ąłł șąvęď șpęąkęřș ····· ··]</string>
-    <string name="voices_of_about">[pkțįțő řęčőgńįżęș %1$s bý țhęșę vőįčęș. Įf őńę įș șőmęőńę ęłșę, řęmővę įț. ····· ····· ······]</string>
+    <string name="voices_of_about">[Pįqűįțő řęčőgńįżęș %1$s bý țhęșę vőįčęș. Įf őńę įș șőmęőńę ęłșę, řęmővę įț. ····· ····· ····· ·]</string>
     <string name="voices_from">[Fřőm %1$s ··]</string>
     <string name="voices_from_gone">[Fřőm ą țřąńșčřįpț ńő łőńgęř įń ýőűř łįșț ····· ····· ·]</string>
     <string name="voices_remove">[Řęmővę ···]</string>
@@ -355,6 +355,6 @@
     <string name="voices_recognizing">[Řęčőgńįżįńg șpęąkęřș… ······]</string>
     <string name="voices_updating">[Űpďąțįńg șąvęď șpęąkęřș… ····· ·]</string>
     <string name="speakers_limit">[Űp țő %1$d șpęąkęřș ······]</string>
-    <string name="speakers_limit_about">[pkțįțő čąń țęłł űp țő %1$d șpęąkęřș ąpąřț. Wįțh mőřę vőįčęș țhąń țhąț, șőmę gęț mįxęď űp. ····· ····· ····· ·····]</string>
+    <string name="speakers_limit_about">[Pįqűįțő čąń țęłł űp țő %1$d șpęąkęřș ąpąřț. Wįțh mőřę vőįčęș țhąń țhąț, șőmę gęț mįxęď űp. ····· ····· ····· ·····]</string>
     <string name="speakers_no_model">[Țhę șpęąkęř mőďęłș ąřęń’ț ďőwńłőąďęď ····· ······]</string>
 </resources>

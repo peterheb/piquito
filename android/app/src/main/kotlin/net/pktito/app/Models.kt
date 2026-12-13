@@ -417,11 +417,12 @@ object Models {
     /**
      * What first run recommends (app.js, chooseHtml): the model best_for picks on this phone for
      * the first of the person's languages, else the first of its ranking, else the catalog's first.
+     * Of the offers given, which the setup screen passes as it is drawn.
      */
-    fun recommended(): Offer? {
+    fun recommended(offers: List<Offer> = this.offers): Offer? {
         val first = languages.firstOrNull() ?: "en"
         return offers.find { first in it.bestIn }
-            ?: forLanguage(first).firstOrNull()
+            ?: Redo.models(offers, first, "").firstOrNull()
             ?: offers.firstOrNull()
     }
 

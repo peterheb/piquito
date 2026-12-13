@@ -128,7 +128,7 @@ struct Wordmark: View {
 
     var body: some View {
         HStack(alignment: .lastTextBaseline, spacing: size * 0.08) {
-            Text(verbatim: "pktito")
+            Text(verbatim: "Piquito")
                 .font(.custom(PkType.figure.face, fixedSize: size))
                 .tracking(-0.03 * size)
                 .foregroundStyle(Pk.ink)
@@ -137,7 +137,7 @@ struct Wordmark: View {
                 .frame(width: size * 0.5, height: size * 0.5)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "pktito"))
+        .accessibilityLabel(Text(verbatim: "Piquito"))
     }
 }
 

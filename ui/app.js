@@ -327,7 +327,7 @@ const fileCount = (n) => t("count.files", { n });
 
 /* the wordmark on each screen, which is the way to About there */
 const WORDMARK = () =>
-  `<button class="pk-wm" type="button" data-about aria-label="${esc(t("about.open"))}" title="${esc(t("about.open"))}">pktito</button>`;
+  `<button class="pk-wm" type="button" data-about aria-label="${esc(t("about.open"))}" title="${esc(t("about.open"))}">Piquito</button>`;
 
 const isMac = () => st.platform === "macos";
 const isWin = () => st.platform === "windows";

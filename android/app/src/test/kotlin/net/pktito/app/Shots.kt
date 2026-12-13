@@ -39,7 +39,6 @@ import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -760,13 +759,10 @@ class Shots {
 
     @Test fun setupWindow() = shot("setup", false, window = true) { setupScreen(waiting = 1) }
 
-    // the count is a link in its card's words, a node of its own under them
+    // the person's languages, which Change beside them opens (1.0's first run
+    // has no count link on a card)
     private val languagesOpen = {
-        compose
-            .onNodeWithText("24 European languages", substring = true, useUnmergedTree = true)
-            .onChildren()
-            .onFirst()
-            .performClick()
+        compose.onNodeWithText("Change").performClick()
         compose.onRoot()
     }
 

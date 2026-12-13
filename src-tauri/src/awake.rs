@@ -170,7 +170,7 @@ mod os {
         let child = Command::new("systemd-inhibit")
             .args([
                 "--what=sleep",
-                "--who=pktito",
+                "--who=Piquito",
                 &format!("--why={why}"),
                 "--mode=block",
                 "cat",

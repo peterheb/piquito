@@ -1,7 +1,7 @@
 //! A transcript in the formats Save writes, for the window and pktito-cli
 //! alike, so that the two write the same bytes: text and Markdown of its
 //! sentences, each with its time if asked; SRT and WebVTT of its subtitle
-//! track, the engine's cues (pk_captions); and JSON, pktito/1, the
+//! track, the engine's cues (pk_captions); and JSON, piquito/1, the
 //! document pktito-c's --json writes too: the sentences with every word's
 //! time, the cues as their lines, and in pktito-cli's the chunks.
 
@@ -323,7 +323,7 @@ fn captioned(
     Ok((timed, words.iter().map(|(_, s)| *s).collect(), raw))
 }
 
-/// The document pktito-c's --json writes too, pktito/1, byte for byte but
+/// The document pktito-c's --json writes too, piquito/1, byte for byte but
 /// for what only pktito-c adds (--fast's "fast", each chunk's tokens and
 /// -v's "run"): the file, its length, the model and the words' language;
 /// with speakers, the diarizer where it is known and each speaker present,
@@ -454,7 +454,7 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
         format!(",\n  \"chunks\": [\n{}\n  ]", chunks.join(",\n"))
     };
     format!(
-        "{{\n  \"format\": \"pktito/1\",\n  \"file\": {},\n  \"duration\": {},\n  \"model\": {},\n  \"language\": {lang}{speakers},\n  \"segments\": {},\n  \"captions\": {}{chunks}\n}}\n",
+        "{{\n  \"format\": \"piquito/1\",\n  \"file\": {},\n  \"duration\": {},\n  \"model\": {},\n  \"language\": {lang}{speakers},\n  \"segments\": {},\n  \"captions\": {}{chunks}\n}}\n",
         j(t.name),
         r3(t.duration),
         t.model.filter(|m| !m.is_empty()).map(j).unwrap_or_else(|| "null".into()),
@@ -765,7 +765,7 @@ mod tests {
             .contains("\"lines\": [\"Speaker 1: Good morning."),);
     }
 
-    /// The whole document, pktito/1, as pktito-c's --json writes it too
+    /// The whole document, piquito/1, as pktito-c's --json writes it too
     /// (its tokens aside): with pktito-cli's chunks, one heard again.
     #[test]
     fn the_json_document() {
@@ -800,7 +800,7 @@ mod tests {
     }
 
     const DOCUMENT: &str = r#"{
-  "format": "pktito/1",
+  "format": "piquito/1",
   "file": "talk.wav",
   "duration": 4,
   "model": "parakeet-tdt-0.6b-v2",

@@ -2,7 +2,7 @@
 <!-- The iOS app's own words, beside Android's (android/app/src/main/res/values/strings.xml), which scripts/strings-ios.py makes the iOS catalog from first: what only iOS says. Each is written as an Android string resource would be. -->
 <resources>
     <!-- the setup screen while Core ML compiles the Neural Engine's encoder, the first time after an install or an update; %1$s is the device's kind, "iPhone" or "iPad" -->
-    <string name="prepare_title">Preparing pktito for this %1$s…</string>
+    <string name="prepare_title">Preparing Piquito for this %1$s…</string>
     <string name="prepare_why">Compiling the speech model for the Neural Engine.</string>
     <!-- a toast, where the Neural Engine couldn't run the model and the whole model file is downloaded instead -->
     <string name="prepare_cpu">This %1$s\'s Neural Engine can\'t run this model. Using the processor.</string>
@@ -22,5 +22,5 @@
     <!-- the licenses' heading over the libraries (Android's notices_libraries says Android) -->
     <string name="notices_libraries_ios">Libraries</string>
     <!-- Privacy, Your choices (Android's privacy_choice_uninstall says uninstalling): what deleting the app deletes from the iPhone or iPad; what iOS keeps in its own backups is iOS's to say -->
-    <string name="privacy_choice_uninstall_ios">Deleting pktito deletes its settings, its models and its recent transcripts from this device.</string>
+    <string name="privacy_choice_uninstall_ios">Deleting Piquito deletes its settings, its models and its recent transcripts from this device.</string>
 </resources>

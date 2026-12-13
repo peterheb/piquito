@@ -951,7 +951,7 @@ async fn find_speakers(app: AppHandle, id: String) -> Result<Found, Problem> {
 }
 
 fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
-    let _awake = awake::awake("pktito is finding the speakers");
+    let _awake = awake::awake("Piquito is finding the speakers");
     let state = app.state::<AppState>();
     let data = data_dir(app)?;
     // the speaker models are a set: without all of it, none of it runs
@@ -1343,7 +1343,7 @@ async fn transcribe(
 fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     // the computer awake from the file's reading to its transcript's end,
     // let go on this thread when the job returns (awake.rs)
-    let _awake = awake::awake("pktito is transcribing");
+    let _awake = awake::awake("Piquito is transcribing");
     let state = app.state::<AppState>();
     let send = |ev: JobEvent| {
         let _ = app.emit("job", JobEvent { id, ..ev });
@@ -1813,7 +1813,7 @@ async fn transcribe_passage(app: AppHandle, passage: Rehear) -> Result<Opened, P
 }
 
 fn rehear(app: &AppHandle, p: Rehear) -> Result<Opened, Problem> {
-    let _awake = awake::awake("pktito is transcribing");
+    let _awake = awake::awake("Piquito is transcribing");
     let state = app.state::<AppState>();
     let data = data_dir(app)?;
     let mut t = recent::load(&data, &p.id)?;

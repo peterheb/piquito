@@ -1,17 +1,17 @@
-pktito turns speech into text on your computer. It is a C11 library of NVIDIA's Parakeet-TDT speech models, and a desktop app for macOS, Windows and Linux built on it with Tauri. This system serves both of pktito's faces: the app, and the site, pktito.net, which shows the app and sends the reader to the download or the source.
+Piquito turns speech into text on your computer or phone. It is a C11 library that runs open speech models (Cohere's Transcribe, NVIDIA's Parakeet and Parakeet Ultra), and apps built on it: one for macOS, Windows and Linux with Tauri, and one each for Android and iOS. This system serves both of Piquito's faces: the app, and the site, pktito.net, which shows the app and sends the reader to the download or the source.
 
 The idea: **the transcript is the picture.** The app is a waveform strip over a transcript, and the site shows that app, with a real transcript in it, rather than describing it.
 
-pktito is the sibling of pinfer and shares its type (Archivo and Commit Mono). The colors are its own.
+Piquito is the sibling of pinfer and shares its type (Archivo and Commit Mono). The colors are its own.
 
 ## Voice
 
-pktito is a free tool, written by people who use it. Write the way a knowledgeable friend would describe it: plain, specific, and finished when the point is made.
+Piquito is a free tool, written by people who use it. Write the way a knowledgeable friend would describe it: plain, specific, and finished when the point is made.
 
 1. **Say it once.** If the picture, the heading or the sentence before already says it, cut it. Don't caption what the reader can see. A section answers its question and stops.
-2. **People act; things don't.** pktito can be the subject of what it literally does: transcribes, saves, opens. Files, servers, operating systems and toasts don't speak, try or decide. Write "The download was damaged", not "the file didn't match its checksum"; "Retrying automatically", not "Retries by itself". Use the passive voice or a state when nobody is acting.
-3. **Show, then stop.** Let the screenshot and the measured numbers do the persuading. No superlatives and no hype words (powerful, seamless, effortless, blazing), no urgency ("Get started now"), no exclamation marks, no emoji. Confident, not loud: pktito is described, not sold.
-4. **Numbers have a source, in one short line.** A speed figure names its benchmark and the pktito version. The machines and the method live where that line links, not in a paragraph under the chart.
+2. **People act; things don't.** Piquito can be the subject of what it literally does: transcribes, saves, opens. Files, servers, operating systems and toasts don't speak, try or decide. Write "The download was damaged", not "the file didn't match its checksum"; "Retrying automatically", not "Retries by itself". Use the passive voice or a state when nobody is acting.
+3. **Show, then stop.** Let the screenshot and the measured numbers do the persuading. No superlatives and no hype words (powerful, seamless, effortless, blazing), no urgency ("Get started now"), no exclamation marks, no emoji. Confident, not loud: Piquito is described, not sold.
+4. **Numbers have a source, in one short line.** A speed figure names its benchmark and the Piquito version. The machines and the method live where that line links, not in a paragraph under the chart.
 5. **No disclaimers in running copy.** Legal terms live in one place, the privacy page and the footer. Hedge ("may", "in most cases") only what is uncertain, and then say what it depends on.
 6. **Errors say what happened and what to do.** The headline is the fact ("File not found") or the fix ("Install ffmpeg to read audio and video here"). Add a remedy only when the reader can act on it ("Close other apps and try again"). The system's own words (an error code, a server's answer) go in the details, never the headline.
 7. **Use the reader's words.** Files, recordings, videos and transcripts; not decoders, chunks or VAD. Name formats, platforms and models exactly as published: MP3, Windows on Arm, parakeet-tdt-0.6b-v2.
@@ -19,7 +19,7 @@ pktito is a free tool, written by people who use it. Write the way a knowledgeab
 Mechanics:
 
 - Sentence case everywhere but the macOS menu bar, where Apple's Title Case applies ("Add Files…", "Save as Text").
-- Lowercase **pktito**, at the start of a sentence too.
+- **Piquito**, with a capital P, in sentences and in the UI; lowercase `piquito` only in identifiers (commands, packages, format ids). Before 1.0 the name was pktito, lowercase everywhere.
 - Buttons are verbs ("Download", "Save as", "Try again"). An ellipsis marks one that opens a dialog ("Choose files…", "Open a model file…").
 - A status names the step: "Reading the audio", "Transcribing 42%", "Done".
 - Contractions are fine ("Can't", "isn't"). American spelling.
@@ -29,9 +29,9 @@ Before and after, from the app and the privacy page:
 
 | Before | After |
 | --- | --- |
-| pktito pulls the audio out of an mp3 or mp4 and transcribes it. | pktito transcribes audio and video on your computer. |
-| Uninstalling pktito removes the app. Its data folder … stays until you delete it. | Uninstalling pktito leaves its data folder … for you to delete. |
-| If it changes, this copy changes with the next update of pktito. | *(cut)* |
+| Piquito pulls the audio out of an mp3 or mp4 and transcribes it. | Piquito transcribes audio and video on your computer. |
+| Uninstalling Piquito removes the app. Its data folder … stays until you delete it. | Uninstalling Piquito leaves its data folder … for you to delete. |
+| If it changes, this copy changes with the next update of Piquito. | *(cut)* |
 | Couldn't open it: Windows said 42 | Couldn't open the link |
 | File changed since | Can't play: the original file has changed since it was transcribed |
 
@@ -106,7 +106,7 @@ About lies over whichever screen opened it, and the Privacy and license sheets o
 
 ## Imagery
 
-pktito's pictures are screenshots of the app itself, taken by script so they can be retaken whenever the window changes. The standard one is chapter 1 of LibriVox's *Alice's Adventures in Wonderland*:
+Piquito's pictures are screenshots of the app itself, taken by script so they can be retaken whenever the window changes. The standard one is chapter 1 of LibriVox's *Alice's Adventures in Wonderland*:
 
 - transcribed by the multilingual model
 - the window at its first size
@@ -123,7 +123,7 @@ The recording is `wonderland_ch_01_64kb.mp3` from archive.org's `alice_in_wonder
 
 Why the multilingual model and the MP3: the English model runs the notice, the title and "Chapter one" together as one row, so no row is the title; and the first 16 rows of the MP3 are the same through macOS's decoder and ffmpeg, Linux's (2026-10-23, 0.8.5), and through Media Foundation since MP3s are cut to where their sound starts (`src-tauri/src/mp3.rs`).
 
-The Mac's script quits pktito, sets its settings for the shot and puts them back, opens the chapter (downloaded once and checked), scrolls three rows by simulated trackpad pixels, and captures the window with macOS's shadow in light and then dark, putting the system's appearance back after. It needs Screen Recording and Accessibility for the terminal it runs in. Retake the shots after any change to the window's look; if the row spacing changes, the script's `SCROLL` (three one-line rows, 43 px each) changes with it. The Mac's display is 2560×1440 at 1×, so its shots are 1× (792×912 with the shadow); a Retina display would give 2×.
+The Mac's script quits Piquito, sets its settings for the shot and puts them back, opens the chapter (downloaded once and checked), scrolls three rows by simulated trackpad pixels, and captures the window with macOS's shadow in light and then dark, putting the system's appearance back after. It needs Screen Recording and Accessibility for the terminal it runs in. Retake the shots after any change to the window's look; if the row spacing changes, the script's `SCROLL` (three one-line rows, 43 px each) changes with it. The Mac's display is 2560×1440 at 1×, so its shots are 1× (792×912 with the shadow); a Retina display would give 2×.
 
 The Windows script does the same with three differences. It scrolls through WebView2's debugging port, opened on 127.0.0.1 for the run, since the window takes no injected mouse input. It captures the screen inside the window's frame, so the rounded corners and border are Windows' own, with a window of the site's page color behind (`--ground`) so the corners show the page. And it switches the app theme (`AppsUseLightTheme`) and puts it back after. The 9950X's display is 2560×1440 at 100%, so its shots are 682×832; Windows keeps the transcript's scrollbar showing, where macOS's fades.
 
@@ -133,7 +133,7 @@ The Windows script does the same with three differences. It scrolls through WebV
 
 ## Motion
 
-Motion in pktito follows the audio or answers a hand. Nothing moves to decorate.
+Motion in Piquito follows the audio or answers a hand. Nothing moves to decorate.
 
 - In the app:
   - Progress moves along the waveform, and the transcript appears as each part finishes.
@@ -161,11 +161,11 @@ Line icons after Feather (MIT): a 24 px grid and 2 px round strokes, drawn in `c
 
 ## Logo
 
-There is no pictorial mark. The name is the logo: the **Wordmark** sets "pktito" in Archivo 700, lowercase, followed by a `beak` square half an em wide on the baseline, like a playhead at the end of a line. In the app it is the button to About.
+There is no pictorial mark. The name is the logo: the **Wordmark** sets "Piquito" in Archivo 700, followed by a `beak` square half an em wide on the baseline, like a playhead at the end of a line. In the app it is the button to About.
 
 The app icon (`design/app-icon.svg`) is a `plume` rounded square with four `ink` waveform bars ending in the `beak` square. Its 230/1024 corner suits macOS; the Windows .ico and the rest of the Tauri icon set are made from the same SVG, and it is the site's favicon. Never recolor it, add a gradient, or set it on `plume`.
 
-The model icon (`design/model-icon.svg`) marks pktito's model files, .pkf, in Explorer and Finder: a white sheet in the window's proportion, 1 by √2, its corner folded, with the app icon's four bars cut into steps, as int8 weights are, and the beak at their end. Below 128 px each size has its own drawing on whole pixels (`model-icon-64.svg` for 48 and 64, then `-32`, `-24` and `-16`, the last two with three bars); `scripts/model-icon.py` makes the .ico and .icns from them.
+The model icon (`design/model-icon.svg`) marks Piquito's model files, .pkf, in Explorer and Finder: a white sheet in the window's proportion, 1 by √2, its corner folded, with the app icon's four bars cut into steps, as int8 weights are, and the beak at their end. Below 128 px each size has its own drawing on whole pixels (`model-icon-64.svg` for 48 and 64, then `-32`, `-24` and `-16`, the last two with three bars); `scripts/model-icon.py` makes the .ico and .icns from them.
 
 ## Components
 
