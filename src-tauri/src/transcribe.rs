@@ -4,7 +4,7 @@
 //! heard again), split into sentences timed by pktito's word timestamps,
 //! which each segment keeps, word by word, for the window to follow
 //! playback with. The retry was measured here first (2026-10-26) and went
-//! into pktito with its numbers (its core/transcribe.c and README,
+//! into pktito with its numbers (its core/transcribe.c and AGENT_NOTES.md,
 //! "Transcribing a recording"); on AliceBench both models' tokens came out
 //! of pktito's the same as of this file's own, every one (2026-10-29).
 
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 // A line is a sentence (pk_sentences, core/sentences.c; libpktito's
-// README, "Sentences", has its ends measured): at . ? ! or an ellipsis, not
+// AGENT_NOTES.md, "Sentences", has its ends measured): at . ? ! or an ellipsis, not
 // before a small letter or after an abbreviation the times say ends
 // nothing; and one past 30 s is broken into parts of 10 to 20 s, after the
 // last , ; : or dash there, else at the longest pause. That break was this
