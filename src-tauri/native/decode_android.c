@@ -139,7 +139,7 @@ static int format(AMediaCodec *c, pkapp_mix *mix, int32_t *ch, int32_t *enc) {
     return pkapp_mix_format_wave(mix, (unsigned)rate, (unsigned)*ch, (unsigned)mask >> 2);
 }
 
-/* For a program of its own, as pktito-cli is when adb's shell runs it:
+/* For a program of its own, as piquito-cli is when adb's shell runs it:
  * starts the process's binder thread pool, which an app's runtime starts
  * before any of the app runs. The decoder answers through it: without one,
  * a decode waited for its first output for good, and with one the same file

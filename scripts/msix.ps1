@@ -1,16 +1,16 @@
-# pktito as an MSIX package, for the Microsoft Store: the setup program's
+# Piquito as an MSIX package, for the Microsoft Store: the setup program's
 # exes, unchanged, with src-tauri/windows/msix/AppxManifest.xml.
 #
 #     scripts/msix.ps1 -Setup FILE [-Identity store|test|sideload] [-Out FILE] [-Version V]
 #     scripts/msix.ps1 [-Exes DIR] [-Identity ...] [-Out FILE] [-Version V]
 #     scripts/msix.ps1 -Bundle a.msix,b.msix [-Out FILE]
 #
-# -Setup is a release's signed setup program (pktito_0.9.2_x64-setup.exe):
-# 7-Zip takes pktito-app.exe, pktito-cli.exe and WebView2Loader.dll out of
+# -Setup is a release's signed setup program (Piquito_1.0.0_x64-setup.exe):
+# 7-Zip takes piquito.exe, piquito-cli.exe and WebView2Loader.dll out of
 # it, so the Store's package holds the very files the download installs.
 # -Exes is a folder holding the three instead (default: a build's,
 # src-tauri\target\release), for a test. The package's architecture is
-# pktito-app.exe's. An Arm64 setup built with Qualcomm's QNN libraries
+# piquito.exe's. An Arm64 setup built with Qualcomm's QNN libraries
 # (scripts/qnn-windows.ps1) has them beside the exes, and their notice
 # files among the licenses: they go into the package as they are, all of
 # them or none.
@@ -21,7 +21,7 @@
 #   carry our signature already, as every file of our code does.
 # - test (the default): unsigned, marked so by Microsoft's OID for unsigned
 #   packages. An administrator's PowerShell installs it:
-#       Add-AppxPackage -AllowUnsigned pktito_0.9.2.0_x64-test.msix
+#       Add-AppxPackage -AllowUnsigned piquito_1.0.0.0_x64-test.msix
 # - sideload: published by our code signing certificate's subject, to be
 #   signed with that certificate, after which it installs without an
 #   administrator. The exes must be signed, as for store.
@@ -61,14 +61,14 @@ $identities = @{
     test = @{
         Name = 'pktito.Test'
         Publisher = 'CN=pktito test, OID.2.25.311729368913984317654407730594956997722=1'
-        Display = 'pktito (test)'
-        PublisherDisplay = 'pktito (unsigned test)'
+        Display = 'Piquito (test)'
+        PublisherDisplay = 'Piquito (unsigned test)'
     }
     sideload = @{
         Name = 'pktito.Test'
         Publisher = 'CN=Peter Hebert, O=Peter Hebert, L=Raleigh, S=nc, C=US'
-        Display = 'pktito (test)'
-        PublisherDisplay = 'pktito (test)'
+        Display = 'Piquito (test)'
+        PublisherDisplay = 'Piquito (test)'
     }
 }
 
@@ -94,14 +94,14 @@ try {
         }
         $v = @($versions | Sort-Object -Unique)
         if ($v.Count -ne 1) { throw "the packages' versions differ: $($v -join ', ')" }
-        if (-not $Out) { $Out = Join-Path $root "pktito_$($v[0]).msixbundle" }
+        if (-not $Out) { $Out = Join-Path $root "piquito_$($v[0]).msixbundle" }
         $Bundle | ForEach-Object { Copy-Item $_ $work }
         & $makeappx bundle /o /bv $v[0] /d $work /p $Out
         if ($LASTEXITCODE) { throw "makeappx bundle failed ($LASTEXITCODE)" }
         return
     }
 
-    $files = 'pktito-app.exe', 'pktito-cli.exe', 'WebView2Loader.dll'
+    $files = 'piquito.exe', 'piquito-cli.exe', 'WebView2Loader.dll'
     # the NPU's, where the build has them (src-tauri/windows/qnn.conf.json)
     $npu = 'QnnHtp.dll', 'QnnSystem.dll', 'QnnHtpV73Stub.dll', 'libQnnHtpV73Skel.so', 'libqnnhtpv73.cat',
         'QnnHtpV81Stub.dll', 'libQnnHtpV81Skel.so', 'libqnnhtpv81.cat',
@@ -125,23 +125,23 @@ try {
         throw "$Exes has some of the NPU's files and not all: $($npu | Where-Object { $_ -notin $here })"
     }
     if ($Identity -ne 'test') {
-        foreach ($f in 'pktito-app.exe', 'pktito-cli.exe') {
+        foreach ($f in 'piquito.exe', 'piquito-cli.exe') {
             $s = Get-AuthenticodeSignature "$Exes\$f"
             if ($s.Status -ne 'Valid') { throw "$f is not signed ($($s.Status)): -Identity $Identity takes the release's signed exes" }
         }
     }
 
-    # the architecture pktito-app.exe is built for: its PE header's machine
-    $pe = [IO.File]::ReadAllBytes("$Exes\pktito-app.exe")
+    # the architecture piquito.exe is built for: its PE header's machine
+    $pe = [IO.File]::ReadAllBytes("$Exes\piquito.exe")
     $machine = [BitConverter]::ToUInt16($pe, [BitConverter]::ToInt32($pe, 0x3c) + 4)
     $arch = @{ 0x8664 = 'x64'; 0xaa64 = 'arm64' }[[int]$machine]
-    if (-not $arch) { throw ('pktito-app.exe is for machine 0x{0:x4}, neither x64 nor arm64' -f $machine) }
+    if (-not $arch) { throw ('piquito.exe is for machine 0x{0:x4}, neither x64 nor arm64' -f $machine) }
 
     $version = if ($Version) { $Version } else {
         (Select-String -Path "$tauri\Cargo.toml" -Pattern '^version = "([0-9.]+)' | Select-Object -First 1).Matches[0].Groups[1].Value + '.0'
     }
     $id = $identities[$Identity]
-    if (-not $Out) { $Out = Join-Path $root "pktito_${version}_$arch$(if ($Identity -ne 'store') { "-$Identity" }).msix" }
+    if (-not $Out) { $Out = Join-Path $root "piquito_${version}_$arch$(if ($Identity -ne 'store') { "-$Identity" }).msix" }
 
     $layout = "$work\layout"
     New-Item -ItemType Directory "$layout\Assets", "$layout\licenses" | Out-Null

@@ -25,14 +25,14 @@
 #
 # It needs this terminal to have Screen Recording (the capture) and
 # Accessibility (the scroll) in System Settings → Privacy & Security. It
-# quits pktito, sets its settings for the shot (the model, no saved window
+# quits Piquito, sets its settings for the shot (the model, no saved window
 # size, and playback, the view and the times at their defaults: 1x, full
 # volume, sentences, seconds) and puts them back after, and puts the
 # system's appearance back as it was. The cursor is moved over the window to scroll it and back after.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$here/design/screenshots}
-app=${PKTITO_APP:-$here/src-tauri/target/release/bundle/macos/pktito.app}
+app=${PKTITO_APP:-$here/src-tauri/target/release/bundle/macos/Piquito.app}
 data="$HOME/Library/Application Support/net.pktito.app"
 SCROLL=129
 mp3_url=https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3
@@ -41,7 +41,7 @@ cache="$HOME/.cache/pktito-screenshots"
 mp3="$cache/wonderland_ch_01_64kb.mp3"
 
 [ -d "$app" ] || { echo "no $app: cargo tauri build --bundles app first, or set PKTITO_APP" >&2; exit 2; }
-ls "$data/models/"parakeet-tdt-0.6b-v3*.pkf >/dev/null 2>&1 || { echo "the multilingual model isn't downloaded: pktito-cli download parakeet-tdt-0.6b-v3" >&2; exit 2; }
+ls "$data/models/"parakeet-tdt-0.6b-v3*.pkf >/dev/null 2>&1 || { echo "the multilingual model isn't downloaded: piquito-cli download parakeet-tdt-0.6b-v3" >&2; exit 2; }
 mkdir -p "$out" "$cache"
 if [ ! -f "$mp3" ] || [ "$(shasum -a 256 "$mp3" | cut -c1-64)" != "$mp3_sha" ]; then
     curl -fsSL -o "$mp3.part" "$mp3_url"
@@ -54,7 +54,7 @@ cp "$data/settings.json" "$tmp/settings.json"
 dark_was=$(osascript -e 'tell application "System Events" to tell appearance preferences to get dark mode')
 quit_app() {
     osascript -e 'tell application id "net.pktito.app" to quit' 2>/dev/null || true
-    for _ in $(seq 50); do pgrep -qf 'MacOS/pktito-app$' || return 0; sleep 0.1; done
+    for _ in $(seq 50); do pgrep -qf 'MacOS/piquito$' || return 0; sleep 0.1; done
 }
 restore() {
     quit_app
@@ -69,7 +69,7 @@ cat > "$tmp/window.swift" <<'SWIFT'
 import CoreGraphics
 import Foundation
 let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
-guard let w = list.first(where: { ($0[kCGWindowOwnerName as String] as? String) == "pktito" && ($0[kCGWindowLayer as String] as? Int) == 0 }),
+guard let w = list.first(where: { ($0[kCGWindowOwnerName as String] as? String) == "Piquito" && ($0[kCGWindowLayer as String] as? Int) == 0 }),
       let b = w[kCGWindowBounds as String] as? [String: CGFloat] else { exit(1) }
 let args = CommandLine.arguments
 if args.count > 1 {

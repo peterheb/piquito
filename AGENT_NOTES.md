@@ -197,29 +197,36 @@ and the rest with `t(key, values)`. Android's words are
 the en-XA pseudo-language for debug builds (longer words, accents,
 brackets) to show text that is cut short or hard-coded. `cargo test` holds
 en.json to the code: every key named is in it, and nothing in it is named
-nowhere. pktito-cli and the engine stay English.
+nowhere. piquito-cli and the engine stay English.
 
 The name is Piquito with a capital P in sentences and in the UI, lowercase
 in identifiers (design/README.md). The store ids (`net.pktito.app`, the
 Play package, the MSIX identity), the engine's `pk_` prefix and `.pkf`
-files keep the old name.
+files keep the old name, and so does the data folder named for the
+bundle id, so a 0.9 install's models, settings and transcripts carry over.
+The programs are `piquito` (the window) and `piquito-cli`, in `Piquito.app`
+on a Mac, `%LOCALAPPDATA%\Piquito` on Windows and the `piquito` package on
+Linux. The Windows installer first uninstalls a pktito 0.9 install with
+its own uninstaller, which leaves the data folder (`hooks.nsh`); the .deb
+conflicts with and replaces the `pktito` package; on a Mac a downloaded
+Piquito.app sits beside an old pktito.app until the user deletes it.
 
 ## Command line
 
-`pktito-cli` is the app's transcription from a terminal, and comes with it:
+`piquito-cli` is the app's transcription from a terminal, and comes with it:
 the same decoders, the model the app is set to, and Save's five formats,
 written by the same code as the window's (`src-tauri/src/format.rs`).
 
 ```sh
-pktito-cli talk.mp4                      # the transcript, on the terminal
-pktito-cli --srt *.mp4                   # subtitles beside each file
-pktito-cli -m parakeet-ultra --json -o out interview.m4a
-pktito-cli models                        # which are here, which is in use
-pktito-cli download cohere-transcribe-2.0
-pktito-cli download nemotron-3-diarization   # the speaker model, for --speakers
+piquito-cli talk.mp4                      # the transcript, on the terminal
+piquito-cli --srt *.mp4                   # subtitles beside each file
+piquito-cli -m parakeet-ultra --json -o out interview.m4a
+piquito-cli models                        # which are here, which is in use
+piquito-cli download cohere-transcribe-2.0
+piquito-cli download nemotron-3-diarization   # the speaker model, for --speakers
 ```
 
-`-m` takes a model's name as `pktito-cli models` lists it
+`-m` takes a model's name as `piquito-cli models` lists it
 (`cohere-transcribe-2.0-nano`) or a `.pkf` file, and `download` the same
 names. The name is the one spelling: it carries the model's version and is
 never given to another model, so a script keeps its model from release to
@@ -244,7 +251,7 @@ Install Command Line Tool links it into `/usr/local/bin`.
 
 ### AliceBench
 
-`pktito-cli bench PATH...` times each file's transcription, from its
+`piquito-cli bench PATH...` times each file's transcription, from its
 samples to its sentences, and gives times real time; `--json` adds each
 transcript's SHA-256. `scripts/alicebench.sh` (`alicebench.ps1` on Windows)
 downloads LibriVox's _Alice's Adventures in Wonderland_, twelve chapters,
@@ -313,10 +320,10 @@ as the window gets them; `--download` resumes and retries as the window
 does.
 
 ```sh
-src-tauri/target/debug/pktito-app --transcribe talk.mp4 --model cohere-transcribe-2.0-nano.pkf [--json]
-PKTITO_MODEL_BASE=http://127.0.0.1:8765/ src-tauri/target/debug/pktito-app --download cohere-transcribe-2.0-nano /tmp/m
+src-tauri/target/debug/piquito --transcribe talk.mp4 --model cohere-transcribe-2.0-nano.pkf [--json]
+PKTITO_MODEL_BASE=http://127.0.0.1:8765/ src-tauri/target/debug/piquito --download cohere-transcribe-2.0-nano /tmp/m
 scripts/media-matrix.sh speech.wav /tmp/matrix
-PKTITO_DECODER=os scripts/media-check.sh src-tauri/target/debug/pktito-app cohere-transcribe-2.0-nano.pkf speech.wav /tmp/matrix
+PKTITO_DECODER=os scripts/media-check.sh src-tauri/target/debug/piquito cohere-transcribe-2.0-nano.pkf speech.wav /tmp/matrix
 ```
 
 **Formatting:** `scripts/fmt.sh` runs prettier, cargo fmt, swift-format,

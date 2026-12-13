@@ -99,7 +99,7 @@ import org.robolectric.annotation.GraphicsMode
  * The screens drawn on the JVM, Robolectric's native graphics with the app's own fonts, into
  * build/shots: each state of each screen, light and dark, a phone's width and a laptop window's, to
  * look at beside the desktop's (site/screenshots). The transcript is AliceBench's chapter 1 as
- * pktito-cli transcribes it, and its outline audio.rs's of the same audio (src/test/resources).
+ * piquito-cli transcribes it, and its outline audio.rs's of the same audio (src/test/resources).
  * Nothing is asserted: the pictures are for a person.
  *
  * ./gradlew testDebugUnitTest --tests net.pktito.app.Shots

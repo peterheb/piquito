@@ -1,7 +1,7 @@
 //! A model's editions: the files one kind of hardware runs it from, which
 //! of them this device runs, whether the ones here are the catalog's, and
 //! what Manage models offers. One rule for every platform (docs/EDITIONS.md):
-//! the desktop's window, pktito-cli, and through ios.rs and android.rs the
+//! the desktop's window, piquito-cli, and through ios.rs and android.rs the
 //! iOS and Android apps, which tell it the hardware they have (Device) and
 //! download and run what it names.
 
@@ -88,7 +88,7 @@ pub struct Device {
 pub const SMALL_CORES: u32 = 8;
 
 impl Device {
-    /// This computer, for the window and pktito-cli: asked once.
+    /// This computer, for the window and piquito-cli: asked once.
     pub fn this() -> &'static Device {
         static THIS: OnceLock<Device> = OnceLock::new();
         THIS.get_or_init(|| {

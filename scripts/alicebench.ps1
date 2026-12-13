@@ -4,10 +4,10 @@
 #     powershell -ExecutionPolicy Bypass -File alicebench.ps1 [DIR]
 #
 # DIR keeps the chapters (default %LOCALAPPDATA%\alicebench-v1); PKTITO_CLI
-# names the pktito-cli to time, else the one on the PATH (the app's installer
+# names the piquito-cli to time, else the one on the PATH (the app's installer
 # puts it there). The model is AliceBench's own copy of the whole .pkf, in
 # DIR\models, apart from the app's models folder, which the app may change
-# (alicebench.sh says why); a pktito-cli before 0.9.7 has no --to, and uses
+# (alicebench.sh says why); a CLI before 0.9.7 (pktito-cli, its name then) has no --to, and uses
 # the app's models as before.
 param([string]$Dir = (Join-Path $env:LOCALAPPDATA 'alicebench-v1'))
 $ErrorActionPreference = 'Stop'
@@ -32,8 +32,8 @@ wonderland_ch_12.flac 922986f0c8f45fe6465daf990b832d664f24b8fdc159c45082ea449aba
 }
 
 $cli = $env:PKTITO_CLI
-if (-not $cli) { $cli = (Get-Command pktito-cli -ErrorAction SilentlyContinue).Source }
-if (-not $cli) { Write-Error 'alicebench: no pktito-cli; set PKTITO_CLI to one' }
+if (-not $cli) { $cli = (Get-Command piquito-cli -ErrorAction SilentlyContinue).Source }
+if (-not $cli) { Write-Error 'alicebench: no piquito-cli; set PKTITO_CLI to one' }
 
 New-Item -ItemType Directory -Force $Dir | Out-Null
 foreach ($c in $chapters) {
@@ -49,7 +49,7 @@ foreach ($c in $chapters) {
 $name = 'cohere-transcribe-2.0-nano'
 $models = Join-Path $Dir 'models'
 $model = Join-Path $models "$name.pkf"
-# an older pktito-cli refuses --to on stderr, which Windows PowerShell 5.1
+# an older piquito-cli refuses --to on stderr, which Windows PowerShell 5.1
 # makes a stopping error under 'Stop'
 $ErrorActionPreference = 'Continue'
 & $cli download --cpu --to $models $name 2>$null | Out-Null
@@ -75,7 +75,7 @@ foreach ($f in $r.files) {
     '{0,7:F1}x  {1}  {2}' -f $f.x_real_time, $f.file, $said
 }
 $compiler = if ($r.compiler) { ", $($r.compiler)" } else { '' }
-'AliceBench v1: {0:F1}x real time (pktito-cli {1}, {2}, {3}, {4} threads{5})' -f $r.x_real_time, $r.pktito_cli, $r.model, $r.backend, $r.threads, $compiler
+'AliceBench v1: {0:F1}x real time (piquito-cli {1}, {2}, {3}, {4} threads{5})' -f $r.x_real_time, $r.piquito_cli, $r.model, $r.backend, $r.threads, $compiler
 if (@($r.files).Count -ne 12) { "  only $(@($r.files).Count) of the 12 chapters were timed"; exit 1 }
 if ($missing) { "  $missing of the 12 chapters had no reference in alicebench\ref"; exit 1 }
 $t = $r.reference

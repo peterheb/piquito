@@ -9,7 +9,7 @@
 #
 # writes DIR\windows-light.png and DIR\windows-dark.png (default
 # design\screenshots; pktito-site reads these names). EXE is the release
-# build's pktito-app.exe (default src-tauri\target\release). The choices
+# build's piquito.exe (default src-tauri\target\release). The choices
 # are the Mac's (scripts/screenshots-mac.sh, design/README.md "Imagery"):
 # the multilingual model, the MP3 as LibriVox publishes it (Media
 # Foundation gives the Mac's rows once MP3s are cut to where their sound
@@ -26,7 +26,7 @@
 # - The display should be at 100% scaling, as the 9950X's is, so a row is
 #   43 px; at more, the shot is bigger and the scroll still three rows.
 #
-# It quits pktito (every copy: one already open would be handed the file),
+# It quits Piquito (every copy: one already open would be handed the file),
 # sets its settings for the shot (the model, no saved window size, and
 # playback, the view and the times at their defaults: 1x, full volume,
 # sentences, seconds) and puts them back after, and puts the app theme
@@ -37,7 +37,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
-if (-not $App) { $App = "$root\src-tauri\target\release\pktito-app.exe" }
+if (-not $App) { $App = "$root\src-tauri\target\release\piquito.exe" }
 if (-not $Out) { $Out = "$root\design\screenshots" }
 $data = "$env:APPDATA\net.pktito.app"
 $SCROLL = 129
@@ -49,7 +49,7 @@ $cache = "$env:LOCALAPPDATA\pktito-screenshots"
 $mp3 = "$cache\wonderland_ch_01_64kb.mp3"
 
 if (-not (Test-Path $App)) { throw "no ${App}: cargo tauri build --no-bundle first, or give -App" }
-if (-not (Test-Path "$data\models\parakeet-tdt-0.6b-v3.pkf")) { throw "the multilingual model isn't downloaded: pktito-cli download parakeet-tdt-0.6b-v3" }
+if (-not (Test-Path "$data\models\parakeet-tdt-0.6b-v3.pkf")) { throw "the multilingual model isn't downloaded: piquito-cli download parakeet-tdt-0.6b-v3" }
 New-Item -ItemType Directory -Force $Out, $cache | Out-Null
 if (-not (Test-Path $mp3) -or (Get-FileHash $mp3).Hash -ne $mp3Sha) {
     Invoke-WebRequest -UseBasicParsing $mp3Url -OutFile "$mp3.part"
@@ -83,8 +83,8 @@ $settingsWas = [IO.File]::ReadAllBytes("$data\settings.json")
 $utf8 = New-Object Text.UTF8Encoding $false
 
 function Quit-App {
-    Get-Process pktito-app -EA SilentlyContinue | Stop-Process -Force
-    for ($i = 0; $i -lt 50 -and (Get-Process pktito-app -EA SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }
+    Get-Process piquito -EA SilentlyContinue | Stop-Process -Force
+    for ($i = 0; $i -lt 50 -and (Get-Process piquito -EA SilentlyContinue); $i++) { Start-Sleep -Milliseconds 100 }
 }
 
 # one JavaScript expression in the window, by the debugging port; its value

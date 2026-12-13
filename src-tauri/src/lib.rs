@@ -1,4 +1,4 @@
-//! What the window (main.rs) and the command line (bin/pktito-cli.rs)
+//! What the window (main.rs) and the command line (bin/piquito-cli.rs)
 //! share: reading audio and video, the models and their download, the
 //! engine, transcribing, the computer kept awake while it goes, the recent
 //! list's transcripts, the voices recognized across them (voices.rs), the formats a transcript is saved in, and the

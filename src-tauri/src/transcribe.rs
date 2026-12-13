@@ -750,7 +750,7 @@ pub fn run(
     run_windows(model, asr, x, speakers, progress, stop).map(|(segs, _, _, whole)| (segs, whole))
 }
 
-/// A chunk pktito transcribed, for measuring its cuts (pktito-cli's -f
+/// A chunk pktito transcribed, for measuring its cuts (piquito-cli's -f
 /// json): the stretch of the recording whose words are its own (pk_chunk_out.at),
 /// in seconds, how many of the transcript's words are its, in order, and
 /// how many stretches of it were heard again (pk_asr_transcribe's retry).

@@ -37,12 +37,12 @@
   "dialog.markdown": "Markdown",
   "dialog.json": "JSON",
 
-  "cli.installed": "Installed pktito-cli in /usr/local/bin",
-  "cli.already": "pktito-cli is installed already",
-  "cli.on_path": "The installer has put pktito-cli on your PATH",
-  "cli.missing": "pktito-cli is missing from the app. Reinstall Piquito.",
-  "cli.failed": "Couldn't install pktito-cli",
-  "cli.prompt": "Piquito needs your password to install pktito-cli in /usr/local/bin.",
+  "cli.installed": "Installed piquito-cli in /usr/local/bin",
+  "cli.already": "piquito-cli is installed already",
+  "cli.on_path": "The installer has put piquito-cli on your PATH",
+  "cli.missing": "piquito-cli is missing from the app. Reinstall Piquito.",
+  "cli.failed": "Couldn't install piquito-cli",
+  "cli.prompt": "Piquito needs your password to install piquito-cli in /usr/local/bin.",
 
   "link.failed": "Couldn't open the link",
   "link.needs_xdg": "Install xdg-utils to open links",

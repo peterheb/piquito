@@ -19,7 +19,7 @@ uploaded anywhere.
 | **iPhone and iPad**, iOS 18 or later        | [App Store](https://apps.apple.com/app/id6829990587)                                                                                                                                                    |
 | **Android** 10 or later                     | [Google Play](https://play.google.com/store/apps/details?id=net.pktito.app)                                                                                                                             |
 
-The desktop apps come with a command-line tool, `pktito-cli`, which is also
+The desktop apps come with a command-line tool, `piquito-cli`, which is also
 available on its own:
 [macOS](https://pktito.net/download/cli-macos) ·
 [Windows](https://pktito.net/download/cli-windows) ·

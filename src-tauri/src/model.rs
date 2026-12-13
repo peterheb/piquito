@@ -25,7 +25,7 @@ use std::time::Duration;
 /// 6 words of 27,118 different; pktito's tools/ane/CLIMB.md,
 /// 2026-11-03). The choice itself is editions::choose's; this says where a
 /// user's own copy of a catalog model may borrow its encoder (encoder_of),
-/// and where pktito-cli downloads and loads one.
+/// and where piquito-cli downloads and loads one.
 pub fn neural() -> bool {
     cfg!(target_os = "macos")
         && CATALOG
@@ -40,7 +40,7 @@ pub fn neural() -> bool {
 /// Snapdragon), where the app's folder has no QNN DLLs, and on every other
 /// system (Device::this). Finding none is the ordinary answer and says
 /// nothing: QNN's reason, seven lines of its own errors on an RTX Spark
-/// (pktito-cli models, 2026-11-21), is printed only where PKTITO_QNN_LOG
+/// (piquito-cli models, 2026-11-21), is printed only where PKTITO_QNN_LOG
 /// asks for QNN's messages.
 pub fn chip() -> Option<&'static str> {
     #[cfg(all(windows, target_arch = "aarch64"))]
@@ -49,7 +49,7 @@ pub fn chip() -> Option<&'static str> {
         CHIP.get_or_init(|| {
             if std::env::var_os("PKTITO_QNN_LOG").is_some() {
                 return crate::pktito::qnn_chip()
-                    .map_err(|why| eprintln!("pktito: no NPU: {why}"))
+                    .map_err(|why| eprintln!("piquito: no NPU: {why}"))
                     .ok();
             }
             hushed(|| crate::pktito::qnn_chip().ok())
@@ -62,10 +62,10 @@ pub fn chip() -> Option<&'static str> {
 
 /// f with the program's standard error sent nowhere, for QNN's libraries,
 /// which print there themselves whatever log level they are given: six
-/// "DSP_INFO UNSUPPORTED_KEY" lines before every pktito-cli answer on a
+/// "DSP_INFO UNSUPPORTED_KEY" lines before every piquito-cli answer on a
 /// Snapdragon X Elite (snappy, 0.9.8's df0037e, 2026-11-22). Both the C
 /// library's descriptor 2 and the process's handle are turned, since a DLL
-/// may hold either, and both are put back (pktito-cli's own errors go
+/// may hold either, and both are put back (piquito-cli's own errors go
 /// there after); NUL stays open, for a DLL that kept the handle it was
 /// loaded under.
 #[cfg(all(windows, target_arch = "aarch64"))]
@@ -113,7 +113,7 @@ fn hushed<T>(f: impl FnOnce() -> T) -> T {
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Entry {
     pub name: &'static str,
-    /// Its name, and what it transcribes in a line, for pktito-cli; the
+    /// Its name, and what it transcribes in a line, for piquito-cli; the
     /// window's are ui/locales' catalog.KEY and catalog.KEY.about (strings.rs).
     pub key: &'static str,
     pub label: &'static str,
@@ -396,7 +396,7 @@ pub const CATALOG: &[Entry] = &[
 /// A model the window offered once, and the one that took its place: its
 /// files are still read where they are here, a transcription runs on it
 /// until the new one is (usable), and once the new one has downloaded it is
-/// deleted (retire). pktito-cli still downloads it by name.
+/// deleted (retire). piquito-cli still downloads it by name.
 pub struct Retired {
     pub entry: Entry,
     pub by: &'static str,
@@ -456,7 +456,7 @@ pub fn in_use(dir: &Path, name: &str) -> Option<&'static Entry> {
 /// The successor to offer where the model settings name is a retired one:
 /// the retired model transcribes until the person downloads the successor,
 /// which is never downloaded unasked (Peter, 2026-11-26). A retired model
-/// that is only here, which pktito-cli may have downloaded by name, is left
+/// that is only here, which piquito-cli may have downloaded by name, is left
 /// alone.
 pub fn successor_wanted(data: &Path) -> Option<&'static Entry> {
     let s = load_settings(data);
@@ -498,7 +498,7 @@ pub const IDENTIFIER: &str = "net.pktito.app";
 
 /// The app's data folder, its settings, models and recent list: where Tauri
 /// puts it for the window (app_data_dir: the system's data folder, then the
-/// identifier), for pktito-cli, which has no Tauri to ask.
+/// identifier), for piquito-cli, which has no Tauri to ask.
 pub fn data_dir() -> Option<PathBuf> {
     dirs::data_dir().map(|d| d.join(IDENTIFIER))
 }
@@ -1133,7 +1133,7 @@ fn base() -> String {
 }
 
 /// The program user_agent names: the window's "pktito" (Android's too)
-/// unless another of the app's programs says it is the one (pktito-cli).
+/// unless another of the app's programs says it is the one (piquito-cli).
 static CLIENT: OnceLock<&'static str> = OnceLock::new();
 
 /// This program's name in its downloads from now on.
@@ -1220,7 +1220,7 @@ pub fn trouble(why: &str) -> &'static str {
     } else if has(&["model file version", "the architecture is not"]) {
         "model_file.newer"
     } else if has(&[
-        "not a pktito model file",
+        "not a Piquito model file",
         "shorter than a header",
         "empty file",
         "no model bytes",
@@ -1758,7 +1758,7 @@ mod tests {
         assert!(!have(&dir, v3));
         assert_eq!(usable(&data, &s), Some(file_in(&dir, ultra)));
         assert!(retire(&data, |_| false).is_none());
-        // v3 downloaded by pktito-cli beside v2 in use
+        // v3 downloaded by piquito-cli beside v2 in use
         downloaded(&data, v3);
         choose_file(
             &data,

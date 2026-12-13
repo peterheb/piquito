@@ -1,7 +1,7 @@
 #!/bin/sh
 # AliceBench v1: how fast a computer transcribes, as one number. LibriVox's
 # Alice's Adventures in Wonderland (archive.org, alice_in_wonderland_librivox,
-# public domain), its twelve chapters, 2:58:51 in all, timed by pktito-cli
+# public domain), its twelve chapters, 2:58:51 in all, timed by piquito-cli
 # bench with the model a first run starts English on (Cohere Transcribe 2
 # nano, cohere-transcribe-2.0-nano, from 1.0; Parakeet v2 before); the
 # result is the audio's length over the time it took. Its references are
@@ -12,8 +12,8 @@
 #
 # DIR keeps the chapters (default ~/.cache/alicebench-v1); any missing, or
 # not the bytes below, are downloaded: 200 MB of FLAC, or on Linux 330 MB of
-# WAV, which pktito-cli reads there without ffmpeg (ALICEBENCH_FORMAT=flac
-# or wav chooses). PKTITO_CLI names the pktito-cli to time, else the one on
+# WAV, which piquito-cli reads there without ffmpeg (ALICEBENCH_FORMAT=flac
+# or wav chooses). PKTITO_CLI names the piquito-cli to time, else the one on
 # the PATH, else the Mac app's.
 #
 # The model is AliceBench's own copy, in DIR/models, apart from the app's
@@ -21,9 +21,9 @@
 # .pkf once the Neural Engine or an NPU has run from the slim one,
 # docs/EDITIONS.md): the whole .pkf everywhere, and on a Mac also the Neural
 # Engine's slim file and encoder, each downloaded once and again only when
-# the catalog's changes (pktito-cli download --to). A Mac times the Neural
+# the catalog's changes (piquito-cli download --to). A Mac times the Neural
 # Engine's, as the app runs; ALICEBENCH_CPU=1 times the CPU's there. A
-# pktito-cli before 0.9.7 has no --to, and uses the app's models as before.
+# a CLI before 0.9.7 (pktito-cli, its name then) has no --to, and uses the app's models as before.
 #
 # The chapters are FLAC, 16 kHz mono, made from LibriVox's 64 kbps MP3s with
 #     ffmpeg -i wonderland_ch_NN_64kb.mp3 -map 0:a -map_metadata -1 \
@@ -38,7 +38,7 @@
 #         -fflags +bitexact -flags:a +bitexact -c:a pcm_s16le wonderland_ch_NN.wav
 # and give the same transcripts (Linux arm64 with no ffmpeg, 2026-10-23).
 # So each chapter's transcript is also scored against the reference
-# (scripts/alicebench/ref, pktito-cli bench --ref): identical, or by its
+# (scripts/alicebench/ref, piquito-cli bench --ref): identical, or by its
 # word error rate and its character edits, the text alone, its split into
 # sentences aside. An engine that isn't pktito's CPU engine bit for bit,
 # the Neural Engine's (pktito's npu/ane.m), differs from it by a comma here and
@@ -71,9 +71,9 @@ wonderland_ch_12 922986f0c8f45fe6465daf990b832d664f24b8fdc159c45082ea449abac64ff
 '
 dir=${1:-$HOME/.cache/alicebench-v1}
 
-cli=${PKTITO_CLI:-$(command -v pktito-cli || true)}
-[ -n "$cli" ] || cli=/Applications/pktito.app/Contents/MacOS/pktito-cli
-[ -x "$cli" ] || { echo "alicebench: no pktito-cli; set PKTITO_CLI to one" >&2; exit 2; }
+cli=${PKTITO_CLI:-$(command -v piquito-cli || true)}
+[ -n "$cli" ] || cli=/Applications/Piquito.app/Contents/MacOS/piquito-cli
+[ -x "$cli" ] || { echo "alicebench: no piquito-cli; set PKTITO_CLI to one" >&2; exit 2; }
 
 if command -v sha256sum >/dev/null; then sha() { sha256sum "$1" | cut -d' ' -f1; }
 else sha() { shasum -a 256 "$1" | cut -d' ' -f1; }; fi
@@ -133,11 +133,11 @@ awk '
     /^    "word_errors":/ { terr = val($0) } /^    "words":/ { twords = val($0) }
     /^    "char_edits":/ { tedits = val($0) }
     /^  "backend":/ { backend = val($0) } /^  "model":/ { model = val($0) }
-    /^  "pktito_cli":/ { version = val($0) } /^  "threads":/ { threads = val($0) }
+    /^  "piquito_cli":/ { version = val($0) } /^  "threads":/ { threads = val($0) }
     /^  "compiler":/ { compiler = val($0) }
     /^  "x_real_time":/ { total = val($0) }
     END {
-        printf "AliceBench v1: %.1fx real time (pktito-cli %s, %s, %s, %s threads%s)\n", total, version, model, backend, threads, (compiler != "" ? ", " compiler : "")
+        printf "AliceBench v1: %.1fx real time (piquito-cli %s, %s, %s, %s threads%s)\n", total, version, model, backend, threads, (compiler != "" ? ", " compiler : "")
         if (got != 12) { print "  only " got " of the 12 chapters were timed"; exit 1 }
         if (missing) { print "  " missing " of the 12 chapters had no reference in alicebench/ref"; exit 1 }
         if (identical == 12) print "  all 12 transcripts identical to the reference"

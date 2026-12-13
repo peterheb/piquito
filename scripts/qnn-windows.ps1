@@ -2,7 +2,7 @@
 # runs on a Snapdragon X's NPU (pktito's npu/qnn.c, build.rs with
 # QNN_SDK): copied out of the SDK into src-tauri\target\qnn, git-ignored
 # like the target folder, for src-tauri\windows\qnn.conf.json, which puts
-# them beside pktito-app.exe in the setup program.
+# them beside piquito.exe in the setup program.
 #
 #     scripts/qnn-windows.ps1 [-Sdk DIR]
 #

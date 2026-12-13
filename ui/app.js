@@ -4532,7 +4532,7 @@ const nameOf = (f, n) =>
 /* the names a file is saved with: a lone voice's too, which format.rs
    leaves out of the text but keeps in the JSON; and none, not hidden,
    where the diarizer heard the recording and no one spoke: the JSON's
-   "speakers": [], as pktito-c's and pktito-cli's */
+   "speakers": [], as pktito-c's and piquito-cli's */
 const namesSaved = (f) =>
   spkShown(f) || (!!f && !f.hidden && !!f.diarizer) ? f.names || [] : null;
 const turnStarts = (segs, i) =>
@@ -6159,7 +6159,7 @@ const FORMATS = [
   { ext: "json", label: () => t("format.json") },
 ];
 
-/* A file's text in a format, the bytes pktito-cli writes for it too
+/* A file's text in a format, the bytes piquito-cli writes for it too
    (src-tauri/src/format.rs): times before each sentence of .txt and .md
    as the Save menu has them, unless told */
 const textOf = (f, ext, times = !!prefs.times) =>
@@ -6983,7 +6983,7 @@ listen("menu", (e) => {
   else if (id.startsWith("save-")) save(id.slice(5));
 });
 
-/* pktito-cli on macOS's PATH (main.rs, install_cli): what happened, in a
+/* piquito-cli on macOS's PATH (main.rs, install_cli): what happened, in a
    toast; nothing when the password was not given */
 async function installCli() {
   try {

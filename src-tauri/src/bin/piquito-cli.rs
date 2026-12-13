@@ -1,4 +1,4 @@
-//! pktito-cli: the app's transcription from a terminal. It reads every file
+//! piquito-cli: the app's transcription from a terminal. It reads every file
 //! the window reads, through the same decoders (decode.rs), uses the model
 //! the app is set to unless told another, and writes Save's formats with
 //! the window's own code (format.rs), so its files and the window's are the
@@ -14,15 +14,15 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 const USAGE: &str = "\
-usage: pktito-cli [options] FILE...        transcribe
-       pktito-cli bench [options] PATH...  time a transcription
-       pktito-cli models                   list the models, here and in use
-       pktito-cli download [--cpu] [--to DIR] MODEL
+usage: piquito-cli [options] FILE...        transcribe
+       piquito-cli bench [options] PATH...  time a transcription
+       piquito-cli models                   list the models, here and in use
+       piquito-cli download [--cpu] [--to DIR] MODEL
                                            download a model
 FILE is audio or video; one goes to stdout, several each beside its file.
 PATH is a file or a folder of them. Past --, every argument is a FILE.
 
-  -m, --model MODEL   a model's name, as pktito-cli models lists it, or a
+  -m, --model MODEL   a model's name, as piquito-cli models lists it, or a
                       .pkf file (default: the app's model)
       --txt, --md, --srt, --vtt, --json
                       the transcript's format (txt)
@@ -32,7 +32,7 @@ PATH is a file or a folder of them. Past --, every argument is a FILE.
   -o, --output PATH   write to PATH; with several files, into folder PATH
   -t, --threads N     threads (default: one per core)
       --cpu, --gpu, --npu
-                      where the encoder runs, and nowhere else: pktito-cli
+                      where the encoder runs, and nowhere else: piquito-cli
                       says why and stops where it cannot. Without one it
                       chooses, as the app does
                         --cpu  the CPU: the same transcript on every computer
@@ -49,30 +49,30 @@ bench takes -m, -t, -q, --cpu, --gpu, --npu and:
       --ref DIR       score each against DIR/NAME.txt (word error rate and
                       character edits)
 
-pktito-cli ends 0, or 1 where a run failed (a file, a model or a device that
+piquito-cli ends 0, or 1 where a run failed (a file, a model or a device that
 is not there), or 2 where the command line cannot be acted on.
 ";
 
 fn main() {
     #[cfg(target_os = "android")]
     if !decode::binder_pool() {
-        eprintln!("pktito-cli: no binder thread pool, which Android's decoder answers through");
+        eprintln!("piquito-cli: no binder thread pool, which Android's decoder answers through");
     }
-    // its downloads say they are pktito-cli's, not the window's
-    model::set_client("pktito-cli");
+    // its downloads say they are piquito-cli's, not the window's
+    model::set_client("piquito-cli");
     let args: Vec<String> = std::env::args().skip(1).collect();
     // a command line that cannot be acted on, on any computer (an option
     // not known, two that contradict, no file), ends 2; a run that failed
     // ends 1, so that a script can tell a call to correct from one to retry
     std::process::exit(match parse(&args) {
         Err(why) => {
-            eprintln!("pktito-cli: {why}");
+            eprintln!("piquito-cli: {why}");
             2
         }
         Ok(cmd) => match run(cmd) {
             Ok(code) => code,
             Err(why) => {
-                eprintln!("pktito-cli: {why}");
+                eprintln!("piquito-cli: {why}");
                 1
             }
         },
@@ -103,7 +103,7 @@ struct Opts {
     quiet: bool,
     /// where the encoder runs, said: the CPU even where the Neural Engine's
     /// encoder is here or a GPU that pktito would run it on, a GPU, or the
-    /// NPU. One at most, and it is that or pktito-cli stops with the reason
+    /// NPU. One at most, and it is that or piquito-cli stops with the reason
     cpu: bool,
     gpu: bool,
     npu: bool,
@@ -121,7 +121,7 @@ fn run(cmd: Cmd) -> Result<i32, String> {
             Ok(0)
         }
         Cmd::Version => {
-            println!("pktito-cli {}", env!("CARGO_PKG_VERSION"));
+            println!("piquito-cli {}", env!("CARGO_PKG_VERSION"));
             Ok(0)
         }
         Cmd::Models => models(),
@@ -152,7 +152,7 @@ fn parse(args: &[String]) -> Result<Cmd, String> {
                 }
             }
             let name =
-                name.ok_or("download needs a model's name (pktito-cli models lists them)")?;
+                name.ok_or("download needs a model's name (piquito-cli models lists them)")?;
             if speaker_model(name).is_none() {
                 entry(name)?;
             }
@@ -238,7 +238,7 @@ fn parse(args: &[String]) -> Result<Cmd, String> {
 /// which says why; 1 if any did.
 fn transcribe_all(o: &Opts) -> Result<i32, String> {
     // the computer awake until the last file is written (awake.rs)
-    let _awake = awake::awake("pktito-cli is transcribing");
+    let _awake = awake::awake("piquito-cli is transcribing");
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
     let model = pktito::Model::load(&path)?;
     let mut asr = pktito::Asr::new(&model, o.threads)?;
@@ -337,7 +337,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 if show {
                     status("");
                 }
-                eprintln!("pktito-cli: {label}: {why}");
+                eprintln!("piquito-cli: {label}: {why}");
                 failed += 1;
             }
         }
@@ -363,7 +363,7 @@ fn gpu_left(o: &Opts, after: impl Iterator<Item = (bool, pktito::Gpu)>) -> bool 
     }
     match after.into_iter().find(|(on, _)| !on) {
         Some((_, g)) => {
-            eprintln!("pktito-cli: --gpu: {}: the CPU ran the rest", g.reason);
+            eprintln!("piquito-cli: --gpu: {}: the CPU ran the rest", g.reason);
             true
         }
         None => false,
@@ -377,12 +377,12 @@ fn diarizer_path(named: Option<&Path>) -> Result<PathBuf, String> {
         return Ok(p.to_path_buf());
     }
     let d = model::DIARIZER
-        .ok_or("this pktito-cli has no diarizer to offer: name one with --diarizer")?;
+        .ok_or("this piquito-cli has no diarizer to offer: name one with --diarizer")?;
     let data = model::data_dir().ok_or("no folder for the app's data")?;
     let p = data.join("models").join(d.model.file);
     if !p.is_file() {
         return Err(format!(
-            "the speaker model isn't downloaded: pktito-cli download {} downloads it, or name one with --diarizer",
+            "the speaker model isn't downloaded: piquito-cli download {} downloads it, or name one with --diarizer",
             speaker_name(&d)
         ));
     }
@@ -395,7 +395,7 @@ fn speaker_name(d: &model::Diarizer) -> &'static str {
     d.model.file.strip_suffix(".pkf").unwrap_or(d.model.file)
 }
 
-/// The speaker model, if m is its name as pktito-cli models lists it
+/// The speaker model, if m is its name as piquito-cli models lists it
 fn speaker_model(m: &str) -> Option<model::Diarizer> {
     model::DIARIZER.filter(|d| m == speaker_name(d))
 }
@@ -452,7 +452,7 @@ fn bench_files(paths: &[String]) -> Result<Vec<PathBuf>, String> {
 /// can't be read is said and left out; 1 if any was.
 fn bench_all(o: &Opts) -> Result<i32, String> {
     // awake through the timing too: a sleep in the middle would be timed
-    let _awake = awake::awake("pktito-cli is timing a transcription");
+    let _awake = awake::awake("piquito-cli is timing a transcription");
     let files = bench_files(&o.files)?;
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
     let model = pktito::Model::load(&path)?;
@@ -470,7 +470,7 @@ fn bench_all(o: &Opts) -> Result<i32, String> {
     );
     if !json {
         println!(
-            "pktito-cli {version}\nmodel    {name}\nencoder  {encoder}\nbackend  {backend}\ncompiler {compiler}\nthreads  {threads}"
+            "piquito-cli {version}\nmodel    {name}\nencoder  {encoder}\nbackend  {backend}\ncompiler {compiler}\nthreads  {threads}"
         );
     }
     let (mut audio, mut took, mut failed, mut results) = (0.0, 0.0, 0, Vec::new());
@@ -554,7 +554,7 @@ fn bench_all(o: &Opts) -> Result<i32, String> {
                 took += t;
             }
             Err(why) => {
-                eprintln!("pktito-cli: {label}: {why}");
+                eprintln!("piquito-cli: {label}: {why}");
                 failed += 1;
             }
         }
@@ -564,7 +564,7 @@ fn bench_all(o: &Opts) -> Result<i32, String> {
     }
     if json {
         let mut all = serde_json::json!({
-            "pktito_cli": version, "model": name, "encoder": encoder, "backend": backend, "compiler": compiler,
+            "piquito_cli": version, "model": name, "encoder": encoder, "backend": backend, "compiler": compiler,
             "threads": threads,
             "files": results, "audio_s": audio, "seconds": took, "x_real_time": audio / took,
         });
@@ -674,7 +674,7 @@ fn encoder(
         ));
     };
     let again = format!(
-        "pktito-cli download {} --cpu downloads the one for the CPU",
+        "piquito-cli download {} --cpu downloads the one for the CPU",
         e.name
     );
     if o.cpu {
@@ -690,7 +690,7 @@ fn encoder(
     }
     if !model::have_encoder(&dir, e) {
         return cpu_or(format!(
-            "{}'s Core ML encoder isn't here: pktito-cli download {}",
+            "{}'s Core ML encoder isn't here: piquito-cli download {}",
             e.name, e.name
         ));
     }
@@ -708,7 +708,7 @@ fn encoder(
             // the model's own encoder again
             let _ = asr.use_ane(None);
             if whole && !o.npu {
-                eprintln!("pktito-cli: the Neural Engine can't run the encoder here ({why}); using the CPU");
+                eprintln!("piquito-cli: the Neural Engine can't run the encoder here ({why}); using the CPU");
             }
             cpu_or(format!(
                 "the Neural Engine can't run the encoder here ({why}): {again}"
@@ -732,7 +732,7 @@ fn encoder(
     let whole = model.has_encoder();
     if (o.cpu || o.gpu) && !whole {
         return Err(format!(
-            "{}: {} is the NPU's edition, with no encoder of its own: pktito-cli download --cpu downloads the whole model",
+            "{}: {} is the NPU's edition, with no encoder of its own: piquito-cli download --cpu downloads the whole model",
             if o.cpu { "--cpu" } else { "--gpu" },
             path.display()
         ));
@@ -821,7 +821,7 @@ fn encoder(
         Ok(()) => Ok("NPU"),
         Err(why) => {
             if whole && !o.npu {
-                eprintln!("pktito-cli: {why}; not using the NPU");
+                eprintln!("piquito-cli: {why}; not using the NPU");
             }
             no_npu(asr, why)
         }
@@ -848,7 +848,7 @@ fn encoder(
         return on_gpu(asr);
     }
     if o.npu {
-        return Err("--npu: pktito-cli runs no NPU's encoder on this system".into());
+        return Err("--npu: piquito-cli runs no NPU's encoder on this system".into());
     }
     Ok(if asr.gpu_open().0 { "GPU" } else { "CPU" })
 }
@@ -933,7 +933,7 @@ fn model_path(arg: Option<&str>, whole: bool) -> Result<PathBuf, String> {
             })
             .map(|p| if whole { whole_beside(p) } else { p })
             .ok_or_else(|| {
-                "no model yet: choose one in the app, or pktito-cli download cohere-transcribe-2.0-nano"
+                "no model yet: choose one in the app, or piquito-cli download cohere-transcribe-2.0-nano"
                     .into()
             });
     };
@@ -952,7 +952,7 @@ fn model_path(arg: Option<&str>, whole: bool) -> Result<PathBuf, String> {
         return Ok(if whole { whole_beside(p) } else { p });
     }
     Err(format!(
-        "{} isn't downloaded: pktito-cli download {}",
+        "{} isn't downloaded: piquito-cli download {}",
         e.name, e.name
     ))
 }
@@ -998,7 +998,7 @@ fn is_file(m: &str) -> bool {
     m.to_ascii_lowercase().ends_with(".pkf") || m.contains('/') || m.contains(MAIN_SEPARATOR)
 }
 
-/// A model by its name, as pktito-cli models lists it: a catalog model, or a
+/// A model by its name, as piquito-cli models lists it: a catalog model, or a
 /// retired one, which the window no longer offers. A name is the one
 /// spelling: it carries the model's version and is never given to another,
 /// so a script that names one keeps that model from release to release,
@@ -1038,8 +1038,8 @@ fn unknown(m: &str) -> String {
             .collect();
     }
     match near.as_slice() {
-        [one] => format!("no model {m}; did you mean {one}? (pktito-cli models lists them)"),
-        _ => format!("no model {m} (pktito-cli models lists them)"),
+        [one] => format!("no model {m}; did you mean {one}? (piquito-cli models lists them)"),
+        _ => format!("no model {m} (piquito-cli models lists them)"),
     }
 }
 
@@ -1270,7 +1270,7 @@ fn fetch_file(w: &model::Wanted) -> Result<PathBuf, String> {
         let line = job.state().problem.map(|p| p.line()).unwrap_or_default();
         if failed.load(Ordering::Relaxed) >= TRIES {
             format!(
-                "{line}\n{TRIES} tries in a row failed; `pktito-cli download {}` again \
+                "{line}\n{TRIES} tries in a row failed; `piquito-cli download {}` again \
                  goes on from where this stopped",
                 w.name
             )
@@ -1300,7 +1300,7 @@ mod tests {
     /// catalog model's.
     #[test]
     fn whole_model_beside_a_slim_one() {
-        let dir = std::env::temp_dir().join(format!("pktito-cli-whole-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("piquito-cli-whole-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let e = model::CATALOG
             .iter()

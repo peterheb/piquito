@@ -4,7 +4,7 @@
 //! bar, the Windows system menu, the file dialogs' filters, macOS's password
 //! prompt. English is the only catalog so far: a translation would be
 //! another file of the same keys, chosen here by the system's language,
-//! with English under it for any key it lacks. pktito-cli and the engine
+//! with English under it for any key it lacks. piquito-cli and the engine
 //! stay English.
 //!
 //! What went wrong travels as a Problem, a key and its values, and the
@@ -91,13 +91,13 @@ impl Problem {
         self
     }
 
-    /// Its words, in English, for pktito-cli.
+    /// Its words, in English, for piquito-cli.
     pub fn words(&self) -> String {
         let args: Vec<(&str, &str)> = self.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
         tf(self.key, &args)
     }
 
-    /// Its words and its particulars, in a line, for pktito-cli.
+    /// Its words and its particulars, in a line, for piquito-cli.
     pub fn line(&self) -> String {
         match self.detail.as_str() {
             "" => self.words(),

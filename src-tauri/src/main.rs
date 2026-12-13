@@ -385,7 +385,7 @@ fn ensure_engine<'a>(
         if editions::pending(&dir, e) {
             *slot = None;
             if let Err(why) = editions::settle(&dir, e) {
-                eprintln!("pktito: {why}");
+                eprintln!("piquito: {why}");
             }
         }
     }
@@ -547,7 +547,9 @@ fn neural(
             let _ = asr.use_ane(None);
             model::refuse_npu(encoder, &why);
             if m.has_encoder() {
-                eprintln!("pktito: the Neural Engine can't run the encoder ({why}); using the CPU");
+                eprintln!(
+                    "piquito: the Neural Engine can't run the encoder ({why}); using the CPU"
+                );
                 Ok(false)
             } else {
                 Err(format!(
@@ -604,7 +606,7 @@ fn neural(
     };
     model::refuse_npu(graph, &why);
     if m.has_encoder() {
-        eprintln!("pktito: the NPU can't run the encoder ({why}); using the CPU");
+        eprintln!("piquito: the NPU can't run the encoder ({why}); using the CPU");
         Ok(false)
     } else {
         Err(format!("the NPU can't run the model's encoder: {why}"))
@@ -651,7 +653,7 @@ fn settle_idle(state: &AppState, dir: &Path) {
             *slot = None;
         }
         if let Err(why) = editions::settle(dir, e) {
-            eprintln!("pktito: {why}");
+            eprintln!("piquito: {why}");
         }
     }
 }
@@ -925,7 +927,7 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
     let _ = app.emit("preparing", true);
     let mut slot = state.engine.lock().unwrap();
     if let Err(why) = ensure_engine(&mut slot, &data, &path) {
-        eprintln!("pktito: {why}");
+        eprintln!("piquito: {why}");
     }
     drop(slot);
     let _ = app.emit("preparing", false);
@@ -1248,7 +1250,7 @@ fn existing(paths: Vec<String>) -> Vec<String> {
         .collect()
 }
 
-/// Files named on the command line (`pktito-app a.mp4 b.mp3`, or a .pkf
+/// Files named on the command line (`piquito a.mp4 b.mp3`, or a .pkf
 /// Explorer opens with it), to queue or use at start, and any the system
 /// handed over before the page was there (hand_over). From here on they go
 /// to the page as they come.
@@ -2289,7 +2291,7 @@ fn voice_heard_audio(app: AppHandle, id: String, n: u32) -> Result<String, Probl
     clip_to_play(&app, &src, &format!("heard-{id}-{n}"))
 }
 
-/// pktito-cli on the PATH, from the macOS menu bar's Install Command Line
+/// piquito-cli on the PATH, from the macOS menu bar's Install Command Line
 /// Tool: elsewhere the installers put it there. What happened, to say; ""
 /// when the password was not given.
 #[tauri::command]
@@ -2302,7 +2304,7 @@ async fn install_cli() -> Result<String, Problem> {
     Err(Problem::new("cli.on_path"))
 }
 
-/// A link to the bundle's pktito-cli in /usr/local/bin, which macOS has on
+/// A link to the bundle's piquito-cli in /usr/local/bin, which macOS has on
 /// every PATH, as VS Code installs code. A folder the user can write to (an
 /// Intel Mac's, under Homebrew) takes it at once; else macOS asks for an
 /// administrator's password, through osascript's do shell script, which
@@ -2310,10 +2312,10 @@ async fn install_cli() -> Result<String, Problem> {
 #[cfg(target_os = "macos")]
 fn link_cli() -> Result<String, Problem> {
     use std::process::Command;
-    const DST: &str = "/usr/local/bin/pktito-cli";
+    const DST: &str = "/usr/local/bin/piquito-cli";
     let src = std::env::current_exe()
         .map_err(|e| e.to_string())?
-        .with_file_name("pktito-cli");
+        .with_file_name("piquito-cli");
     if !src.is_file() {
         return Err(Problem::new("cli.missing").detail(src.display()));
     }
@@ -2355,7 +2357,7 @@ fn link_cli() -> Result<String, Problem> {
 }
 
 /// A finished transcript in one of Save's formats (format.rs), the bytes
-/// pktito-cli writes for it too. Its arguments are the window's call's,
+/// piquito-cli writes for it too. Its arguments are the window's call's,
 /// one for each field of format::Transcript.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -2711,7 +2713,7 @@ fn reveal_in_folder(path: &Path) -> Result<(), Problem> {
     )
 }
 
-/// `pktito-app --transcribe FILE [--model PKF] [--json]`: the window's
+/// `piquito --transcribe FILE [--model PKF] [--json]`: the window's
 /// pipeline without the window, printing each segment, or with --json the
 /// segments and their words as the window gets them; for checking a build.
 fn headless(args: &[String]) -> Result<(), String> {
@@ -2763,7 +2765,7 @@ fn headless(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `pktito-app --download NAME DIR`: the window's download alone, resuming
+/// `piquito --download NAME DIR`: the window's download alone, resuming
 /// what a stopped one kept and trying again as the window does.
 fn download_alone(args: &[String]) -> Result<PathBuf, String> {
     let e = model::entry(args.get(1).ok_or("--download NAME DIR")?).ok_or("no such model")?;
@@ -3069,7 +3071,7 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
         .item(&item("find", &t("menu.find"), Some("CmdOrCtrl+F"))?)
         .build()?;
     // the window's own About, which has the credits, not the system's panel
-    let pktito = SubmenuBuilder::new(app, "pktito")
+    let piquito = SubmenuBuilder::new(app, "Piquito")
         .item(&item("about", &t("menu.about"), None)?)
         .separator()
         .item(&item("install-cli", &t("menu.install_cli"), None)?)
@@ -3081,7 +3083,7 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
         .build()?;
     app.set_menu(
         MenuBuilder::new(app)
-            .item(&pktito)
+            .item(&piquito)
             .item(&file)
             .item(&edit)
             .build()?,
@@ -3098,7 +3100,7 @@ fn main() {
         match download_alone(&args) {
             Ok(p) => println!("\nverified: {}", p.display()),
             Err(why) => {
-                eprintln!("\npktito: {why}");
+                eprintln!("\npiquito: {why}");
                 std::process::exit(1);
             }
         }
@@ -3106,7 +3108,7 @@ fn main() {
     }
     if args.first().map(|a| a == "--transcribe").unwrap_or(false) {
         if let Err(why) = headless(&args) {
-            eprintln!("pktito: {why}");
+            eprintln!("piquito: {why}");
             std::process::exit(1);
         }
         return;
@@ -3226,7 +3228,7 @@ fn main() {
             window_menu
         ])
         .build(tauri::generate_context!())
-        .expect("pktito could not start");
+        .expect("Piquito could not start");
     app.run(|app, event| match event {
         // a .pkf double-clicked in Finder or dropped on the Dock's icon
         #[cfg(target_os = "macos")]

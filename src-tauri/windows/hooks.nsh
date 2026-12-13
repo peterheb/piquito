@@ -1,12 +1,13 @@
 ; Hooks into the installer Tauri writes (tauri.windows.conf.json).
 ;
-; pktito's model files, .pkf, as a type of their own: Explorer calls them
-; "pktito model" and shows their icon (icons/model.ico, scripts/model-icon.py).
+; Model files, .pkf, as a type of their own: Explorer calls them "Piquito
+; model" and shows their icon (icons/model.ico, scripts/model-icon.py). The
+; type's id keeps pktito.model, the format's name, not the app's.
 ; One double-clicked opens the app, which uses it as its model, or goes to
 ; the app already open (main.rs, hand_over). The uninstaller takes the type
 ; away, and .pkf with it unless another program has taken it.
 ;
-; pktito-cli, beside the window's program, on the user's PATH: path.ps1 adds
+; piquito-cli, beside the window's program, on the user's PATH: path.ps1 adds
 ; the install folder and the uninstaller takes it out, before the files go.
 ; PowerShell edits the PATH, given the folder as an argument: NSIS's own
 ; strings stop at 1024 characters, past which a long PATH would come back
@@ -17,9 +18,38 @@
 
 !define PKTITO_POWERSHELL '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass'
 
+; pktito, Piquito's name before 1.0, installed in a folder and under an
+; uninstall key of its own, so that this install would stand beside it, with
+; a second Start menu entry and PATH entry. Its own uninstaller takes it
+; away first, silently: its folder, shortcut, PATH entry and .pkf type (which
+; POSTINSTALL then writes again). The data folder, $APPDATA\net.pktito.app,
+; is both names' and stays, as that uninstaller always leaves it. _?= runs
+; the uninstaller in place, so that ExecWait waits for it, and leaves the
+; uninstaller itself to delete after.
+!macro NSIS_HOOK_PREINSTALL
+  ; the template's registers, as they were
+  Push $R0
+  Push $R1
+  ReadRegStr $R0 SHCTX "Software\Microsoft\Windows\CurrentVersion\Uninstall\pktito" "InstallLocation"
+  ; written in quotes
+  StrCpy $R1 $R0 1
+  ${If} $R1 == '"'
+    StrCpy $R0 $R0 "" 1
+    StrCpy $R0 $R0 -1
+  ${EndIf}
+  ${If} $R0 != ""
+  ${AndIf} ${FileExists} "$R0\uninstall.exe"
+    ExecWait '"$R0\uninstall.exe" /S _?=$R0'
+    Delete "$R0\uninstall.exe"
+    RMDir "$R0"
+  ${EndIf}
+  Pop $R1
+  Pop $R0
+!macroend
+
 !macro NSIS_HOOK_POSTINSTALL
   WriteRegStr SHCTX "Software\Classes\.pkf" "" "pktito.model"
-  WriteRegStr SHCTX "Software\Classes\pktito.model" "" "pktito model"
+  WriteRegStr SHCTX "Software\Classes\pktito.model" "" "Piquito model"
   WriteRegStr SHCTX "Software\Classes\pktito.model\DefaultIcon" "" "$INSTDIR\model.ico"
   WriteRegStr SHCTX "Software\Classes\pktito.model\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   ; SHCNE_ASSOCCHANGED, SHCNF_FLUSH: Explorer draws the new icon now

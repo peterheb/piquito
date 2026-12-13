@@ -1,5 +1,5 @@
 //! How far a transcript is from a reference transcript of the same
-//! recording, as pktito-cli's bench says it (AliceBench): the same, or by
+//! recording, as piquito-cli's bench says it (AliceBench): the same, or by
 //! two numbers. The word error rate, as published figures count it: the
 //! words that would have to be changed, added or removed, over the
 //! reference's words, with case and punctuation set aside. And the

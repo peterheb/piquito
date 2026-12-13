@@ -167,7 +167,7 @@ fn answer(f: impl FnOnce() -> Result<serde_json::Value, String>) -> *mut c_char 
     let v = match catch_unwind(AssertUnwindSafe(f)) {
         Ok(Ok(v)) => v,
         Ok(Err(why)) => json!({ "error": why }),
-        Err(_) => json!({ "error": "pktito stopped on an internal error" }),
+        Err(_) => json!({ "error": "Piquito stopped on an internal error" }),
     };
     give(v.to_string())
 }

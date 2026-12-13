@@ -1,4 +1,4 @@
-# pktito-cli on the user's PATH (hooks.nsh): the install folder added to it
+# piquito-cli on the user's PATH (hooks.nsh): the install folder added to it
 # at install, or taken out at uninstall, in the registry, with the PATH's
 # %VARIABLES% kept as they are written and whatever its length. Adding it
 # twice leaves one, at the end.

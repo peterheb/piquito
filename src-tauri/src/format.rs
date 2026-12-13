@@ -1,9 +1,9 @@
-//! A transcript in the formats Save writes, for the window and pktito-cli
+//! A transcript in the formats Save writes, for the window and piquito-cli
 //! alike, so that the two write the same bytes: text and Markdown of its
 //! sentences, each with its time if asked; SRT and WebVTT of its subtitle
 //! track, the engine's cues (pk_captions); and JSON, piquito/1, the
 //! document pktito-c's --json writes too: the sentences with every word's
-//! time, the cues as their lines, and in pktito-cli's the chunks.
+//! time, the cues as their lines, and in piquito-cli's the chunks.
 
 use crate::model;
 use crate::pktito;
@@ -43,12 +43,12 @@ pub fn stem_of(original: &Path) -> String {
 
 /// What a transcript is written from: the file's name, the recording's
 /// length in seconds, the model that made it, and its segments; and where
-/// it shows its speakers (the window's switch, pktito-cli's --speakers),
+/// it shows its speakers (the window's switch, piquito-cli's --speakers),
 /// their names, the name of speaker n at n - 1, "Speaker n" for one not
 /// there or empty, and the diarizer that found them, where it is known.
 /// Without names a file has no speakers, whatever its segments know of
 /// them. A lone voice is named in the text only with name_lone, as
-/// pktito-cli names it (pktito-c does too): the apps show one voice as they
+/// piquito-cli names it (pktito-c does too): the apps show one voice as they
 /// show none (Peter, 11-15), and their JSON keeps its speaker all the same.
 #[derive(Clone, Copy)]
 pub struct Transcript<'a> {
@@ -118,7 +118,7 @@ pub fn text(t: &Transcript, ext: &str, times: bool) -> Result<String, String> {
 }
 
 /// text(), and in json the chunks pktito transcribed, where windows has
-/// them (pktito-cli, for measuring the cuts; the apps' files leave them out).
+/// them (piquito-cli, for measuring the cuts; the apps' files leave them out).
 pub fn text_windows(
     t: &Transcript,
     ext: &str,
@@ -329,7 +329,7 @@ fn captioned(
 /// with speakers, the diarizer where it is known and each speaker present,
 /// by id, a lone voice's too; the segments, each with its words; the cues,
 /// each with its speaker and its lines, the SRT's; and with windows the
-/// chunks pktito transcribed (pktito-cli, for measuring the cuts), each
+/// chunks pktito transcribed (piquito-cli, for measuring the cuts), each
 /// with its words as the first of the transcript's and how many. A segment
 /// to a few lines, a word to a line, a cue to a line.
 fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
@@ -717,7 +717,7 @@ mod tests {
     }
 
     /// One voice: the apps' text and cues name no one, as with speakers off,
-    /// and the JSON keeps the speaker; pktito-cli's (name_lone) name it, as
+    /// and the JSON keeps the speaker; piquito-cli's (name_lone) name it, as
     /// pktito-c's do.
     #[test]
     fn a_lone_voice() {
@@ -766,7 +766,7 @@ mod tests {
     }
 
     /// The whole document, piquito/1, as pktito-c's --json writes it too
-    /// (its tokens aside): with pktito-cli's chunks, one heard again.
+    /// (its tokens aside): with piquito-cli's chunks, one heard again.
     #[test]
     fn the_json_document() {
         let segs = vec![

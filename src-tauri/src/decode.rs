@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const RATE: usize = 16000;
-/// The extensions of the files the app offers to open, and pktito-cli bench
+/// The extensions of the files the app offers to open, and piquito-cli bench
 /// takes from a folder.
 pub const MEDIA: &[&str] = &[
     "mp3", "mp4", "m4a", "m4v", "mov", "wav", "aac", "aif", "aiff", "caf", "flac", "ogg", "opus",
@@ -69,7 +69,7 @@ impl DecodeError {
         }
     }
 
-    /// In a line, in English, for pktito-cli.
+    /// In a line, in English, for piquito-cli.
     pub fn message(&self) -> String {
         self.problem().line()
     }
@@ -187,7 +187,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
                 Some(_) if forced != "os" => Err(DecodeError::Unreadable(PARTIAL, detail)),
                 _ => {
                     eprintln!(
-                        "pktito: {}: read to where it stopped: {detail}",
+                        "piquito: {}: read to where it stopped: {detail}",
                         path.display()
                     );
                     Ok(())
@@ -211,7 +211,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
     match fill_os(path, into) {
         Err(DecodeError::Unreadable(_, detail)) if !into.is_empty() => {
             eprintln!(
-                "pktito: {}: read to where it stopped: {detail}",
+                "piquito: {}: read to where it stopped: {detail}",
                 path.display()
             );
             Ok(())
@@ -666,7 +666,7 @@ pub fn frame_rate_fd(fd: c_int) -> Option<f64> {
 }
 
 /// Starts the binder thread pool Android's decoder answers through, for a
-/// program of its own: pktito-cli, when adb's shell runs it. An app's
+/// program of its own: piquito-cli, when adb's shell runs it. An app's
 /// process has one from the start (native/decode_android.c). False if
 /// Android had none to start.
 #[cfg(target_os = "android")]

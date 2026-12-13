@@ -11,7 +11,7 @@ build computes what every other build does.
 From 0.9.5 the transcripts are scored, not matched: each chapter's text
 against its reference (scripts/alicebench/ref, the CPU engine's), as
 identical or by its word error rate and its character edits, its split
-into sentences aside (pktito-cli bench --ref). An engine that isn't the
+into sentences aside (piquito-cli bench --ref). An engine that isn't the
 CPU engine bit for bit, the Neural Engine's, is then measured by how far
 it is, not failed. The references come with 0.9.5's chunking, whose
 sentences run across the 30 s cuts and whose cuts hear the far side as

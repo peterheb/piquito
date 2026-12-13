@@ -1,14 +1,15 @@
-; pktito's installer: Tauri's template (tauri-bundler 2.10.4's installer.nsi,
+; Piquito's installer: Tauri's template (tauri-bundler 2.10.4's installer.nsi,
 ; the commit before this file's first change) with its questions taken out.
 ; Double-clicked, it shows one window, a progress bar that closes itself,
-; and opens pktito; an older or newer pktito already there is installed
-; over, never uninstalled first, so its PATH entry, .pkf type and the
+; and opens Piquito; an older or newer Piquito already there is installed
+; over, never uninstalled first (an install of pktito, its name before 1.0,
+; is: hooks.nsh), so its PATH entry, .pkf type and the
 ; user's models and settings stay as they are. No desktop shortcut, only
-; the Start menu's. It asks nothing, not even before closing a pktito that
+; the Start menu's. It asks nothing, not even before closing a Piquito that
 ; is open. The uninstaller asks nothing either (the Settings app has asked
 ; already) and leaves the data folder, as the privacy sheet says.
 ;
-; Every change is marked "pktito:". /P, /S, /R, /NS and /UPDATE still mean
+; Every change is marked "Piquito:". /P, /S, /R, /NS and /UPDATE still mean
 ; what Tauri's updater and its docs say they do.
 
 Unicode true
@@ -42,7 +43,7 @@ ManifestDPIAwareness PerMonitorV2
 !include "Win\Propkey.nsh"
 !include "Win\RestartManager.nsh"
 !include "StrFunc.nsh"
-; pktito: StrFunc's StrCase and StrLoc went with the WiX lookup they served
+; Piquito: StrFunc's StrCase and StrLoc went with the WiX lookup they served
 
 {{#if installer_hooks}}
 !include "{{installer_hooks}}"
@@ -84,7 +85,7 @@ ManifestDPIAwareness PerMonitorV2
 !define STARTMENUFOLDER "{{start_menu_folder}}"
 
 Var PassiveMode
-Var PassiveModeKept ; pktito: $PassiveMode, while the running-app check sees it set
+Var PassiveModeKept ; Piquito: $PassiveMode, while the running-app check sees it set
 Var UpdateMode
 Var NoShortcutMode
 Var OldMainBinaryName
@@ -177,11 +178,11 @@ VIAddVersionKey "ProductVersion" "${VERSION}"
 !define MUI_LANGDLL_REGISTRY_KEY "${MANUPRODUCTKEY}"
 !define MUI_LANGDLL_REGISTRY_VALUENAME "Installer Language"
 
-; pktito: the installer's one page, its progress bar, which closes itself
+; Piquito: the installer's one page, its progress bar, which closes itself
 ; when done (Section Install). Tauri's welcome, license, install mode,
-; reinstall, folder and finish pages are gone: pktito installs for this
+; reinstall, folder and finish pages are gone: Piquito installs for this
 ; user, always to the same folder, has no license to accept, and installs
-; over a pktito already there. Tauri's reinstall page offered, as its
+; over a Piquito already there. Tauri's reinstall page offered, as its
 ; default, to uninstall an older version first; installing over keeps the
 ; PATH entry and the .pkf type as they are (path.ps1 adds the folder once
 ; however often it runs) and skips the old uninstaller's own two pages.
@@ -203,7 +204,7 @@ Function RunMainBinary
   nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
 FunctionEnd
 
-; pktito: the uninstaller's one page, its progress, closed when done
+; Piquito: the uninstaller's one page, its progress, closed when done
 ; (Section Uninstall). No confirmation page: Windows' Settings asks before
 ; it runs the uninstaller. No "delete app data" box: the models and
 ; settings stay for the user to delete, as the privacy sheet says.
@@ -273,9 +274,9 @@ Function .onInit
     !insertmacro MULTIUSER_INIT
   !endif
 
-  ; Abort downgrades if they are disabled. pktito: in every mode, since none
+  ; Abort downgrades if they are disabled. Piquito: in every mode, since none
   ; has the reinstall page's choice now; and no WiX install to look for, as
-  ; pktito never shipped one. pktito leaves downgrades allowed (Tauri's
+  ; Piquito never shipped one. Piquito leaves downgrades allowed (Tauri's
   ; default), so this is compiled out.
   !if "${ALLOWDOWNGRADES}" == "false"
   ${If} 1 = 1
@@ -399,7 +400,7 @@ Section Install
     !insertmacro NSIS_HOOK_PREINSTALL
   !endif
 
-  ; pktito: a pktito that is open is closed without asking, in every mode.
+  ; Piquito: a Piquito that is open is closed without asking, in every mode.
   ; Tauri's macro asks unless passive, so it runs as passive here. Nothing
   ; is lost: a transcription cut short is the same transcript run again.
   StrCpy $PassiveModeKept $PassiveMode
@@ -486,14 +487,14 @@ Section Install
     Call CreateOrUpdateStartMenuShortcut
   !insertmacro MUI_STARTMENU_WRITE_END
 
-  ; pktito: no desktop shortcut, in any mode; the Start menu's is the one.
+  ; Piquito: no desktop shortcut, in any mode; the Start menu's is the one.
   ; One a Tauri installer made before stays until the uninstaller takes it.
 
   !ifmacrodef NSIS_HOOK_POSTINSTALL
     !insertmacro NSIS_HOOK_POSTINSTALL
   !endif
 
-  ; pktito: the progress page closes itself in every mode, there being no
+  ; Piquito: the progress page closes itself in every mode, there being no
   ; finish page to go on to. Were the install to fail, the Abort that
   ; stops it leaves the page open with its message.
   SetAutoClose true
@@ -510,8 +511,8 @@ Function .onInstSuccess
       nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "$R0"
     ${EndIf}
   ${Else}
-    ; pktito: double-clicked, it opens what it installed, in place of the
-    ; finish page's "Run pktito" box, which was ticked
+    ; Piquito: double-clicked, it opens what it installed, in place of the
+    ; finish page's "Run Piquito" box, which was ticked
     Call RunMainBinary
   ${EndIf}
 FunctionEnd
@@ -542,7 +543,7 @@ Section Uninstall
     !insertmacro NSIS_HOOK_PREUNINSTALL
   !endif
 
-  ; pktito: a pktito that is open is closed without asking, in every mode.
+  ; Piquito: a Piquito that is open is closed without asking, in every mode.
   ; Tauri's macro asks unless passive, so it runs as passive here. Nothing
   ; is lost: a transcription cut short is the same transcript run again.
   StrCpy $PassiveModeKept $PassiveMode
@@ -634,7 +635,7 @@ Section Uninstall
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
-  ; pktito: the app data stays, so Tauri's "delete app data" step, with its
+  ; Piquito: the app data stays, so Tauri's "delete app data" step, with its
   ; box, is gone: the models and settings in $APPDATA\${BUNDLEID} are the
   ; user's to delete. So are the install location and installer language
   ; Tauri's step cleared from the registry, which a later install reads.
@@ -643,7 +644,7 @@ Section Uninstall
     !insertmacro NSIS_HOOK_POSTUNINSTALL
   !endif
 
-  ; pktito: closes itself in every mode, as the installer does
+  ; Piquito: closes itself in every mode, as the installer does
   SetAutoClose true
 SectionEnd
 
@@ -682,7 +683,7 @@ Function CreateOrUpdateStartMenuShortcut
   ${EndIf}
 
   ; Skip creating shortcut if in update mode or no shortcut mode
-  ; (pktito: there being no WiX install to migrate from)
+  ; (Piquito: there being no WiX install to migrate from)
   ${If} $UpdateMode = 1
   ${OrIf} $NoShortcutMode = 1
     Return
