@@ -294,8 +294,8 @@ pub fn splice(
 
 /// The recording on either side of a passage that Transcribe again hears
 /// with it, in seconds; only the words in the passage are kept (inside).
-/// Two, by measure (PickBench's spliced minutes, 2026-12-11, pktito-share
-/// pickbench/markers/passage.py): v2 on the three English minutes 30 dB
+/// Two, by measure (spliced minutes of an internal set of everyday
+/// recordings, 2026-12-11): v2 on the three English minutes 30 dB
 /// down missed 12.7% of their words in the whole recording, and 3.9%, 3.6%,
 /// 2.9%, 8.8% and 11.3% heard again with 0, 1, 2, 3 and 5 s about them;
 /// the other models and languages were the same from 0 to 2 and worse past
