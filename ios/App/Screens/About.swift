@@ -123,7 +123,7 @@ private struct Credits: View {
     /// Documentation, Privacy and GitHub
     @ViewBuilder private var links: some View {
         let small = PkType.small
-        linked(L("about_docs"), "https://piquito.net/docs").pk(small)
+        linked(L("about_docs"), "https://piquito.net/guide").pk(small)
         Button {
             open(.privacy)
         } label: {

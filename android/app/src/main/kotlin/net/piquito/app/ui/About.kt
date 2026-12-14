@@ -222,7 +222,7 @@ private fun Credits(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Words(
-                    link(stringResource(R.string.about_docs), "https://piquito.net/docs", onLink),
+                    link(stringResource(R.string.about_docs), "https://piquito.net/guide", onLink),
                     Type.small,
                     p.inkMuted,
                 )
