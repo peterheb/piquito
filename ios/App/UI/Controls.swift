@@ -238,6 +238,20 @@ func L(_ key: String, count n: Int) -> String {
         Bundle.main.localizedString(forKey: key, value: nil, table: nil), n)
 }
 
+/// The same, for a plural with words beside its number: the catalog's form
+/// for n, with s its first argument and n its second (setup_covers_more:
+/// "Covers %1$@ and %2$lld more languages."), as Android's
+/// getQuantityString has them.
+func L(_ key: String, count n: Int, _ s: String) -> String {
+    if let forms = Pseudo.forms(key) {
+        return String(
+            format: forms[n == 1 ? "one" : "other"] ?? forms["other"] ?? key,
+            locale: Locale.current, s, n)
+    }
+    return String.localizedStringWithFormat(
+        Bundle.main.localizedString(forKey: key, value: nil, table: nil), s, n)
+}
+
 /// The words in scripts/pseudo.py's pseudo-language, longer, accented and
 /// bracketed, for a debug build launched with -pseudo: whether the screens
 /// hold a language less compact than English, and which text is cut short,

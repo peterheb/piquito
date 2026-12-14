@@ -1,0 +1,461 @@
+package net.pktito.app.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Locale
+import net.pktito.app.Editions
+import net.pktito.app.Engine
+import net.pktito.app.Models
+import net.pktito.app.Offer
+import net.pktito.app.R
+import net.pktito.app.Ranked
+import net.pktito.app.Redo
+import org.json.JSONArray
+
+/**
+ * A model as setup, Add a model and Transcribe again show it (the 1.0 review's card; iOS's
+ * ModelChoice): its radio where it is one of several, its name and its size (or that it is here),
+ * who made it and its id, then one line of what it does for the person (its dots in each of their
+ * languages, or the languages it covers, given by the caller), and its details where they are open.
+ * The chosen one on the ground in an ink ring, the others on surface; one that is here, in Add a
+ * model, on no ground in a thin ring, its radio faint, not a choice.
+ */
+@Composable
+fun ModelChoice(
+    o: Offer,
+    on: Boolean = false,
+    radio: Boolean = true,
+    here: Boolean = false,
+    /** what stands where the size does: the size, or that it is here */
+    size: String? = null,
+    open: Boolean = false,
+    /** a Details link under it, which opens it (setup's one card, Add a model's) */
+    details: Boolean = false,
+    enabled: Boolean = true,
+    onTap: (() -> Unit)? = null,
+    line: @Composable () -> Unit,
+) {
+    val p = pk
+    val res = LocalResources.current
+    var shown by rememberSaveable(o.name) { mutableStateOf(false) }
+    val isOpen = open || shown
+    val ground =
+        when {
+            here -> Color.Transparent
+            on -> p.ground
+            else -> p.surface
+        }
+    Row(
+        Modifier.fillMaxWidth()
+            .then(
+                when {
+                    here -> Modifier.border(1.dp, p.sunk, Corner)
+                    on -> Modifier.border(2.dp, p.ink, Corner)
+                    else -> Modifier
+                }
+            )
+            .then(
+                if (onTap != null && !here)
+                    Modifier.control(
+                        Corner,
+                        ground,
+                        enabled = enabled,
+                        role = if (radio) Role.RadioButton else Role.Button,
+                        onClick = onTap,
+                    )
+                else Modifier.background(ground, Corner)
+            )
+            .then(if (radio && !here) Modifier.semantics { selected = on } else Modifier)
+            // 16 round (space-3); under a Details link 8, its target's 8 under
+            // its words making the 16, so the foot is as deep as the top
+            .padding(
+                start = Space.space3,
+                end = Space.space3,
+                top = Space.space3,
+                bottom = if (details && !isOpen) Space.space3 - Space.space2 else Space.space3,
+            )
+    ) {
+        if (radio) {
+            Box(Modifier.padding(top = Space.space1).alpha(if (here) 0.35f else 1f)) {
+                ChoiceRadio(on)
+            }
+            Spacer(Modifier.width(14.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            NameAndSize(
+                { Text(Models.label(res, o.key), style = ChoiceName, color = p.ink) },
+                {
+                    Text(
+                        size
+                            ?: if (o.have) stringResource(R.string.models_downloaded)
+                            else sizeOf(res, o.bytes),
+                        style = Type.stamp,
+                        color = p.inkMuted,
+                        maxLines = 1,
+                    )
+                },
+            )
+            Text(
+                byLine(o),
+                style = Type.small,
+                color = p.inkMuted,
+                // the name's line under its letters makes the rest: 11 ink to ink,
+                // as the byline to the dots
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            // the card's lines 4 apart (space-1), its details 8 under them (space-2)
+            Box(Modifier.padding(top = Space.space1)) { line() }
+            // why its download is the CPU's edition: the NPU refused it here
+            // (Offer.refused), not a model never downloaded
+            if (!o.have && o.refused != null)
+                Text(
+                    Editions.cpuGetWords(LocalContext.current, o.bytes),
+                    style = Type.small,
+                    color = p.inkMuted,
+                    modifier = Modifier.padding(top = Space.space1),
+                )
+            if (isOpen) ModelDetails(o, Modifier.padding(top = Space.space2))
+            else if (details)
+                Text(
+                    stringResource(R.string.setup_details),
+                    style = Type.small.copy(textDecoration = TextDecoration.Underline),
+                    color = p.ink,
+                    modifier =
+                        Modifier.align(Alignment.End)
+                            .control(CornerSm, onClick = { shown = true })
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                )
+        }
+    }
+}
+
+/** A model's name on its card: 17/700, the card's .nm. */
+private val ChoiceName =
+    TextStyle(
+        fontFamily = Fonts.sans,
+        fontWeight = FontWeight.W700,
+        fontSize = 17.sp,
+        lineHeight = 1.3.em,
+        lineHeightStyle = CssLine,
+        letterSpacing = (-0.01).em,
+    )
+
+/**
+ * A name and its size on one line, the size at the line's end, while the two fit 12 dp apart; else
+ * the size under the name: at twice the text size a phone's card has no room for both.
+ */
+@Composable
+private fun NameAndSize(name: @Composable () -> Unit, size: @Composable () -> Unit) {
+    Layout({
+        name()
+        size()
+    }) { ms, c ->
+        val gap = 12.dp.roundToPx()
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val n = ms[0].measure(loose)
+        val s = ms[1].measure(loose)
+        if (n.width + gap + s.width <= c.maxWidth) {
+            val h = maxOf(n.height, s.height)
+            layout(c.maxWidth, h) {
+                n.place(0, 0)
+                // on the name's baseline, give or take: the two faces' feet level
+                s.place(c.maxWidth - s.width, (n.height - s.height) / 2)
+            }
+        } else
+            layout(c.maxWidth, n.height + s.height) {
+                n.place(0, 0)
+                s.place(0, n.height)
+            }
+    }
+}
+
+/**
+ * Who made a model and its id, the id in the mono face: "by Cohere, cohere-transcribe-2.0-nano".
+ */
+@Composable
+fun byLine(o: Offer): AnnotatedString {
+    val text = stringResource(R.string.setup_by, o.by, o.name)
+    return remember(text, o.name) {
+        buildAnnotatedString {
+            append(text)
+            val at = text.lastIndexOf(o.name)
+            if (at >= 0)
+                addStyle(
+                    SpanStyle(fontFamily = Fonts.mono, fontSize = 12.sp),
+                    at,
+                    at + o.name.length,
+                )
+        }
+    }
+}
+
+/**
+ * A model's dots in each of the person's languages, each named, and the ones it lacks together,
+ * five empty dots before "Lacks Chinese"; Slow on this phone where it is, and the Recommended tag
+ * at the end.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LanguageDots(r: Ranked, tag: Boolean = true) {
+    val p = pk
+    val res = LocalResources.current
+    val words = Type.small.copy(fontSize = 14.sp)
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        for ((lang, n) in r.dots) {
+            if (n == null) continue
+            val name = Redo.name(lang)
+            val said = if (n > 0) stringResource(R.string.models_accuracy_in, name, n) else name
+            Row(
+                Modifier.clearAndSetSemantics { contentDescription = said },
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (n > 0) Dots(n)
+                Text(name, style = words, color = p.inkMuted)
+            }
+        }
+        if (r.lacks.isNotEmpty())
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Dots(0, empty = true)
+                Text(
+                    stringResource(R.string.models_lacks, listOfLanguages(res, r.lacks)),
+                    style = words,
+                    color = p.inkMuted,
+                )
+            }
+        if (r.slow)
+            Text(
+                stringResource(
+                    Editions.kind(
+                        LocalContext.current,
+                        R.string.models_slow_phone,
+                        R.string.models_slow_tablet,
+                        R.string.models_slow_computer,
+                    )
+                ),
+                style = words,
+                color = p.inkMuted,
+            )
+        if (tag && r.recommended)
+            Text(
+                stringResource(R.string.models_recommended),
+                style = Type.ui.copy(fontSize = 13.sp),
+                color = p.ink,
+                modifier =
+                    Modifier.background(p.sunk, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 9.dp, vertical = 1.dp),
+            )
+    }
+}
+
+/**
+ * Accuracy as five dots, filled n (editions.rs, dots), read as "Accuracy 3 of 5"; five empty for a
+ * language a model lacks; nothing for none.
+ */
+@Composable
+fun Dots(n: Int, empty: Boolean = false) {
+    val p = pk
+    val said = stringResource(R.string.redo_accuracy, n)
+    Row(
+        if (n > 0) Modifier.semantics { contentDescription = said } else Modifier,
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        if (n > 0 || empty)
+            for (i in 1..5) Box(
+                Modifier.size(8.dp)
+                    .background(if (i <= n) p.ink else p.ink.copy(alpha = 0.25f), CircleShape)
+            )
+    }
+}
+
+/**
+ * What a model is, under its card once it is open, or under its row in Manage models: every
+ * language it transcribes, when it came out, its license and its page (Engine.credits).
+ */
+@Composable
+fun ModelDetails(o: Offer, modifier: Modifier = Modifier) {
+    val p = pk
+    val res = LocalResources.current
+    val context = LocalContext.current
+    // none where the engine isn't loaded (the JVM's tests): its license and page left out
+    val credit =
+        remember(o.name) {
+            runCatching { JSONArray(Engine.credits()) }
+                .getOrNull()
+                ?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }
+                ?.find { it.getString("name") == o.name }
+        }
+    val label = Type.ui.copy(fontSize = 13.sp)
+    val value = Type.small
+    Column(modifier) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.sunk))
+        Spacer(Modifier.height(Space.space2))
+        val row =
+            @Composable { k: String, v: @Composable () -> Unit ->
+                Row(Modifier.padding(vertical = 2.dp)) {
+                    // the labels' column 5.6 of their em, the review's
+                    Text(
+                        k,
+                        style = label,
+                        color = p.ink,
+                        modifier = Modifier.width(76.dp.withText()),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f)) { v() }
+                }
+            }
+        row(stringResource(R.string.details_languages)) {
+            Text(
+                listOfLanguages(res, o.languages.sortedBy { Redo.name(it) }),
+                style = value,
+                color = p.inkMuted,
+            )
+        }
+        if (o.released.isNotEmpty())
+            row(stringResource(R.string.details_released)) {
+                Text(released(o.released), style = value, color = p.inkMuted)
+            }
+        if (credit != null) {
+            row(stringResource(R.string.details_license)) {
+                Text(credit.getString("license"), style = value, color = p.inkMuted)
+            }
+            val source = credit.getString("source")
+            val host = runCatching { java.net.URI(source).host }.getOrNull() ?: source
+            row(stringResource(R.string.details_source)) {
+                Row(
+                    Modifier.control(CornerSm, role = Role.Button, label = source) {
+                        runCatching {
+                            context.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(source),
+                                )
+                            )
+                        }
+                    },
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        host,
+                        style = value.copy(textDecoration = TextDecoration.Underline),
+                        color = p.ink,
+                    )
+                    Icon(Icons.external, null, tint = p.ink, modifier = Modifier.size(12.dp))
+                }
+            }
+        }
+    }
+}
+
+/** "2026-12-07" as the person's calendar says a day, "December 7, 2026"; a month alone as one. */
+private fun released(s: String): String {
+    val day = runCatching { SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).parse(s) }.getOrNull()
+    if (day != null) return DateFormat.getDateInstance(DateFormat.LONG).format(day)
+    val month = runCatching { SimpleDateFormat("yyyy-MM", Locale.ROOT).parse(s) }.getOrNull()
+    if (month != null)
+        return android.icu.text.DateFormat.getInstanceForSkeleton("yMMMM").format(month)
+    return s
+}
+
+/** A radio button in ink, 16 dp across. */
+@Composable
+fun ChoiceRadio(on: Boolean) {
+    val p = pk
+    Box(
+        Modifier.size(16.dp).border(1.5.dp, if (on) p.ink else p.inkMuted, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (on) Box(Modifier.size(8.dp).background(p.ink, CircleShape))
+    }
+}
+
+/** A group's label in a sheet or a page: 13/500, muted. */
+@Composable
+fun GroupLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = Type.ui.copy(fontSize = 13.sp),
+        color = pk.inkMuted,
+        // its line's 2 over and under its letters outside it: 9.5 from its
+        // ink to its list's edge
+        modifier = modifier.bleed(vertical = 2.dp).semantics { heading() },
+    )
+}
+
+/**
+ * A sheet's title as Material places one (the 1.0 review's sheet frames): start-aligned, 22/700,
+ * under the drag handle. Closed by back, a swipe down or a tap outside; no close button.
+ */
+@Composable
+fun SheetTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style =
+            TextStyle(
+                fontFamily = Fonts.sans,
+                fontWeight = FontWeight.W700,
+                fontSize = 22.sp,
+                lineHeight = 1.25.em,
+                lineHeightStyle = CssLine,
+                letterSpacing = (-0.01).em,
+            ),
+        color = pk.ink,
+        modifier = modifier.widthIn(min = 0.dp).semantics { heading() },
+    )
+}

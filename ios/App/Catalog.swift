@@ -53,10 +53,10 @@ struct ModelView: Decodable, Identifiable {
     let languages: [String]
     /// where its error rate in each language is, for a model of several; "" for none
     let accuracy: String
-    /// the error rate it was measured at in each language it has a row for,
-    /// a fraction (models.json's measured; 0.0192 is 1.92%), which
-    /// Transcribe again ranks the models for a language by and draws as dots
-    let measured: [Measured]
+    /// who made it, as the catalog names its maker: "Cohere", "NVIDIA"
+    let by: String
+    /// when it came out, "2026-12-07" (or a month alone), "" where not known
+    let released: String
     let editions: [EditionInfo]
     /// the edition chosen for this device: "coreml", or "cpu" where the
     /// Neural Engine refused it here
@@ -74,13 +74,6 @@ struct ModelView: Decodable, Identifiable {
     /// RETIRED), the one that took its place: v3, the multilingual model until 0.9.9,
     /// and Parakeet Ultra; nil for the catalog's own
     let retired_by: String?
-    /// its family (models.json's family), which Manage models finds its
-    /// other size by: "cohere-asr" for nano and the 2B
-    let family: String
-    /// the languages the core's best_for starts on it on this device
-    /// (editions.rs, best_map): first run's card and Manage models' choice
-    /// for a language the person hasn't chosen one for
-    let best_in: [String]
 
     var id: String { name }
 
@@ -105,17 +98,44 @@ struct ModelView: Decodable, Identifiable {
     }
 }
 
-/// A model's error rate in a language, as the catalog's JSON has it: a pair,
-/// ["en", 0.0192].
-struct Measured: Decodable {
-    let language: String
-    let rate: Double
+/// A model in the list the screens show for the person's languages, in
+/// the core's order (editions.rs, Ranked): whether it is the recommended
+/// one, and the language that took the recommendation to a larger model;
+/// its dots in each language, nil for one it lacks, 0 for one it has no
+/// rate in; its download here; and whether this device runs it well under
+/// the recommended model's speed.
+struct Ranked: Decodable, Identifiable {
+    struct Dots: Decodable {
+        let language: String
+        let n: Int?
 
-    init(from d: Decoder) throws {
-        var c = try d.unkeyedContainer()
-        language = try c.decode(String.self)
-        rate = try c.decode(Double.self)
+        init(from d: Decoder) throws {
+            var c = try d.unkeyedContainer()
+            language = try c.decode(String.self)
+            n = try c.decodeIfPresent(Int.self)
+        }
     }
+
+    let name: String
+    let recommended: Bool
+    let larger_for: String?
+    let dots: [Dots]
+    let bytes: Int64
+    let slow: Bool
+
+    var id: String { name }
+
+    /// the person's languages it doesn't transcribe
+    var lacks: [String] { dots.filter { $0.n == nil }.map(\.language) }
+}
+
+/// The catalog or retired model a file copied in is (Core.copyOf): its
+/// name, its key for its words, and the name of its whole .pkf in the
+/// models folder, where a copy of it goes.
+struct Known: Decodable {
+    let name: String
+    let key: String
+    let file: String
 }
 
 /// Where the app keeps its models, which the core keeps by its rule

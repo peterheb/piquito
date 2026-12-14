@@ -1,23 +1,23 @@
 package net.pktito.app
 
-import android.content.res.Configuration
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.requestFocus
 import java.io.File
 import net.pktito.app.ui.Manage
 import net.pktito.app.ui.ManageActions
 import net.pktito.app.ui.PktitoTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,10 +25,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * Where the keys start in Manage models, as the desktop's (manage.*): on the first Delete that can
- * be pressed, past the model in use while a transcription runs, or on Close where nothing can be
- * deleted; and that a question put away gives them back to the Delete that asked, rows changed
- * under it or not, and goes itself where a transcription greys its Delete.
+ * Manage models' one list (the 1.0 review's): the models here as choices, the one in use chosen;
+ * each row's menu with its Details and its Delete…, which asks first; the model in use's Delete
+ * waiting while a transcription runs, and a question put away when a transcription begins; the
+ * speaker models counted in the total, in the size the cards give; Add a model.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w840dp-h900dp-xhdpi")
@@ -58,95 +58,83 @@ class ManageTest {
     /** Whether a transcription runs, which a test may change while Manage models is up. */
     private var transcribing by mutableStateOf(false)
 
+    private var adding = 0
+
     private fun show(
         offers: List<Offer>,
         running: Boolean = false,
-        download: Download? = null,
-        own: File? = null,
         speakers: Speakers.Offer? = null,
         held: Boolean = false,
     ) {
         transcribing = running
         compose.setContent {
-            val c =
-                Configuration(LocalConfiguration.current).apply {
-                    keyboard = Configuration.KEYBOARD_QWERTY
-                    hardKeyboardHidden = Configuration.HARDKEYBOARDHIDDEN_NO
-                }
-            CompositionLocalProvider(LocalConfiguration provides c) {
-                PktitoTheme {
-                    Manage(
-                        offers,
-                        "v2",
-                        own,
-                        download,
-                        transcribing,
-                        null,
-                        speakers,
-                        held,
-                        0,
-                        null,
-                        compact = false,
-                        ManageActions({}, {}, {}, {}, {}, {}, {}),
-                    )
-                }
+            PktitoTheme {
+                Manage(
+                    offers,
+                    "v2",
+                    null,
+                    null,
+                    transcribing,
+                    null,
+                    speakers,
+                    held,
+                    0,
+                    null,
+                    compact = false,
+                    ManageActions({}, {}, {}, {}, {}, {}, {}, { adding++ }, {}),
+                    rank = { langs ->
+                        offers.map {
+                            Ranked(it.name, false, null, langs.map { l -> l to 5 }, it.bytes, false)
+                        }
+                    },
+                )
             }
         }
         compose.waitForIdle()
     }
 
+    private fun menu(model: String) {
+        compose.onNodeWithContentDescription("More for $model").performClick()
+        compose.waitForIdle()
+    }
+
     @Test
-    fun theKeysStartOnTheFirstDelete() {
+    fun theModelInUseIsTheOneChosen() {
         show(both)
-        compose.onAllNodesWithText("Delete")[0].assertIsFocused()
+        compose
+            .onNode(hasText("Parakeet v2", substring = true) and isSelectable())
+            .assertIsSelected()
+        compose.onAllNodesWithText("Delete").assertCountEquals(0)
     }
 
     @Test
-    fun whileATranscriptionRunsTheyPassTheModelInUse() {
-        show(both, running = true)
-        compose.onAllNodesWithText("Delete")[0].assertIsNotEnabled()
-        compose.onAllNodesWithText("Delete")[1].assertIsFocused()
-    }
-
-    @Test
-    fun withNothingToDeleteTheyStartOnClose() {
-        show(
-            listOf(offer("v2", "english", false), offer("v3", "multilingual", false)),
-            download =
-                Download(
-                    "v3",
-                    "downloading",
-                    262_144_000,
-                    647_552_644,
-                    11.8e6,
-                    "models.pktito.net",
-                    null,
-                    retry = false,
-                    trying = false,
-                ),
-        )
-        compose.onNodeWithText("Close").assertIsFocused()
-    }
-
-    @Test
-    fun aQuestionPutAwayGivesThemBackToItsDelete() {
+    fun aRowsDeleteIsInItsMenuAndAsksFirst() {
         show(both)
-        compose.onAllNodesWithText("Delete")[1].requestFocus().performClick()
+        menu("Parakeet Ultra")
+        compose.onNodeWithText("Details").assertExists()
+        compose.onNodeWithText("Delete…").performClick()
+        compose.onNodeWithText("Cancel").assertExists()
         compose.onNodeWithText("Cancel").performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("Delete")[1].assertIsFocused()
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
     }
 
     @Test
-    fun rowsThatChangeUnderAQuestionLeaveThemOnItsDelete() {
-        // the own file in use, so a transcription greys its Delete alone
-        show(both, own = File("mine.pkf"))
-        compose.onAllNodesWithText("Delete")[1].requestFocus().performClick()
+    fun whileATranscriptionRunsTheModelInUsesDeleteWaits() {
+        show(both, running = true)
+        menu("Parakeet v2")
+        compose.onNodeWithText("Delete…").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aTranscriptionThatDimsItsDeletePutsItsQuestionAway() {
+        show(both)
+        menu("Parakeet v2")
+        compose.onNodeWithText("Delete…").performClick()
+        compose.onNodeWithText("Cancel").assertExists()
         transcribing = true
         compose.waitForIdle()
-        compose.onNodeWithText("Cancel").performClick()
-        compose.waitForIdle()
-        compose.onAllNodesWithText("Delete")[1].assertIsFocused()
+        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
     }
 
     private fun speakerModel(have: Boolean, kept: Long = 0) =
@@ -163,32 +151,29 @@ class ManageTest {
     fun theSpeakerModelCountsInTheTotal() {
         show(both, speakers = speakerModel(true))
         compose.onNodeWithText("Speaker models").assertExists()
+        compose.onNodeWithText("Downloaded · 100 MB").assertExists()
         // the two models' 1,248,960,392 bytes and the speaker model's 100,498,048
-        compose.onNodeWithText("1.35\u00a0GB", substring = true).assertExists()
+        compose.onNodeWithText("1.3 GB used", substring = true).assertExists()
     }
 
     @Test
     fun whatADownloadOfTheSpeakerModelKeptCountsToo() {
         show(both, speakers = speakerModel(false, kept = 31_457_280))
-        compose.onNodeWithText("Paused download\u00a0· 31 of 100\u00a0MB").assertExists()
-        compose.onNodeWithText("1.28\u00a0GB", substring = true).assertExists()
+        compose.onNodeWithText("Paused download · 31 MB of 100 MB").assertExists()
+        compose.onNodeWithText("1.3 GB used", substring = true).assertExists()
     }
 
     @Test
     fun whileTheSpeakerModelIsInUseItsDeleteWaits() {
         show(both, speakers = speakerModel(true), held = true)
-        compose.onAllNodesWithText("Delete")[2].assertIsNotEnabled()
-        compose.onAllNodesWithText("Delete")[0].assertIsFocused()
+        menu("Speaker models")
+        compose.onNodeWithText("Delete…").assertIsNotEnabled()
     }
 
     @Test
-    fun aTranscriptionThatGreysItsDeletePutsItsQuestionAway() {
+    fun addAModelOpensItsPage() {
         show(both)
-        compose.onAllNodesWithText("Delete")[0].performClick()
-        compose.onNodeWithText("Cancel").assertExists()
-        transcribing = true
-        compose.waitForIdle()
-        compose.onAllNodesWithText("Cancel").assertCountEquals(0)
-        compose.onAllNodesWithText("Delete")[0].assertIsNotEnabled()
+        compose.onNodeWithText("Add a model…").performClick()
+        assertEquals(1, adding)
     }
 }

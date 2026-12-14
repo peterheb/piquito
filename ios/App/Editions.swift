@@ -17,11 +17,15 @@ enum Editions {
             + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")
     }
 
-    /// The device for the core, as JSON: iOS, its version, and here.
+    /// The device for the core, as JSON: iOS, its version, here, and its
+    /// memory in GiB, rounded down, which an edition's fast_memory is held
+    /// to (an 8 GB iPhone 16e reports 7.9: the 2B's Neural Engine edition
+    /// runs 74-106x real time there, and needs the room).
     static let device: String = {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         let d: [String: Any] = [
             "system": "ios", "os": [v.majorVersion, v.minorVersion], "here": here,
+            "memory": ProcessInfo.processInfo.physicalMemory >> 30,
         ]
         let json = try? JSONSerialization.data(withJSONObject: d)
         return json.map { String(decoding: $0, as: UTF8.self) } ?? "{}"

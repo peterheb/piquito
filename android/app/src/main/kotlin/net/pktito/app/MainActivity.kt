@@ -64,6 +64,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.pktito.app.ui.About
+import net.pktito.app.ui.AddModel
 import net.pktito.app.ui.AgainActions
 import net.pktito.app.ui.AgainSheet
 import net.pktito.app.ui.Confirm
@@ -161,6 +162,10 @@ class MainActivity : ComponentActivity() {
     private var about by mutableStateOf(false)
     /** Manage models is up, over the screen it was opened from (the model menu's). */
     private var managing by mutableStateOf(false)
+    /** Add a model, Manage models' page, up: the system's back returns to Manage models. */
+    private var adding by mutableStateOf(false)
+    /** The catalog ranked for languages on this phone, for the screens that list models. */
+    private val rank: (List<String>) -> List<Ranked> = { Models.ranked(this, it) }
     /**
      * Transcribe again's sheet, up (againOpen), from a mark (againMark: its passage first) or from
      * the transcript's menu (null); and Earlier versions' (Again.kt).
@@ -222,6 +227,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) File(cacheDir, SHARED).deleteRecursively()
         about = savedInstanceState?.getBoolean("about") ?: false
         managing = savedInstanceState?.getBoolean("managing") ?: false
+        adding = savedInstanceState?.getBoolean("adding") ?: false
         savedInstanceState?.getString("find")?.let(finder::restore)
         waiting = savedInstanceState?.let {
             BundleCompat.getParcelable(it, "waiting", Uri::class.java)
@@ -317,6 +323,7 @@ class MainActivity : ComponentActivity() {
         outState.putString("share_token", shareToken)
         outState.putBoolean("about", about)
         outState.putBoolean("managing", managing)
+        outState.putBoolean("adding", adding)
         outState.putParcelable("waiting", waiting)
         outState.putString("find", finder.query)
         val t = Transcriber
@@ -549,6 +556,7 @@ class MainActivity : ComponentActivity() {
             finder.keys = Keys.Drop
         }
         BackHandler(enabled = about) { about = false }
+        BackHandler(enabled = adding) { adding = false }
 
         val readyActions =
             ReadyActions(
@@ -579,7 +587,7 @@ class MainActivity : ComponentActivity() {
                 ModelButton(
                     Models.offers,
                     Models.model,
-                    Models.own?.name,
+                    Models.own?.let(Models::labelOf),
                     onPick = { o ->
                         if (!o.have) download(o)
                         else {
@@ -839,10 +847,24 @@ class MainActivity : ComponentActivity() {
             // navigation bar, the root's bottom then the bar less it)
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 if (about) About(version, onBack = { about = false }, onLink = ::link)
+                else if (adding)
+                    AddModel(
+                        Models.offers,
+                        Downloads.state,
+                        onBack = { adding = false },
+                        onDownload = { o ->
+                            download(o)
+                            adding = false
+                        },
+                        onOwnFile = {
+                            adding = false
+                            pickModel.launch(arrayOf("*/*"))
+                        },
+                        rank,
+                    )
                 else if (t.step.isEmpty() && setup)
                     Setup(
                         Models.offers,
-                        Models.model,
                         Downloads.state,
                         Models.copying,
                         if (waiting != null) 1 else 0,
@@ -863,6 +885,7 @@ class MainActivity : ComponentActivity() {
                             link = ::link,
                             about = { about = true },
                         ),
+                        rank,
                     )
                 else if (sided && (t.step.isNotEmpty() || Recents.items.isNotEmpty()))
                     Side(
@@ -956,6 +979,7 @@ class MainActivity : ComponentActivity() {
                         retryDownload = { Downloads.retry(this@MainActivity) },
                         close = { againOpen = false },
                     ),
+                    rank,
                 )
             if (versionsOpen && t.step == "done" && t.earlier.isNotEmpty())
                 VersionsSheet(
@@ -974,7 +998,7 @@ class MainActivity : ComponentActivity() {
             // Saved speakers, from the Speakers menu, the names' line and the line under them
             if (Voices.showing)
                 SavedSpeakers(compact = maxWidth < 600.dp) { Voices.showing = false }
-            if (managing) {
+            if (managing && !adding) {
                 // the room left, again after each delete, not each frame of a transcript playing
                 val free =
                     remember(Models.offers, Models.own, Downloads.state?.step, Speakers.offer) {
@@ -1010,9 +1034,16 @@ class MainActivity : ComponentActivity() {
                             deleted(null)
                         },
                         faster = ::download,
+                        use = { o ->
+                            Models.use(this@MainActivity, o.name)
+                            Models.refresh(this@MainActivity)
+                            toast = getString(R.string.models_using, Models.label(resources, o.key))
+                        },
+                        add = { adding = true },
                         close = { managing = false },
                     ),
                     retired = Models.retired,
+                    rank = rank,
                 )
             }
         }
@@ -1028,6 +1059,7 @@ class MainActivity : ComponentActivity() {
         if (said != null) toast = said
         if (Models.ready != null) return
         managing = false
+        adding = false
         if (Transcriber.step.isNotEmpty() && !Transcriber.running) back()
     }
 
@@ -1070,9 +1102,10 @@ class MainActivity : ComponentActivity() {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         val ctrl = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
         val char = event.unicodeChar.toChar()
-        if (about) {
+        if (about || adding) {
             if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
             about = false
+            adding = false
             return true
         }
         when {
@@ -1120,8 +1153,9 @@ class MainActivity : ComponentActivity() {
         getString(R.string.real_time, String.format(Locale.getDefault(), "%.1f", audio / secs))
 
     private fun start(uri: Uri) {
-        // a recording opened or shared to pktito while About is up is shown at work
+        // a recording opened or shared to pktito while About or Add a model is up is shown at work
         about = false
+        adding = false
         // one chosen in the side, or shared, while a transcript is open lets it go first
         if (Transcriber.step.isNotEmpty() && !Transcriber.running) leave()
         // the access passed on only while pktito has it: a recent's recording transcribed again

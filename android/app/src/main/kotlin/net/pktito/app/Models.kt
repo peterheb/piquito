@@ -91,20 +91,10 @@ class Offer(
      * own.
      */
     val retiredBy: String? = null,
-    /**
-     * Its error rate in each language it was measured in, a fraction (models.json's measured;
-     * 0.0192 is 1.92%): what Transcribe again ranks the models of a language by, and its dots
-     * (Redo).
-     */
-    val measured: Map<String, Double> = emptyMap(),
-    /**
-     * The languages editions::best_for starts on it on this phone (Engine.catalog's best_in, from
-     * PickBench's measured picks for phones): what first run recommends for the first of the
-     * person's languages, and what Manage models selects for a language not chosen yet.
-     */
-    val bestIn: List<String> = emptyList(),
-    /** Its family (models.json's family), which its other size is found by: "cohere-asr". */
-    val family: String = "",
+    /** Who made it, as its card says: "Cohere". */
+    val by: String = "",
+    /** When it came out, "2026-12-07", for its details; "" where the catalog does not say. */
+    val released: String = "",
 ) {
     val have: Boolean
         get() = runs != null
@@ -140,6 +130,43 @@ class Offer(
 class Copy(val name: String, val got: Long, val total: Long, val checking: Boolean = false)
 
 /**
+ * A model as the ranked list has it for the person's languages (editions.rs, Ranked): whether it is
+ * the one recommended, and the language it is the larger model for, where that is why ("for
+ * Chinese"); its dots in each language, 0 where it takes the language but has no rate there, null
+ * where it does not take it; its download's bytes; and whether it is slow on this phone, more than
+ * twice the recommended one's size and not fast here.
+ */
+class Ranked(
+    val name: String,
+    val recommended: Boolean,
+    val largerFor: String?,
+    val dots: List<Pair<String, Int?>>,
+    val bytes: Long,
+    val slow: Boolean,
+) {
+    /** The person's languages it does not transcribe. */
+    val lacks: List<String>
+        get() = dots.filter { it.second == null }.map { it.first }
+
+    companion object {
+        fun of(o: JSONObject): Ranked {
+            val d = o.getJSONArray("dots")
+            return Ranked(
+                o.getString("name"),
+                o.getBoolean("recommended"),
+                o.optString("larger_for").takeUnless { o.isNull("larger_for") || it.isEmpty() },
+                (0 until d.length()).map { i ->
+                    val pair = d.getJSONArray(i)
+                    pair.getString(0) to (if (pair.isNull(1)) null else pair.getInt(1))
+                },
+                o.getLong("bytes"),
+                o.getBoolean("slow"),
+            )
+        }
+    }
+}
+
+/**
  * The models (the desktop's model.rs): the catalog's, downloaded into no_backup/models, which a
  * backup leaves out (Downloads); a model file of the person's own, copied into no_backup/own; and
  * which one is in use, as the desktop's settings keep it, a catalog model by name, or the own file
@@ -158,14 +185,11 @@ object Models {
     /** A word for the screen's toast once a model is in use: "English model ready". */
     var news by mutableStateOf<String?>(null)
     /**
-     * The person's languages, in their order (the desktop's prefs.languages): the first's model is
-     * the model in use, which a new transcription runs (they run not told their language,
-     * libpktito's docs/COHERE.md); another's, what Transcribe again starts on for a transcript in
-     * it (chosen). Never empty once the catalog is read (languagesOf).
+     * The person's languages, in their order, the one spoken most first (the desktop's
+     * prefs.languages): what every list of models is ranked for (ranked). Never empty once the
+     * catalog is read (languagesOf).
      */
     var languages by mutableStateOf<List<String>>(emptyList())
-    /** The model chosen for each language after the first, by name (the desktop's prefs.chosen). */
-    var chosen by mutableStateOf<Map<String, String>>(emptyMap())
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopCopy = false
@@ -265,17 +289,27 @@ object Models {
             whole,
             retiredBy =
                 o.optString("retired_by").takeUnless { o.isNull("retired_by") || it.isEmpty() },
-            measured =
-                o.optJSONArray("measured")?.let { m ->
-                    (0 until m.length()).associate { i ->
-                        m.getJSONArray(i).let { it.getString(0) to it.getDouble(1) }
-                    }
-                } ?: emptyMap(),
-            bestIn =
-                o.optJSONArray("best_in")?.let { b -> (0 until b.length()).map(b::getString) }
-                    ?: emptyList(),
-            family = o.optString("family"),
+            by = o.optString("by"),
+            released = o.optString("released"),
         )
+    }
+
+    /**
+     * The catalog's models ranked for langs (the person's, the one spoken most first) on this phone
+     * (Engine.ranked, editions.rs ranked): the recommended one first, then those that cover more of
+     * them, more accurately, then the smaller. Every model list the app shows is this one. Any
+     * thread.
+     */
+    fun ranked(context: Context, langs: List<String> = languages): List<Ranked> {
+        val a =
+            JSONArray(
+                Engine.ranked(
+                    dir(context).path,
+                    Editions.device(context),
+                    JSONArray(langs.ifEmpty { listOf("en") }).toString(),
+                )
+            )
+        return (0 until a.length()).map { Ranked.of(a.getJSONObject(it)) }
     }
 
     /**
@@ -344,31 +378,11 @@ object Models {
                 retired = null
             }
         // a retired model in use as its successor, whose place the screen names
-        languages = languagesOf(p.getString("languages", null), offers)
-        // a model chosen for a language in Manage models that has landed since: the language's now
-        p.getString(PICKING, null)
-            ?.split('\t')
-            ?.takeIf { it.size == 2 }
-            ?.let { (lang, name) ->
-                val o = offers.find { it.name == name }
-                if (o == null) p.edit().remove(PICKING).apply()
-                else if (o.have && Downloads.state?.name != name) {
-                    p.edit().remove(PICKING).apply()
-                    settle(context, lang, name)
-                }
-            }
         model = p.getString("model", null)?.let { n -> all.find { it.name == n }?.retiredBy ?: n }
         own = p.getString("model_file", null)?.let(::File)?.takeIf { it.isFile }
         ready = usable(context)?.file
         languages = languagesOf(p.getString("languages", null), offers)
-        chosen =
-            p.getString("chosen", null)
-                ?.let { runCatching { JSONObject(it) }.getOrNull() }
-                ?.let { j -> j.keys().asSequence().associateWith { j.getString(it) } } ?: emptyMap()
     }
-
-    /** What a choice in Manage models waits for: "language\tmodel", the download it started. */
-    private const val PICKING = "picking"
 
     /**
      * The person's languages: those kept (a comma-separated list) that a model offered here writes,
@@ -389,83 +403,11 @@ object Models {
         return system.distinct().ifEmpty { listOf("en") }
     }
 
-    /** The person's languages set (at least one), the first the one the model in use is for. */
+    /** The person's languages set (at least one), the one spoken most first. */
     fun setLanguages(context: Context, langs: List<String>) {
         if (langs.isEmpty()) return
         prefs(context).edit().putString("languages", langs.joinToString(",")).apply()
         languages = langs
-    }
-
-    /** The models offered for lang, ranked as Transcribe again ranks them (Redo.models). */
-    fun forLanguage(lang: String): List<Offer> = Redo.models(offers, lang, "")
-
-    /**
-     * The model for a language (app.js, usedFor): the first's is the one in use; another's the one
-     * chosen for it, else the one in use where it writes it (nothing more to download), else the
-     * one best_for picks, else the ranking's first.
-     */
-    fun usedFor(lang: String): String? {
-        val covers = { n: String? -> offers.any { it.name == n && lang in it.languages } }
-        if (lang == languages.firstOrNull() && own == null && covers(model)) return model
-        chosen[lang]?.takeIf(covers)?.let {
-            return it
-        }
-        if (own == null && covers(model)) return model
-        return offers.find { lang in it.bestIn }?.name ?: forLanguage(lang).firstOrNull()?.name
-    }
-
-    /**
-     * What first run recommends (app.js, chooseHtml): the model best_for picks on this phone for
-     * the first of the person's languages, else the first of its ranking, else the catalog's first.
-     * Of the offers given, which the setup screen passes as it is drawn.
-     */
-    fun recommended(offers: List<Offer> = this.offers): Offer? {
-        val first = languages.firstOrNull() ?: "en"
-        return offers.find { first in it.bestIn }
-            ?: Redo.models(offers, first, "").firstOrNull()
-            ?: offers.firstOrNull()
-    }
-
-    /**
-     * The other size of o's family that writes lang, where its download is half or twice o's and
-     * more (app.js, otherSize): Cohere's nano and 2B; Parakeet v3 and Ultra are one size. Null for
-     * none.
-     */
-    fun otherSize(o: Offer, lang: String): Offer? = offers.find {
-        it.name != o.name &&
-            o.family.isNotEmpty() &&
-            it.family == o.family &&
-            lang in it.languages &&
-            maxOf(it.bytes, o.bytes) >= 2 * minOf(it.bytes, o.bytes)
-    }
-
-    /**
-     * A model chosen for a language in Manage models (app.js, pickModel): here, the language's now;
-     * not here, its download, the model in use staying in use (only), and the language's once it
-     * lands (refresh, PICKING). Never a download unasked: this is the person's tap.
-     */
-    fun pick(context: Context, lang: String, o: Offer) {
-        if (o.have) return settle(context, lang, o.name)
-        prefs(context).edit().putString(PICKING, "$lang\t${o.name}").apply()
-        Downloads.start(context, o, only = true)
-    }
-
-    /** name the model for lang: the first language's is the model in use (use). */
-    private fun settle(context: Context, lang: String, name: String) {
-        if (lang == languages.firstOrNull() || languages.isEmpty()) use(context, name)
-        else {
-            val c = chosen + (lang to name)
-            prefs(context).edit().putString("chosen", JSONObject(c).toString()).apply()
-            chosen = c
-        }
-        model = prefs(context).getString("model", null)
-        own = prefs(context).getString("model_file", null)?.let(::File)?.takeIf { it.isFile }
-        ready = usable(context)?.file
-    }
-
-    /** A choice waiting for its download, let go with the download's Cancel. */
-    fun forgetPick(context: Context) {
-        prefs(context).edit().remove(PICKING).apply()
     }
 
     /**
@@ -678,6 +620,12 @@ object Models {
     /** The room left where the models are, as the system's storage settings count it. */
     fun free(context: Context): Long = context.noBackupFilesDir.usableSpace
 
+    /**
+     * A model file of one's own by its name, without ".pkf": "my-parakeet" for my-parakeet.pkf, as
+     * the model menu and Manage models name it.
+     */
+    fun labelOf(f: File): String = f.name.removeSuffix(".pkf").removeSuffix(".PKF")
+
     /** A catalog model's words, as the desktop's window has them (catalog.KEY). */
     fun label(res: Resources, key: String): String =
         res.getString(
@@ -706,9 +654,9 @@ object Models {
      * its own: then in use, as the desktop's Open a model file uses one (main.rs, use_file), and
      * told says so (true), or says what is wrong with it (false), and it is gone again. A document
      * comes as a stream from whichever app holds it, a cloud drive's with no file to map, so it is
-     * copied rather than used where it is. A copy that is a catalog model, byte for byte (a
-     * download from models.pktito.net in a browser), is that model, as the desktop's choose_file
-     * has a catalog model's own file.
+     * copied rather than used where it is. A copy of a catalog model or a retired one, byte for
+     * byte (a download from models.pktito.net in a browser), is that model (Engine.copyOf), as the
+     * desktop's choose_file has a catalog model's own file.
      */
     fun open(context: Context, uri: Uri, told: (String, Boolean) -> Unit) {
         val app = context.applicationContext
@@ -811,9 +759,11 @@ object Models {
     }
 
     /**
-     * The copy at part, its SHA-256 sha, in use if the engine loads it: a catalog model's bytes as
-     * that model, else as the own file, the one before it deleted. What is now in use, and true;
-     * else what was wrong, in the person's words.
+     * The copy at part, its SHA-256 sha, in use if the engine loads it: a catalog or retired
+     * model's bytes as that model, where its download goes with its record, so that it is that
+     * model from here on (a retired one offers its successor, retire); else as the own file, the
+     * one before it deleted. What is now in use, and true; else what was wrong, in the person's
+     * words.
      */
     private fun take(app: Context, name: String, part: File, sha: String): Pair<String, Boolean> {
         try {
@@ -825,21 +775,20 @@ object Models {
             return words(app.resources, Engine.trouble(why)) to false
         }
         val res = app.resources
-        val same = catalog(app).find { it.whole.sha256 == sha && it.whole.bytes == part.length() }
+        val same = Engine.copyOf(part.length(), sha)?.let(::JSONObject)
         if (same != null) {
-            dir(app).mkdirs()
-            if (!part.renameTo(same.whole.file))
-                throw IOException("${same.whole.file}: cannot move the model there")
+            val to = File(dir(app).apply { mkdirs() }, same.getString("file"))
+            if (!part.renameTo(to)) throw IOException("$to: cannot move the model there")
             // its record, as a download's (editions.rs, have), the copy checked here
-            File(same.whole.file.path + ".sha256").writeText("$sha\n")
-            use(app, same.name)
-            return res.getString(R.string.models_using, label(res, same.key)) to true
+            File(to.path + ".sha256").writeText("$sha\n")
+            use(app, same.getString("name"))
+            return res.getString(R.string.models_using, label(res, same.getString("key"))) to true
         }
         ownDir(app).listFiles()?.filter { it != part }?.forEach { it.delete() }
         val file = File(ownDir(app), name)
         if (!part.renameTo(file)) throw IOException("$file: cannot move the model there")
         prefs(app).edit().putString("model_file", file.path).apply()
-        return res.getString(R.string.models_using_file, name) to true
+        return res.getString(R.string.models_using_file, labelOf(file)) to true
     }
 
     /** The document's name and size, as its app gives them; 0 for a size it does not. */

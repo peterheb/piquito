@@ -434,7 +434,6 @@ final class Downloads {
         state = nil
         only = nil
         Models.shared.refresh()
-        Models.shared.landed(name, ok: false)
     }
 
     /// What a stopped download of name kept, let go (Manage models' delete).
@@ -550,11 +549,9 @@ final class Downloads {
         if only == name {
             only = nil
             Models.shared.refresh()
-            Models.shared.landed(name, ok: true)
             return
         }
         if first && !upgrade { Models.shared.use(name) } else { Models.shared.refresh() }
-        Models.shared.landed(name, ok: true)
         if !upgrade, let o = Models.shared.offer(name) {
             Models.shared.news = L("models_ready", label(o.key))
         }

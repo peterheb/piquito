@@ -1,10 +1,9 @@
 package net.pktito.app.ui
 
+import android.content.res.Resources
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,15 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
@@ -56,22 +51,19 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import net.pktito.app.Copy
 import net.pktito.app.Download
-import net.pktito.app.Editions
 import net.pktito.app.Models
 import net.pktito.app.Offer
 import net.pktito.app.R
+import net.pktito.app.Ranked
 import net.pktito.app.Redo
 import net.pktito.app.Speakers
 import net.pktito.app.mb
@@ -104,17 +96,18 @@ class SetupActions(
 @Composable
 fun Setup(
     offers: List<Offer>,
-    model: String?,
     download: Download?,
     copying: Copy?,
     waiting: Int,
     /** What the speaker models still take, which the first download brings; 0 with them here. */
     speakers: Long,
     a: SetupActions,
+    /** The catalog ranked for languages (Models.ranked). */
+    rank: (List<String>) -> List<Ranked>,
 ) {
     when {
         copying != null -> Copying(copying, a)
-        download == null -> Choose(offers, model, waiting, speakers, a)
+        download == null -> Choose(offers, waiting, speakers, a, rank)
         download.step == "failed" -> Failed(download, a)
         else -> Downloading(offers, download, waiting, a)
     }
@@ -138,7 +131,9 @@ private fun Screen(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = if (maxWidth < 600.dp) 16.dp else 40.dp
-        val least = minOf(maxHeight, 520.dp)
+        // a phone's box the window's height, its foot where a thumb is, as
+        // iOS's: 520 in the middle left a 200 dp band over the wordmark
+        val least = if (maxWidth < 600.dp) maxHeight else minOf(maxHeight, 520.dp)
         Box(
             Modifier.fillMaxSize().scrolls(),
             contentAlignment = Alignment.Center,
@@ -147,11 +142,13 @@ private fun Screen(
                 Modifier.widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(min = least)
-                    .padding(start = side, end = side, top = 28.dp, bottom = 24.dp),
+                    // as deep top and bottom, the parts 24 apart and the foot
+                    // at least that under them (space-4)
+                    .padding(start = side, end = side, top = Space.space4, bottom = Space.space4),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(24.dp), content = top)
-                Column(Modifier.padding(top = 24.dp), content = foot)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.space4), content = top)
+                Column(Modifier.padding(top = Space.space4), content = foot)
             }
         }
     }
@@ -160,7 +157,9 @@ private fun Screen(
 /** The screen's heading, and the words under it (.pk-intro). */
 @Composable
 private fun Intro(title: String, text: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // the title's line, 6 over and under its letters, outside the 24 the
+    // screen's parts stand apart: 24 from the wordmark's ink to its ink
+    Column(Modifier.bleed(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // balanced, as the desktop's lead is (app.css, .pk-lead, text-wrap:
         // balance): a phone left "model" alone on the second line of
         // "Downloading the English model", and of "Choose a speech model" at
@@ -181,8 +180,12 @@ private fun Intro(title: String, text: String? = null) {
  * where bottom is.
  */
 @Composable
-private fun Spread(bottom: Boolean = false, content: @Composable () -> Unit) {
-    Layout(content, Modifier.fillMaxWidth()) { ms, c ->
+private fun Spread(
+    bottom: Boolean = false,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier.fillMaxWidth()) { ms, c ->
         val gap = 16.dp.roundToPx()
         val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
         val w = c.maxWidth
@@ -204,39 +207,42 @@ private fun Spread(bottom: Boolean = false, content: @Composable () -> Unit) {
 }
 
 /**
- * The choice (app.js, chooseHtml; the 1.0 mock PhoneFirstRun): the person's languages, with Change,
- * and one card, the model editions::best_for picks on this phone for the first of them
- * (Models.recommended), with the languages of theirs it covers and the other size of its family;
- * its button says what choosing it does. "Choose a different model" lists every model as a radio
- * card, the first language's ranked as Transcribe again ranks them, then the rest, with the way to
- * a model file of one's own.
+ * The choice (the 1.0 review's setup): the person's languages, with Change, and one card, the model
+ * the core recommends on this phone for them (Models.ranked), with the languages of theirs it
+ * covers and its details, then why it is the one; its button says what choosing it does. "Choose a
+ * different model" lists every model, ranked for the person's languages, as a radio card with its
+ * dots in each of them, the recommended one chosen and open, with the way to a model file of one's
+ * own. A change of languages takes the choice back to the recommendation for them.
  */
 @Composable
 private fun Choose(
     offers: List<Offer>,
-    model: String?,
     waiting: Int,
     speakers: Long,
     a: SetupActions,
+    rank: (List<String>) -> List<Ranked>,
 ) {
     val res = LocalResources.current
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val first = langs.first()
-    val rec = Models.recommended(offers) ?: return
+    val list = remember(langs, offers) { rank(langs) }
+    val rec = list.firstOrNull { it.recommended } ?: list.firstOrNull() ?: return
     var all by rememberSaveable { mutableStateOf(false) }
-    var choice by rememberSaveable { mutableStateOf("") }
+    var choice by rememberSaveable(langs) { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
-    val chosen =
-        if (!all) rec
-        else offers.find { it.name == choice } ?: offers.find { it.name == model } ?: rec
+    val pick = if (all) list.find { it.name == choice } ?: rec else rec
+    val chosen = offers.find { it.name == pick.name } ?: return
     val legend = stringResource(R.string.setup_legend)
     Screen(
         top = {
             WordmarkButton(a.about)
             Intro(stringResource(R.string.setup_title))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Spread {
+            // the languages a heading 8 over the card or the list (space-2),
+            // the cards 8 apart, the card's note 16 under it (space-3)
+            Column(verticalArrangement = Arrangement.spacedBy(Space.space2)) {
+                // the line's 2 over and under its letters outside it: 24 under
+                // the title, 9.5 over the card
+                Spread(modifier = Modifier.bleed(vertical = 2.dp)) {
                     val names = listOfLanguages(res, langs)
                     val label = stringResource(R.string.setup_your_langs, names)
                     // the names in ink, the words before them muted (the mock's)
@@ -258,18 +264,35 @@ private fun Choose(
                     )
                     LinkButton(stringResource(R.string.setup_change), { picking = true })
                 }
-                if (!all) Recommended(rec, langs)
-                else
+                if (!all) {
+                    ModelChoice(chosen, on = true, radio = false, details = true) {
+                        Text(covers(res, chosen, rec, langs), style = Text14, color = pk.inkMuted)
+                    }
+                    Text(
+                        why(res, chosen, rec, langs),
+                        style = Text14,
+                        color = pk.inkMuted,
+                        modifier =
+                            Modifier.padding(
+                                start = 2.dp,
+                                end = 2.dp,
+                                // 16 less the note's line over its letters:
+                                // 17.5 from the card to its ink
+                                top = 4.dp,
+                            ),
+                    )
+                } else
                     Column(
                         Modifier.selectableGroup().semantics { contentDescription = legend },
-                        // 12 apart, the scale's (.pk-choices; it was 10, the layout
-                        // audit, 2026-11-01)
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.space2),
                     ) {
-                        val ranked =
-                            Redo.models(offers, first, "") +
-                                offers.filter { first !in it.languages }
-                        for (o in ranked) Card(o, o.name == chosen.name, first) { choice = o.name }
+                        for (r in list) {
+                            val o = offers.find { it.name == r.name } ?: continue
+                            val on = r.name == pick.name
+                            ModelChoice(o, on = on, open = on, onTap = { choice = r.name }) {
+                                LanguageDots(r)
+                            }
+                        }
                     }
             }
         },
@@ -287,7 +310,10 @@ private fun Choose(
                 }
             // the button and the way to a file of one's own 16 apart, the
             // scale's (.pk-foot-col; it was 14, the layout audit, 2026-11-01)
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            // the note and the link 16 under the button and each other, ink to
+            // ink: 16 less the line each has over its letters
+            val note = !chosen.have && speakers > 0
+            Column {
                 PkButton(
                     go,
                     { if (chosen.have) a.use(chosen) else a.download(chosen) },
@@ -298,19 +324,20 @@ private fun Choose(
                 )
                 // what else the button downloads, said where it does (the desktop's
                 // go-note): a line of its own, as a file waiting has the row below
-                if (!chosen.have && speakers > 0)
+                if (note)
                     Text(
                         stringResource(R.string.setup_then_speakers, mb(speakers)),
                         style = Type.small,
                         color = pk.inkMuted,
+                        modifier = Modifier.padding(top = 12.dp),
                     )
-                Spread {
+                Spread(modifier = Modifier.padding(top = if (note) 9.dp else 13.dp)) {
                     if (all) LinkButton(stringResource(R.string.models_open_file), a.ownFile)
                     else
                         LinkButton(
                             stringResource(R.string.setup_other),
                             {
-                                choice = rec.name
+                                choice = ""
                                 all = true
                             },
                         )
@@ -328,166 +355,48 @@ private fun Choose(
         LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { picking = false })
 }
 
+/** The card's line and the note under it: .pk-text at 14. */
+private val Text14 = Type.body.copy(fontSize = 14.sp)
+
 /**
- * First run's one card (app.js, chooseHtml's pk-rec; the mock's): the model recommended, its size
- * or that it is here, and under them the person's languages it covers, and the other size of its
- * family; on the ground in an ink ring, as a card chosen is.
+ * The languages of the person's a model covers, then how many more, and those it lacks: "Covers
+ * English, Chinese and 12 more languages." The person's languages are listed with commas, the
+ * sentence's own "and" before the count.
  */
-@Composable
-private fun Recommended(o: Offer, langs: List<String>) {
-    val p = pk
-    val res = LocalResources.current
-    val covers = langs.filter { it in o.languages }.ifEmpty { o.languages.take(1) }
-    val desc =
-        listOfNotNull(
-                stringResource(R.string.setup_covers, listOfLanguages(res, covers)),
-                otherSizeLine(res, o, langs.first()),
+private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): String {
+    val covered = langs.filter { it in o.languages }
+    val more = o.languages.size - covered.size
+    val line =
+        if (more > 0 && covered.isNotEmpty())
+            res.getQuantityString(
+                R.plurals.setup_covers_more,
+                more,
+                covered.joinToString(", ") { Redo.name(it) },
+                more,
             )
-            .joinToString(" ")
-    Column(
-        Modifier.fillMaxWidth()
-            .border(2.dp, p.ink, Corner)
-            .background(p.ground, Corner)
-            .padding(horizontal = 16.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Spread {
-            Text(Models.label(res, o.key), style = CardName.copy(fontSize = 18.sp), color = p.ink)
-            Text(
-                if (o.have) stringResource(R.string.models_downloaded) else sizeOf(res, o.bytes),
-                style = Type.stamp,
-                color = p.inkMuted,
-                maxLines = 1,
+        else
+            res.getString(
+                R.string.setup_covers,
+                listOfLanguages(res, covered.ifEmpty { o.languages }),
             )
-        }
-        Text(desc, style = Text15, color = p.inkMuted)
-        // why its download is the CPU's edition: the NPU refused it here (Offer.refused)
-        if (!o.have && o.refused != null)
-            Text(
-                Editions.cpuGetWords(LocalContext.current, o.bytes),
-                style = Type.small,
-                color = p.inkMuted,
-            )
-    }
+    return if (r.lacks.isEmpty()) line
+    else line + " " + res.getString(R.string.setup_lacks, listOfLanguages(res, r.lacks))
 }
 
 /**
- * A model's card in the list (.pk-choice): its radio, its name, its size or that it is here; under
- * them its dots in the first of the person's languages and what it writes. The one chosen on the
- * ground in an ink ring, the others on surface.
+ * Why a model is recommended: it covers the most of the person's languages, or it is the larger
+ * model for a language where it makes fewer errors, or it balances speed and accuracy in theirs.
  */
-@Composable
-private fun Card(o: Offer, on: Boolean, lang: String, onChoose: () -> Unit) {
-    val p = pk
-    val res = LocalResources.current
-    Column(
-        Modifier.fillMaxWidth()
-            .then(if (on) Modifier.border(2.dp, p.ink, Corner) else Modifier)
-            .control(
-                Corner,
-                if (on) p.ground else p.surface,
-                role = Role.RadioButton,
-                onClick = onChoose,
-            )
-            .semantics { selected = on }
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        val label = Models.label(res, o.key)
-        val size = if (o.have) stringResource(R.string.models_downloaded) else sizeOf(res, o.bytes)
-        val measurer = rememberTextMeasurer()
-        BoxWithConstraints {
-            // the size at the line's end while it and the name fit there whole,
-            // 16 dp apart, else under the name, from its start: at twice the
-            // text size a 393 dp phone's card has 290 dp for them, where
-            // English's 624 MB, 89 dp, stays beside its name and en-XA's
-            // [624 MB], 119, goes under (2026-10-31)
-            val fits =
-                with(LocalDensity.current) {
-                    (measurer.measure(label, CardName).size.width +
-                            measurer.measure(size, Type.stamp).size.width)
-                        .toDp()
-                } + 16.dp <= maxWidth - 30.dp
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Row {
-                    Box(Modifier.width(18.dp).align(Alignment.CenterVertically)) { Radio(on) }
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        label,
-                        style = CardName,
-                        color = p.ink,
-                        modifier = Modifier.weight(1f).alignByBaseline(),
-                    )
-                    if (fits)
-                        Text(
-                            size,
-                            style = Type.stamp,
-                            color = p.inkMuted,
-                            maxLines = 1,
-                            modifier = Modifier.alignByBaseline(),
-                        )
-                }
-                if (!fits)
-                    Text(
-                        size,
-                        style = Type.stamp,
-                        color = p.inkMuted,
-                        modifier = Modifier.padding(start = 30.dp),
-                    )
-            }
-        }
-        Row(
-            Modifier.padding(start = 30.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val n = Redo.dots(Models.offers, o, lang)
-            if (n > 0) Dots(n)
-            Text(
-                if (o.languages.size > 1)
-                    stringResource(R.string.models_n_languages, o.languages.size)
-                else Redo.name(o.languages.first()),
-                style = Type.small,
-                color = p.inkMuted,
-            )
-        }
-        // why its download is the CPU's edition: the NPU refused it here
-        // (Offer.refused), not a model never downloaded
-        if (!o.have && o.refused != null)
-            Text(
-                Editions.cpuGetWords(LocalContext.current, o.bytes),
-                style = Type.small,
-                color = p.inkMuted,
-                modifier = Modifier.padding(start = 30.dp),
+private fun why(res: Resources, o: Offer, r: Ranked, langs: List<String>): String =
+    when {
+        r.lacks.isNotEmpty() -> res.getString(R.string.setup_why_most)
+        r.largerFor != null -> res.getString(R.string.setup_why_larger, Redo.name(r.largerFor))
+        else ->
+            res.getString(
+                R.string.setup_why_balance,
+                listOfLanguages(res, langs.filter { it in o.languages }),
             )
     }
-}
-
-/** A model's name on its card (.pk-choice .pk-name). */
-private val CardName =
-    TextStyle(
-        fontFamily = Fonts.sans,
-        fontWeight = FontWeight.W700,
-        fontSize = 16.sp,
-        lineHeight = 1.3.em,
-        lineHeightStyle = CssLine,
-        letterSpacing = (-0.01).em,
-    )
-
-/** A radio button in ink, as the desktop's takes the accent colour (.pk-choice input), 16 dp. */
-@Composable
-private fun Radio(on: Boolean) {
-    val p = pk
-    Canvas(Modifier.size(16.dp)) {
-        val w = 1.5.dp.toPx()
-        drawCircle(
-            if (on) p.ink else p.inkMuted,
-            radius = size.minDimension / 2 - w / 2,
-            style = Stroke(w),
-        )
-        if (on) drawCircle(p.ink, radius = size.minDimension / 4)
-    }
-}
 
 /**
  * A download under way (app.js, downloadHtml): the model's, from where, how far in a figure and in

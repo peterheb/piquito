@@ -1,95 +1,74 @@
 package net.pktito.app
 
-import java.io.File
 import org.json.JSONArray
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Transcribe again's models for a language and their dots (Redo), as the desktop's app.js has them
- * (redoModels, dotsOf): the most dots first, then one already here, then the smaller, the one that
- * made the transcript left out, and five dots within a word in a hundred of the best, then 2.5, 5
- * and 10. The figures are the desktop's comment's (app.js, STEPS): English 1.92% to the 2B's 1.68%
- * is five, Greek nano's 8.4% to 4.9% three.
+ * Transcribe again's models for a language (Redo), from the list the core ranks (editions.rs,
+ * ranked; its own tests hold the order): the model that made the transcript left out, and a model
+ * that does not take the language with it; two shown, or down to the one picked. And the ranked
+ * list's JSON read as the core writes it, a language a model lacks as null.
  */
 @RunWith(RobolectricTestRunner::class)
 class RedoTest {
-    private fun offer(
-        name: String,
-        bytes: Long,
-        vararg measured: Pair<String, Double>,
-        here: Boolean = false,
-    ) =
-        Offer(
-            name,
-            name,
-            measured.map { it.first }.ifEmpty { listOf("en") },
-            "",
-            "cpu",
-            if (here) Runs("cpu", File("$name.pkf"), null) else null,
-            null,
-            null,
-            bytes,
-            emptyList(),
-            Part(File("$name.pkf"), bytes, ""),
-            taken = 0,
-            measured = measured.toMap(),
-        )
+    private fun ranked(name: String, n: Int?, recommended: Boolean = false) =
+        Ranked(name, recommended, null, listOf("el" to n), 1000, false)
 
-    private val v2 = offer("v2", 624, "en" to 0.0192)
-    private val ultra = offer("ultra", 647, "en" to 0.0175, "el" to 0.07, "pl" to 0.057)
-    private val nano = offer("nano", 400, "en" to 0.0170, "el" to 0.084, "pl" to 0.056)
-    private val big = offer("2b", 2000, "en" to 0.0168, "el" to 0.049, "pl" to 0.028)
-    private val all = listOf(v2, ultra, nano, big)
+    private val big = ranked("2b", 5, recommended = true)
+    private val ultra = ranked("ultra", 4)
+    private val nano = ranked("nano", 3)
+    private val v2 = ranked("v2", null)
+    private val all = listOf(big, ultra, nano, v2)
 
     @Test
-    fun englishIsFiveDotsForEveryModel() =
-        assertEquals(listOf(5, 5, 5, 5), all.map { Redo.dots(all, it, "en") })
+    fun theCoresOrderWithoutTheOneThatMadeItNorOneThatLacksTheLanguage() =
+        assertEquals(listOf("2b", "ultra"), Redo.models(all, "nano").map { it.name })
 
     @Test
-    fun aModelThatMissesWordsShowsIt() {
-        assertEquals(3, Redo.dots(all, nano, "el"))
-        assertEquals(4, Redo.dots(all, ultra, "el"))
-        assertEquals(3, Redo.dots(all, ultra, "pl"))
-        assertEquals(3, Redo.dots(all, nano, "pl"))
-    }
-
-    @Test fun aModelNotMeasuredHasNone() = assertEquals(0, Redo.dots(all, v2, "el"))
-
-    @Test
-    fun amongFiveDotsTheSmallerFirstAndNotTheOneThatMadeIt() =
+    fun aModelWithoutARateStays() {
+        val norate = ranked("norate", 0)
         assertEquals(
-            listOf("v2", "ultra", "2b"),
-            Redo.models(all, "en", "nano").map { it.name },
-        )
-
-    @Test
-    fun amongFiveDotsOneHereFirst() {
-        val here = offer("2b", 2000, "en" to 0.0168, here = true)
-        assertEquals(
-            listOf("2b", "v2", "ultra"),
-            Redo.models(listOf(v2, ultra, nano, here), "en", "nano").map { it.name },
+            listOf("2b", "norate"),
+            Redo.models(listOf(big, norate, v2), "").map { it.name },
         )
     }
-
-    @Test
-    fun mostAccurateIsTheFewestErrorsNotTheFirst() {
-        assertEquals(listOf(big), all.filter { Redo.best(all, it, "en") })
-        assertEquals(false, Redo.best(all, v2, "el"))
-    }
-
-    @Test
-    fun moreDotsFirstWhereTheyDiffer() =
-        assertEquals(listOf("2b", "ultra"), Redo.models(all, "el", "nano").map { it.name })
 
     @Test
     fun twoShownOrDownToThePick() {
-        val m = Redo.models(all, "en", "nano")
-        assertEquals(2, Redo.shown(m, "v2", false).size)
-        assertEquals(3, Redo.shown(m, "2b", false).size)
+        val m = Redo.models(all, "")
+        assertEquals(2, Redo.shown(m, "2b", false).size)
+        assertEquals(3, Redo.shown(m, "nano", false).size)
         assertEquals(3, Redo.shown(m, "2b", true).size)
+    }
+
+    @Test
+    fun theRankedListReadsAsTheCoreWritesIt() {
+        val r =
+            Ranked.of(
+                JSONObject(
+                    """{"name":"CohereLabs/cohere-transcribe-2.0","recommended":true,
+                    "larger_for":"zh","dots":[["en",5],["zh",5],["el",null]],
+                    "bytes":2053000000,"slow":false}"""
+                )
+            )
+        assertEquals("zh", r.largerFor)
+        assertEquals(listOf("el"), r.lacks)
+        assertEquals(5, r.dots[1].second)
+        assertEquals(true, r.recommended)
+        val none =
+            Ranked.of(
+                JSONObject(
+                    """{"name":"nvidia/parakeet-tdt-0.6b-v2","recommended":false,
+                    "larger_for":null,"dots":[["en",0]],"bytes":559000000,"slow":true}"""
+                )
+            )
+        assertEquals(null, none.largerFor)
+        assertEquals(0, none.dots[0].second)
+        assertEquals(true, none.slow)
     }
 
     @Test
