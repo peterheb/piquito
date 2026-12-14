@@ -2884,7 +2884,7 @@ function dropFile(f) {
   if (playId === f.id) {
     pausePlayback();
     player.removeAttribute("src");
-    playId = null;
+    playId = playAudio = null;
   }
   if (sel === f.id)
     sel = files.length ? files[Math.min(i, files.length - 1)].id : null;
@@ -2963,6 +2963,14 @@ function goHome() {
 }
 
 function again(f) {
+  // the player off the audio this run replaces, which main.rs deletes once
+  // the new transcript takes its place: Windows keeps a file open in the
+  // player from being deleted
+  if (playId === f.id) {
+    pausePlayback();
+    player.removeAttribute("src");
+    playId = playAudio = null;
+  }
   Object.assign(f, {
     step: "waiting",
     done: 0,
@@ -3896,9 +3904,19 @@ function speedMenu(anchor, keys) {
   showSpeed();
 }
 
+/* The player kept for the file it has, unless that file's audio is another
+   now: a run again's is saved under the new transcript's name and the one
+   before deleted (main.rs, the recent list's gone), and a player left on it
+   failed its next seek where WebView2 reads the file again (Windows, a
+   line's time clicked after Transcribe again: Play dimmed) */
+let playAudio = null; // the audio the player's source was made from
 function loadAudio(f) {
   setPlayIcon();
-  if (playId === f.id && (player.getAttribute("src") || coming === f.id))
+  if (
+    playId === f.id &&
+    playAudio === f.audio &&
+    (player.getAttribute("src") || coming === f.id)
+  )
     return;
   playId = f.id;
   playToken++; // a play waiting on the last file's seek stays there
@@ -3910,6 +3928,7 @@ function loadAudio(f) {
    player can't read media by the asset protocol (serve.rs). */
 let coming = null; // the file whose address is on its way
 function audioSrc(f) {
+  playAudio = f.audio;
   if (!f.audio) return player.removeAttribute("src");
   if (!isLinux()) return (player.src = T.core.convertFileSrc(f.audio));
   const id = f.id;
