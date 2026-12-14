@@ -101,6 +101,14 @@ About lies over whichever screen opened it, and the Privacy and license sheets o
   - macOS: the system's traffic lights at its left end, with no title bar drawn and no lights in full screen.
   - Windows: the app draws minimize, maximize and close at its right to Windows 11's measure (46 × 32, Segoe Fluent Icons, close red, dimmed while the window is inactive), with the system menu on Alt+Space.
   - Linux: the desktop's own title bar.
+- **Vertical rhythm.** The bands of white space between stacked parts are even, or balanced on purpose, on the site and on every platform's app; none is left to drift. A band is measured as the eye sees it: from the words' em box, not their line box's half-leading, or from a box's visible edge.
+  - The parts of a screen or a sheet stand `space-4` (24) apart, and a sheet's body starts and ends 24 inside its head and foot.
+  - A part and the note or links that are its own (a card's reason, a button's links, a list's Show more) stand `space-3` (16) apart.
+  - A group's label stands `space-2` (8) above its group, and a part's step below what comes before it. The cards of one list stand `space-2` apart; the rows of a joined list 2.
+  - Inside a card, a name and its byline stand 8 apart and its other lines 12.
+  - A box's top and bottom bands are equal, except where a bar is flush with its edge, as a sheet's head and foot are.
+  - Where a margin serves the rhythm, it is its step less the half-leading of the words beside it, and its comment gives the step the eye gets. A button with no fill is its words and icon; a filled one, or a pill, is its box, and a pill is no taller than its line's words.
+  - The UI harness's `bands.js` lists every band of a rendered screen and flags siblings of one kind more than 2 px apart and a box whose bands differ by more than 2 px. Run it on every screen a change touches; the phones measure the same from their element frames, in pt and dp.
 - **Corners.** Controls and containers use `radius-ui` (8 px), as the OSs' own controls do. Items inside a container use `radius-sm` (6 px): switch segments, menu items, chips, a row's remove button.
 - **Icon-only buttons.** Allowed only for actions everyone reads: back, close, copy, play and pause, remove, previous and next match. Each has a tooltip and an accessible name, with its shortcut where there is one.
 

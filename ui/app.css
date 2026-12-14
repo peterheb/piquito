@@ -580,7 +580,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px; /* the cards of one list, as Add a model's (vertical rhythm) */
   min-width: 0;
 }
 .pk-choices legend {
@@ -613,7 +613,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
   font-size: 14px;
 }
 .pk-langs-line {
-  margin-bottom: 10px;
+  margin-bottom: 0;
 }
 .pk-langs-done {
   margin-left: auto;
@@ -688,11 +688,13 @@ html[data-chrome="win"][data-head-under] .pk-head {
 }
 .pk-tag {
   margin-left: auto;
-  padding: 1px 9px;
+  /* no taller than the line's words, so the line it ends stands as far
+     from the one above as a line without it (vertical rhythm, below) */
+  padding: 0 9px;
   border-radius: 999px;
   background: var(--sunk);
   color: var(--ink);
-  font: 500 13px/1.45 var(--font-sans);
+  font: 500 13px/1.3 var(--font-sans);
 }
 .pk-slow {
   margin-left: auto;
@@ -701,7 +703,8 @@ html[data-chrome="win"][data-head-under] .pk-head {
 .pk-chev {
   grid-column: 2 / -1;
   justify-self: end;
-  margin-top: 4px;
+  /* 12 under the dots, as the dots are under the byline (vertical rhythm) */
+  margin-top: 2px;
   font-size: 13px;
 }
 .pk-det {
@@ -761,19 +764,65 @@ html[data-chrome="win"][data-head-under] .pk-head {
   flex-direction: column;
   gap: 8px;
 }
-/* a group's label in a sheet: 24 px above it, 8 under */
+/* a group's label in a sheet: 24 px above it, 8 under, to the eye (its
+   half-leading taken off; vertical rhythm, below) */
 .pk-notices-body .pk-gl {
-  margin: 24px 0 8px;
+  margin: 22px 0 6px;
   font: 500 13px/1.3 var(--font-sans);
   letter-spacing: 0;
   text-transform: none;
   color: var(--ink-muted);
 }
-/* why setup recommends its model, 18 px under the card (the screen's
-   24 between its parts, less 6) */
+/* why setup recommends its model: the card's note, 16 under it (vertical
+   rhythm, below) */
 .pk-why {
-  margin: -6px 2px 0;
+  margin: 0 2px;
   font-size: 14px;
+}
+
+/* Vertical rhythm (design/README.md, Layout): the bands of white space
+   between stacked parts are steps of the scale to the eye, measured from
+   the words' em box or a box's edge (the UI harness's bands.js measures
+   them). 24 between the parts of a screen or sheet, 16 from a part to the
+   note or links that are its own, 8 from a group's label to the group and
+   between its cards. Each margin below is its step less the half-leading
+   of the words on either side; the figure after it is what the eye gets. */
+#setup-body {
+  gap: 0;
+  min-height: 0;
+}
+#setup-body > * + * {
+  margin-top: 24px;
+}
+#setup-body > .pk-wm + .pk-intro {
+  margin-top: 21px; /* 24 */
+}
+#setup-body > .pk-intro + .pk-langs-line {
+  margin-top: 18px; /* 24 */
+}
+#setup-body > .pk-langs-line + * {
+  margin-top: 21px; /* 24, to the card's edge */
+}
+#setup-body > .pk-why {
+  margin-top: 13px; /* 16 */
+}
+#setup-body > .pk-why + .pk-foot-col {
+  margin-top: 21px; /* 24 */
+}
+#setup-body .pk-foot-col {
+  gap: 13px; /* 16, the button to the links under it */
+}
+#manage-body {
+  padding: 21px 24px 24px; /* 24 under the head and above the foot */
+}
+#manage-body > .pk-langs-line + .pk-gl {
+  margin-top: 19px; /* 24 */
+}
+#manage-body > .pk-langs-line + .pk-cards {
+  margin-top: 21px; /* 24 */
+}
+#manage-body > .pk-add + .pk-gl {
+  margin-top: 14px; /* 24, past Add a model…'s padding */
 }
 
 /* the download */
@@ -901,7 +950,9 @@ html[data-chrome="win"][data-head-under] .pk-head {
   flex-direction: column;
   /* the lead to its button 16, as the phones' zone (it was 22) */
   gap: 16px;
-  padding: 36px 24px;
+  /* 38 to the eye above the lead and below the button: the lead's
+     half-leading off the top (vertical rhythm) */
+  padding: 33px 24px 36px;
   border: 2px dashed var(--ink-muted);
   border-radius: var(--radius-ui);
   background: var(--surface);
@@ -2320,6 +2371,11 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   align-items: center;
   gap: 8px;
 }
+.pk-mrow-acts .pk-btn-ico {
+  /* its 32 px target hangs past the row's line, so that the name's line,
+     not the button, sets the row's top band */
+  margin-block: -8px;
+}
 .pk-mrow-acts .pk-btn-ico svg {
   width: 16px;
   height: 16px;
@@ -2378,7 +2434,8 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-redo-body {
   display: flex;
   flex-direction: column;
-  padding-bottom: 8px;
+  padding-top: 24px; /* 24 under the head, as Manage models' (vertical rhythm) */
+  padding-bottom: 0;
   -webkit-user-select: none;
   user-select: none;
 }
@@ -2386,7 +2443,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    one on raised out of the sunk track (the 1.0 mocks' Again) */
 .pk-redo-scope {
   display: flex;
-  margin-top: 16px;
+  margin-top: 24px; /* the sheet's parts 24 apart (vertical rhythm) */
   gap: 3px;
   padding: 3px;
   border-radius: 8px;
@@ -2442,17 +2499,22 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 .pk-redo-more {
   align-self: flex-start;
-  margin-top: 4px;
+  margin-top: 3px; /* 16 under the cards, the list's own link */
 }
 .pk-redo-kept {
-  margin: 24px 0 0;
+  margin: 18px 0 0; /* 24 under Show more */
 }
+.pk-cards:not(:has(.pk-redo-more)) + .pk-redo-kept {
+  margin-top: 21px; /* 24 under the last card, with every model shown */
+}
+/* the buttons 24 under the note and 24 above the sheet's edge, as the
+   head's band over the language (vertical rhythm) */
 .pk-redo-foot {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 8px 24px 20px;
+  padding: 21px 24px 24px;
 }
 .pk-redo-state {
   margin-right: auto;
