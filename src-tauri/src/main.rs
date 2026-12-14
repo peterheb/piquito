@@ -286,10 +286,11 @@ struct Status {
     replaced: Option<String>,
     /// A model file of the user's own, used instead when set.
     model_file: Option<PathBuf>,
-    /// The catalog or retired model that file is a copy of, by its key, for
-    /// the window to name it as that model; else the window gives the
-    /// file's name (model::choose_file).
-    model_file_key: Option<&'static str>,
+    /// The catalog or retired model that file is a copy of, by its name,
+    /// for the window to name it as that model; else the window gives the
+    /// file's name (model::choose_file). Its name, not its key: Parakeet
+    /// v3, retired, has Parakeet Ultra's.
+    model_file_is: Option<&'static str>,
     /// There is a model on this computer to transcribe with.
     ready: bool,
     catalog: Vec<Offer>,
@@ -315,10 +316,6 @@ struct Status {
     reveal: bool,
     media: &'static [&'static str],
     video: &'static [&'static str],
-    /// The model each language the catalog offers starts on here, alone
-    /// (editions::recommend): what Manage models selects for a language the
-    /// person hasn't chosen one for.
-    best: std::collections::BTreeMap<&'static str, &'static str>,
     /// The model that tells the speakers apart, where this build offers one.
     diarizer: Option<DiarizerOffer>,
     /// Whether speakers can be recognized across recordings: the build
@@ -719,12 +716,12 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         model: s
             .model
             .map(|m| model::retired(&m).map_or(m.clone(), |r| r.by.to_string())),
-        model_file_key: s
+        model_file_is: s
             .model_file
             .as_ref()
             .and(s.model_file_is.as_deref())
             .and_then(model::any_entry)
-            .map(|e| e.key),
+            .map(|e| e.name),
         model_file: s.model_file,
         catalog: model::CATALOG
             .iter()
@@ -754,11 +751,6 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         reveal: !in_package,
         media: decode::MEDIA,
         video: VIDEO,
-        best: editions::best_map(
-            model::CATALOG,
-            editions::Device::this(),
-            &editions::Refusals::read(&dir),
-        ),
         diarizer: speakers_offer(&data),
         voices: model::EMBEDDER.is_some() || model::embedder_file(&data).is_some(),
     })

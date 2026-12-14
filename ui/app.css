@@ -612,8 +612,11 @@ html[data-chrome="win"][data-head-under] .pk-head {
   grid-column: 1 / -1;
   font-size: 14px;
 }
-.pk-setup-langs {
+.pk-langs-line {
   margin-bottom: 10px;
+}
+.pk-langs-done {
+  margin-left: auto;
 }
 .pk-choice .pk-desc .pk-dots {
   display: inline-flex;
@@ -645,54 +648,132 @@ html[data-chrome="win"][data-head-under] .pk-head {
   font: 400 13px/1.45 var(--font-sans);
   color: var(--ink-muted);
 }
-/* A model of several languages: its count opens them, three columns down
-   and the system's own in ink, and under them that accuracy varies. Their
-   names are English, the window's language: its font has no Greek or
-   Cyrillic for theirs. */
+/* A model as a card (the approved review's), setup's, Add a model's and
+   Transcribe again's: under its name and size, who made it and its
+   catalog name, in the files' mono; its dots in each language, each
+   named, the Recommended tag at the line's end; then Details, and the
+   details under a hairline, names in ink and values muted. */
 .pk-choice .pk-linkbtn {
   color: inherit;
 }
-.pk-langs-box {
-  grid-column: 2 / -1;
-  margin-top: 8px;
-  cursor: auto;
+.pk-card .pk-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.pk-langs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-flow: column;
-  column-gap: 12px;
-  font: 400 13px/1.6 var(--font-sans);
-  color: var(--ink-muted);
-}
-.pk-langs b {
-  font-weight: 500;
-  color: var(--ink);
-}
-.pk-langs-note {
-  margin-top: 8px;
+.pk-by {
   font: 400 13px/1.45 var(--font-sans);
   color: var(--ink-muted);
 }
-.pk-langs-note a {
+.pk-mono {
+  font: 400 12px/1.45 var(--font-mono);
+  white-space: nowrap;
+}
+.pk-l3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font: 400 14px/1.45 var(--font-sans);
+  color: var(--ink-muted);
+}
+.pk-dlang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pk-dlang .pk-dots {
+  color: var(--ink);
+}
+.pk-tag {
+  margin-left: auto;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--ink);
+  font: 500 13px/1.45 var(--font-sans);
+}
+.pk-slow {
+  margin-left: auto;
+  font: 400 13px/1.45 var(--font-sans);
+}
+.pk-chev {
+  grid-column: 2 / -1;
+  justify-self: end;
+  margin-top: 4px;
+  font-size: 13px;
+}
+.pk-det {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sunk);
+  font: 400 13px/1.45 var(--font-sans);
+  color: var(--ink-muted);
+  cursor: auto;
+}
+.pk-choice.pk-rec .pk-chev,
+.pk-choice.pk-rec .pk-det {
+  grid-column: 1 / -1;
+}
+.pk-det-k {
+  font-weight: 500;
+  color: var(--ink);
+}
+.pk-det a {
   color: inherit;
-  cursor: pointer;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   border-radius: 2px;
 }
-.pk-langs-note a:hover {
+.pk-det a:hover {
   text-decoration-thickness: 2px;
 }
-.pk-langs-note a:focus-visible {
+.pk-det a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.pk-langs-note .pk-ico {
+.pk-det .pk-ico,
+.pk-det svg {
   display: inline-block;
+  width: 12px;
+  height: 12px;
   vertical-align: -1px;
   margin-left: 3px;
+}
+/* Add a model's models already here: drawn, not to be chosen */
+.pk-choice.is-here {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--sunk);
+  cursor: auto;
+}
+.pk-choice.is-here input {
+  opacity: 0.35;
+}
+/* cards in a group: 8 px apart (24 between groups, .pk-gl) */
+.pk-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* a group's label in a sheet: 24 px above it, 8 under */
+.pk-notices-body .pk-gl {
+  margin: 24px 0 8px;
+  font: 500 13px/1.3 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-muted);
+}
+/* why setup recommends its model, 18 px under the card (the screen's
+   24 between its parts, less 6) */
+.pk-why {
+  margin: -6px 2px 0;
+  font-size: 14px;
 }
 
 /* the download */
@@ -1984,6 +2065,15 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   padding: 10px 12px 10px 24px;
   background: var(--surface);
 }
+/* Add a model's back arrow: the title beside it and the close at the end,
+   as the window's pages with a back arrow; pulled 8 px into the 24 px
+   edge so the glyph in its 32 px target lines up with the body's text */
+.pk-notices-head h2 {
+  flex: 1;
+}
+#manage-back:not([hidden]) {
+  margin-left: -8px;
+}
 .pk-notices-body {
   flex: 1;
   min-height: 0;
@@ -2122,11 +2212,6 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   max-height: min(760px, 100%);
   width: min(560px, 100%);
 }
-/* with two languages or more, their columns side by side (the 1.0 mocks'
-   Models), as wide as the window allows */
-.pk-manage-box:has(.pk-models.is-two) {
-  width: min(960px, 100%);
-}
 /* the person's languages, each a chip with its ✕, and Add a language… */
 .pk-langchips {
   display: flex;
@@ -2170,36 +2255,111 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   width: 12px;
   height: 12px;
 }
-.pk-models {
-  display: grid;
-  gap: 24px;
-  margin-bottom: 24px;
-}
-@media (min-width: 840px) {
-  .pk-models.is-two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-.pk-models-lang {
+/* Manage models' list: the models here as one group of rows on the
+   surface, 2 px of ground between them, the chosen one ringed in ink on
+   the ground as setup's chosen card is; each its radio, name, size and ⋯
+   (hung 8 px past the row's edge, as Saved speakers' is), its dots under
+   its name */
+.pk-mlist {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pk-mlist > li:first-child .pk-mrow {
+  border-top-left-radius: var(--radius-ui);
+  border-top-right-radius: var(--radius-ui);
+}
+.pk-mlist > li:last-child .pk-mrow {
+  border-bottom-left-radius: var(--radius-ui);
+  border-bottom-right-radius: var(--radius-ui);
+}
+.pk-mrow {
+  display: grid;
+  grid-template-columns: 16px 1fr auto auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 10px 8px 10px 16px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.pk-mrow.is-on {
+  border-radius: var(--radius-ui);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* the speaker models' rows: no choice among them, so no radio's column */
+.pk-mrow.is-plain {
+  grid-template-columns: 1fr auto auto;
+}
+.pk-mrow.is-plain .pk-mrow-sub {
+  grid-column: 1 / -1;
+}
+.pk-mrow.is-part {
+  cursor: auto;
+}
+.pk-mrow input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+.pk-mrow:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.pk-mrow .pk-name {
+  font: 700 15px/1.3 var(--font-sans);
   min-width: 0;
 }
-.pk-models-h {
-  margin: 0 0 4px;
-  font: 700 13px/1.3 var(--font-sans);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--ink-muted);
-}
-.pk-models-note {
-  margin: 4px 4px 0;
-}
-.pk-models-dl {
+.pk-mrow-acts {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
   gap: 8px;
+}
+.pk-mrow-acts .pk-btn-ico svg {
+  width: 16px;
+  height: 16px;
+}
+.pk-mrow-sub {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font: 400 14px/1.45 var(--font-sans);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.pk-mrow-sub .pk-bar {
+  flex-basis: 100%;
+}
+.pk-mrow .pk-det {
+  grid-column: 2 / -1;
+  margin-right: 8px;
+}
+/* what is offered for a model here, under the list */
+.pk-mlist + .pk-kept,
+.pk-small + .pk-kept {
+  margin-top: 8px;
+}
+/* Add a model…, under them */
+.pk-add {
+  gap: 8px;
+  margin: 8px 0 0 -12px;
+}
+.pk-add svg {
+  width: 16px;
+  height: 16px;
+}
+/* Add a model's foot: Open a model file… on the left, Cancel and
+   Download on the right */
+.pk-foot-btns {
+  display: flex;
+  gap: 10px;
 }
 .pk-bar-sm {
   display: block;
@@ -2218,7 +2378,6 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-redo-body {
   display: flex;
   flex-direction: column;
-  gap: 16px;
   padding-bottom: 8px;
   -webkit-user-select: none;
   user-select: none;
@@ -2227,6 +2386,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    one on raised out of the sunk track (the 1.0 mocks' Again) */
 .pk-redo-scope {
   display: flex;
+  margin-top: 16px;
   gap: 3px;
   padding: 3px;
   border-radius: 8px;
@@ -2266,62 +2426,9 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   width: 14px;
   height: 14px;
 }
-.pk-redo-list {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.pk-redo-row,
-.pk-redo-made {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-ui);
-}
-.pk-redo-row {
-  cursor: pointer;
-}
-.pk-redo-row:hover {
-  background: var(--tint);
-}
-.pk-redo-row.is-on {
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--ink);
-}
-.pk-redo-row input {
-  margin: 0;
-  accent-color: var(--ink);
-}
-.pk-redo-row input:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: 2px;
-}
-.pk-redo-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.pk-redo-name {
-  font: 700 15px/1.3 var(--font-sans);
-}
-.pk-redo-made {
-  padding-top: 10px;
-  padding-bottom: 10px;
-  color: var(--ink-muted);
-  font: 400 14px/1.4 var(--font-sans);
-}
-/* the radio's width, so that the row's words start under the others' */
-.pk-redo-pad {
-  width: 13px;
-  flex: none;
-}
 .pk-dots {
   display: flex;
   gap: 3px;
-  width: 52px;
   flex: none;
 }
 .pk-dots span {
@@ -2333,16 +2440,12 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-dots span.is-on {
   background: currentColor;
 }
-.pk-redo-size {
-  width: 120px;
-  flex: none;
-  text-align: right;
-  font: 400 13px/1.4 var(--font-mono);
-  color: var(--ink-muted);
-}
 .pk-redo-more {
   align-self: flex-start;
-  margin-left: 2px;
+  margin-top: 4px;
+}
+.pk-redo-kept {
+  margin: 24px 0 0;
 }
 .pk-redo-foot {
   display: flex;

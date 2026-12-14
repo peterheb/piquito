@@ -585,9 +585,9 @@ pub fn dots(catalog: &[Entry], e: &Entry, language: &str) -> Option<u8> {
     Some(5 - [1.0, 2.5, 5.0, 10.0].iter().filter(|&&b| more > b).count() as u8)
 }
 
-/// recommend for each language the catalog lists, alone, by language: the
-/// window's status.best and each phone view's best_in, which the screens
-/// that take one language at a time read.
+/// recommend for each language the catalog lists, alone, by language: each
+/// phone view's best_in, which the phones' screens that take one language
+/// at a time read until they take ranked's list.
 pub fn best_map<'a>(
     catalog: &'a [Entry],
     d: &Device,

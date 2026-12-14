@@ -519,9 +519,9 @@
       </div>
     </section>
 
-    <!-- Manage models, where the file manager can't show their folder: the
-     models on this computer and what a stopped download kept, each with a
-     Delete; app.js fills it (openManage) -->
+    <!-- Manage models: the models on this computer, one list of choices,
+     and Add a model…, which shows setup's ranked list in the same dialog,
+     with a back arrow before its title; app.js fills it (openManage) -->
     <div class="pk-notices" id="manage" hidden>
       <div
         class="pk-notices-box pk-manage-box"
@@ -530,6 +530,13 @@
         aria-labelledby="manage-title"
       >
         <div class="pk-notices-head">
+          <button
+            class="pk-btn pk-btn-ghost pk-btn-ico"
+            id="manage-back"
+            type="button"
+            data-t-aria-label="manage.back"
+            hidden
+          ></button>
           <h2 class="pk-ui" id="manage-title" data-t="manage.title"></h2>
           <button
             class="pk-btn pk-btn-ghost pk-btn-ico"

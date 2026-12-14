@@ -415,6 +415,10 @@ wide.addEventListener("change", () => render());
 async function refresh() {
   st = await invoke("status");
   prefs = st.prefs;
+  // every list's ranking for the person's languages, by the core's rule,
+  // and the models' credits for their details
+  st.ranked = await rankedFor(myLangs()).catch(() => null);
+  await loadCredits();
   // Transcribe again's download is its dialog's, not the setup's
   dl =
     st.download && !(redo && redo.dl && st.download.name === redo.dl.name)
@@ -508,7 +512,7 @@ const live = (f) => f.step === "waiting" || busy(f);
 
 const inUse = () => st.catalog.find((m) => m.name === st.model);
 function modelLabel(long) {
-  if (st.model_file) return baseName(st.model_file);
+  if (st.model_file) return ownLabel();
   const m = inUse();
   if (!m) return t("models.choose");
   return long ? `${labelOf(m)}${DOT}${m.name}` : labelOf(m);
@@ -517,6 +521,30 @@ function modelLabel(long) {
 /* a catalog model's name and what it transcribes, in the window's words */
 const labelOf = (m) => t(`catalog.${m.key}`);
 const aboutOf = (m) => t(`catalog.${m.key}.about`);
+const entryOf = (name) => st.catalog.find((m) => m.name === name);
+
+/* A model's name as the window gives it, by its catalog name: the
+   catalog's; a retired one's, by its name (catalog.NAME: Parakeet v3,
+   whose key is Ultra's); else a file's name without .pkf, for a file of
+   the person's own. */
+function nameOfModel(name) {
+  const m = entryOf(name);
+  if (m) return labelOf(m);
+  const k = `catalog.${name}`;
+  return k in WORDS ? t(k) : stemOf(name || "");
+}
+/* a file of the person's own, in use: by the model it is a copy of
+   (st.model_file_is, model::choose_file), else by its file's name */
+const ownLabel = () =>
+  st.model_file_is ? nameOfModel(st.model_file_is) : stemOf(st.model_file);
+
+/* A model's size as every list gives it, the same bytes the same words
+   everywhere: GB to one place from 1 GB, else MB (2.2 GB, never 2,225 MB
+   in one list and 2.2 GB in the next) */
+const sizeOf = (bytes) =>
+  bytes >= 1e9
+    ? t("models.size_gb", { gb: num(bytes / 1e9, 1) })
+    : t("models.size_mb", { mb: num(mb(bytes)) });
 
 /* A download starts with what it already has; its first event follows at once. */
 async function startDownload(m) {
@@ -543,11 +571,13 @@ async function startDownload(m) {
 
 async function useOwnFile() {
   try {
-    if (!(await invoke("use_model_file"))) return;
+    if (!(await invoke("use_model_file"))) return false;
     if (dl) await invoke("cancel_download");
     await refresh();
+    return true;
   } catch (e) {
     toastErr(e);
+    return false;
   }
 }
 
@@ -570,14 +600,16 @@ const langsOf = (m) =>
    languages", and Downloaded, in green, or its download's size. Its file's
    name is its tooltip, with a model of several's languages. Downloaded has
    no check of its own: the menu's check is the model in use. A retired
-   model in use is its successor's row (main.rs, status), and is here. */
+   model in use is its successor's row (main.rs, status), and is here. A
+   file of the person's own in use is a row of its own, named as the
+   header names it, its path under that. */
 function modelMenu(anchor, keys) {
   const items = st.catalog.map((m) => {
     const on = !st.model_file && st.model === m.name;
     const state =
       m.have || (on && m.name === st.upgrade)
         ? `<span class="pk-have">${esc(t("models.downloaded"))}</span>`
-        : esc(t("manage.size", { mb: mb(m.bytes) }));
+        : esc(sizeOf(m.bytes));
     const title =
       m.languages.length > 1
         ? `${m.name}: ${langsOf(m)
@@ -592,7 +624,7 @@ function modelMenu(anchor, keys) {
   if (st.model_file) {
     items.push(
       `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="true" data-model="">` +
-        `<span>${esc(baseName(st.model_file))}</span><small title="${esc(st.model_file)}">${esc(st.model_file)}</small>${ICON.check}</button>`,
+        `<span>${esc(ownLabel())}</span><small title="${esc(st.model_file)}">${esc(st.model_file)}</small>${ICON.check}</button>`,
     );
   }
   // Manage models in every edition: each model's size and Delete, what
@@ -632,19 +664,9 @@ function modelMenu(anchor, keys) {
 
 /* ------------------------------------------------------------- models -- */
 
-/* Manage models' choice, by language (the 1.0 mocks' Models; a radio, no "Used for English"): the person's languages as
-   chips, and under each the models that transcribe it, the most accurate
-   first as Transcribe again ranks them (redoModels), the first two shown
-   and the rest behind one row. The radio is the model for that language:
-   for the first, the model in use, which a new transcription runs (they
-   run not told their language, libpktito's docs/COHERE.md); for another,
-   what Transcribe again starts on for a transcript in it (prefs.chosen).
-   A model not here is downloaded when chosen, in its row (pickDl), and is
-   the language's once it is. Under a Cohere model, one line names its
-   other size, the person's recordings to decide. */
-let pickDl = null; // { name, lang, step, got, total }
-let langsMore = {}; // a language's rows all shown
-
+/* The person's languages, the first the one they speak most: those they
+   chose that the catalog offers, else the system's where it is offered,
+   else English. */
 const myLangs = () => {
   const offered = new Set(st.catalog.flatMap((m) => m.languages));
   const mine = (prefs.languages || []).filter((l) => offered.has(l));
@@ -652,53 +674,199 @@ const myLangs = () => {
   return [offered.has(ownLang()) ? ownLang() : "en"];
 };
 
-function modelsFor(lang) {
-  return st.catalog
-    .filter((m) => m.languages.includes(lang))
-    .sort(
-      (a, b) =>
-        dotsOf(b, lang) - dotsOf(a, lang) ||
-        b.have - a.have ||
-        a.bytes - b.bytes ||
-        (errOf(a, lang) ?? Infinity) - (errOf(b, lang) ?? Infinity),
+/* The catalog ranked for some languages by the core's rule (main.rs,
+   ranked; editions::recommend, which the site's guide prints): the
+   recommended model first, the smallest download that covers them unless
+   a larger one that runs fast here makes 1.5 fewer errors in a hundred
+   words in one of them; then those that cover more of them, the more
+   dots, the smaller. Each with its dots in each language (null where it
+   is not offered for one), its download here, and whether it would be
+   slow here. One ranking for every list, so that a recommendation never
+   contradicts the dots under it: setup's, Manage models' and Add a
+   model's are the person's languages' (st.ranked, asked with each
+   status), Transcribe again's the transcript's language's. */
+const rankedFor = (languages) => invoke("ranked", { languages });
+
+/* the languages changed: the lists ranked for them again */
+async function setLangs(list) {
+  await setPref("languages", list);
+  st.ranked = await rankedFor(myLangs()).catch(() => st.ranked);
+}
+
+/* Who made each model, its license and its page (the credits command, as
+   About's Models lists them), for a card's details: asked once */
+let modelCredits = null;
+async function loadCredits() {
+  if (modelCredits) return;
+  try {
+    modelCredits = JSON.parse(await invoke("credits"));
+  } catch {
+    modelCredits = [];
+  }
+}
+
+const listOf = (xs) => {
+  try {
+    return new Intl.ListFormat(LANG, {
+      style: "long",
+      type: "conjunction",
+    }).format(xs);
+  } catch {
+    return xs.join(", ");
+  }
+};
+/* a list with no "and" in it, for one a count follows: "English, Chinese" */
+const listShort = (xs) => {
+  try {
+    return new Intl.ListFormat(LANG, { style: "short", type: "unit" }).format(
+      xs,
     );
+  } catch {
+    return xs.join(", ");
+  }
+};
+
+/* Accuracy as five dots (editions::dots): by how many more words in a
+   hundred a model gets wrong than the most accurate one in the language,
+   on the everyday recordings the recommendation goes by: five within one,
+   then 2.5, 5 and 10. All five empty where it has no rate there or is not
+   offered for it, which the words beside them say. */
+const dotsHtml = (n, label) =>
+  `<span class="pk-dots"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>` +
+  [1, 2, 3, 4, 5]
+    .map((i) => `<span${i <= n ? ' class="is-on"' : ""}></span>`)
+    .join("") +
+  `</span>`;
+
+/* A model's dots in each of the languages asked for, each named, in their
+   order; those it is not offered for after them, together, as five empty
+   dots and "Lacks Chinese and Arabic". */
+function langDotsHtml(r) {
+  const one = (dots, words) =>
+    `<span class="pk-dlang">${dots}<span>${esc(words)}</span></span>`;
+  const out = r.dots
+    .filter(([, n]) => n != null)
+    .map(([l, n]) =>
+      one(
+        dotsHtml(n, n ? t("models.accuracy", { n }) : t("models.not_measured")),
+        langName(l),
+      ),
+    );
+  const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
+  if (lacks.length)
+    out.push(one(dotsHtml(0), t("models.lacks", { langs: listOf(lacks) })));
+  return out.join("");
 }
 
-/* the model for a language: the first's is the one in use; another's the
-   one chosen for it, else the one in use where it transcribes it (nothing
-   more to download), else the measured pick */
-function usedFor(lang) {
-  const covers = (n) =>
-    st.catalog.some((m) => m.name === n && m.languages.includes(lang));
-  if (lang === myLangs()[0] && !st.model_file && covers(st.model))
-    return st.model;
-  const c = (prefs.chosen || {})[lang];
-  if (c && covers(c)) return c;
-  if (!st.model_file && covers(st.model)) return st.model;
-  return st.best[lang] || (modelsFor(lang)[0] || {}).name;
-}
-
-/* the line under a model whose family has another size, half or twice
-   its download and more: which is larger and more accurate in the
-   language, or smaller and faster (Parakeet v3 and Ultra are one size) */
-function otherSize(m, lang) {
-  const o = st.catalog.find(
-    (x) =>
-      x.name !== m.name &&
-      x.family &&
-      x.family === m.family &&
-      x.languages.includes(lang) &&
-      Math.max(x.bytes, m.bytes) >= 2 * Math.min(x.bytes, m.bytes),
-  );
-  if (!o) return "";
-  return t(o.bytes > m.bytes ? "models.larger" : "models.smaller", {
-    other: labelOf(o),
+/* the day or month its maker published it, as the language writes it */
+function releasedOn(d) {
+  const [y, mo, da] = d.split("-").map(Number);
+  if (!y) return "";
+  return new Date(y, (mo || 1) - 1, da || 1).toLocaleDateString(LANG, {
+    year: "numeric",
+    month: "long",
+    ...(da ? { day: "numeric" } : {}),
   });
 }
 
-function modelsHtml() {
+/* A card's details: every language the model transcribes, when it came
+   out, its license and its page (About's Models has the same) */
+function detailsHtml(m) {
+  const c = (modelCredits || []).find((x) => x.name === m.name) || {};
+  const row = (k, v) =>
+    v ? `<span class="pk-det-k">${esc(t(k))}</span><span>${v}</span>` : "";
+  return (
+    `<span class="pk-det">` +
+    row("models.languages", esc(listOf(langsOf(m).map((x) => x.n)))) +
+    row("models.released", m.released ? esc(releasedOn(m.released)) : "") +
+    row("models.license", c.license ? esc(c.license) : "") +
+    row(
+      "models.source",
+      c.source
+        ? `<a class="pk-ext" href="${esc(c.source)}"><span class="pk-nowrap">${esc(t("models.model_page"))}${ICON.external}</span></a>`
+        : "",
+    ) +
+    `</span>`
+  );
+}
+
+/* A model as a card, setup's, Add a model's and Transcribe again's: its
+   name, and its download's size or Downloaded; who made it and its
+   catalog name; then o.line, or its dots in each language asked for with
+   Recommended (not where o.noTag) or Slow on this computer; then its
+   details where open. One of several has a radio (o.group): chosen
+   (o.on), or not to be chosen (o.disabled); one already here in Add a
+   model is drawn as such (o.here). A Details button where o.details. */
+function cardHtml(r, o = {}) {
+  const m = entryOf(r.name);
+  const id = `${o.group || "rec"}-${m.key}`;
+  const marks =
+    (r.recommended && !o.noTag
+      ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
+      : "") +
+    (r.slow ? `<span class="pk-slow">${esc(t("models.slow"))}</span>` : "");
+  // its catalog name in the line's words, in the mono of the files'
+  const by = esc(t("models.by", { by: m.by, name: "⁣" })).replace(
+    "⁣",
+    `<span class="pk-mono">${esc(m.name)}</span>`,
+  );
+  const tag = o.group ? "label" : "div";
+  const stamp =
+    o.stamp ??
+    (m.have
+      ? t("models.downloaded")
+      : sizeOf(Math.max(0, r.bytes - (m.partial || 0))));
+  return (
+    `<${tag} class="pk-choice pk-card${o.group ? "" : " pk-rec"}${o.on ? " is-on" : ""}${o.here ? " is-here" : ""}" data-card="${m.name}">` +
+    (o.group
+      ? `<input type="radio" name="${o.group}" value="${m.name}"${o.on ? " checked" : ""}${o.disabled ? " disabled" : ""} aria-describedby="${id}">`
+      : "") +
+    `<span class="pk-name">${esc(labelOf(m))}</span>` +
+    `<span class="pk-stamp">${esc(stamp)}</span>` +
+    `<span class="pk-desc" id="${id}"><span class="pk-by">${by}</span>` +
+    `<span class="pk-l3">${o.line != null ? esc(o.line) : langDotsHtml(r)}${marks}</span></span>` +
+    (o.details
+      ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}">${esc(t("models.details"))}</button>`
+      : "") +
+    (o.open ? detailsHtml(m) : "") +
+    `</${tag}>`
+  );
+}
+
+/* What setup's card says it covers: the person's languages it transcribes
+   by name, then how many more it has ("Covers English, Chinese and 12
+   more languages."), or theirs alone ("Covers English.") */
+function coversLine(m, langs) {
+  const mine = langs.filter((l) => m.languages.includes(l)).map(langName);
+  const more = m.languages.length - mine.length;
+  return more
+    ? t("setup.covers_more", { langs: listShort(mine), n: more })
+    : t("setup.covers", { langs: listOf(mine) });
+}
+
+/* Why the recommended model is: the languages it lacks, where none covers
+   them all; the language that took it larger; else its balance */
+function whyLine(r, langs) {
+  const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
+  if (lacks.length) return t("setup.why_lacks", { langs: listOf(lacks) });
+  if (r.larger_for)
+    return t("setup.why_larger", { language: langName(r.larger_for) });
+  return t("setup.why", { langs: listOf(langs.map(langName)) });
+}
+
+/* The person's languages, named in a line with Change; changed in place,
+   setup's or Manage models' (where): each a chip with its ✕ (not the last
+   one), Add a language… (addLangMenu), and Done, which folds them back
+   into the line. lead is the line's words. */
+let langsEditing = ""; // where they are being changed: "setup", "manage" or "add"
+function langsHtml(where, lead) {
   const langs = myLangs();
-  const chips =
+  if (langsEditing !== where)
+    return (
+      `<div class="pk-spread pk-langs-line"><span class="pk-small">${esc(t(lead, { langs: listOf(langs.map(langName)) }))}</span>` +
+      `<button class="pk-linkbtn" type="button" data-langs-edit="${where}">${esc(t("setup.change"))}</button></div>`
+    );
+  return (
     `<div class="pk-langchips"><span class="pk-small" id="langs-label">${esc(t("models.languages"))}</span>` +
     langs
       .map(
@@ -710,132 +878,53 @@ function modelsHtml() {
           `</span>`,
       )
       .join("") +
-    `<button class="pk-btn pk-btn-ghost pk-langchip-add" id="add-lang" type="button" aria-haspopup="menu" aria-expanded="false">${esc(t("models.add_lang"))}</button></div>`;
-  const sections = langs.map((lang) => {
-    const all = modelsFor(lang);
-    const on = usedFor(lang);
-    const at = all.findIndex((m) => m.name === on);
-    const shown = langsMore[lang] ? all : all.slice(0, Math.max(2, at + 1));
-    const rows = shown.map((m) => {
-      const id = `pick-${lang}-${m.key}`;
-      const d = pickDl && pickDl.name === m.name ? pickDl : null;
-      const sub = d
-        ? d.step === "failed"
-          ? t("download.stopped_at", {
-              got: num(mb(d.got)),
-              total: num(mb(d.total)),
-            })
-          : d.step === "checking"
-            ? t("download.checking")
-            : t("models.downloading", {
-                pct: num(Math.floor((100 * d.got) / (d.total || 1))),
-              })
-        : [
-            m.have && t("models.installed"),
-            m.languages.length > 1
-              ? t("models.n_languages", { n: num(m.languages.length) })
-              : langName(m.languages[0]),
-          ]
-            .filter(Boolean)
-            .join(DOT);
-      return (
-        `<label class="pk-redo-row${m.name === on ? " is-on" : ""}">` +
-        `<input type="radio" name="pick-${lang}" value="${m.name}" data-lang="${lang}"${m.name === on ? " checked" : ""}${pickDl && !d ? " disabled" : ""} aria-describedby="${id}">` +
-        `<span class="pk-redo-text"><span class="pk-redo-name">${esc(labelOf(m))}</span>` +
-        `<small class="pk-small" id="${id}">${esc(sub)}</small>` +
-        (d && d.step !== "failed"
-          ? `<span class="pk-bar pk-bar-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.floor((100 * d.got) / (d.total || 1))}"><i style="width:${(100 * d.got) / (d.total || 1)}%"></i></span>`
-          : "") +
-        `</span>` +
-        dotsHtml(dotsOf(m, lang)) +
-        `<span class="pk-redo-size">${esc(sizeOf(m.bytes))}</span>` +
-        `</label>`
-      );
-    });
-    const more = all.length - shown.length;
-    const m = all.find((x) => x.name === on);
-    const note = m ? otherSize(m, lang) : "";
-    const d = pickDl && all.some((x) => x.name === pickDl.name) ? pickDl : null;
-    return (
-      `<section class="pk-models-lang" aria-labelledby="lang-${lang}">` +
-      `<h3 class="pk-models-h" id="lang-${lang}">${esc(langName(lang))}</h3>` +
-      `<div class="pk-redo-list" role="radiogroup" aria-labelledby="lang-${lang}">${rows.join("")}</div>` +
-      (more > 0
-        ? `<button class="pk-btn pk-btn-ghost pk-redo-more" type="button" data-lang-more="${lang}">${esc(t("models.more", { n: num(more), language: langName(lang) }))}</button>`
-        : "") +
-      (d
-        ? `<div class="pk-models-dl"><button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>` +
-          (d.step === "failed"
-            ? `<button class="pk-btn pk-btn-primary" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
-            : "") +
-          `</div>`
-        : "") +
-      (note ? `<p class="pk-small pk-models-note">${esc(note)}</p>` : "") +
-      `</section>`
-    );
-  });
-  return (
-    chips +
-    `<div class="pk-models${langs.length > 1 ? " is-two" : ""}">${sections.join("")}</div>`
+    `<button class="pk-btn pk-btn-ghost pk-langchip-add" id="add-lang" type="button" aria-haspopup="menu" aria-expanded="false">${esc(t("models.add_lang"))}</button>` +
+    `<button class="pk-linkbtn pk-langs-done" type="button" data-langs-done="1">${esc(t("models.langs_done"))}</button></div>`
   );
 }
 
-/* A model chosen for a language: here, it is the language's now (the
-   first's the model in use); not here, its download first, in its row,
-   and then it is. */
-async function pickModel(name, lang) {
-  const m = st.catalog.find((x) => x.name === name);
-  if (!m) return;
-  if (!m.have) {
-    pickDl = {
-      name,
-      lang,
-      step: "downloading",
-      got: m.partial || 0,
-      total: m.bytes,
-    };
-    renderManage();
-    try {
-      await invoke("download_model", { name, only: true });
-    } catch (e) {
-      pickDl = null;
-      renderManage();
-      toastErr(e);
-    }
-    return;
+/* the screens the languages show on, drawn again for them */
+function langsRedraw() {
+  if (!$("manage").hidden) renderManage();
+  if (!st.ready) {
+    setupKey = "";
+    renderSetup();
   }
-  await choosePicked(name, lang);
 }
 
-async function choosePicked(name, lang) {
-  try {
-    if (lang === myLangs()[0]) {
-      await invoke("choose_model", { name });
-    } else {
-      prefs.chosen = { ...(prefs.chosen || {}), [lang]: name };
-      await invoke("set_prefs", { prefs });
-    }
-    await refresh();
-  } catch (e) {
-    toastErr(e);
+/* A click in a place that shows the languages: Change, a chip's ✕, Add a
+   language…, Done. True where it was one of them. */
+async function langsClick(e) {
+  const edit = e.target.closest("[data-langs-edit]");
+  if (edit) {
+    langsEditing = edit.dataset.langsEdit;
+    langsRedraw();
+    $("add-lang")?.focus({ preventScroll: true });
+    return true;
   }
-  if (!$("manage").hidden) renderManage();
-}
-
-/* the download events of a model chosen in Manage models */
-async function pickDownload(s) {
-  if (s.step === "done") {
-    const { name, lang } = pickDl;
-    pickDl = null;
-    await refresh();
-    await choosePicked(name, lang);
-    const m = st.catalog.find((x) => x.name === name);
-    toast(t("models.ready", { label: m ? labelOf(m) : name }));
-    return;
+  if (e.target.closest("[data-langs-done]")) {
+    const where = langsEditing;
+    langsEditing = "";
+    langsRedraw();
+    document
+      .querySelector(`[data-langs-edit="${where}"]`)
+      ?.focus({ preventScroll: true });
+    return true;
   }
-  pickDl = s.step === "cancelled" ? null : { ...pickDl, ...s };
-  if (s.step === "cancelled") await refresh();
-  if (!$("manage").hidden) renderManage();
+  const add = e.target.closest("#add-lang");
+  if (add) {
+    addLangMenu(add, !e.detail);
+    return true;
+  }
+  const x = e.target.closest("[data-drop-lang]");
+  if (x) {
+    const l = x.dataset.dropLang;
+    await setLangs(myLangs().filter((c) => c !== l));
+    langsRedraw();
+    $("add-lang")?.focus({ preventScroll: true });
+    return true;
+  }
+  return false;
 }
 
 function addLangMenu(anchor, keys) {
@@ -851,46 +940,111 @@ function addLangMenu(anchor, keys) {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
       closeMenu();
-      prefs.languages = [...mine, b.dataset.lang];
-      await setPref("languages", prefs.languages);
-      renderManage();
-      if (!st.ready) {
-        setupKey = "";
-        renderSetup();
-      }
+      await setLangs([...mine, b.dataset.lang]);
+      langsRedraw();
       $("add-lang")?.focus({ preventScroll: true });
     };
   });
 }
 
+/* Add a model's download, in Manage models' list: its row says how far it
+   has got, and once it is in it is the model in use, the one before kept
+   on this computer. */
+let pickDl = null; // { name, step, got, total }
+
+async function addModel(name) {
+  const m = entryOf(name);
+  if (!m) return;
+  pickDl = { name, step: "downloading", got: m.partial || 0, total: m.bytes };
+  manageView = "list";
+  renderManage();
+  focusManage();
+  try {
+    await invoke("download_model", { name, only: true });
+  } catch (e) {
+    pickDl = null;
+    renderManage();
+    toastErr(e);
+  }
+}
+
+/* the download events of Add a model's */
+async function pickDownload(s) {
+  if (s.step === "done") {
+    const { name } = pickDl;
+    pickDl = null;
+    try {
+      await invoke("choose_model", { name });
+    } catch (e) {
+      toastErr(e);
+    }
+    await refresh();
+    if (!$("manage").hidden) renderManage();
+    const m = entryOf(name);
+    toast(t("models.ready", { label: m ? labelOf(m) : name }));
+    return;
+  }
+  pickDl = s.step === "cancelled" ? null : { ...pickDl, ...s };
+  if (s.step === "cancelled") await refresh();
+  if (!$("manage").hidden) renderManage();
+}
+
 /* -------------------------------------------------------------- manage -- */
 
-/* Manage models, in every edition's model menu: each catalog model
-   downloaded and what a stopped download of one kept, with their sizes,
-   each to delete, and their total; on a Mac, the Neural Engine encoder
-   offered under a whole model file here without one (fasterRow). The model in use says so,
-   and its Delete and the transcription's own wait while one runs (held). A
-   download under way has the window to itself (setup), so none is listed
-   here. Delete asks first, saying what it frees and what follows: the
-   model in use gives way to another downloaded one, which the toast names,
-   or, the last, to choosing one again (main.rs, delete_model). The speaker
-   model is listed with them and counts in the total; its Delete waits
-   while a find or a transcription with speakers has it (heldOf), and the
-   names found already stay with their transcripts. */
-let manageFrom = null; // the model menu's button, which gets the keyboard back
+/* Manage models, in every edition's model menu (the approved review's):
+   the person's languages; the models on this computer as one list of
+   choices, the chosen one the model new transcriptions use, each with its
+   size, its dots in their languages and a ⋯ menu of Details and Delete…,
+   and a file of the person's own in use; under them what this build
+   offers for one of them (Faster on the NPU, an Update, a retired model's
+   successor), and Add a model…, which opens setup's ranked list in the
+   same dialog (manageView "add"), a back arrow in its header; then the
+   speaker models; and what they all come to, with where they are, in its
+   foot. A download under way of a model for setup has the window to
+   itself (setup), so none is listed here.
 
-function openManage(from) {
+   A model downloaded from Add a model shows how far it has got in the
+   list and is the chosen one once it is in. What a stopped download kept
+   is listed, to delete. Delete asks first, saying what it frees and what
+   follows: the model in use gives way to another downloaded one, which
+   the toast names, or, the last, to choosing one again (main.rs,
+   delete_model). The speaker models are listed under the models and count
+   in the total; their Delete waits while a find or a transcription with
+   speakers has them (heldOf), and the names found already stay with their
+   transcripts. */
+let manageFrom = null; // the button it opened from, which gets the keyboard back
+let manageView = "list"; // "list", or "add": Add a model
+let manageOpen = new Set(); // the models whose details are open, by name
+let addPick = null; // the model chosen in Add a model
+
+async function openManage(from, view = "list") {
   if (!$("manage").hidden) return;
   manageFrom = from;
+  manageView = view;
+  manageOpen = new Set();
+  await loadCredits();
   $("manage").hidden = false;
   renderManage();
   focusManage();
 }
 
-/* false if it was not open */
-function closeManage() {
+/* Esc backs out one step: Add a model to the list (all, the dialog's ✕
+   and a click outside it, closes it whatever it shows). False if it was
+   not open. */
+function closeManage(all) {
   if ($("manage").hidden) return false;
+  if (manageView === "add" && !all) {
+    manageView = "list";
+    langsEditing = "";
+    renderManage();
+    $("manage-body")
+      .querySelector("[data-add]")
+      ?.focus({ preventScroll: true });
+    return true;
+  }
   $("manage").hidden = true;
+  manageView = "list";
+  if (langsEditing === "manage" || langsEditing === "add") langsEditing = "";
   if (manageFrom && manageFrom.isConnected)
     manageFrom.focus({ preventScroll: true });
   manageFrom = null;
@@ -899,77 +1053,120 @@ function closeManage() {
 
 const focusManage = () =>
   (
-    $("manage-body").querySelector("button:not([disabled])") ||
-    $("manage-close")
+    $("manage-body").querySelector(
+      "input:checked:not([disabled]), button:not([disabled])",
+    ) || $("manage-close")
   ).focus({ preventScroll: true });
 
+/* a row's ⋯, its menu Details and Delete… (rowMenu) */
+const moreBtn = (name, label, part) =>
+  `<button class="pk-btn pk-btn-ghost pk-btn-ico pk-more" type="button" data-more="${name}"${part ? ' data-part="1"' : ""} aria-haspopup="menu" aria-expanded="false" ` +
+  `title="${esc(t("manage.more", { label }))}" aria-label="${esc(t("manage.more", { label }))}">${ICON.dots}</button>`;
+
 function renderManage() {
-  const rows = [];
+  const add = manageView === "add";
+  $("manage-title").textContent = t(add ? "manage.add_title" : "manage.title");
+  $("manage-back").hidden = !add;
+  if (add) return renderAdd();
+  const ranked = st.ranked || [];
   let used = 0;
-  const row = (key, label, name, sub, part) => {
-    const id = `kept-${key}${part ? "-part" : ""}`;
-    return (
-      `<li><div class="pk-kept-text"><span class="pk-ui" id="${id}">${esc(label)}</span><small class="pk-small">${sub}</small></div>` +
-      `<button class="pk-btn pk-btn-del" type="button" data-delete="${name}"${part ? ' data-part="1"' : ""} aria-describedby="${id}"${!part && heldOf(name) ? " disabled" : ""}>` +
-      `${esc(t("manage.delete"))}</button></li>`
+  // the models here, in the ranked order, the one Add a model is
+  // downloading among them
+  const rows = ranked
+    .map((r) => ({ r, m: entryOf(r.name) }))
+    .filter(({ m }) => m && (m.have || (pickDl && pickDl.name === m.name)))
+    .map(({ r, m }) => {
+      const d = pickDl && pickDl.name === m.name ? pickDl : null;
+      const on = !d && !st.model_file && st.model === m.name;
+      const id = `here-${m.key}`;
+      if (!d) used += m.bytes;
+      const pct = d ? Math.floor((100 * d.got) / (d.total || 1)) : 0;
+      const sub = d
+        ? `<span class="pk-small">${esc(
+            d.step === "failed"
+              ? t("download.stopped_at", {
+                  got: num(mb(d.got)),
+                  total: num(mb(d.total)),
+                })
+              : d.step === "checking"
+                ? t("download.checking")
+                : t("models.downloading", { pct: num(pct) }),
+          )}</span>` +
+          (d.step !== "failed"
+            ? `<span class="pk-bar pk-bar-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`
+            : "")
+        : langDotsHtml(r);
+      const acts = d
+        ? (d.step === "failed"
+            ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
+            : "") +
+          `<button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>`
+        : moreBtn(m.name, labelOf(m));
+      return (
+        `<li><label class="pk-mrow${on ? " is-on" : ""}">` +
+        `<input type="radio" name="here" value="${m.name}"${on ? " checked" : ""}${d ? " disabled" : ""} aria-describedby="${id}">` +
+        `<span class="pk-name">${esc(labelOf(m))}</span>` +
+        `<span class="pk-stamp">${esc(sizeOf(m.bytes))}</span>` +
+        `<span class="pk-mrow-acts">${acts}</span>` +
+        `<span class="pk-mrow-sub" id="${id}">${sub}</span>` +
+        (manageOpen.has(m.name) ? detailsHtml(m) : "") +
+        `</label></li>`
+      );
+    });
+  // a file of the person's own, in use: named as the header names it, its
+  // path under that; another chosen lets it go (main.rs, choose_model)
+  if (st.model_file)
+    rows.push(
+      `<li><label class="pk-mrow is-on">` +
+        `<input type="radio" name="here" value="" checked aria-describedby="here-own">` +
+        `<span class="pk-name">${esc(ownLabel())}</span><span class="pk-stamp"></span><span class="pk-mrow-acts"></span>` +
+        `<span class="pk-mrow-sub pk-small" id="here-own">${esc(st.model_file)}</span></label></li>`,
     );
-  };
+  // what a stopped download kept, to delete
   for (const m of st.catalog) {
-    if (m.have) {
-      const on = !st.model_file && st.model === m.name;
-      used += m.bytes;
-      const size = t("manage.size", { mb: num(mb(m.bytes)) });
-      const tag = on
-        ? ` · <span class="pk-have">${esc(t("manage.in_use"))}</span>`
-        : "";
-      rows.push(
-        row(
-          m.key,
-          labelOf(m),
-          m.name,
-          `${esc(`${m.name}${DOT}${size}`)}${tag}`,
-        ),
-      );
-    }
-    if (m.partial) {
-      used += m.partial;
-      const got = { got: num(mb(m.partial)), total: num(mb(m.bytes)) };
-      rows.push(
-        row(m.key, labelOf(m), m.name, esc(t("manage.paused", got)), true),
-      );
-    }
-    // what Manage models offers under a model that runs here
-    // (editions::offer, docs/EDITIONS.md): Faster, the NPU's edition where
-    // the CPU's runs, on a Mac its Neural Engine's and on Windows on Arm
-    // the PC's NPU's, as Android offers its NPU's; Update, the catalog's
-    // newer files for the edition that runs. Each only when asked for.
-    if (m.faster || m.update) rows.push(offerRow(m));
-    // a retired model's successor, offered here even after Not now
+    if (!m.partial || m.have || (pickDl && pickDl.name === m.name)) continue;
+    used += m.partial;
+    const got = { got: num(mb(m.partial)), total: num(mb(m.bytes)) };
+    rows.push(
+      `<li><div class="pk-mrow is-part"><span class="pk-mrow-pad"></span>` +
+        `<span class="pk-name">${esc(labelOf(m))}</span><span class="pk-stamp"></span>` +
+        `<span class="pk-mrow-acts">${moreBtn(m.name, labelOf(m), true)}</span>` +
+        `<span class="pk-mrow-sub pk-small">${esc(t("manage.paused", got))}</span></div></li>`,
+    );
+  }
+  // what Manage models offers under a model that runs here
+  // (editions::offer, docs/EDITIONS.md): Faster, the NPU's edition where
+  // the CPU's runs, on a Mac its Neural Engine's and on Windows on Arm the
+  // PC's NPU's, as Android offers its NPU's; Update, the catalog's newer
+  // files for the edition that runs; a retired model's successor, offered
+  // here even after Not now. Each only when asked for.
+  const offered = [];
+  for (const m of st.catalog) {
+    if (m.faster || m.update) offered.push(offerRow(m));
     if (
       m.name === st.upgrade &&
       !m.have &&
       !m.partial &&
-      !(dl && dl.name === m.name)
+      !(dl && dl.name === m.name) &&
+      !(pickDl && pickDl.name === m.name)
     )
-      rows.push(
+      offered.push(
         `<li><div class="pk-kept-text"><span class="pk-ui" id="offer-upgrade">${esc(t("manage.better"))}</span>` +
-          `<small class="pk-small">${esc(t("manage.better_text", { mb: num(mb(m.bytes)) }))}</small></div>` +
+          `<small class="pk-small">${esc(t("manage.better_text", { size: sizeOf(m.bytes) }))}</small></div>` +
           `<button class="pk-btn" type="button" data-upgrade="1" aria-describedby="offer-upgrade">${esc(t("manage.get"))}</button></li>`,
       );
   }
-  // the speaker models, a set, in the same folder and the same total,
-  // and what a download of them that stopped kept; one
-  // under way is the switch's to show
+  // the speaker models, a set, in the same folder and the same total, and
+  // what a download of them that stopped kept; one under way is the
+  // switch's to show
+  const spk = [];
   const d = st.diarizer;
   if (d && d.have) {
     used += d.bytes;
-    rows.push(
-      row(
-        "speakers",
-        t("manage.speakers"),
-        d.name,
-        esc(t("manage.size", { mb: num(mb(d.bytes)) })),
-      ),
+    spk.push(
+      `<li><div class="pk-mrow is-part is-plain">` +
+        `<span class="pk-name">${esc(t("manage.speakers"))}</span><span class="pk-stamp">${esc(sizeOf(d.bytes))}</span>` +
+        `<span class="pk-mrow-acts">${moreBtn(d.name, t("manage.speakers"))}</span></div></li>`,
     );
   }
   // some of the set here and not all, after an update of the app that
@@ -977,45 +1174,105 @@ function renderManage() {
   if (d && !d.have && d.need < d.bytes) {
     used += d.bytes - d.need;
     if (!d.kept && spkBusy !== "downloading")
-      rows.push(
+      offered.push(
         `<li><div class="pk-kept-text"><span class="pk-ui" id="offer-speakers">${esc(t("manage.speakers"))}</span>` +
-          `<small class="pk-small">${esc(t("manage.speakers_more", { mb: num(mb(d.need)) }))}</small></div>` +
+          `<small class="pk-small">${esc(t("manage.speakers_more", { size: sizeOf(d.need) }))}</small></div>` +
           `<button class="pk-btn" type="button" data-speakers-get="1" aria-describedby="offer-speakers">${esc(t("manage.update_get"))}</button></li>`,
       );
   }
   if (d && d.kept && spkBusy !== "downloading") {
     used += d.kept;
     const got = { got: num(mb(d.kept)), total: num(mb(d.need)) };
-    rows.push(
-      row(
-        "speakers",
-        t("manage.speakers"),
-        d.name,
-        esc(t("manage.paused", got)),
-        true,
-      ),
+    spk.push(
+      `<li><div class="pk-mrow is-part is-plain">` +
+        `<span class="pk-name">${esc(t("manage.speakers"))}</span><span class="pk-stamp"></span>` +
+        `<span class="pk-mrow-acts">${moreBtn(d.name, t("manage.speakers"), true)}</span>` +
+        `<span class="pk-mrow-sub pk-small">${esc(t("manage.paused", got))}</span></div></li>`,
     );
   }
+  $("manage-body").innerHTML =
+    langsHtml("manage", "setup.your_langs") +
+    `<h3 class="pk-gl" id="here-label">${esc(t("manage.here"))}</h3>` +
+    (rows.length
+      ? `<ul class="pk-mlist" role="radiogroup" aria-labelledby="here-label">${rows.join("")}</ul>`
+      : `<p class="pk-small">${esc(t("manage.none"))}</p>`) +
+    (offered.length ? `<ul class="pk-kept">${offered.join("")}</ul>` : "") +
+    `<button class="pk-btn pk-btn-ghost pk-add" type="button" data-add="1">${ICON.plus}<span>${esc(t("manage.add"))}</span></button>` +
+    (spk.length
+      ? `<h3 class="pk-gl">${esc(t("manage.speakers_group"))}</h3><ul class="pk-mlist">${spk.join("")}</ul>`
+      : "");
+  // under the list: what they come to, and where they are, about 620 MB
+  // each and the files the CLI takes with -m (in the model menu until
+  // then, "not worthy of being a menu item"); not in the Store edition,
+  // whose are in its package, which Explorer can't show
   const total =
     used >= 1e9
-      ? t("manage.used_gb", { gb: num(used / 1e9, 2) })
+      ? t("manage.used_gb", { gb: num(used / 1e9, 1) })
       : t("manage.used_mb", { mb: num(mb(used)) });
-  $("manage-body").innerHTML =
-    modelsHtml() +
-    `<h3 class="pk-models-h">${esc(t("models.kept"))}</h3>` +
-    (rows.length
-      ? `<ul class="pk-kept">${rows.join("")}</ul>`
-      : `<p class="pk-small">${esc(t("manage.none"))}</p>`);
-  // under the list: what they come to, and where they are, about 620 MB
-  // each and the files the CLI takes with -m (in the
-  // model menu until then, "not worthy of being a menu item"); not in the
-  // Store edition, whose are in its package, which Explorer can't show
   $("manage-foot").innerHTML =
-    `<span class="pk-small">${rows.length ? esc(total) : ""}</span>` +
+    `<span class="pk-small">${used ? esc(total) : ""}</span>` +
     (st.reveal
       ? `<button class="pk-btn pk-btn-ghost" type="button" data-reveal="1">${esc(revealLabel())}</button>`
       : "");
-  $("manage-foot").hidden = !rows.length && !st.reveal;
+  $("manage-foot").hidden = !used && !st.reveal;
+}
+
+/* Add a model (the approved review's): setup's list, ranked for the
+   person's languages by the same rule, each model not here a card to
+   choose, the recommended one chosen where it is not here; those already
+   here under On this computer, not to be chosen. Download returns to the
+   list, where the model shows its progress and then becomes the chosen
+   one (addModel); Open a model file… beside it. With nothing left to add
+   it still lists them, every one here. */
+function renderAdd() {
+  const ranked = (st.ranked || []).filter((r) => entryOf(r.name));
+  const notHere = ranked.filter((r) => !entryOf(r.name).have);
+  const here = ranked.filter((r) => entryOf(r.name).have);
+  if (!notHere.some((r) => r.name === addPick))
+    addPick = (notHere.find((r) => r.recommended) || notHere[0] || {}).name;
+  const card = (r, o) =>
+    cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
+  $("manage-body").innerHTML =
+    langsHtml("add", "manage.ranked_for") +
+    (notHere.length
+      ? `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
+        notHere
+          .map((r) => card(r, { group: "add", on: r.name === addPick }))
+          .join("") +
+        `</div>`
+      : "") +
+    (here.length
+      ? `<h3 class="pk-gl">${esc(t("models.kept"))}</h3><div class="pk-cards">` +
+        here
+          .map((r) =>
+            card(r, {
+              group: "add-here",
+              here: true,
+              disabled: true,
+              noTag: true,
+            }),
+          )
+          .join("") +
+        `</div>`
+      : "");
+  const m = entryOf(addPick);
+  const busy = !!pickDl || !!dl;
+  const goWords = !m
+    ? t("manage.get")
+    : m.partial
+      ? t("setup.download_rest", {
+          size: sizeOf(ranked.find((r) => r.name === m.name).bytes - m.partial),
+        })
+      : t("setup.download", {
+          size: sizeOf(ranked.find((r) => r.name === m.name).bytes),
+        });
+  const go = `<button class="pk-btn pk-btn-primary" type="button" data-add-go="1"${m && !busy ? "" : " disabled"}>${ICON.download}<span>${esc(goWords)}</span></button>`;
+  const cancel = `<button class="pk-btn" type="button" data-add-cancel="1">${esc(t("ask.cancel"))}</button>`;
+  // Cancel where the system's own dialogs put it: last on Windows
+  $("manage-foot").innerHTML =
+    `<button class="pk-linkbtn" type="button" data-own="1">${esc(t("models.open_file"))}</button>` +
+    `<span class="pk-foot-btns">${isWin() ? go + cancel : cancel + go}</span>`;
+  $("manage-foot").hidden = false;
 }
 
 /* Faster's or Update's download, in its row alone: a model's first
@@ -1027,7 +1284,7 @@ function offerRow(m) {
   const bytes = m.faster || m.update;
   const e = enc && enc.name === m.name ? enc : null;
   const sizes = { got: num(mb(e ? e.got : 0)), total: num(mb(bytes)) };
-  const what = { label: labelOf(m), mb: num(mb(bytes)) };
+  const what = { label: labelOf(m), size: sizeOf(bytes) };
   const sub = !e
     ? m.update
       ? t("manage.update_text", what)
@@ -1086,34 +1343,59 @@ function heldOf(name) {
   return !!m && held(m);
 }
 
+/* a run starting or ending: the Delete of a row's menu open now waits, or
+   no longer does */
 function manageRunning() {
-  if ($("manage").hidden) return;
-  for (const b of $("manage-body").querySelectorAll(
-    "[data-delete]:not([data-part])",
-  )) {
-    const had = document.activeElement === b;
-    b.disabled = heldOf(b.dataset.delete);
-    if (had && b.disabled) $("manage-close").focus({ preventScroll: true });
-  }
+  const b = menuFor && $("manage").contains(menuFor) ? menuFor : null;
+  const del = b && $("menu").querySelector('[data-act="delete"]');
+  if (del && !b.dataset.part) del.disabled = heldOf(b.dataset.more);
 }
 
-async function deleteKept(b) {
-  if (st.diarizer && b.dataset.delete === st.diarizer.name)
-    return deleteSpeakerModel(b);
-  const m = st.catalog.find((x) => x.name === b.dataset.delete);
+/* A row's ⋯: Details, which opens the row's (not the speaker models',
+   which About's Models has), and Delete… */
+function rowMenu(anchor, keys) {
+  const name = anchor.dataset.more,
+    part = !!anchor.dataset.part;
+  const model = !part && entryOf(name);
+  const items = [
+    model
+      ? `<button class="pk-mi" type="button" role="menuitem" data-act="details"><span>${esc(t(manageOpen.has(name) ? "manage.details_hide" : "models.details"))}</span></button>`
+      : "",
+    `<button class="pk-mi" type="button" role="menuitem" data-act="delete"${!part && heldOf(name) ? " disabled" : ""}><span>${esc(t("manage.delete_more"))}</span></button>`,
+  ];
+  openMenu(anchor, keys, items.join(""), "down right", (m) => {
+    m.onclick = (e) => {
+      const b = e.target.closest(".pk-mi");
+      if (!b || b.disabled) return;
+      closeMenu();
+      if (b.dataset.act === "details") {
+        if (!manageOpen.delete(name)) manageOpen.add(name);
+        renderManage();
+        return $("manage-body")
+          .querySelector(`[data-more="${name}"]`)
+          ?.focus({ preventScroll: true });
+      }
+      deleteKept(name, part, anchor);
+    };
+  });
+}
+
+async function deleteKept(name, part, from) {
+  if (st.diarizer && name === st.diarizer.name)
+    return deleteSpeakerModel(part, from);
+  const m = st.catalog.find((x) => x.name === name);
   if (!m) return;
-  const part = !!b.dataset.part;
   const on = !part && !st.model_file && st.model === m.name;
   // the one model.rs (delete) puts in its place: the catalog's first other
   // one downloaded
   const other = on && st.catalog.find((x) => x.name !== m.name && x.have);
-  const frees = num(mb(part ? m.partial : m.bytes));
+  const frees = sizeOf(part ? m.partial : m.bytes);
   const yes = part
     ? await ask(
         t("manage.ask_part_title"),
-        t("manage.ask_part_text", { mb: frees }),
+        t("manage.ask_part_text", { size: frees }),
         t("manage.delete"),
-        b,
+        from,
       )
     : await ask(
         t("manage.ask_title", { label: labelOf(m) }),
@@ -1123,40 +1405,40 @@ async function deleteKept(b) {
             : on
               ? "manage.ask_text_last"
               : "manage.ask_text",
-          { mb: frees, other: other ? labelOf(other) : "" },
+          { size: frees, other: other ? labelOf(other) : "" },
         ),
         t("manage.delete"),
-        b,
+        from,
       );
   if (!yes) return;
   try {
     const now = await invoke("delete_model", { name: m.name, part });
+    manageOpen.delete(m.name);
     await refresh();
     // the last model gone: the setup screen, to choose one again
-    if (!st.ready) return closeManage();
+    if (!st.ready) return closeManage(true);
     renderManage();
     focusManage();
-    const next = now && st.catalog.find((x) => x.name === now);
+    const next = now && entryOf(now);
     if (next) toast(t("models.using", { label: labelOf(next) }));
   } catch (e) {
     toastErr(e);
   }
 }
 
-/* The speaker model's Delete: the names already found are the
-   transcripts' own and stay; Speakers asks for the model again when it
-   next needs it */
-async function deleteSpeakerModel(b) {
-  const d = st.diarizer,
-    part = !!b.dataset.part;
-  const frees = num(mb(part ? d.kept : d.bytes - d.need));
+/* The speaker models' Delete: the names already found are the
+   transcripts' own and stay; Speakers asks for the models again when it
+   next needs them */
+async function deleteSpeakerModel(part, from) {
+  const d = st.diarizer;
+  const frees = sizeOf(part ? d.kept : d.bytes - d.need);
   const yes = await ask(
     t(part ? "manage.ask_part_title" : "manage.ask_speakers_title"),
     t(part ? "manage.ask_speakers_part_text" : "manage.ask_speakers_text", {
-      mb: frees,
+      size: frees,
     }),
     t("manage.delete"),
-    b,
+    from,
   );
   if (!yes) return;
   try {
@@ -1171,42 +1453,74 @@ async function deleteSpeakerModel(b) {
   }
 }
 
+/* A model here chosen: the one new transcriptions use (main.rs,
+   choose_model), a file of the person's own let go */
+async function useHere(name) {
+  const m = entryOf(name);
+  if (!m) return;
+  try {
+    await invoke("choose_model", { name });
+    await refresh();
+    renderManage();
+    $("manage-body")
+      .querySelector("input:checked")
+      ?.focus({ preventScroll: true });
+    toast(t("models.using", { label: labelOf(m) }));
+  } catch (e) {
+    toastErr(e);
+  }
+}
+
 $("manage-body").onchange = (e) => {
   const r = e.target;
-  if (!r.name || !r.name.startsWith("pick-")) return;
-  pickModel(r.value, r.dataset.lang);
+  if (r.name === "here" && r.value) return useHere(r.value);
+  if (r.name === "add") {
+    addPick = r.value;
+    renderManage();
+    $("manage-body")
+      .querySelector('input[name="add"]:checked')
+      ?.focus({ preventScroll: true });
+  }
 };
 $("manage-body").onclick = async (e) => {
-  if (e.target.closest("#add-lang"))
-    return addLangMenu(e.target.closest("#add-lang"), !e.detail);
-  const x = e.target.closest("[data-drop-lang]");
-  if (x) {
-    const l = x.dataset.dropLang;
-    await setPref(
-      "languages",
-      myLangs().filter((c) => c !== l),
-    );
-    renderManage();
-    if (!st.ready) {
-      setupKey = "";
-      renderSetup();
-    }
-    return $("add-lang")?.focus({ preventScroll: true });
-  }
-  const more = e.target.closest("[data-lang-more]");
+  if (await langsClick(e)) return;
+  const more = e.target.closest("[data-more]");
   if (more) {
-    langsMore[more.dataset.langMore] = true;
-    return renderManage();
+    e.preventDefault();
+    return rowMenu(more, !e.detail);
+  }
+  const det = e.target.closest("[data-details]");
+  if (det) {
+    e.preventDefault();
+    const name = det.dataset.details;
+    if (!manageOpen.delete(name)) manageOpen.add(name);
+    renderManage();
+    return $("manage-body")
+      .querySelector(`[data-details="${name}"]`)
+      ?.focus({ preventScroll: true });
+  }
+  const a = e.target.closest("a.pk-ext[href]");
+  if (a) {
+    e.preventDefault();
+    return invoke("open_link", { url: a.href }).catch(toastErr);
+  }
+  if (e.target.closest("[data-add]")) {
+    manageView = "add";
+    addPick = null;
+    langsEditing = "";
+    renderManage();
+    return focusManage();
   }
   if (e.target.closest("[data-pick-cancel]")) {
+    e.preventDefault();
     invoke("cancel_download").catch(toastErr);
     pickDl = null;
     return renderManage();
   }
-  if (e.target.closest("[data-pick-retry]") && pickDl)
-    return pickModel(pickDl.name, pickDl.lang);
-  const b = e.target.closest("[data-delete]");
-  if (b && !b.disabled) deleteKept(b);
+  if (e.target.closest("[data-pick-retry]") && pickDl) {
+    e.preventDefault();
+    return addModel(pickDl.name);
+  }
   const g = e.target.closest("[data-encoder]");
   if (g) getEncoder(g.dataset.encoder);
   if (e.target.closest("[data-encoder-cancel]"))
@@ -1226,96 +1540,64 @@ $("manage-body").onclick = async (e) => {
     }
   }
 };
-$("manage-foot").onclick = (e) => {
+$("manage-foot").onclick = async (e) => {
   if (e.target.closest("[data-reveal]")) invoke("reveal_model").catch(toastErr);
+  if (e.target.closest("[data-add-go]") && addPick) addModel(addPick);
+  if (e.target.closest("[data-add-cancel]")) closeManage();
+  if (e.target.closest("[data-own]") && (await useOwnFile())) {
+    manageView = "list";
+    renderManage();
+    focusManage();
+  }
 };
-$("manage-close").onclick = () => closeManage();
+$("manage-close").onclick = () => closeManage(true);
+$("manage-back").onclick = () => closeManage();
 
 /* --------------------------------------------------------------- redo -- */
 
-/* Transcribe again (the 1.0 mocks' Again): the file's whole recording again
-   with another model, for that run alone, the app's own model staying as
-   it was; the transcript now kept as an earlier version of the new one,
-   which the name's menu switches back to (versionsMenu). The models that
-   transcribe the language, the most accurate first by what each measured
-   in it (models.json's measured), the one that made the transcript under
-   them, and a model not here downloaded in the dialog before it runs. The
-   language is the transcript's words' (main.rs, language), and is told to
-   a model that takes one only where the person chose another: a model
-   left to hear it hears each chunk's own, which a recording that changes
-   language needs (libpktito's docs/COHERE.md).
+/* Transcribe again (the approved review's): the file's whole recording
+   again with another model, for that run alone, the app's own model
+   staying as it was; the transcript now kept as an earlier version of the
+   new one, which the name's menu switches back to (versionsMenu), as the
+   line above the button says. The language is the transcript's words'
+   (main.rs, language), and is told to a model that takes one only where
+   the person chose another: a model left to hear it hears each chunk's
+   own, which a recording that changes language needs (libpktito's
+   docs/COHERE.md). The models that transcribe it, as cards ranked for it
+   by the rule setup's list goes by (rankedFor), but for the one that made
+   the transcript; it starts on the first of them on this computer, else
+   the first, and a model not here is downloaded in the dialog before it
+   runs.
 
    From a mark, the dialog starts on its passage alone (This passage): the
    words there heard again by the model chosen and put in place of the
    transcript's, the rest as it was (main.rs, transcribe_passage); Whole
    recording runs the file again. */
-let redo = null; // { f, from, mark, whole, lang, guess, pick, more, dl, busy }
-
-const errOf = (m, lang) => {
-  const x = (m.measured || []).find(([l]) => l === lang);
-  return x ? x[1] : null;
-};
-
-/* Accuracy as five dots, by how many more words in a hundred a model gets
-   wrong than the most accurate model in the language: five within one,
-   then 2.5, 5 and 10. By the difference and not the ratio (they're all pretty good in English): a ratio gave v2 four to
-   the 2B's five for 1.92% to 1.68%, a word in four hundred, where now all
-   four have five; and a model that misses words a reader notices still
-   shows it (Greek: nano 8.4% to the 2B's 4.9%, three; Polish: Ultra 5.7%
-   and nano 5.6% to 2.8%, three). None for a model not measured in it. */
-const STEPS = [1, 2.5, 5, 10];
-function dotsOf(m, lang) {
-  const all = st.catalog.map((x) => errOf(x, lang)).filter((x) => x != null);
-  const e = errOf(m, lang);
-  if (e == null || !all.length) return 0;
-  const more = (e - Math.min(...all)) * 100;
-  return 5 - STEPS.filter((c) => more > c).length;
-}
-const dotsHtml = (n) =>
-  n
-    ? `<span class="pk-dots" role="img" aria-label="${esc(t("redo.accuracy", { n }))}">` +
-      [1, 2, 3, 4, 5]
-        .map((i) => `<span${i <= n ? ' class="is-on"' : ""}></span>`)
-        .join("") +
-      `</span>`
-    : `<span class="pk-dots"></span>`;
-
-const sizeOf = (bytes) =>
-  bytes >= 1e9
-    ? t("redo.size_gb", { gb: num(bytes / 1e9, 1) })
-    : t("manage.size", { mb: num(mb(bytes)) });
-
-/* A model's name as the window gives it, the catalog's or its file's. */
-const nameOfModel = (name) => {
-  const m = st.catalog.find((x) => x.name === name);
-  return m ? labelOf(m) : baseName(name || "");
-};
+let redo = null; // { f, from, mark, whole, lang, guess, ranked, pick, more, dl, busy }
 
 const redoLangs = () =>
   [...new Set(st.catalog.flatMap((m) => m.languages))]
     .map((c) => ({ c, n: langName(c) }))
     .sort((a, b) => a.n.localeCompare(b.n));
 
-/* The models offered for lang, the most accurate first, and the one that
-   made the transcript, which is not offered. */
-// The most dots first, and among models with as many, one already here, then
-// the smaller, then the fewer errors: dots a point apart are as good as each
-// other, and in 1.0 every choice leans toward the smaller model; ranked by errors alone, English opened on the 2B, a 2.2 GB
-// download, over installed models with five dots too.
-function redoModels(lang) {
-  return st.catalog
-    .filter((m) => m.languages.includes(lang) && m.name !== redo.f.model)
-    .sort(
-      (a, b) =>
-        dotsOf(b, lang) - dotsOf(a, lang) ||
-        b.have - a.have ||
-        a.bytes - b.bytes ||
-        (errOf(a, lang) ?? Infinity) - (errOf(b, lang) ?? Infinity),
-    );
+/* the models offered for redo's language, in the ranked order: those that
+   transcribe it, but the one that made the transcript */
+const redoModels = () =>
+  (redo.ranked || []).filter(
+    (r) => r.name !== redo.f.model && r.dots[0][1] != null && entryOf(r.name),
+  );
+
+/* the list for redo's language, asked for, and drawn when it comes */
+async function redoRank() {
+  const lang = redo.lang;
+  const list = await rankedFor([lang]).catch(() => []);
+  if (!redo || redo.lang !== lang) return false;
+  redo.ranked = list;
+  return true;
 }
 
-function openRedo(f, from, mark) {
-  if (!$("redo").hidden) return;
+async function openRedo(f, from, mark) {
+  if (!$("redo").hidden || redo) return;
   const langs = redoLangs().map((x) => x.c);
   const said = [f.language, ownLang(), "en"].find((l) => langs.includes(l));
   redo = {
@@ -1325,10 +1607,12 @@ function openRedo(f, from, mark) {
     whole: !mark,
     lang: said,
     guess: said,
+    ranked: null,
     pick: null,
     more: false,
     dl: null,
   };
+  if (!(await redoRank())) return;
   $("redo").hidden = false;
   renderRedo();
   const b = $("redo-body").querySelector("input:checked") || $("redo-close");
@@ -1349,77 +1633,57 @@ function closeRedo() {
 
 function renderRedo() {
   const { f, lang } = redo;
-  const models = redoModels(lang);
-  if (!models.some((m) => m.name === redo.pick)) {
-    // the model chosen for the language in Manage models, where it is
-    // another than the transcript's, else the first
-    const c = (prefs.chosen || {})[lang];
-    redo.pick = models.some((m) => m.name === c)
-      ? c
-      : models.length
-        ? models[0].name
-        : null;
+  const models = redoModels();
+  if (!models.some((r) => r.name === redo.pick)) {
+    // the best of those here for the language, by the same rule, else the
+    // best to download
+    const here = models.find((r) => entryOf(r.name).have);
+    redo.pick = (here || models[0] || {}).name || null;
   }
   // the pick among those shown, however many Show more would leave out
-  const at = models.findIndex((m) => m.name === redo.pick);
+  const at = models.findIndex((r) => r.name === redo.pick);
   const shown = redo.more ? models : models.slice(0, Math.max(2, at + 1));
   const going = !!redo.dl || !!redo.busy;
-  // the model of the catalog with the fewest errors in lang, wherever the
-  // ranking puts it: first is not always the most accurate (redoModels)
-  const least = Math.min(
-    ...st.catalog.map((x) => errOf(x, lang)).filter((x) => x != null),
+  const rows = shown.map((r) =>
+    cardHtml(r, {
+      group: "redo-model",
+      on: r.name === redo.pick,
+      disabled: going,
+      noTag: true,
+    }),
   );
-  const rows = shown.map((m) => {
-    const best = errOf(m, lang) === least;
-    const sub = [
-      best && t("redo.best", { language: langName(lang) }),
-      m.have && t("redo.installed"),
-    ].filter(Boolean);
-    const id = `redo-${m.key}`;
-    return (
-      `<label class="pk-redo-row${m.name === redo.pick ? " is-on" : ""}">` +
-      `<input type="radio" name="redo-model" value="${m.name}"${m.name === redo.pick ? " checked" : ""}${going ? " disabled" : ""} aria-describedby="${id}">` +
-      `<span class="pk-redo-text"><span class="pk-redo-name">${esc(labelOf(m))}</span>` +
-      `<small class="pk-small" id="${id}">${esc(sub.length ? sub.join(DOT) : aboutOf(m))}</small></span>` +
-      dotsHtml(dotsOf(m, lang)) +
-      `<span class="pk-redo-size">${esc(m.have ? sizeOf(m.bytes) : t("redo.download_size", { size: sizeOf(m.bytes - (m.partial || 0)) }))}</span>` +
-      `</label>`
-    );
-  });
-  const made = st.catalog.find((m) => m.name === f.model);
-  const madeRow =
-    `<div class="pk-redo-made"><span class="pk-redo-pad"></span>` +
-    `<span class="pk-redo-text">${esc(t("redo.made", { model: nameOfModel(f.model) }))}</span>` +
-    (made && made.languages.includes(lang)
-      ? dotsHtml(dotsOf(made, lang))
-      : `<span class="pk-dots"></span>`) +
-    `<span class="pk-redo-size"></span></div>`;
   const more = models.length - shown.length;
   // the mark's passage or the whole recording, as two halves of a switch
   const k = redo.mark;
   const range = k
-    ? `<span class="pk-redo-range">${esc(clock(k.start))}\u2013${esc(clock(k.end))}</span>`
+    ? `<span class="pk-redo-range">${esc(clock(k.start))}–${esc(clock(k.end))}</span>`
     : "";
   const scope = k
     ? `<div class="pk-redo-scope" role="radiogroup" aria-label="${esc(t("redo.scope"))}">` +
       `<button type="button" role="radio" aria-checked="${!redo.whole}" data-scope="passage"${going ? " disabled" : ""}>` +
-      esc(t("redo.passage", { range: "\u2063" })).replace("\u2063", range) +
+      esc(t("redo.passage", { range: "⁣" })).replace("⁣", range) +
       `</button><button type="button" role="radio" aria-checked="${redo.whole}" data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
     : "";
+  // where the transcript there now goes: kept, as an earlier version
+  const made = f.model ? nameOfModel(f.model) : "";
+  const kept = made
+    ? t(redo.whole ? "redo.kept" : "redo.kept_passage", { model: made })
+    : t(redo.whole ? "redo.kept_any" : "redo.kept_passage_any");
   $("redo-body").innerHTML =
-    scope +
     `<div class="pk-redo-lang"><span class="pk-small" id="redo-lang-label">${esc(t("redo.language"))}</span>` +
     `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langName(lang))}${ICON.down}</button></div>` +
-    `<div class="pk-redo-list" role="radiogroup" aria-label="${esc(t("redo.models"))}">` +
+    scope +
+    `<h3 class="pk-gl" id="redo-models-label">${esc(t("redo.models"))}</h3>` +
+    `<div class="pk-cards" role="radiogroup" aria-labelledby="redo-models-label">` +
     (rows.length
       ? rows.join("")
       : `<p class="pk-small">${esc(t("redo.none", { language: langName(lang) }))}</p>`) +
-    madeRow +
     (more > 0 && !going
-      ? `<button class="pk-btn pk-btn-ghost pk-redo-more" type="button" data-more="1">${esc(t("redo.more", { n: num(more) }))}</button>`
+      ? `<button class="pk-linkbtn pk-redo-more" type="button" data-more="1">${esc(t("redo.more", { n: num(more) }))}</button>`
       : "") +
-    `</div><p class="pk-small pk-redo-kept">${esc(t(redo.whole ? "redo.kept" : "redo.kept_passage"))}</p>`;
-  const m = models.find((x) => x.name === redo.pick);
+    `</div><p class="pk-small pk-redo-kept">${esc(kept)}</p>`;
+  const r = models.find((x) => x.name === redo.pick);
+  const m = r && entryOf(r.name);
   let foot;
   if (redo.busy) {
     foot = `<span class="pk-small pk-redo-state" role="status">${esc(t("redo.hearing"))}</span>`;
@@ -1483,12 +1747,13 @@ function redoLangMenu(anchor, keys) {
       `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${c === redo.lang}" data-lang="${c}"><span>${esc(n)}</span>${c === redo.lang ? ICON.check : ""}</button>`,
   );
   openMenu(anchor, keys, items.join(""), "down", (m) => {
-    m.onclick = (e) => {
+    m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
       closeMenu();
       redo.lang = b.dataset.lang;
       redo.more = false;
+      if (!(await redoRank())) return;
       renderRedo();
       $("redo-lang").focus({ preventScroll: true });
     };
@@ -1498,7 +1763,7 @@ function redoLangMenu(anchor, keys) {
 /* The model here: the dialog closes and the file runs again with it.
    Not here: its download first, in the dialog (redoDownload). */
 async function redoGo() {
-  const m = st.catalog.find((x) => x.name === redo.pick);
+  const m = entryOf(redo.pick);
   if (!m) return;
   if (!m.have) {
     redo.dl = {
@@ -1661,11 +1926,24 @@ $("upgrade-no").onclick = async () => {
 $("manage").addEventListener("click", (e) => {
   if (e.target === $("manage")) closeManage();
 });
-/* the keyboard stays in it: its close button and its Deletes */
+/* the keyboard stays in it: its buttons, its links, and of each group of
+   choices the chosen one, or the first that can be where none is, which
+   the arrow keys move from */
 $("manage").addEventListener("keydown", (e) => {
   if (e.key !== "Tab") return;
   e.preventDefault();
-  const all = [...$("manage").querySelectorAll("button:not([disabled])")],
+  const box = $("manage");
+  const all = [
+      ...box.querySelectorAll(
+        "button:not([disabled]), a[href], input:not([disabled])",
+      ),
+    ].filter(
+      (el) =>
+        el.type !== "radio" ||
+        el.checked ||
+        (!box.querySelector(`input[name="${el.name}"]:checked`) &&
+          el === box.querySelector(`input[name="${el.name}"]:not([disabled])`)),
+    ),
     i = all.indexOf(document.activeElement),
     n = all.length;
   all[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
@@ -1682,10 +1960,22 @@ function setupMode() {
 
 function renderSetup() {
   const mode = setupMode();
+  // the choice drawn again whenever what it shows changes: the languages,
+  // their ranking, what is here, the list or its details opened
   const key =
     mode === "failed"
       ? `failed ${dl.problem && dl.problem.key} ${dl.retry}`
-      : mode;
+      : mode === "choose"
+        ? [
+            mode,
+            setupAll,
+            setupOpen,
+            langsEditing,
+            myLangs(),
+            JSON.stringify(st.ranked),
+            st.catalog.map((m) => `${m.have}${m.partial}`),
+          ].join(" ")
+        : mode;
   if (key === setupKey)
     return mode === "choose" ? updateChoose() : updateDownload();
   setupKey = key;
@@ -1694,8 +1984,12 @@ function renderSetup() {
     body.innerHTML = chooseHtml();
     for (const r of body.querySelectorAll('input[name="model"]'))
       r.onchange = () => {
-        choice = r.value;
-        updateChoose();
+        setupPicked = { langs: myLangs().join(","), name: r.value };
+        setupKey = "";
+        renderSetup();
+        $("setup-body")
+          .querySelector("input:checked")
+          ?.focus({ preventScroll: true });
       };
     $("go").onclick = go;
     if ($("have-file")) $("have-file").onclick = useOwnFile;
@@ -1706,7 +2000,6 @@ function renderSetup() {
         renderSetup();
         $("setup-body").querySelector("input:checked")?.focus();
       };
-    $("setup-langs").onclick = () => openManage($("setup-langs"));
     return updateChoose();
   }
   body.innerHTML = mode === "failed" ? failedHtml() : downloadHtml();
@@ -1728,67 +2021,67 @@ function renderSetup() {
   updateDownload();
 }
 
-/* First run (the 1.0 mocks' FirstRun): the model
-   measured best for the person's first language on this computer
-   (st.best, editions::best_for), in one card that says which of their
-   languages it covers and, for a Cohere model, its other size; the
-   primary button downloads it. "Choose a different model" shows every
-   model as a card, ranked for that language as Manage models ranks them,
-   with its accuracy's dots; Change opens Manage models, where the
-   languages are. */
+/* First run (the approved review's): the model the core recommends for
+   the person's languages on this computer (st.ranked's first,
+   editions::recommend) as one card, who made it and the languages it
+   covers, its details a click away, and under it why it is the one; the
+   primary button downloads it. "Choose a different model" lists every
+   model as a card in the same order, each with its dots in each of their
+   languages, the chosen one's details open. The choice follows the
+   recommendation when the languages change, unless the person chose in
+   the list since (setupPicked). Change changes the languages in place. */
 let setupAll = false;
+let setupOpen = false; // the recommendation's details shown
+let setupPicked = null; // { langs, name }: chosen in the list, for those languages
 
-const listOf = (xs) => {
-  try {
-    return new Intl.ListFormat(navigator.language, {
-      style: "long",
-      type: "conjunction",
-    }).format(xs);
-  } catch {
-    return xs.join(", ");
-  }
-};
+/* the list for the person's languages, or, where the core's could not be
+   asked, the catalog in its order, so that setup always has a model */
+function setupList(langs) {
+  if (st.ranked && st.ranked.length) return st.ranked;
+  return st.catalog.map((m, i) => ({
+    name: m.name,
+    recommended: i === 0,
+    larger_for: null,
+    dots: langs.map((l) => [l, m.languages.includes(l) ? 0 : null]),
+    bytes: m.bytes,
+    slow: false,
+  }));
+}
 
 function chooseHtml() {
   const langs = myLangs();
-  const first = langs[0];
-  const rec =
-    st.catalog.find((m) => m.name === st.best[first]) ||
-    modelsFor(first)[0] ||
-    st.catalog[0];
-  if (!st.catalog.some((m) => m.name === choice))
-    choice = (inUse() || rec).name;
-  const yours =
-    `<div class="pk-spread pk-setup-langs"><span class="pk-small">${esc(t("setup.your_langs", { langs: listOf(langs.map(langName)) }))}</span>` +
-    `<button class="pk-linkbtn" id="setup-langs" type="button">${esc(t("setup.change"))}</button></div>`;
-  let cards;
-  if (!setupAll) {
-    choice = rec.name;
-    const covers = langs.filter((l) => rec.languages.includes(l));
-    const note = otherSize(rec, first);
-    cards =
-      `<div class="pk-choice is-on pk-rec"><span class="pk-name">${esc(labelOf(rec))}</span>` +
-      `<span class="pk-stamp">${esc(rec.have ? t("models.downloaded") : sizeOf(rec.bytes))}</span>` +
-      `<span class="pk-desc">${esc(t("setup.covers", { langs: listOf(covers.map(langName)) }))}` +
-      (note ? ` ${esc(note)}` : "") +
-      `</span></div>`;
-  } else {
-    cards =
-      `<fieldset class="pk-choices"><legend>${esc(t("setup.legend"))}</legend>` +
-      modelsFor(first)
-        .concat(st.catalog.filter((m) => !m.languages.includes(first)))
-        .map(
-          (m) =>
-            `<label class="pk-choice"><input type="radio" name="model" value="${m.name}"${m.name === choice ? " checked" : ""}>` +
-            `<span class="pk-name">${esc(labelOf(m))}</span><span class="pk-stamp">${esc(m.have ? t("models.downloaded") : sizeOf(m.bytes))}</span>` +
-            `<span class="pk-desc">${dotsHtml(dotsOf(m, first))}${esc(m.languages.length > 1 ? t("models.n_languages", { n: num(m.languages.length) }) : langName(m.languages[0]))}</span></label>`,
+  const list = setupList(langs);
+  const rec = list.find((r) => r.recommended) || list[0];
+  const key = langs.join(",");
+  const picked =
+    setupAll &&
+    setupPicked &&
+    setupPicked.langs === key &&
+    list.some((r) => r.name === setupPicked.name)
+      ? setupPicked.name
+      : null;
+  choice = picked || rec.name;
+  const cards = !setupAll
+    ? cardHtml(rec, {
+        line: coversLine(entryOf(rec.name), langs),
+        details: true,
+        open: setupOpen,
+        noTag: true,
+      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, langs))}</p>`
+    : `<fieldset class="pk-choices"><legend>${esc(t("setup.legend"))}</legend>` +
+      list
+        .map((r) =>
+          cardHtml(r, {
+            group: "model",
+            on: r.name === choice,
+            open: r.name === choice,
+          }),
         )
         .join("") +
       `</fieldset>`;
-  }
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead">${esc(t("setup.title"))}</h1></div>
-    ${yours}${cards}
+    ${langsHtml("setup", "setup.your_langs")}${cards}
     <div class="pk-foot-col">
       <button class="pk-btn pk-btn-primary pk-btn-lg pk-wide" id="go" type="button"></button>
       <div class="pk-spread">
@@ -1799,22 +2092,44 @@ function chooseHtml() {
 }
 
 function updateChoose() {
-  const m = st.catalog.find((x) => x.name === choice);
-  for (const r of document.querySelectorAll('input[name="model"]'))
-    r.closest(".pk-choice").classList.toggle("is-on", r.value === choice);
+  const m = entryOf(choice);
+  if (!m) return;
+  const r = setupList(myLangs()).find((x) => x.name === choice);
+  const bytes = r ? r.bytes : m.bytes;
   const go = m.have
     ? t("setup.use", { label: labelOf(m) })
     : m.partial
-      ? t("setup.download_rest", { size: sizeOf(m.bytes - m.partial) })
-      : t("setup.download", { size: sizeOf(m.bytes) });
+      ? t("setup.download_rest", { size: sizeOf(bytes - m.partial) })
+      : t("setup.download", { size: sizeOf(bytes) });
   $("go").innerHTML = `${m.have ? ICON.check : ICON.download}${esc(go)}`;
   const w = waiting();
   $("go-note").textContent = w
     ? t("setup.waiting", { n: w })
     : !m.have && wantSpeakers()
-      ? t("setup.then_speakers", { mb: mb(st.diarizer.need) })
+      ? t("setup.then_speakers", { size: sizeOf(st.diarizer.need) })
       : "";
 }
+
+/* setup's clicks that are not its buttons': the languages' (langsClick),
+   the recommendation's card, which opens and closes its details, and a
+   link in them */
+$("setup-body").addEventListener("click", async (e) => {
+  if (setupMode() !== "choose") return;
+  if (await langsClick(e)) return;
+  const a = e.target.closest("a.pk-ext[href]");
+  if (a) {
+    e.preventDefault();
+    return invoke("open_link", { url: a.href }).catch(toastErr);
+  }
+  if (e.target.closest(".pk-rec") && !setupAll) {
+    setupOpen = !setupOpen;
+    setupKey = "";
+    renderSetup();
+    $("setup-body")
+      .querySelector("[data-details]")
+      ?.focus({ preventScroll: true });
+  }
+});
 
 async function go() {
   const m = st.catalog.find((x) => x.name === choice);
@@ -6998,6 +7313,10 @@ async function start() {
   st = await invoke("status");
   prefs = st.prefs;
   dl = st.download;
+  // as refresh: the lists' ranking for the person's languages, and the
+  // models' credits for their details
+  st.ranked = await rankedFor(myLangs()).catch(() => null);
+  await loadCredits();
   for (const b of [$("back"), $("batch-back"), $("about-back")]) {
     b.innerHTML = ICON.back;
     b.title = keyTip(t("nav.back"), t("key.esc"));
@@ -7021,6 +7340,8 @@ async function start() {
     $(id).innerHTML = ICON.x;
     $(id).title = keyTip(t("sheet.close"), t("key.esc"));
   }
+  $("manage-back").innerHTML = ICON.back;
+  $("manage-back").title = keyTip(t("manage.back"), t("key.esc"));
   // the question's buttons where the system's own dialogs put Cancel: first
   // on macOS and in GNOME's (Ubuntu's, the .deb's), last on Windows
   if (isMac() || isLinux()) $("ask-btns").prepend($("ask-no"));
