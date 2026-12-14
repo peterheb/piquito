@@ -101,7 +101,7 @@
   "models.license": "License",
   "models.source": "Source",
   "models.model_page": "Model page",
-  "manage.here": "On this computer\u00a0· new transcriptions use the chosen one",
+  "manage.here": "On this computer\u00a0· new transcriptions use the selected model",
   "manage.add": "Add a model…",
   "manage.add_title": "Add a model",
   "manage.back": "Back to Manage models",

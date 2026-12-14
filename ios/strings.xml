@@ -28,5 +28,5 @@
     <!-- in place of a model's size, where it is on the device; %1$s is "iPhone" or "iPad" (Android's models_kept_phone) -->
     <string name="models_here_ios">On this %1$s</string>
     <!-- Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is "iPhone" or "iPad" -->
-    <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the chosen one</string>
+    <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the selected model</string>
 </resources>

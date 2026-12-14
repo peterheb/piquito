@@ -1396,7 +1396,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this computer · new transcriptions use the chosen one"
+            "value": "On this computer · new transcriptions use the selected model"
           }
         }
       }
@@ -1408,7 +1408,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this %1$@ · new transcriptions use the chosen one"
+            "value": "On this %1$@ · new transcriptions use the selected model"
           }
         }
       }
@@ -1420,7 +1420,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this phone · new transcriptions use the chosen one"
+            "value": "On this phone · new transcriptions use the selected model"
           }
         }
       }
@@ -1431,7 +1431,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this tablet · new transcriptions use the chosen one"
+            "value": "On this tablet · new transcriptions use the selected model"
           }
         }
       }
