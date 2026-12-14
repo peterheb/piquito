@@ -1,6 +1,6 @@
 import Foundation
 
-/// A file models.pktito.net serves for a model (model.rs, Part), and where
+/// A file models.piquito.net serves for a model (model.rs, Part), and where
 /// an offer names it, its address.
 struct Part: Decodable, Hashable {
     let file: String

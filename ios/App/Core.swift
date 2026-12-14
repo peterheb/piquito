@@ -1,7 +1,7 @@
 import Foundation
-import PktitoCore
+import PiquitoCore
 
-/// What pktito's core says went wrong, in its own words (English), and
+/// What Piquito's core says went wrong, in its own words (English), and
 /// where it has one, its catalog key and what said so, for the app's own
 /// words (Words.swift, words).
 struct CoreError: LocalizedError {
@@ -193,7 +193,7 @@ enum Core {
         return String(cString: s)
     }
 
-    /// The models models.pktito.net serves, each as the core sees it in the
+    /// The models models.piquito.net serves, each as the core sees it in the
     /// models folder for this device (editions.rs, view): any thread.
     static func catalog() throws -> [ModelView] {
         try take(pkapp_catalog(Store.models.path, Editions.device), as: [ModelView].self)
@@ -480,7 +480,7 @@ final class Engine: @unchecked Sendable {
         var update: (Double, [Segment]) -> Void = { _, _ in }
     }
 
-    /// The recording at file read and transcribed, as pktito transcribes
+    /// The recording at file read and transcribed, as Piquito transcribes
     /// one on every platform; with diar, who said what too, heard in the
     /// same pass, and their clips kept for Core.hear once the transcript is
     /// on the recent list. language, unless "", is told to a model that takes
@@ -591,7 +591,7 @@ final class Diarizer: @unchecked Sendable {
 
 /// A model's credit (models.json): its name, what it does (transcribe,
 /// diarize, vad), who it is by, its license's short name and page, its
-/// source's page, what pktito changed of it (int8) and the notice its
+/// source's page, what Piquito changed of it (int8) and the notice its
 /// license asks to be kept, where it has them.
 struct ModelCredit: Decodable, Identifiable {
     let name: String

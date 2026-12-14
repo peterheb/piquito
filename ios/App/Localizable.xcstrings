@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copyright (c) 2026 Peter Hebert, under the [MIT license](https://github.com/peterheb/pktito/blob/main/LICENSE)"
+            "value": "Copyright (c) 2026 Peter Hebert, under the [MIT license](https://github.com/peterheb/piquito/blob/main/LICENSE)"
           }
         }
       }
@@ -2415,7 +2415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask by email, at [privacy@piquito.net](mailto:privacy@piquito.net), or on [GitHub](https://github.com/peterheb/pktito/issues). The full policy is at [piquito.net/privacy](https://piquito.net/privacy)."
+            "value": "Ask by email, at [privacy@piquito.net](mailto:privacy@piquito.net), or on [GitHub](https://github.com/peterheb/piquito/issues). The full policy is at [piquito.net/privacy](https://piquito.net/privacy)."
           }
         }
       }
@@ -2483,7 +2483,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Downloading a model.** Piquito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
+            "value": "**Downloading a model.** Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
           }
         }
       }
@@ -2556,7 +2556,7 @@
     },
     "privacy_title": {
       "extractionState": "manual",
-      "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); pktito-site's policy (piquito.net/privacy) says the same",
+      "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); the site's policy (piquito.net/privacy) says the same",
       "localizations": {
         "en": {
           "stringUnit": {

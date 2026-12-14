@@ -11,7 +11,7 @@ import SwiftUI
 /// the sheet before it runs. The language is the transcript's words' (main.rs,
 /// language) and is told to a model that takes one only where the person
 /// chose another: a model left to hear it hears each chunk's own, which a
-/// recording that changes language needs (libpktito's docs/COHERE.md).
+/// recording that changes language needs (libpiquito's docs/COHERE.md).
 @MainActor
 enum Again {
     /// The sheet, up from a mark (its passage first) or from the
@@ -225,7 +225,7 @@ struct AgainSheet: View {
             VStack(alignment: .leading, spacing: Space.space3) {
                 Text(
                     dl.step == .failed
-                        ? words(dl.problem?.key, host: "models.pktito.net")
+                        ? words(dl.problem?.key, host: "models.piquito.net")
                         : L("manage_downloading", sizeText(dl.got), sizeText(dl.total))
                 )
                 .pk(PkType.small)

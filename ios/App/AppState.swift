@@ -1,4 +1,4 @@
-import PktitoCore
+import PiquitoCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -156,8 +156,8 @@ final class AppState {
         t.start(url, again: name, told: language)
     }
 
-    /// A recording sent to pktito from another app: Open in, or the share
-    /// sheet's pktito, which iOS gives as a copy. Held out of the backups
+    /// A recording sent to Piquito from another app: Open in, or the share
+    /// sheet's Piquito, which iOS gives as a copy. Held out of the backups
     /// (Recents.hold) and transcribed; not while a transcription runs, when
     /// the copy is let go, as Android lets a share go then (onNewIntent).
     func received(_ url: URL) {
@@ -192,7 +192,7 @@ final class AppState {
         Player.shared.release()
         finder.clear()
         Transcriber.shared.clear()
-        // a recording sent to pktito that no transcript kept
+        // a recording sent to Piquito that no transcript kept
         Recents.shared.letGoHeld(except: [url, waiting])
     }
 

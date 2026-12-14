@@ -106,7 +106,7 @@ final class Speakers {
     nonisolated private static let working = NSLock()
     /// The recent list's writes of speakers, in the order they were made.
     /// and the saved speakers' reads and writes among them (Voices)
-    nonisolated static let keeper = DispatchQueue(label: "net.pktito.app.speakers")
+    nonisolated static let keeper = DispatchQueue(label: "net.piquito.app.speakers")
 
     private init() {}
 
@@ -180,7 +180,7 @@ final class Speakers {
     }
 
     /// The speakers of segs, in the order they first speak: not "other"
-    /// (0), a voice the held run kept from a number (libpktito
+    /// (0), a voice the held run kept from a number (libpiquito
     /// pk_held_others), who is no one to find, rename or give sentences to
     /// (PKT-49).
     static func present(_ segs: [Segment]) -> [Int] {

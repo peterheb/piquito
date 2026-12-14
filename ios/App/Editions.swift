@@ -4,7 +4,7 @@ import UIKit
 /// chooses the edition of a model it runs as it chooses for every platform
 /// (docs/EDITIONS.md): from iOS 18 the Neural Engine's, the slim .pkf and
 /// its Core ML encoder (on an M1 iPad 254x real time on 0.6 of a core with
-/// 0.9.5's encoder, 271x with 0.9.6's, where pktito's CPU encoder is about
+/// 0.9.5's encoder, 271x with 0.9.6's, where the engine's CPU encoder is about
 /// 50x on all eight), unless Core ML refused that encoder here; else the
 /// CPU's, the whole .pkf. Swift keeps what only it can do: the Core ML
 /// load, its retry, and whether Core ML has compiled the encoder.

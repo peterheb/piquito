@@ -21,8 +21,8 @@ enum Continued {
     /// what its requests' identifiers begin with, each the transcript's
     /// id and a number after it (Info.plist,
     /// BGTaskSchedulerPermittedIdentifiers, which has the pattern: iOS takes
-    /// no pattern to register)
-    private static let prefix = "net.pktito.app.transcribe."
+    /// no pattern to register), the bundle id first, as iOS asks
+    private static let prefix = Bundle.main.bundleIdentifier! + ".transcribe."
     /// the work's task, once iOS runs it (a BGContinuedProcessingTask)
     private static var task: BGTask?
     /// the transcript whose work is under way, and whether iOS has been

@@ -375,7 +375,7 @@ private struct Downloading: View {
             Intro(
                 title: Downloads.shared.speakers
                     ? L("download_title_speakers") : L("download_title", name),
-                text: L("download_from", d.name, "models.pktito.net"))
+                text: L("download_from", d.name, "models.piquito.net"))
             VStack(spacing: 12) {
                 Spread {
                     // how much has come, while a file is checked as well: an
@@ -447,7 +447,7 @@ private struct Failed: View {
         let done = d.total > 0 ? Double(d.got) / Double(d.total) : 0
         Screen {
             WordmarkButton()
-            Intro(title: words(d.problem?.key, host: "models.pktito.net"))
+            Intro(title: words(d.problem?.key, host: "models.piquito.net"))
             VStack(spacing: 10) {
                 Bar(done: done, stopped: true, label: L("download_bar_stopped"))
                 HStack {

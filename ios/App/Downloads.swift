@@ -8,11 +8,11 @@ struct DownloadProblem: LocalizedError {
     let key: String
     var detail = ""
     var errorDescription: String? {
-        words(key, host: "models.pktito.net") + (detail.isEmpty ? "" : " (\(detail))")
+        words(key, host: "models.piquito.net") + (detail.isEmpty ? "" : " (\(detail))")
     }
 }
 
-/// A model file's download from models.pktito.net, in URLSession's
+/// A model file's download from models.piquito.net, in URLSession's
 /// background session: a transfer goes on while the app is away, after iOS
 /// ends the app too, and iOS wakes the app when it is done (AppDelegate).
 /// Each carries its file's name (taskDescription), by which a later run of
@@ -23,7 +23,7 @@ struct DownloadProblem: LocalizedError {
 /// platform (model.rs); one that doesn't check is deleted.
 final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = Downloader()
-    static let sessionID = "net.pktito.app.models"
+    static let sessionID = Bundle.main.bundleIdentifier! + ".models"
 
     private(set) lazy var session: URLSession = {
         let c = URLSessionConfiguration.background(withIdentifier: Downloader.sessionID)
@@ -38,10 +38,10 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     /// app for them (AppDelegate)
     var wakeDone: (() -> Void)?
 
-    /// As the other apps say who they are: "pktito/0.1 (iOS; arm64)"
+    /// As the other apps say who they are: "piquito/1.0.0 (iOS; arm64)"
     static let userAgent: String = {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "pktito/\(v) (iOS; arm64)"
+        return "piquito/\(v) (iOS; arm64)"
     }()
 
     private struct Job {
@@ -324,7 +324,7 @@ final class Downloads {
             let reaches = p.status == .satisfied
             Task { @MainActor in Downloads.shared.online = reaches }
         }
-        path.start(queue: DispatchQueue(label: "net.pktito.app.path"))
+        path.start(queue: DispatchQueue(label: "net.piquito.app.path"))
     }
 
     var running: Bool { work != nil }

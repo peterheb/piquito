@@ -1,5 +1,5 @@
 import Foundation
-import PktitoCore
+import PiquitoCore
 
 /// A transcript on the recent list as the core keeps it (recent.rs, Item).
 struct RecentItem: Codable, Identifiable, Hashable {
@@ -96,7 +96,7 @@ private struct Listed: Decodable { let items: [RecentItem] }
 /// about 0.7 MB an hour of its recording, as recent.rs writes it, on the
 /// desktop's list of 16). A file picked in Files is found again by a
 /// bookmark of it, kept while its transcript is on the list; one sent to
-/// pktito from another app comes as a copy, which is held in incoming/
+/// Piquito from another app comes as a copy, which is held in incoming/
 /// while it is transcribed and then kept in copies/ with its transcript,
 /// as Android keeps one (Recents.kt). The copies stay out of the backups:
 /// a recording can be hundreds of MB, and the app it came from has it; a
@@ -120,9 +120,9 @@ final class Recents {
     nonisolated static var bookmarks: URL {
         data.appendingPathComponent("bookmarks", isDirectory: true)
     }
-    /// a transcript's recording sent to pktito: copies/ID/its name
+    /// a transcript's recording sent to Piquito: copies/ID/its name
     nonisolated static var copies: URL { data.appendingPathComponent("copies", isDirectory: true) }
-    /// a recording sent to pktito, until its transcript is kept: incoming/a new name/its name
+    /// a recording sent to Piquito, until its transcript is kept: incoming/a new name/its name
     nonisolated static var incoming: URL {
         data.appendingPathComponent("incoming", isDirectory: true)
     }
@@ -151,7 +151,7 @@ final class Recents {
         }
     }
 
-    /// A recording sent to pktito from another app, which iOS gives as a
+    /// A recording sent to Piquito from another app, which iOS gives as a
     /// copy in Documents/Inbox, moved out of the backups into incoming/ to
     /// be transcribed; nil where it can't be.
     nonisolated static func hold(_ url: URL) -> URL? {
@@ -224,7 +224,7 @@ final class Recents {
     }
 
     /// A finished transcript at the top of the list, in place of an earlier
-    /// one of the same file; its recording kept with it: one sent to pktito
+    /// one of the same file; its recording kept with it: one sent to Piquito
     /// moved from incoming/ to copies/, else its bookmark. Off the main
     /// thread, where the transcription ends; where the recording is now, if
     /// it moved. With again (Transcribe again), the transcript it takes the
@@ -336,7 +336,7 @@ final class Recents {
     }
 
     /// Transcript item's recording, to play: its copy, if it was shared to
-    /// pktito, or the file its bookmark finds, if it is the one transcribed
+    /// Piquito, or the file its bookmark finds, if it is the one transcribed
     /// (recent.rs, Item.changed: by its size, then its last change, where
     /// both sides know them).
     func source(_ item: RecentItem) -> Source {
@@ -391,7 +391,7 @@ final class Recents {
     }
 
     /// Where a transcript's recording is now: its copy, if it was sent to
-    /// pktito, else its bookmark resolved; nil where it is gone.
+    /// Piquito, else its bookmark resolved; nil where it is gone.
     func recording(_ item: RecentItem) -> URL? {
         let copy = Recents.copies.appendingPathComponent(item.id, isDirectory: true)
         if let f =

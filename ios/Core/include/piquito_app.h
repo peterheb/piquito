@@ -1,11 +1,11 @@
-/* The app's native library (ios/native.sh): the engine, pktito with its
+/* The app's native library (ios/native.sh): the engine, libpiquito with its
  * Neural Engine encoder, and the Rust core the desktop app shares, behind
  * src-tauri/src/ios.rs.
  * Every char * returned is JSON, the caller's to free with
  * pkapp_free_string; one that failed is {"error": its reason, in English}.
  * Paths are UTF-8, of files the app can read. */
-#ifndef PKTITO_APP_H
-#define PKTITO_APP_H
+#ifndef PIQUITO_APP_H
+#define PIQUITO_APP_H
 
 #include <stdbool.h>
 #include <stddef.h>

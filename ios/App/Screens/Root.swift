@@ -92,7 +92,7 @@ struct Root: View {
             if case .success(let url) = r { opened(url) }
         }
         .onChange(of: s.pick) { if let p = s.pick { picked = p } }
-        // a recording sent to pktito from another app
+        // a recording sent to Piquito from another app
         .onOpenURL { s.received($0) }
         .sheet(isPresented: Binding(get: { s.managing }, set: { s.managing = $0 })) {
             Manage().presentationBackground(Pk.ground)

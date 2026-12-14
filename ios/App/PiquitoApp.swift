@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 @main
-struct PktitoApp: App {
+struct PiquitoApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     /// The largest text size the app follows: the second of the
@@ -17,10 +17,10 @@ struct PktitoApp: App {
                 if CommandLine.arguments.contains("-bench") {
                     Bench()
                 } else {
-                    Root().dynamicTypeSize(...PktitoApp.largest)
+                    Root().dynamicTypeSize(...PiquitoApp.largest)
                 }
             #else
-                Root().dynamicTypeSize(...PktitoApp.largest)
+                Root().dynamicTypeSize(...PiquitoApp.largest)
             #endif
         }
     }

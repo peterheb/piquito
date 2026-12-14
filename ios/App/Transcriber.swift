@@ -397,7 +397,7 @@ final class Transcriber {
         Recents.shared.refresh()
     }
 
-    /// The recording at url transcribed, as pktito transcribes one on every
+    /// The recording at url transcribed, as Piquito transcribes one on every
     /// platform; finished, it goes on the recent list. With again, a catalog
     /// model's name: Transcribe again's whole recording, with that model for
     /// this run alone, the transcript it takes the place of kept in it as an
@@ -483,7 +483,7 @@ final class Transcriber {
                     let v = try? url.resourceValues(forKeys: [
                         .fileSizeKey, .contentModificationDateKey,
                     ])
-                    // a copy sent to pktito is kept itself (Recents.keep)
+                    // a copy sent to Piquito is kept itself (Recents.keep)
                     let bookmark = Recents.held(url) ? nil : try? url.bookmarkData()
                     var t =
                         try diarizer.map { file in

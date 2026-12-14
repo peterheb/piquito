@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// About (ui/index.html, #about; Android's About): the mascot, and under or
-/// beside it pktito's name, what it is, its version and the engine's code
+/// beside it Piquito's name, what it is, its version and the engine's code
 /// for this processor, its copyright and links, and the credits: the
 /// models, whose makers and licenses open over About as Privacy does, and
 /// everything else, whose licenses do. As the desktop's, the mascot is over the words in
@@ -130,7 +130,7 @@ private struct Credits: View {
             Text(L("about_privacy")).pk(small).underline().foregroundStyle(Pk.link)
         }
         .buttonStyle(.plain)
-        linked("GitHub", "https://github.com/peterheb/pktito").pk(small)
+        linked("GitHub", "https://github.com/peterheb/piquito").pk(small)
     }
 
     var body: some View {
@@ -407,7 +407,7 @@ private struct Privacy: View {
 
 /// The models the app can use (Core.credits, from the catalog), under what
 /// each does: its name, a link to its source; who it is by and its
-/// license, a link to it; what pktito changed of it; and the notice its
+/// license, a link to it; what Piquito changed of it; and the notice its
 /// license asks to be kept.
 private struct ModelCredits: View {
     @Environment(\.horizontalSizeClass) private var size

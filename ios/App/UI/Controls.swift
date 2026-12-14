@@ -121,7 +121,7 @@ struct IconButton: View {
     }
 }
 
-/// pktito in Archivo 700, and the beak's square after it on the line: a
+/// Piquito in Archivo 700, and the beak's square after it on the line: a
 /// mark, its size its own, not the person's text size.
 struct Wordmark: View {
     var size: CGFloat = 20
