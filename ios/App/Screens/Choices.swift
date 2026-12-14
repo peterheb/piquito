@@ -42,8 +42,10 @@ struct ModelChoice<Line: View>: View {
                             sizeView
                         }
                     }
-                    // the card's lines 4 apart (space-1), its details a group
-                    // of their own 8 under them (space-2)
+                    // the card's lines 11 apart ink to ink, as the desktop's
+                    // card's: the name's 4 and its descent, the byline's 6 and
+                    // the lines over and under their letters; its details a
+                    // group of their own 8 under them (space-2)
                     Text(byLine(o.entry))
                         .pk(PkType.small)
                         .foregroundStyle(Pk.inkMuted)
@@ -52,7 +54,7 @@ struct ModelChoice<Line: View>: View {
                     line
                         .font(PkType.small.font(14))
                         .foregroundStyle(Pk.inkMuted)
-                        .padding(.top, Space.space1)
+                        .padding(.top, 6)
                     if isOpen {
                         ModelDetails(o: o).padding(.top, Space.space2)
                     } else if details {
@@ -78,7 +80,11 @@ struct ModelChoice<Line: View>: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Space.space3)
+        // 16 round (space-3), and 2 more under the last line: the name's
+        // line stands 2 over its letters, so the bands match, ink to edge
+        .padding(.horizontal, Space.space3)
+        .padding(.top, Space.space3)
+        .padding(.bottom, Space.space3 + 2)
         .background {
             RoundedRectangle(cornerRadius: Radius.radiusUi)
                 .fill(here ? Color.clear : on ? Pk.ground : Pk.surface)
