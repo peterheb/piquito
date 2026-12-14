@@ -40,8 +40,8 @@
 # So each chapter's transcript is also scored against the reference
 # (scripts/alicebench/ref, piquito-cli bench --ref): identical, or by its
 # word error rate and its character edits, the text alone, its split into
-# sentences aside. An engine that isn't pktito's CPU engine bit for bit,
-# the Neural Engine's (pktito's npu/ane.m), differs from it by a comma here and
+# sentences aside. An engine that isn't libpiquito's CPU engine bit for bit,
+# the Neural Engine's (libpiquito's npu/ane.m), differs from it by a comma here and
 # a word's spelling there, and the score says how much, so that a row of
 # it is measured, not failed. The line below each
 # chapter is the SHA-256 of the FLAC and of the WAV.
@@ -54,7 +54,7 @@
 # and so the WAVs and transcripts, are the same either way.
 set -eu
 
-base=https://models.pktito.net/alicebench/v1
+base=https://models.piquito.net/alicebench/v1
 chapters='
 wonderland_ch_01 ad3326f63b5371090294c38a80467dcd288bc309b9def8547c550429844b6a31 b2ded69ef8b4c45bc19198b84fc8f7f809d8aab72b7453b34c9f55bcdc268e4c
 wonderland_ch_02 7507934bbf636c7ef5a3089eba6f5aec3848528ac1150b987ad80840472c3f97 0cd6126925dc85a961b8b13ffc5fe4138e76264022bd35aa07596d47266db375

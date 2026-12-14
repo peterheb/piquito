@@ -37,7 +37,7 @@ data="$HOME/Library/Application Support/Piquito"
 SCROLL=129
 mp3_url=https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3
 mp3_sha=fca40613cd198eb2b3e3b36e087b6cbaf22be8d143951d744670973a3c26d0d1
-cache="$HOME/.cache/pktito-screenshots"
+cache="$HOME/.cache/piquito-screenshots"
 mp3="$cache/wonderland_ch_01_64kb.mp3"
 
 [ -d "$app" ] || { echo "no $app: cargo tauri build --bundles app first, or set PIQUITO_APP" >&2; exit 2; }

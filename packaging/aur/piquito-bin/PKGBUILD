@@ -1,6 +1,6 @@
 # Maintainer: Peter Hebert <peter dot hebert at pktito dot net>
 #
-# Piquito's own release, repackaged: the .deb pktito.net serves for every
+# Piquito's own release, repackaged: the .deb piquito.net serves for every
 # Linux install, built on Ubuntu 22.04 so that it needs glibc 2.34 and no
 # more. The app (`piquito`) and piquito-cli, in one package. pkgver, the
 # sources and their sums are the release's: set them, and .SRCINFO with
@@ -11,7 +11,7 @@ pkgver=1.0.0
 pkgrel=1
 pkgdesc="Speech to text on this computer, with open models from Cohere, Moondream and NVIDIA: the app and piquito-cli"
 arch=(x86_64 aarch64)
-url="https://pktito.net"
+url="https://piquito.net"
 license=(MIT OFL-1.1)
 depends=(
   # what piquito links
@@ -29,8 +29,8 @@ provides=(piquito piquito-cli)
 # pktito, its name before 1.0
 conflicts=(piquito piquito-cli pktito pktito-bin)
 options=(!strip !debug)
-source_x86_64=("https://pktito.net/download/$pkgver/Piquito_${pkgver}_amd64.deb")
-source_aarch64=("https://pktito.net/download/$pkgver/Piquito_${pkgver}_arm64.deb")
+source_x86_64=("https://piquito.net/download/$pkgver/Piquito_${pkgver}_amd64.deb")
+source_aarch64=("https://piquito.net/download/$pkgver/Piquito_${pkgver}_arm64.deb")
 sha256sums_x86_64=('SET_AT_RELEASE')
 sha256sums_aarch64=('SET_AT_RELEASE')
 

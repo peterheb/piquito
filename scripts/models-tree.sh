@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lays out .pkf files as models.pktito.net serves them, each under the first
+# Lays out .pkf files as models.piquito.net serves them, each under the first
 # twelve digits of its SHA-256 (src-tauri/src/model.rs, download_url):
 #
 #     scripts/models-tree.sh DIR/*.pkf OUT

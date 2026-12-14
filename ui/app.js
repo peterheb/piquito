@@ -1,4 +1,4 @@
-/* pktito's window. Setup picks a model and downloads it; then each file
+/* Piquito's window. Setup picks a model and downloads it; then each file
    dropped on the window is transcribed in turn by the Rust side
    (src-tauri/src/main.rs), shown filling in as its chunks finish, and then
    played back against its transcript word by word, searched, copied and
@@ -1572,7 +1572,7 @@ $("manage-back").onclick = () => closeManage();
    line above the button says. The language is the transcript's words'
    (main.rs, language), and is told to a model that takes one only where
    the person chose another: a model left to hear it hears each chunk's
-   own, which a recording that changes language needs (libpktito's
+   own, which a recording that changes language needs (libpiquito's
    docs/COHERE.md). The models that transcribe it, as cards ranked for it
    by the rule setup's list goes by (rankedFor), but for the one that made
    the transcript; it starts on the first of them on this computer, else
@@ -2228,7 +2228,7 @@ function updateDownload() {
       $("dl-auto").textContent = dl.trying ? "" : t("download.retrying");
     return;
   }
-  $("dl-host").textContent = dl.host || "models.pktito.net";
+  $("dl-host").textContent = dl.host || "models.piquito.net";
   // the share that is here, checking or not: an edition of two files (a
   // .pkf and its Neural Engine or QNN encoder) is checked after each, and
   // 100% for the first one's check read as done, then fell back
@@ -4833,7 +4833,7 @@ $("find").addEventListener("keydown", (e) => {
    them while it does. */
 const SPEAKERS = 8;
 /* a speaker's colour; 0 is "Other", the voices the held run kept from a
-   number (libpktito pk_held_others, PKT-49): gray, and named "Other" at
+   number (libpiquito pk_held_others, PKT-49): gray, and named "Other" at
    their turns as a speaker is (a gray turn with no name
    read as a glitch). Other is not one voice: no one to find or rename,
    and never heard for a saved speaker (voices.rs cuts numbered speakers'
@@ -5947,7 +5947,7 @@ function spkChanged(f, row, joined) {
    undone in effect: where a sentence has no end of its
    own (. ? ! or …, a closing quote or bracket after it) and the next is now
    the same speaker's, the two are one again, and on along as many as follow,
-   up to the 30 s libpktito's pk_sentences holds a sentence to. Only around
+   up to the 30 s libpiquito's pk_sentences holds a sentence to. Only around
    rows from to to, the ones just changed: elsewhere a cut without an end is
    pk_sentences' own. The row the others joined and how many words it had,
    or null where nothing joined. In four podcasts (2 h) the 8 such cuts
@@ -6889,16 +6889,16 @@ function fitStage() {
 }
 new ResizeObserver(fitStage).observe($("about"));
 
-// pktito's answer about this machine's GPU (the gpu command): undefined until asked, null until
+// The engine's answer about this machine's GPU (the gpu command): undefined until asked, null until
 // it comes
 let gpu;
 
 // About's version line: the engine's code for this processor by its name, all of
 // "neon-dp (ARMv8.2: SDOT)" in the tooltip; ", ANE" on a Mac whose Neural Engine runs the encoder,
-// as Android adds its NPU (PKT-39); ", CUDA" or ", Vulkan", the API pktito runs it through, where a
+// as Android adds its NPU (PKT-39); ", CUDA" or ", Vulkan", the API the engine runs it through, where a
 // GPU runs the transcription's encoder, with the GPU by its name, its driver and its arithmetic in
 // the tooltip. A GPU that runs the speakers' model alone (one sharing the CPU's memory may) is in
-// the tooltip and not on the line. The arithmetic in words, not pktito's tier: "tier1-w8a16
+// the tooltip and not on the line. The arithmetic in words, not the engine's tier: "tier1-w8a16
 // (coop_matrix)" told nobody outside gpu/CLIMB.md what the GPU does, and its Vulkan version doesn't
 // say either (a 1.3 driver may have tier 2 or not; tier 1 is an extension in 1.4 too). CUDA has one
 // tier, "tier1-q8-tc (mma.sync)": int8 weights and activations on the tensor cores, which Vulkan's
@@ -6936,7 +6936,7 @@ async function openAbout() {
   aboutFrom = document.activeElement;
   about = true;
   aboutVersion();
-  // pktito's probe of this machine's GPU, asked the first time About opens: its first answer in a
+  // the engine's probe of this machine's GPU, asked the first time About opens: its first answer in a
   // run of the app can take a moment (it opens Vulkan, and times a GPU it has no record of), so
   // the line is drawn without it and again when it comes. The Mac's build has no GPU path
   if (gpu === undefined && st.platform !== "macos") {
@@ -6994,7 +6994,7 @@ for (const a of $("about").querySelectorAll("a[href]")) {
   a.innerHTML = `${esc(text.slice(0, cut))}<span class="pk-nowrap">${esc(text.slice(cut))}${ICON.external}</span>`;
 }
 
-/* Licenses, under About's Everything else: what pktito is
+/* Licenses, under About's Everything else: what Piquito is
    built from beside its own code and the models About names, each with its
    copyright and license, and the licenses' texts. notices.js (scripts/notices.py) has every system's;
    this one's are listed. It loads the first time the list opens: 20 KB
@@ -7059,7 +7059,7 @@ async function openNotices() {
 /* Models, under About's Models: every model the app can use (the credits
    command: the catalog's, by build.rs), under what each does: its name, a
    link to its source; who it is by and its license, a link to it; what
-   pktito changed of it; and the notice its license asks to be kept. */
+   Piquito changed of it; and the notice its license asks to be kept. */
 function creditsHtml(models) {
   // the speaker embedder (task embed) is one of the speaker models, listed
   // with the diarizer under Speakers, not under Other
@@ -7418,7 +7418,7 @@ listen("open", (e) => openPaths(e.payload));
 
 /* A model file opened from outside the window, checked by loading it, as
    Open a model file does, then in use and the start screen showing it. One
-   pktito cannot load leaves the model in use as it was, and the toast says
+   the engine cannot load leaves the model in use as it was, and the toast says
    why (main.rs, use_file). */
 async function openModel(path) {
   try {

@@ -1,4 +1,4 @@
-Piquito turns speech into text on your computer or phone. It is a C11 library that runs open speech models (Cohere's Transcribe, NVIDIA's Parakeet and Parakeet Ultra), and apps built on it: one for macOS, Windows and Linux with Tauri, and one each for Android and iOS. This system serves both of Piquito's faces: the app, and the site, pktito.net, which shows the app and sends the reader to the download or the source.
+Piquito turns speech into text on your computer or phone. It is a C11 library that runs open speech models (Cohere's Transcribe, NVIDIA's Parakeet and Parakeet Ultra), and apps built on it: one for macOS, Windows and Linux with Tauri, and one each for Android and iOS. This system serves both of Piquito's faces: the app, and the site, piquito.net, which shows the app and sends the reader to the download or the source.
 
 The idea: **the transcript is the picture.** The app is a waveform strip over a transcript, and the site shows that app, with a real transcript in it, rather than describing it.
 
@@ -123,7 +123,7 @@ Piquito's pictures are screenshots of the app itself, taken by script so they ca
 - scrolled past the LibriVox notice
 - in light and dark, on each system
 
-The recording is `wonderland_ch_01_64kb.mp3` from archive.org's `alice_in_wonderland_librivox`, scrolled so that "Alice's Adventures in Wonderland by Lewis Carroll." is the first row. The shots live in `design/screenshots/`, and pktito-site copies them (`npm run sync` there). A visitor sees their own system's; a phone sees its nearest (Android the Windows one, iPhone the Mac's), and Linux the Linux one.
+The recording is `wonderland_ch_01_64kb.mp3` from archive.org's `alice_in_wonderland_librivox`, scrolled so that "Alice's Adventures in Wonderland by Lewis Carroll." is the first row. The shots live in `design/screenshots/`, and piquito-site copies them (`npm run sync` there). A visitor sees their own system's; a phone sees its nearest (Android the Windows one, iPhone the Mac's), and Linux the Linux one.
 
 | System  | Taken on              | How                                         | Files                                   |
 | ------- | --------------------- | ------------------------------------------- | --------------------------------------- |

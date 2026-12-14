@@ -18,7 +18,7 @@ cd "$(dirname "$0")/.."
 PRETTIER=prettier@3.6.2
 RUFF=ruff@0.14.3
 KTFMT=0.64
-KTFMT_JAR="${XDG_CACHE_HOME:-$HOME/.cache}/pktito/ktfmt-$KTFMT-with-dependencies.jar"
+KTFMT_JAR="${XDG_CACHE_HOME:-$HOME/.cache}/piquito/ktfmt-$KTFMT-with-dependencies.jar"
 
 check=0
 [ "${1:-}" = "--check" ] && check=1

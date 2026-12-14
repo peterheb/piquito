@@ -8,7 +8,7 @@
 #     scripts/screenshots-windows.ps1 [-App EXE] [-Out DIR]
 #
 # writes DIR\windows-light.png and DIR\windows-dark.png (default
-# design\screenshots; pktito-site reads these names). EXE is the release
+# design\screenshots; piquito-site reads these names). EXE is the release
 # build's piquito.exe (default src-tauri\target\release). The choices
 # are the Mac's (scripts/screenshots-mac.sh, design/README.md "Imagery"):
 # the multilingual model, the MP3 as LibriVox publishes it (Media
@@ -45,7 +45,7 @@ $PORT = 9233
 $ground = @{ light = '#f4f6f9'; dark = '#0b1220' }
 $mp3Url = 'https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3'
 $mp3Sha = 'fca40613cd198eb2b3e3b36e087b6cbaf22be8d143951d744670973a3c26d0d1'
-$cache = "$env:LOCALAPPDATA\pktito-screenshots"
+$cache = "$env:LOCALAPPDATA\piquito-screenshots"
 $mp3 = "$cache\wonderland_ch_01_64kb.mp3"
 
 if (-not (Test-Path $App)) { throw "no ${App}: cargo tauri build --no-bundle first, or give -App" }

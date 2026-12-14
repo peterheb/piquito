@@ -47,6 +47,6 @@ for f in "$dir"/*; do
         words < "$tmp/out" > "$tmp/hyp"
         printf '%s\tok\t%s\t%s\n' "$name" "$secs" "$(wer "$tmp/ref" "$tmp/hyp")"
     else
-        printf '%s\t%s\t\t\n' "$name" "$(tail -n 1 "$tmp/err" | sed 's/^pktito: //')"
+        printf '%s\t%s\t\t\n' "$name" "$(tail -n 1 "$tmp/err" | sed 's/^piquito: //')"
     fi
 done

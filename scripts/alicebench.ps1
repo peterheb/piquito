@@ -12,7 +12,7 @@
 param([string]$Dir = (Join-Path $env:LOCALAPPDATA 'alicebench-v1'))
 $ErrorActionPreference = 'Stop'
 
-$base = 'https://models.pktito.net/alicebench/v1'
+$base = 'https://models.piquito.net/alicebench/v1'
 $chapters = @'
 wonderland_ch_01.flac ad3326f63b5371090294c38a80467dcd288bc309b9def8547c550429844b6a31
 wonderland_ch_02.flac 7507934bbf636c7ef5a3089eba6f5aec3848528ac1150b987ad80840472c3f97

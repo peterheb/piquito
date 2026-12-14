@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""src-tauri/icons/model.ico, model.icns and model/*.png: the icon of pktito's
+"""src-tauri/icons/model.ico, model.icns and model/*.png: the icon of Piquito's
 model files (.pkf), which the installer gives them on Windows
 (src-tauri/windows/hooks.nsh), the app's Info.plist on macOS, and the Linux
 package in the icon theme's sizes (src-tauri/tauri.linux.conf.json).
