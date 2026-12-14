@@ -103,7 +103,6 @@ struct AgainSheet: View {
                         ForEach(shown, id: \.o.id) { m in
                             ModelChoice(
                                 o: m.o, on: m.o.name == chosen?.o.name,
-                                size: m.o.have ? L("models_here_ios", deviceKind) : nil,
                                 tap: going ? nil : { pick = m.o.name }
                             ) {
                                 LanguageDots(r: m.r, tag: false)

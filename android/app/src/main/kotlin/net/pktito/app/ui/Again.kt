@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.pktito.app.Download
 import net.pktito.app.Earlier
-import net.pktito.app.Editions
 import net.pktito.app.Mark
 import net.pktito.app.Models
 import net.pktito.app.Offer
@@ -364,17 +363,6 @@ fun AgainSheet(
                     ModelChoice(
                         o,
                         on = r.name == chosen?.name,
-                        size =
-                            if (o.have)
-                                stringResource(
-                                    Editions.kind(
-                                        context,
-                                        R.string.models_kept_phone,
-                                        R.string.models_kept_tablet,
-                                        R.string.models_kept_computer,
-                                    )
-                                )
-                            else null,
                         enabled = !going,
                         onTap = { pick = r.name },
                     ) {
