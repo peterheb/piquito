@@ -358,7 +358,8 @@ pub const CATALOG: &[Entry] = &[
         name: "parakeet-ultra",
         key: "multilingual",
         label: "Parakeet Ultra",
-        about: "25 European languages",
+        // Greek is withheld (models.json): Cohere's models are offered there
+        about: "24 European languages",
         languages: PARAKEET_ULTRA_LANGUAGES,
         // the model card's table of each language's word error rate
         accuracy: "https://huggingface.co/moondream/parakeet-ultra#fleurs",
