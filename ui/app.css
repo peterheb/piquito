@@ -612,8 +612,26 @@ html[data-chrome="win"][data-head-under] .pk-head {
   grid-column: 1 / -1;
   font-size: 14px;
 }
-.pk-langs-line {
+/* The person's languages, as a line with Change or as chips being changed:
+   a part of its own on every screen that has it (setup, Manage models, Add
+   a model), 24 above what follows (design/README.md, Vertical rhythm), set
+   here by what follows and by nothing else. The line's words end 3 px
+   above its box; the chips end at their edges. */
+.pk-langs-line,
+.pk-langchips {
   margin-bottom: 0;
+}
+:is(#setup-body, #manage-body) > .pk-langs-line + * {
+  margin-top: 21px; /* 24, to a card's, a list's or the switch's edge */
+}
+:is(#setup-body, #manage-body) > .pk-langs-line + .pk-gl {
+  margin-top: 19px; /* 24, to a group label's letters */
+}
+:is(#setup-body, #manage-body) > .pk-langchips + * {
+  margin-top: 24px;
+}
+:is(#setup-body, #manage-body) > .pk-langchips + .pk-gl {
+  margin-top: 22px; /* 24, to a group label's letters */
 }
 .pk-langs-done {
   margin-left: auto;
@@ -800,8 +818,8 @@ html[data-chrome="win"][data-head-under] .pk-head {
 #setup-body > .pk-intro + .pk-langs-line {
   margin-top: 18px; /* 24 */
 }
-#setup-body > .pk-langs-line + * {
-  margin-top: 21px; /* 24, to the switch's or the card's edge */
+#setup-body > .pk-intro + .pk-langchips {
+  margin-top: 21px; /* 24, to the label's letters */
 }
 #setup-body > .pk-switch + * {
   margin-top: 16px; /* the list the switch chooses, 16 under it */
@@ -821,12 +839,6 @@ html[data-chrome="win"][data-head-under] .pk-head {
 }
 #manage-body {
   padding: 21px 24px 24px; /* 24 under the head and above the foot */
-}
-#manage-body > .pk-langs-line + .pk-gl {
-  margin-top: 19px; /* 24 */
-}
-#manage-body > .pk-langs-line + .pk-cards {
-  margin-top: 21px; /* 24 */
 }
 #manage-body > .pk-add + .pk-gl {
   margin-top: 14px; /* 24, past Add a model…'s padding */
@@ -2276,7 +2288,6 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-bottom: 16px;
 }
 .pk-langchips .pk-small {
   margin-right: 4px;
