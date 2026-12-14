@@ -167,7 +167,7 @@ struct Manage: View {
             }
             // the name 10 over the dots or the note, ink to ink, as a
             // card's name over its byline
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 5) {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         title(r).fixedSize()
