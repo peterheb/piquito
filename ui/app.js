@@ -1232,6 +1232,16 @@ function renderAdd() {
     addPick = (notHere.find((r) => r.recommended) || notHere[0] || {}).name;
   const card = (r, o) =>
     cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
+  // every model this build offers already here: one line says so, where
+  // the downloaded ones' cards, unchoosable, repeated Manage models' list
+  if (!notHere.length) {
+    $("manage-body").innerHTML =
+      `<p class="pk-small pk-all-here">${esc(t("manage.add_all_here"))}</p>`;
+    $("manage-foot").innerHTML =
+      `<button class="pk-linkbtn" type="button" data-own="1">${esc(t("models.open_file"))}</button>`;
+    $("manage-foot").hidden = false;
+    return;
+  }
   $("manage-body").innerHTML =
     langsHtml("add", "manage.ranked_for") +
     (notHere.length
