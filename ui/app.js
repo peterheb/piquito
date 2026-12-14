@@ -1669,7 +1669,7 @@ function renderRedo() {
     ? `<span class="pk-redo-range">${esc(clock(k.start))}–${esc(clock(k.end))}</span>`
     : "";
   const scope = k
-    ? `<div class="pk-redo-scope" role="radiogroup" aria-label="${esc(t("redo.scope"))}">` +
+    ? `<div class="pk-switch pk-redo-scope" role="radiogroup" aria-label="${esc(t("redo.scope"))}">` +
       `<button type="button" role="radio" aria-checked="${!redo.whole}" data-scope="passage"${going ? " disabled" : ""}>` +
       esc(t("redo.passage", { range: "⁣" })).replace("⁣", range) +
       `</button><button type="button" role="radio" aria-checked="${redo.whole}" data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
@@ -2003,12 +2003,14 @@ function renderSetup() {
       };
     $("go").onclick = go;
     if ($("have-file")) $("have-file").onclick = useOwnFile;
-    if ($("setup-all"))
-      $("setup-all").onclick = () => {
-        setupAll = true;
+    for (const b of body.querySelectorAll("[data-show]"))
+      b.onclick = () => {
+        setupAll = b.dataset.show === "all";
         setupKey = "";
         renderSetup();
-        $("setup-body").querySelector("input:checked")?.focus();
+        $("setup-body")
+          .querySelector(`[data-show="${b.dataset.show}"]`)
+          ?.focus({ preventScroll: true });
       };
     return updateChoose();
   }
@@ -2035,8 +2037,8 @@ function renderSetup() {
    the person's languages on this computer (st.ranked's first,
    editions::recommend) as one card, who made it and the languages it
    covers, its details a click away, and under it why it is the one; the
-   primary button downloads it. "Choose a different model" lists every
-   model as a card in the same order, each with its dots in each of their
+   primary button downloads it. The switch over it, Recommended or All
+   models, lists every model as a card in the same order, each with its dots in each of their
    languages, the chosen one's details open. The choice follows the
    recommendation when the languages change, unless the person chose in
    the list since (setupPicked). Change changes the languages in place. */
@@ -2089,13 +2091,27 @@ function chooseHtml() {
         )
         .join("") +
       `</fieldset>`;
+  // the recommendation alone or every model, as two halves of a switch over
+  // the list they choose between
+  const show =
+    `<div class="pk-switch" role="radiogroup" aria-label="${esc(t("setup.legend"))}">` +
+    [
+      ["rec", "setup.show_recommended", !setupAll],
+      ["all", "setup.show_all", setupAll],
+    ]
+      .map(
+        ([v, k, on]) =>
+          `<button type="button" role="radio" aria-checked="${on}" data-show="${v}">${esc(t(k))}</button>`,
+      )
+      .join("") +
+    `</div>`;
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead">${esc(t("setup.title"))}</h1></div>
-    ${langsHtml("setup", "setup.your_langs")}${cards}
+    ${langsHtml("setup", "setup.your_langs")}${show}${cards}
     <div class="pk-foot-col">
       <button class="pk-btn pk-btn-primary pk-btn-lg pk-wide" id="go" type="button"></button>
       <div class="pk-spread">
-        ${setupAll ? `<button class="pk-linkbtn" id="have-file" type="button">${esc(t("models.open_file"))}</button>` : `<button class="pk-linkbtn" id="setup-all" type="button">${esc(t("setup.other"))}</button>`}
+        ${setupAll ? `<button class="pk-linkbtn" id="have-file" type="button">${esc(t("models.open_file"))}</button>` : ""}
         <span class="pk-small" id="go-note"></span>
       </div>
     </div>`;

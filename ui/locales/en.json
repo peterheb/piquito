@@ -171,7 +171,6 @@
   "setup.why": "Recommended for its balance of speed and accuracy in {langs}.",
   "setup.why_larger": "This larger model is recommended for {language}, where it makes fewer errors.",
   "setup.why_lacks": "No model transcribes all of your languages. This one covers the most of them, but not {langs}.",
-  "setup.other": "Choose a different model",
   "setup.show_recommended": "Recommended",
   "setup.show_all": "All models",
   "setup.legend": "Speech model",

@@ -801,7 +801,14 @@ html[data-chrome="win"][data-head-under] .pk-head {
   margin-top: 18px; /* 24 */
 }
 #setup-body > .pk-langs-line + * {
-  margin-top: 21px; /* 24, to the card's edge */
+  margin-top: 21px; /* 24, to the switch's or the card's edge */
+}
+#setup-body > .pk-switch + * {
+  margin-top: 16px; /* the list the switch chooses, 16 under it */
+}
+/* no link and no note under the button: no line for them */
+#setup-body .pk-foot-col > .pk-spread:not(:has(button)):has(> #go-note:empty) {
+  display: none;
 }
 #setup-body > .pk-why {
   margin-top: 13px; /* 16 */
@@ -2439,17 +2446,20 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   -webkit-user-select: none;
   user-select: none;
 }
-/* the mark's passage or the whole recording: a switch of two halves, the
-   one on raised out of the sunk track (the 1.0 mocks' Again) */
-.pk-redo-scope {
+/* a switch of two halves, the one on raised out of the sunk track
+   (design/README.md, Switch): Transcribe again's passage or whole
+   recording, setup's Recommended or All models */
+.pk-switch {
   display: flex;
-  margin-top: 24px; /* the sheet's parts 24 apart (vertical rhythm) */
   gap: 3px;
   padding: 3px;
   border-radius: 8px;
   background: var(--sunk);
 }
-.pk-redo-scope button {
+.pk-redo-scope {
+  margin-top: 24px; /* the sheet's parts 24 apart (vertical rhythm) */
+}
+.pk-switch button {
   flex: 1;
   min-height: 32px;
   padding: 6px 10px;
@@ -2460,12 +2470,12 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   font: 500 14px/1.3 var(--font-sans);
   cursor: pointer;
 }
-.pk-redo-scope button[aria-checked="true"] {
+.pk-switch button[aria-checked="true"] {
   background: var(--ground);
   color: var(--ink);
   box-shadow: 0 0 0 1px var(--ink-muted);
 }
-.pk-redo-scope button:disabled {
+.pk-switch button:disabled {
   cursor: default;
 }
 .pk-redo-range {
