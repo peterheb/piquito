@@ -63,6 +63,21 @@ struct AgainSheet: View {
     @State private var problem: String?
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.dismiss) private var dismiss
+    /// Half the screen, or all of it where half would leave Transcribe
+    /// below the fold: by measure (inner, seen), and once, so a sheet
+    /// dragged back down stays there. On an iPhone 16e the half sheet ended
+    /// at the note over the button (rc.5, 2026-12-14); Android's opens to
+    /// its whole height (skipPartiallyExpanded).
+    @State private var detent: PresentationDetent = .medium
+    @State private var inner: CGFloat = 0
+    @State private var seen: CGFloat = 0
+    @State private var grew = false
+
+    private func fit() {
+        guard !grew, detent == .medium, inner > 0, seen > 0, inner > seen else { return }
+        grew = true
+        detent = .large
+    }
 
     var body: some View {
         let t = Transcriber.shared
@@ -138,12 +153,24 @@ struct AgainSheet: View {
                 }
                 .padding(.horizontal, sheetEdge(size))
                 .padding(.vertical, Space.space3)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    inner = $0
+                    fit()
+                }
             }
             .scrollBounceBehavior(.basedOnSize)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                seen = $0
+                fit()
+            }
             .background(Pk.ground)
             .sheetBar(L("redo_title")) { dismiss() }
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(busy)
         .background(Pk.ground)
