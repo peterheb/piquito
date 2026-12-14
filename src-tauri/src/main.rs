@@ -311,9 +311,8 @@ struct Status {
     reveal: bool,
     media: &'static [&'static str],
     video: &'static [&'static str],
-    /// The model each language the catalog offers starts on here
-    /// (editions::best_for, PickBench's measured picks): what first run
-    /// recommends, and what Manage models selects for a language the
+    /// The model each language the catalog offers starts on here, alone
+    /// (editions::recommend): what Manage models selects for a language the
     /// person hasn't chosen one for.
     best: std::collections::BTreeMap<&'static str, &'static str>,
     /// The model that tells the speakers apart, where this build offers one.
@@ -753,6 +752,23 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         diarizer: speakers_offer(&data),
         voices: model::EMBEDDER.is_some() || model::embedder_file(&data).is_some(),
     })
+}
+
+/// The catalog for the languages someone speaks, the first the one spoken
+/// most, in the order the window lists it, each model with whether it is
+/// the recommended one and the language that took it larger, its dots in
+/// each language, its download here and whether it would be slow here
+/// (editions::ranked).
+#[tauri::command]
+fn ranked(app: AppHandle, languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
+    let dir = data_dir(&app)?.join("models");
+    let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+    Ok(editions::ranked(
+        model::CATALOG,
+        &languages,
+        editions::Device::this(),
+        &editions::Refusals::read(&dir),
+    ))
 }
 
 /// The window has said that a retired model's successor took its place.
@@ -3176,6 +3192,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             status,
+            ranked,
             set_prefs,
             seen_replaced,
             decline_upgrade,

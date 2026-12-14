@@ -6,7 +6,7 @@
 //! local server while testing). Which of a model's editions runs here, and
 //! what Manage models offers, is editions.rs's.
 
-use crate::editions::{self, Device, Edition, Pick, Refusals, Runtime};
+use crate::editions::{self, Device, Edition, Refusals, Runtime};
 use crate::strings::Problem;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -125,22 +125,19 @@ pub struct Entry {
     /// Where its error rate in each language is, for a model of several:
     /// the window links to it under their list; "" for none.
     pub accuracy: &'static str,
-    /// The error rate it was measured at in a language, a fraction
-    /// (models.json's measured; 0.0192 is 1.92%), and the day or month its
-    /// vendor published it, "" for none written: what editions::best_for
-    /// picks the model for a language by.
+    /// The error rate it was measured at in a language on a public set, a
+    /// fraction (models.json's measured; 0.0192 is 1.92%), and the day or
+    /// month its vendor published it, "" for none written.
     pub measured: &'static [(&'static str, f64)],
     pub released: &'static str,
     /// Its family (models.json's family), which Manage models finds a
     /// model's other size by, and its vendor (models.json's by).
     pub family: &'static str,
     pub by: &'static str,
-    /// Which of best_for's tiers picks it (models.json's pick)
-    pub pick: Pick,
-    /// The languages PickBench's measured table starts a computer ([0])
-    /// and a phone ([1]) on it (models.json's picks): best_for's first
-    /// answer, before the tiers.
-    pub picked: [&'static [&'static str]; 2],
+    /// Its error rate in a language on an internal set of everyday
+    /// recordings, a fraction (models.json's everyday): what
+    /// editions::recommend and the accuracy dots go by.
+    pub everyday: &'static [(&'static str, f64)],
     /// The ways to run it (editions::Edition): the CPU's, its whole .pkf,
     /// first, and one for each NPU it has an encoder for.
     pub editions: &'static [Edition],
@@ -319,13 +316,12 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// better in 23 of them), and on long recordings 18% below v3's with the
 /// retry on (pktito's PKT-47, Studio, 2026-11-17).
 ///
-/// Cohere Transcribe 2 from 1.0, and English starts on nano, as every
-/// language it writes does on a phone (models.json's picks, PickBench,
-/// 2026-12-10; Peter: in 1.0 everything leans toward nano): on PickBench's
-/// English cells nano's errors are 1.11 of the best's to v2's 1.37. The 2B
-/// is a computer's for Greek, Arabic, Portuguese, Polish and Chinese, where
-/// it makes 20% fewer errors or clearly fewer bad failures; Parakeet v2 is
-/// chosen by hand. The table is pktito's tests/best.tsv.
+/// Cohere Transcribe 2 from 1.0. Which one a person starts on is
+/// editions::recommend's, pktito's ed_best: the smallest that covers their
+/// languages, so nano for English and most of the fourteen, and the 2B
+/// where it makes 1.5 fewer errors in 100 in one of them and runs fast
+/// here (Chinese, Portuguese, Greek, Polish, Arabic). The table is
+/// pktito's tests/best.tsv.
 ///
 /// The lists of models show them in this order: the recommended first,
 /// v2 last.
@@ -341,8 +337,7 @@ pub const CATALOG: &[Entry] = &[
         released: COHERE_TRANSCRIBE_2_0_NANO_RELEASED,
         family: COHERE_TRANSCRIBE_2_0_NANO_FAMILY,
         by: COHERE_TRANSCRIBE_2_0_NANO_BY,
-        pick: COHERE_TRANSCRIBE_2_0_NANO_PICK,
-        picked: COHERE_TRANSCRIBE_2_0_NANO_PICKED,
+        everyday: COHERE_TRANSCRIBE_2_0_NANO_EVERYDAY,
         editions: COHERE_TRANSCRIBE_2_0_NANO,
     },
     Entry {
@@ -356,8 +351,7 @@ pub const CATALOG: &[Entry] = &[
         released: COHERE_TRANSCRIBE_2_0_RELEASED,
         family: COHERE_TRANSCRIBE_2_0_FAMILY,
         by: COHERE_TRANSCRIBE_2_0_BY,
-        pick: COHERE_TRANSCRIBE_2_0_PICK,
-        picked: COHERE_TRANSCRIBE_2_0_PICKED,
+        everyday: COHERE_TRANSCRIBE_2_0_EVERYDAY,
         editions: COHERE_TRANSCRIBE_2_0,
     },
     Entry {
@@ -372,8 +366,7 @@ pub const CATALOG: &[Entry] = &[
         released: PARAKEET_ULTRA_RELEASED,
         family: PARAKEET_ULTRA_FAMILY,
         by: PARAKEET_ULTRA_BY,
-        pick: PARAKEET_ULTRA_PICK,
-        picked: PARAKEET_ULTRA_PICKED,
+        everyday: PARAKEET_ULTRA_EVERYDAY,
         editions: PARAKEET_ULTRA,
     },
     Entry {
@@ -387,8 +380,7 @@ pub const CATALOG: &[Entry] = &[
         released: PARAKEET_TDT_0_6B_V2_RELEASED,
         family: PARAKEET_TDT_0_6B_V2_FAMILY,
         by: PARAKEET_TDT_0_6B_V2_BY,
-        pick: PARAKEET_TDT_0_6B_V2_PICK,
-        picked: PARAKEET_TDT_0_6B_V2_PICKED,
+        everyday: PARAKEET_TDT_0_6B_V2_EVERYDAY,
         editions: PARAKEET_TDT_0_6B_V2,
     },
 ];
@@ -415,8 +407,7 @@ pub const RETIRED: &[Retired] = &[Retired {
         released: PARAKEET_TDT_0_6B_V3_RELEASED,
         family: PARAKEET_TDT_0_6B_V3_FAMILY,
         by: PARAKEET_TDT_0_6B_V3_BY,
-        pick: PARAKEET_TDT_0_6B_V3_PICK,
-        picked: PARAKEET_TDT_0_6B_V3_PICKED,
+        everyday: PARAKEET_TDT_0_6B_V3_EVERYDAY,
         editions: PARAKEET_TDT_0_6B_V3,
     },
     by: "parakeet-ultra",

@@ -208,6 +208,33 @@ fn edition(e: &'static model::Entry, id: &str) -> Result<&'static editions::Edit
         .ok_or_else(|| format!("{}: no edition {id}", e.name))
 }
 
+/// The catalog for the languages someone speaks (languages, a JSON array
+/// of codes, the first the one spoken most), in the order the screens list
+/// it, each model with whether it is the recommended one and the language
+/// that took it larger, its dots in each language, its download here and
+/// whether it would be slow here (editions::ranked).
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_ranked(
+    dir: *const c_char,
+    device: *const c_char,
+    languages: *const c_char,
+) -> *mut c_char {
+    let (dir, device, languages) = (PathBuf::from(arg(dir)), arg(device), arg(languages));
+    answer(|| {
+        let d = self::device(&device)?;
+        let languages: Vec<String> =
+            serde_json::from_str(&languages).map_err(|e| format!("languages: {e}"))?;
+        let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+        let list = editions::ranked(
+            model::CATALOG,
+            &languages,
+            &d,
+            &editions::Refusals::read(&dir),
+        );
+        Ok(json!(list))
+    })
+}
+
 /// The models models.pktito.net serves, each as the core's view of it in
 /// dir, the app's models folder, for device (editions::view;
 /// docs/EDITIONS.md): the edition chosen, what runs, why the Neural Engine

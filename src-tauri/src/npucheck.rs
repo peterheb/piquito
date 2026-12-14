@@ -254,6 +254,7 @@ mod tests {
                         here: format!("{} test", systems[0]),
                         cores: 0,
                         gpu: false,
+                        memory: 0,
                     };
                     return (e, ed, device(other), device(chip.to_string()));
                 }

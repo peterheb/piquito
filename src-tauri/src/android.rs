@@ -1466,6 +1466,48 @@ pub extern "system" fn Java_net_pktito_app_Engine_catalog<'a>(
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Engine.ranked(dir, device, languages): the catalog for the languages
+/// someone speaks (a JSON array of codes, the first the one spoken most),
+/// as JSON in the order the screens list it, each model with whether it is
+/// the recommended one and the language that took it larger, its dots in
+/// each language, its download here and whether it would be slow here
+/// (editions::ranked).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_pktito_app_Engine_ranked<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+    dir: JString<'a>,
+    device: JString<'a>,
+    languages: JString<'a>,
+) -> JObject<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JObject<'a>> {
+            let dir = PathBuf::from(dir.try_to_string(env)?);
+            let d = match self::device(&device.try_to_string(env)?) {
+                Ok(d) => d,
+                Err(why) => return throw(env, &why).map(|_| JObject::null()),
+            };
+            let languages: Vec<String> = match serde_json::from_str(&languages.try_to_string(env)?)
+            {
+                Ok(l) => l,
+                Err(why) => {
+                    return throw(env, &format!("languages: {why}")).map(|_| JObject::null())
+                }
+            };
+            let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+            let list = editions::ranked(
+                model::CATALOG,
+                &languages,
+                &d,
+                &editions::Refusals::read(&dir),
+            );
+            Ok(env
+                .new_string(serde_json::to_string(&list).unwrap_or_default())?
+                .into())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// Engine.adopt(dir): the files in dir from before 0.9.6 given their
 /// records, swaps cut short finished (editions::adopt). Once a launch, off
 /// the main thread: a whole .pkf takes about 2 s.

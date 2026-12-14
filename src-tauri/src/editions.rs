@@ -24,6 +24,9 @@ pub struct Edition {
     /// The NPU's encoder: a compiled Core ML model in an Apple Archive, or a
     /// QNN graph; None for the CPU's.
     pub encoder: Option<Part>,
+    /// The memory, in GiB as the device reports it, below which recommend
+    /// does not count it fast (it runs there when asked); 0 for any.
+    pub fast_memory: u32,
 }
 
 impl Edition {
@@ -74,17 +77,22 @@ pub struct Device {
     #[serde(default)]
     pub here: String,
     /// Logical CPUs, 0 for not known: a computer under SMALL_CORES with no
-    /// GPU and only the CPU edition of its pick starts on a phone's pick.
+    /// GPU is not fast for a larger model on its CPU (recommend).
     #[serde(default)]
     pub cores: u32,
     /// A transcriber left to choose runs on the GPU (pk_gpu_info.asr).
     #[serde(default)]
     pub gpu: bool,
+    /// The memory the device reports, in GiB rounded down, 0 for not known:
+    /// an edition's fast_memory is held to it. An 8 GB iPhone or iPad
+    /// reports a little under 8.
+    #[serde(default)]
+    pub memory: u32,
 }
 
-/// pktito's ED_SMALL_CORES: a computer with fewer logical CPUs than this, no
-/// GPU a transcriber runs on and only the CPU edition of its pick starts on
-/// the phone's pick, the smaller model (core/editions.h says why).
+/// pktito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
+/// no GPU a transcriber runs on is not fast for a larger model on its CPU
+/// (core/editions.h says why).
 pub const SMALL_CORES: u32 = 8;
 
 impl Device {
@@ -114,6 +122,10 @@ impl Device {
                 // pktito's GPU probe (0.35-0.39 s on a GB10) only where the
                 // answer can change a pick
                 gpu: cores > 0 && cores < SMALL_CORES && crate::pktito::gpu().asr,
+                // not read: only a Core ML edition asks for memory
+                // (fast_memory), and every Mac with a Neural Engine has 8 GB
+                // or more; 0, not known, the rule takes as enough
+                memory: 0,
             }
         })
     }
@@ -359,9 +371,14 @@ fn best(e: &Entry, d: &Device, allowed: impl Fn(&Edition) -> bool) -> &'static E
     top.map(|(ed, _)| ed).unwrap_or(e.cpu())
 }
 
-/// Error rates closer than this are one rate to best_for: 0.1 point,
-/// pktito's ED_BEST_SPREAD (core/editions.h says where it is from).
-pub const BEST_SPREAD: f64 = 0.001;
+/// pktito's ED_SAME_SIZE: downloads closer than this, as a fraction of the
+/// smaller, are one size to recommend (core/editions.h says why).
+pub const SAME_SIZE: f64 = 0.01;
+
+/// pktito's ED_STEP_UP: how many fewer errors in 100 words a larger
+/// download must make, in one of the languages, for recommend to take it
+/// over a smaller one (core/editions.h has the figures it keeps).
+pub const STEP_UP: f64 = 0.015;
 
 /// Whether a model released at a came after one released at b: 1, -1 for
 /// before, 0 where they cannot be told apart. A model with no date ("") is
@@ -379,62 +396,198 @@ fn newer(a: &str, b: &str) -> i8 {
     }
 }
 
-/// Which tier of best_for's a model is picked in (models.json's pick):
-/// the default's, a model the first run offers for a language it measures
-/// best in; fill, a model that takes a language from the default where it
-/// measures lower, and the languages no default model lists; manual, a
-/// model chosen by hand alone, picked only where nothing else lists the
-/// language. pktito's ED_PICK (core/editions.h has why each is so).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum Pick {
-    Default,
-    Fill,
-    Manual,
+/// What recommend gives: the model, the language whose errors took it to a
+/// larger model than the smallest that covers the languages (None: the
+/// smallest), and the languages it is not offered for. pktito's ed_pick.
+#[derive(Clone, Debug)]
+pub struct Recommended<'a, 'l> {
+    pub entry: &'a Entry,
+    pub larger_for: Option<&'l str>,
+    pub lacks: Vec<&'l str>,
 }
 
-/// The model of a catalog for a language on this device, pktito's ed_best
+/// The files a model's edition for d takes.
+fn download(e: &Entry, d: &Device, r: &Refusals) -> u64 {
+    let ed = choose(e, d, r);
+    ed.model.bytes + ed.encoder.as_ref().map_or(0, |p| p.bytes)
+}
+
+/// Whether ed runs fast enough on d for recommend to take its model over a
+/// smaller one: an NPU's edition with the memory it asks, or the CPU's on
+/// a computer that is not small (SMALL_CORES). pktito's fast.
+fn fast(ed: &Edition, d: &Device) -> bool {
+    if ed.npu() {
+        return ed.fast_memory == 0 || d.memory == 0 || d.memory >= ed.fast_memory;
+    }
+    if matches!(d.system.as_str(), "android" | "ios") {
+        return false;
+    }
+    d.gpu || d.cores == 0 || d.cores >= SMALL_CORES
+}
+
+/// A model's everyday error rate in a language, where it has one.
+pub fn everyday(e: &Entry, language: &str) -> Option<f64> {
+    e.everyday
+        .iter()
+        .find(|(l, _)| *l == language)
+        .map(|&(_, rate)| rate)
+}
+
+/// The languages of languages e is offered for, as bits read from the
+/// first (the first language the highest bit): pktito's has
+fn covers(e: &Entry, languages: &[&str]) -> u32 {
+    languages
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| e.languages.contains(l))
+        .fold(0, |has, (k, _)| has | 1 << (31 - k))
+}
+
+/// Whether two downloads are one size to recommend (SAME_SIZE)
+fn same_size(a: u64, b: u64) -> bool {
+    let (lo, hi) = (a.min(b), a.max(b));
+    (hi - lo) as f64 <= SAME_SIZE * lo as f64
+}
+
+/// a's mean everyday rate against b's over the languages both have one
+/// for: Less where a's is lower, Equal where they are equal or share none
+fn fewer(a: &Entry, b: &Entry, languages: &[&str]) -> std::cmp::Ordering {
+    let (mut sa, mut sb) = (0.0, 0.0);
+    for l in languages {
+        if let (Some(ra), Some(rb)) = (everyday(a, l), everyday(b, l)) {
+            sa += ra;
+            sb += rb;
+        }
+    }
+    sa.partial_cmp(&sb).unwrap_or(std::cmp::Ordering::Equal)
+}
+
+/// Whether c, of bytes, comes before best of best_bytes by recommend's
+/// order of one size: the smaller, within SAME_SIZE the fewer errors,
+/// then the later released
+fn before(c: &Entry, bytes: u64, best: &Entry, best_bytes: u64, languages: &[&str]) -> bool {
+    if !same_size(bytes, best_bytes) {
+        return bytes < best_bytes;
+    }
+    match fewer(c, best, languages) {
+        std::cmp::Ordering::Equal => newer(c.released, best.released) > 0,
+        o => o.is_lt(),
+    }
+}
+
+/// The language of languages in which big makes STEP_UP fewer errors than
+/// small, the most fewer where several do: its index
+fn step_up(small: &Entry, big: &Entry, languages: &[&str]) -> Option<usize> {
+    let mut at = None;
+    let mut most = 0.0;
+    for (i, l) in languages.iter().enumerate() {
+        if let (Some(rs), Some(rb)) = (everyday(small, l), everyday(big, l)) {
+            // the rates are written to four places: exactly 1.5 in 100 is
+            // STEP_UP to within rounding, and counts
+            if rs - rb >= STEP_UP - 1e-9 && rs - rb > most {
+                most = rs - rb;
+                at = Some(i);
+            }
+        }
+    }
+    at
+}
+
+/// The transcriber to start on for the languages someone speaks, the first
+/// the one they speak most, of a catalog on this device: pktito's ed_best
 /// (core/editions.c), which the tests hold this to by pktito's own tables.
-/// First the model PickBench's measured table starts this class of device
-/// on (models.json's picks: a phone is Android or iOS, the rest are
-/// computers; English is Cohere nano's, 2026-12-10, its errors 1.12 times
-/// the best model's per kind of recording against Parakeet v2's 1.37).
-/// Where the table has no row: the default tier's best (best_of), unless
-/// the fill tier's has a rate for the language lower than the default's;
-/// where no default model lists it, the fill tier's, else the manual
-/// tier's. None where no model lists it.
-pub fn best_for<'a>(
+/// Of the models offered for the most of the languages (the first language
+/// breaking a tie), the smallest download, within SAME_SIZE the fewer
+/// everyday errors, then the later released; then a larger one where it
+/// makes STEP_UP fewer errors in one of the languages and runs fast here
+/// (fast), the smallest such, and again from there. None where no model is
+/// offered for any of them.
+pub fn recommend<'a, 'l>(
     catalog: &'a [Entry],
-    language: &str,
+    languages: &[&'l str],
     d: &Device,
     r: &Refusals,
-) -> Option<&'a Entry> {
-    let picked = |class: usize| catalog.iter().find(|e| e.picked[class].contains(&language));
-    if matches!(d.system.as_str(), "android" | "ios") {
-        if let Some(e) = picked(1) {
-            return Some(e);
+) -> Option<Recommended<'a, 'l>> {
+    if languages.is_empty() || languages.len() > 32 {
+        return None;
+    }
+    // the highest count, then the highest bits, is the set each candidate covers
+    let want = catalog
+        .iter()
+        .map(|e| covers(e, languages))
+        .max_by_key(|&has| (has.count_ones(), has))
+        .filter(|&has| has != 0)?;
+    let candidates: Vec<(&Entry, u64)> = catalog
+        .iter()
+        .filter(|e| covers(e, languages) == want)
+        .map(|e| (e, download(e, d, r)))
+        .collect();
+    let mut best = candidates[0];
+    for &(e, bytes) in &candidates[1..] {
+        if before(e, bytes, best.0, best.1, languages) {
+            best = (e, bytes);
         }
-    } else if let Some(e) = picked(0) {
-        let small = d.cores > 0
-            && d.cores < SMALL_CORES
-            && !d.gpu
-            && matches!(choose(e, d, r).runtime, Runtime::Cpu);
-        return Some(if small { picked(1).unwrap_or(e) } else { e });
     }
-    let def = best_of(catalog, Pick::Default, language, d, r);
-    let fill = best_of(catalog, Pick::Fill, language, d, r);
-    let Some(def) = def else {
-        return fill.or_else(|| best_of(catalog, Pick::Manual, language, d, r));
-    };
-    match (rate(def, language), fill.and_then(|f| rate(f, language))) {
-        (Some(rd), Some(rf)) if rf < rd => fill,
-        _ => Some(def),
+    // then a larger one that makes enough fewer errors and runs fast here,
+    // the smallest such, again from there until none does
+    let mut larger_for = None;
+    loop {
+        let mut next: Option<((&Entry, u64), usize)> = None;
+        for &(e, bytes) in &candidates {
+            if std::ptr::eq(e, best.0)
+                || bytes <= best.1
+                || same_size(bytes, best.1)
+                || !fast(choose(e, d, r), d)
+            {
+                continue;
+            }
+            let Some(at) = step_up(best.0, e, languages) else {
+                continue;
+            };
+            if next.is_none_or(|((n, nb), _)| before(e, bytes, n, nb, languages)) {
+                next = Some(((e, bytes), at));
+            }
+        }
+        let Some((n, at)) = next else { break };
+        best = n;
+        larger_for = Some(languages[at]);
     }
+    Some(Recommended {
+        entry: best.0,
+        larger_for,
+        lacks: languages
+            .iter()
+            .copied()
+            .filter(|l| !best.0.languages.contains(l))
+            .collect(),
+    })
 }
 
-/// best_for for every language the catalog lists, by language: what
-/// first run recommends and Manage models starts a language on, the
-/// window's status.best and each phone view's best_in.
+/// A model's accuracy in a language as five dots, by how many more words in
+/// a hundred it gets wrong on everyday recordings than the catalog's most
+/// accurate model there: five within one, then 2.5, 5 and 10. By the
+/// difference and not the ratio, because they're all fairly good in
+/// English and a ratio made a word in four hundred a dot. None where the
+/// model is not offered for the language, 0 where it is but has no rate.
+pub fn dots(catalog: &[Entry], e: &Entry, language: &str) -> Option<u8> {
+    if !e.languages.contains(&language) {
+        return None;
+    }
+    let least = catalog
+        .iter()
+        .filter(|c| c.languages.contains(&language))
+        .filter_map(|c| everyday(c, language))
+        .fold(f64::INFINITY, f64::min);
+    let Some(rate) = everyday(e, language) else {
+        return Some(0);
+    };
+    let more = (rate - least) * 100.0;
+    Some(5 - [1.0, 2.5, 5.0, 10.0].iter().filter(|&&b| more > b).count() as u8)
+}
+
+/// recommend for each language the catalog lists, alone, by language: the
+/// window's status.best and each phone view's best_in, which the screens
+/// that take one language at a time read.
 pub fn best_map<'a>(
     catalog: &'a [Entry],
     d: &Device,
@@ -443,67 +596,73 @@ pub fn best_map<'a>(
     catalog
         .iter()
         .flat_map(|e| e.languages.iter().copied())
-        .filter_map(|l| best_for(catalog, l, d, r).map(|e| (l, e.name)))
+        .filter_map(|l| recommend(catalog, &[l], d, r).map(|p| (l, p.entry.name)))
         .collect()
 }
 
-/// A model's measured error rate in a language, where it has a row for it.
-fn rate(e: &Entry, language: &str) -> Option<f64> {
-    e.measured
-        .iter()
-        .find(|(l, _)| *l == language)
-        .map(|&(_, rate)| rate)
+/// A model in the list the screens show for some languages: setup's, Add a
+/// model's and Transcribe again's.
+#[derive(Clone, Debug, Serialize)]
+pub struct Ranked {
+    pub name: &'static str,
+    /// recommend's model, and the language that took it larger
+    pub recommended: bool,
+    pub larger_for: Option<String>,
+    /// Its dots in each language, None where it is not offered for it (the
+    /// screens say "Lacks ..."), 0 where it has no rate
+    pub dots: Vec<(String, Option<u8>)>,
+    /// Its download here, the files of the edition this device runs
+    pub bytes: u64,
+    /// It would run here, but well under the recommended model's speed: a
+    /// model more than twice its size that recommend does not count fast
+    /// ("Slow on this phone")
+    pub slow: bool,
 }
 
-/// best_for's rule among the models of one tier (pktito's best_of): of the
-/// models that list the language, the lowest measured error rate; of those
-/// within BEST_SPREAD of it, the smallest download (the files of the
-/// edition the device runs), then the lower rate, then the first. Where
-/// none has a rate for the language: the one that lists the most
-/// languages, then the latest released, then the smallest download, then
-/// the first.
-fn best_of<'a>(
-    catalog: &'a [Entry],
-    pick: Pick,
-    language: &str,
-    d: &Device,
-    r: &Refusals,
-) -> Option<&'a Entry> {
-    let lists = |e: &&Entry| e.pick == pick && e.languages.contains(&language);
-    let download = |e: &Entry| {
-        let ed = choose(e, d, r);
-        ed.model.bytes + ed.encoder.as_ref().map_or(0, |p| p.bytes)
-    };
-    // the lowest rate, for the spread to be from
-    let low = catalog
+/// The catalog for languages, in the order the screens list it: the
+/// recommended model first, then those offered for more of the languages
+/// (the first language breaking a tie), then the more dots over them, then
+/// the smaller download, then the catalog's order.
+pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> Vec<Ranked> {
+    let rec = recommend(catalog, languages, d, r);
+    let rec_bytes = rec.as_ref().map_or(0, |p| download(p.entry, d, r));
+    let mut list: Vec<(u32, u32, Ranked)> = catalog
         .iter()
-        .filter(lists)
-        .filter_map(|e| rate(e, language))
-        .min_by(f64::total_cmp);
-    let mut best: Option<(&Entry, u64, f64)> = None;
-    for e in catalog.iter().filter(lists) {
-        let bytes = download(e);
-        let take = match (low, best) {
-            // by the rates
-            (Some(low), _) => match rate(e, language) {
-                Some(mine) if mine <= low + BEST_SPREAD => {
-                    best.is_none_or(|(_, b, theirs)| bytes < b || (bytes == b && mine < theirs))
-                }
-                _ => false,
-            },
-            // by what the models say of themselves
-            (None, None) => true,
-            (None, Some((top, b, _))) => {
-                let (mine, theirs) = (e.languages.len(), top.languages.len());
-                let later = newer(e.released, top.released);
-                mine > theirs || (mine == theirs && (later > 0 || (later == 0 && bytes < b)))
-            }
-        };
-        if take {
-            best = Some((e, bytes, rate(e, language).unwrap_or(0.0)));
-        }
-    }
-    best.map(|(e, _, _)| e)
+        .map(|e| {
+            let dots: Vec<(String, Option<u8>)> = languages
+                .iter()
+                .map(|&l| (l.to_string(), self::dots(catalog, e, l)))
+                .collect();
+            let total = dots.iter().map(|(_, n)| u32::from(n.unwrap_or(0))).sum();
+            let recommended = rec.as_ref().is_some_and(|p| std::ptr::eq(p.entry, e));
+            let bytes = download(e, d, r);
+            let ranked = Ranked {
+                name: e.name,
+                recommended,
+                larger_for: rec
+                    .as_ref()
+                    .filter(|_| recommended)
+                    .and_then(|p| p.larger_for)
+                    .map(str::to_string),
+                dots,
+                bytes,
+                slow: rec.is_some()
+                    && !recommended
+                    && !fast(choose(e, d, r), d)
+                    && bytes > 2 * rec_bytes,
+            };
+            (covers(e, languages), total, ranked)
+        })
+        .collect();
+    // a stable sort keeps the catalog's order last
+    list.sort_by(|a, b| {
+        b.2.recommended
+            .cmp(&a.2.recommended)
+            .then((b.0.count_ones(), b.0).cmp(&(a.0.count_ones(), a.0)))
+            .then(b.1.cmp(&a.1))
+            .then(a.2.bytes.cmp(&b.2.bytes))
+    });
+    list.into_iter().map(|(_, _, r)| r).collect()
 }
 
 /// How a file of the catalog's stands in the models folder.
@@ -1102,6 +1261,7 @@ mod tests {
             here: format!("{system} test"),
             cores: 0,
             gpu: false,
+            memory: 0,
         }
     }
 
@@ -1258,7 +1418,7 @@ mod tests {
         rules::RULES
             .iter()
             .map(
-                |&(name, editions, languages, measured, released, pick, picked)| Entry {
+                |&(name, editions, languages, measured, released, everyday)| Entry {
                     name,
                     key: name,
                     label: name,
@@ -1269,52 +1429,111 @@ mod tests {
                     released,
                     family: "",
                     by: "",
-                    pick,
-                    picked,
+                    everyday,
                     editions,
                 },
             )
             .collect()
     }
 
-    /// The model for a language, on the device of each row of a table of
-    /// pktito's that its editioncheck holds ed_best to: language, system,
-    /// os, qnn, cores ("-" not known), gpu ("gpu" or "-"), and the model,
-    /// "-" for none
+    /// The model for some languages, on the device of each row of a table of
+    /// pktito's that its editioncheck holds ed_best to: the languages
+    /// (comma-separated, the first the one spoken most), system, os, qnn,
+    /// cores ("-" not known), gpu ("gpu" or "-"), memory in GiB ("-" not
+    /// known), then the model, the language that took it to a larger one
+    /// and those it lacks, "-" for none of each
     fn best_holds_to(tsv: &str, catalog: &[Entry]) {
         let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
         assert_eq!(
             rows.next().expect("a best table's header"),
-            "language\tsystem\tos\tqnn\tcores\tgpu\tmodel"
+            "languages\tsystem\tos\tqnn\tcores\tgpu\tmemory\tmodel\tlarger_for\tlacks"
         );
         let mut n = 0;
         for l in rows {
             let f: Vec<&str> = l.split('\t').collect();
-            assert_eq!(f.len(), 7, "{l}");
+            assert_eq!(f.len(), 10, "{l}");
             let (major, minor) = f[2].split_once('.').expect("an os, major.minor");
             let d = Device {
                 cores: f[4].parse().unwrap_or(0),
                 gpu: f[5] == "gpu",
+                memory: f[6].parse().unwrap_or(0),
                 ..device(
                     f[1],
                     (major.parse().unwrap(), minor.parse().unwrap()),
                     (f[3] != "-").then_some(f[3]),
                 )
             };
-            let got = best_for(catalog, f[0], &d, &Refusals::default()).map_or("-", |e| e.name);
-            assert_eq!(got, f[6], "{l}");
+            let languages: Vec<&str> = f[0].split(',').collect();
+            let got = recommend(catalog, &languages, &d, &Refusals::default());
+            let lacks = got.as_ref().map(|p| p.lacks.join(",")).unwrap_or_default();
+            let got = (
+                got.as_ref().map_or("-", |p| p.entry.name),
+                got.as_ref().and_then(|p| p.larger_for).unwrap_or("-"),
+                if lacks.is_empty() {
+                    "-"
+                } else {
+                    lacks.as_str()
+                },
+            );
+            assert_eq!(got, (f[7], f[8], f[9]), "{l}");
             n += 1;
         }
         assert!(n > 0);
     }
 
-    /// The app picks the model for a language that pktito does: on the
-    /// catalog (tests/best.tsv) and on the made-up one, whose rows are a
-    /// clause of the rule each (tests/best-rules.tsv)
+    /// The app recommends the model for some languages that pktito does: on
+    /// the catalog (tests/best.tsv) and on the made-up one, whose rows hold
+    /// each clause of the rule (tests/best-rules.tsv)
     #[test]
-    fn the_best_model_for_a_language_is_pktitos() {
+    fn the_recommended_model_is_pktitos() {
         best_holds_to(BEST_TABLE, CATALOG);
         best_holds_to(BEST_RULES_TABLE, &rules_catalog());
+    }
+
+    /// Dots by the more words in a hundred wrong than the best on everyday
+    /// recordings: nano five in English (0.82 more than the 2B), two in
+    /// Chinese (6.06 more); none drawn for Ultra in Chinese, which it is not
+    /// offered for
+    #[test]
+    fn dots_count_the_errors_more_than_the_best() {
+        let nano = model::entry("cohere-transcribe-2.0-nano").unwrap();
+        let ultra = model::entry("parakeet-ultra").unwrap();
+        assert_eq!(dots(CATALOG, nano, "en"), Some(5));
+        assert_eq!(dots(CATALOG, nano, "zh"), Some(2));
+        assert_eq!(dots(CATALOG, ultra, "zh"), None);
+    }
+
+    /// The screens' list for English and Chinese on a Mac: the 2B first
+    /// (recommended, for Chinese), then nano, which covers both, then the
+    /// Parakeets that lack Chinese, the more accurate first
+    #[test]
+    fn the_list_puts_the_recommended_first_then_coverage_then_dots() {
+        let d = Device {
+            memory: 16,
+            ..device("macos", (26, 0), None)
+        };
+        let list = ranked(CATALOG, &["en", "zh"], &d, &Refusals::default());
+        let names: Vec<&str> = list.iter().map(|r| r.name).collect();
+        assert_eq!(
+            names,
+            [
+                "cohere-transcribe-2.0",
+                "cohere-transcribe-2.0-nano",
+                "parakeet-ultra",
+                "parakeet-tdt-0.6b-v2"
+            ]
+        );
+        assert_eq!(list[0].larger_for.as_deref(), Some("zh"));
+        assert!(list.iter().all(|r| !r.slow));
+        // on an iPhone of 6 GB nano, and the 2B, past twice its size on a
+        // Neural Engine that is not fast for it, slow
+        let small = Device {
+            memory: 5,
+            ..device("ios", (26, 0), None)
+        };
+        let list = ranked(CATALOG, &["en", "zh"], &small, &Refusals::default());
+        assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow);
     }
 
     /// A release with no date is before any; a month and a day in it are

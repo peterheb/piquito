@@ -268,9 +268,12 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
             let encoder = ed
                 .get("encoder")
                 .map_or("None".to_string(), |p| format!("Some({})", part(p)));
+            // the GiB a device must report for editions::recommend to count
+            // the edition fast; 0 for any
+            let fast_memory = ed.get("fast_memory").and_then(Value::as_u64).unwrap_or(0);
             let _ = writeln!(
                 rs,
-                "    // {}\n    Edition {{ id: {id:?}, runtime: {runtime}, model: {}, encoder: {encoder} }},",
+                "    // {}\n    Edition {{ id: {id:?}, runtime: {runtime}, model: {}, encoder: {encoder}, fast_memory: {fast_memory} }},",
                 s(&ed["about"], "an edition's about"),
                 part(&ed["model"]),
             );
@@ -298,8 +301,7 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
             .into_iter()
             .filter(|l| withheld.is_none_or(|w| !w.contains_key(l)))
             .collect();
-        // its rows, a language's error rate as a fraction, and its release:
-        // what editions::best_for picks a model by
+        // its rows, a language's error rate as a fraction on a public set
         let measured: Vec<String> = m
             .get("measured")
             .and_then(Value::as_object)
@@ -316,6 +318,23 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
                     .collect()
             })
             .unwrap_or_default();
+        // and on everyday recordings, a language's error rate as a fraction:
+        // what editions::recommend and its dots go by
+        let everyday: Vec<String> = m
+            .get("everyday")
+            .and_then(Value::as_object)
+            .map(|rates| {
+                rates
+                    .iter()
+                    .map(|(lang, rate)| {
+                        let rate = rate
+                            .as_f64()
+                            .unwrap_or_else(|| panic!("{src}: {name}'s everyday rate for {lang}"));
+                        format!("({lang:?}, {rate:?})")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
         let released = m
             .get("released")
             .map_or(String::new(), |r| s(r, "a release"));
@@ -323,27 +342,6 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
         // vendor, which the window names beside its release
         let family = m.get("family").map_or(String::new(), |f| s(f, "a family"));
         let by = m.get("by").map_or(String::new(), |b| s(b, "a vendor"));
-        // which of best_for's tiers it is picked in: absent, the default's
-        let pick = match m.get("pick").map(|p| s(p, "a pick")).as_deref() {
-            None | Some("default") => "Pick::Default",
-            Some("fill") => "Pick::Fill",
-            Some("manual") => "Pick::Manual",
-            Some(p) => panic!("{src}: {name} is picked as {p:?}, which the app doesn't know"),
-        };
-        // the languages PickBench's table picks it for, on a computer and on
-        // a phone (models.json's picks; pktito's tools/catalog.py checks
-        // each names a model that lists the language): best_for's first answer
-        let picked = |class: &str| -> Vec<String> {
-            v.get("picks")
-                .and_then(Value::as_object)
-                .map(|p| {
-                    p.iter()
-                        .filter(|(_, row)| row.get(class).and_then(Value::as_str) == Some(&name))
-                        .map(|(lang, _)| lang.clone())
-                        .collect()
-                })
-                .unwrap_or_default()
-        };
         let _ = writeln!(
             rs,
             "];\npub const {upper}_LANGUAGES: &[&str] = &{languages:?};\n\
@@ -351,11 +349,9 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
              pub const {upper}_RELEASED: &str = {released:?};\n\
              pub const {upper}_FAMILY: &str = {family:?};\n\
              pub const {upper}_BY: &str = {by:?};\n\
-             pub const {upper}_PICK: Pick = {pick};\n\
-             pub const {upper}_PICKED: [&[&str]; 2] = [&{:?}, &{:?}];\n",
+             pub const {upper}_EVERYDAY: &[(&str, f64)] = &[{}];\n",
             measured.join(", "),
-            picked("computer"),
-            picked("phone"),
+            everyday.join(", "),
         );
         names.push(name);
     }
@@ -511,8 +507,8 @@ fn diarizer(
 /// pktito's made-up catalog for the rules (tests/editions-rules.json),
 /// through offered as models.json goes: what the app offers of it, for the
 /// test that holds the app to tests/editions-rules.tsv (editions.rs),
-/// RULES, each model it offers with its editions, languages, rows and
-/// release
+/// RULES, each model it offers with its editions, languages, rows,
+/// release and everyday rates
 fn rules(json: &Path, engine: [u64; 3], out: &Path) {
     let text = std::fs::read_to_string(json).expect("pktito's tests/editions-rules.json");
     let v: serde_json::Value =
@@ -525,13 +521,13 @@ fn rules(json: &Path, engine: [u64; 3], out: &Path) {
     let names = offered("tests/editions-rules.json", &v, engine, &mut rs);
     let _ = writeln!(
         rs,
-        "pub const RULES: &[(&str, &[Edition], &[&str], &[(&str, f64)], &str, Pick, [&[&str]; 2])] = &["
+        "pub const RULES: &[(&str, &[Edition], &[&str], &[(&str, f64)], &str, &[(&str, f64)])] = &["
     );
     for n in &names {
         let u = ident(n);
         let _ = writeln!(
             rs,
-            "    ({n:?}, {u}, {u}_LANGUAGES, {u}_MEASURED, {u}_RELEASED, {u}_PICK, {u}_PICKED),"
+            "    ({n:?}, {u}, {u}_LANGUAGES, {u}_MEASURED, {u}_RELEASED, {u}_EVERYDAY),"
         );
     }
     let _ = writeln!(rs, "];");
