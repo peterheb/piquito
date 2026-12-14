@@ -16,7 +16,7 @@
 
 !include WinMessages.nsh
 
-!define PKTITO_POWERSHELL '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass'
+!define PIQUITO_POWERSHELL '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass'
 
 ; pktito, Piquito's name before 1.0, installed in a folder and under an
 ; uninstall key of its own, so that this install would stand beside it, with
@@ -71,13 +71,13 @@
   WriteRegStr SHCTX "Software\Classes\pktito.model\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   ; SHCNE_ASSOCCHANGED, SHCNF_FLUSH: Explorer draws the new icon now
   System::Call "shell32::SHChangeNotify(i,i,i,i) (0x08000000, 0x1000, 0, 0)"
-  nsExec::Exec '${PKTITO_POWERSHELL} -File "$INSTDIR\path.ps1" -Action add -Dir "$INSTDIR"'
+  nsExec::Exec '${PIQUITO_POWERSHELL} -File "$INSTDIR\path.ps1" -Action add -Dir "$INSTDIR"'
   Pop $0
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
-  nsExec::Exec '${PKTITO_POWERSHELL} -File "$INSTDIR\path.ps1" -Action remove -Dir "$INSTDIR"'
+  nsExec::Exec '${PIQUITO_POWERSHELL} -File "$INSTDIR\path.ps1" -Action remove -Dir "$INSTDIR"'
   Pop $0
   SendMessage ${HWND_BROADCAST} ${WM_SETTINGCHANGE} 0 "STR:Environment" /TIMEOUT=5000
 !macroend

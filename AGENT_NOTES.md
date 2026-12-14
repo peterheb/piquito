@@ -214,9 +214,12 @@ beside the webview's own storage.
 The programs are `piquito` (the window) and `piquito-cli`, in `Piquito.app`
 on a Mac, `%LOCALAPPDATA%\Piquito` on Windows and the `piquito` package on
 Linux. The Windows installer first uninstalls a pktito 0.9 install with
-its own uninstaller, which leaves the data folder (`hooks.nsh`); the .deb
-conflicts with and replaces the `pktito` package; on a Mac a downloaded
-Piquito.app sits beside an old pktito.app until the user deletes it.
+its own uninstaller, which leaves the data folder (`hooks.nsh`), so
+Installed apps lists one Piquito, published by Piquito
+(`bundle.publisher`), whose uninstall key is the product's name,
+`Uninstall\Piquito` (0.9's was `Uninstall\pktito`); the .deb conflicts
+with and replaces the `pktito` package; on a Mac a downloaded Piquito.app
+sits beside an old pktito.app until the user deletes it.
 
 ## Command line
 

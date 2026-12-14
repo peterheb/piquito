@@ -34,6 +34,7 @@
     "active": true,
     "targets": "all",
     "category": "Productivity",
+    "publisher": "Piquito",
     "shortDescription": "Speech to text on this computer",
     "longDescription": "Transcribes audio and video on your computer, with nothing uploaded, with open speech models from Cohere, Moondream and NVIDIA.",
     "copyright": "Peter Hebert, MIT license. The models are their makers', under their own licenses.",

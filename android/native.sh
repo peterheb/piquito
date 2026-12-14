@@ -50,7 +50,10 @@ for abi in arm64-v8a x86_64; do
     CARGO_PROFILE_RELEASE_STRIP=false CARGO_PROFILE_RELEASE_DEBUG=true \
     cargo rustc --manifest-path "$here/../src-tauri/Cargo.toml" --lib --crate-type cdylib \
       --target $t $([ "$profile" = release ] && echo --release)
+  # Gradle packages every .so in the folder, so an app library left there
+  # under 0.9's name, libpktito_app.so, would ship beside this one
   mkdir -p "$here/app/src/main/jniLibs/$abi"
+  rm -f "$here/app/src/main/jniLibs/$abi"/lib*_app.so
   cp "$here/../src-tauri/target/$t/$profile/libpiquito_app.so" "$here/app/src/main/jniLibs/$abi/"
 done
 lib=$here/app/src/main/jniLibs/arm64-v8a

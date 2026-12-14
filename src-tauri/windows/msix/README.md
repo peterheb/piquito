@@ -86,7 +86,7 @@ Windows 10 updated through Edge. The manifest's minimum is Windows 10 1809.
      app.
    - The Store doesn't update it, so each release is a new submission. The
      app doesn't update itself.
-   - Behavior is identical to the download from pktito.net.
+   - Behavior is identical to the download from piquito.net.
 
 The MSIX is the better fit: updates come through the Store, which the setup
 program can't offer. Partner Center can't turn one kind of product into
@@ -117,18 +117,20 @@ needs a higher `-Version`, or Windows keeps the last one's icons.
 
 ## In the Store
 
-pktito is live in the Microsoft Store, Store ID 9MW58B2T1ZVW: an "MSIX or
+Piquito is live in the Microsoft Store, Store ID 9MW58B2T1ZVW: an "MSIX or
 PWA app" product whose identity is msix.ps1's store identity (copied from
-Product identity, 2026-11-05) and whose Display is the reserved name,
-Pktito, exactly. The listing and runFullTrust were accepted; submission 2
-was 0.9.7 (2026-11-10).
+Product identity, 2026-11-05), which keeps pktito, the name it was reserved
+under. The package's Display has to be one of the product's reserved names,
+exactly: 0.9 said Pktito, and 1.0 says Piquito, so Piquito is to be
+reserved under Manage app names before 1.0 is submitted. The listing and
+runFullTrust were accepted; submission 2 was 0.9.7 (2026-11-10).
 
 A release is a new submission (Start update on the product's overview):
 
 - Packages: the release's msixbundle. Partner Center removes the older
   bundle on Save, as a higher version that reaches the same customers.
 - Store listings: What's new in this version is the release's notes, as
-  pktito-site's src/lib/releases.ts has them.
+  piquito-site's src/lib/releases.ts has them.
 - Version: Cargo.toml's, with a fourth part of 0, which the Store keeps for
   itself.
 

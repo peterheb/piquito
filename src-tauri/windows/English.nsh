@@ -1,6 +1,6 @@
-; pktito's English for the installer: tauri-bundler 2.10.4's
-; languages/English.nsh with its two messages for a pktito that could not
-; be closed reworded (the installer closes an open pktito without asking,
+; Piquito's English for the installer: tauri-bundler 2.10.4's
+; languages/English.nsh with its two messages for a Piquito that could not
+; be closed reworded (the installer closes an open Piquito without asking,
 ; so appRunningOkKill's question is never shown). Tauri reads this file in
 ; place of its own (tauri.windows.conf.json, customLanguageFiles), so it
 ; holds every string, the ones installer.nsi no longer shows included.

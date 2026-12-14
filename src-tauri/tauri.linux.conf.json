@@ -9,7 +9,7 @@
         "recommends": ["xdg-utils"],
         "desktopTemplate": "linux/piquito.desktop",
         "files": {
-          "/usr/share/mime/packages/pktito.xml": "linux/pktito-mime.xml",
+          "/usr/share/mime/packages/piquito.xml": "linux/piquito-mime.xml",
           "/usr/share/icons/hicolor/16x16/mimetypes/application-x-pktito-model.png": "icons/model/16x16.png",
           "/usr/share/icons/hicolor/24x24/mimetypes/application-x-pktito-model.png": "icons/model/24x24.png",
           "/usr/share/icons/hicolor/32x32/mimetypes/application-x-pktito-model.png": "icons/model/32x32.png",

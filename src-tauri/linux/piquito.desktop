@@ -1,6 +1,6 @@
 # Tauri's desktop file (tauri-bundler's main.desktop) with %F, so that a
 # file opened with the app reaches it, and model files (.pkf) as a type it
-# opens (linux/pktito-mime.xml, tauri.linux.conf.json)
+# opens (linux/piquito-mime.xml, tauri.linux.conf.json)
 [Desktop Entry]
 Categories={{categories}}
 {{#if comment}}

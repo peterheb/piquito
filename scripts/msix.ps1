@@ -49,23 +49,26 @@ $root = Split-Path $PSScriptRoot
 $tauri = Join-Path $root 'src-tauri'
 
 # the Store's values, from Partner Center's Product identity page (Store ID
-# 9MW58B2T1ZVW, package family PeterHebert.Pktito_ff8200zn03b0w). The Store
-# wants the reserved name as the DisplayName.
+# 9MW58B2T1ZVW, package family PeterHebert.Pktito_ff8200zn03b0w), which keep
+# the name the app was first reserved under. The Store takes as the
+# DisplayName only a name reserved for the app (Partner Center, Product
+# management, Manage app names), so Piquito is to be reserved there before
+# a package that says it is submitted.
 $identities = @{
     store = @{
         Name = 'PeterHebert.Pktito'
         Publisher = 'CN=888FC3C8-DF5F-4348-8575-767E3FF54C42'
-        Display = 'Pktito'
+        Display = 'Piquito'
         PublisherDisplay = 'Peter Hebert'
     }
     test = @{
-        Name = 'pktito.Test'
-        Publisher = 'CN=pktito test, OID.2.25.311729368913984317654407730594956997722=1'
+        Name = 'piquito.Test'
+        Publisher = 'CN=piquito test, OID.2.25.311729368913984317654407730594956997722=1'
         Display = 'Piquito (test)'
         PublisherDisplay = 'Piquito (unsigned test)'
     }
     sideload = @{
-        Name = 'pktito.Test'
+        Name = 'piquito.Test'
         Publisher = 'CN=Peter Hebert, O=Peter Hebert, L=Raleigh, S=nc, C=US'
         Display = 'Piquito (test)'
         PublisherDisplay = 'Piquito (test)'
@@ -78,7 +81,7 @@ $makeappx = Get-ChildItem "$sdk\10.*\x64\makeappx.exe" | Sort-Object FullName | 
 if (-not $makeappx) { throw "no makeappx.exe under $sdk (the Windows SDK)" }
 $makepri = Join-Path $makeappx.DirectoryName 'makepri.exe'
 
-$work = Join-Path ([IO.Path]::GetTempPath()) "pktito-msix-$PID"
+$work = Join-Path ([IO.Path]::GetTempPath()) "piquito-msix-$PID"
 New-Item -ItemType Directory $work | Out-Null
 try {
     if ($Bundle) {
