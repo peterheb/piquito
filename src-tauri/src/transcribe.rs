@@ -152,14 +152,18 @@ pub struct Mark {
     pub kinds: Vec<String>,
 }
 
-/// The marks of a whole run's words, times in ms, and Silero's speech, each
-/// segment once, in samples at rate: in the words' language, English for a
-/// model of English alone.
-fn marks_of(model: &Model, words: &[TWord], speech: &[Span]) -> Vec<Mark> {
-    let lang = match crate::model::entry(&model.name()) {
-        Some(e) if e.languages == ["en"] => Some("en".to_string()),
-        _ => pktito::language(words),
-    };
+/// The marks of a whole run's words, times in ms, each ending where its
+/// segment's word does (word_ends), and Silero's speech, each segment once,
+/// in samples at rate: in the language the model was told (asked), else
+/// the words' own, English for a model of English alone, as piquito-c's
+/// json_marks has them.
+fn marks_of(model: &Model, asked: Option<&str>, words: &[TWord], speech: &[Span]) -> Vec<Mark> {
+    let lang = asked
+        .map(str::to_string)
+        .or_else(|| match crate::model::entry(&model.name()) {
+            Some(e) if e.languages == ["en"] => Some("en".to_string()),
+            _ => pktito::language(words),
+        });
     pktito::marks(words, speech, model.rate(), lang.as_deref())
         .into_iter()
         .map(|m| Mark {
@@ -812,8 +816,9 @@ pub fn run_windows(
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
 ) -> Result<Ran, String> {
+    let asked = asr.asking(model).language;
     let call = |each: &mut dyn FnMut(&Done) -> bool| asr.transcribe(x, each);
-    run_with(model, &x, call, speakers, progress, stop, || 0)
+    run_with(model, &x, asked, call, speakers, progress, stop, || 0)
 }
 
 /// run() of a recording still being read (LIB-8): its sentences as the
@@ -831,9 +836,12 @@ pub fn run_growing(
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
 ) -> Result<(Vec<Segment>, Vec<Mark>, bool), String> {
+    let asked = asr.asking(model).language;
     let call = |each: &mut dyn FnMut(&Done) -> bool| asr.transcribe_growing(x, each);
-    run_with(model, &x, call, speakers, progress, stop, || x.estimate())
-        .map(|(segs, _, marks, whole)| (segs, marks, whole))
+    run_with(model, &x, asked, call, speakers, progress, stop, || {
+        x.estimate()
+    })
+    .map(|(segs, _, marks, whole)| (segs, marks, whole))
 }
 
 /// A chunk as it came last (Done's own copy), for the transcript made again
@@ -848,10 +856,14 @@ struct Kept {
 
 /// The run of a recording, a decoded array's or a growing one's: call runs
 /// the transcription with the chunk callback it is given; estimate, the
-/// recording's samples while pk_chunk_out's total is 0.
+/// recording's samples while pk_chunk_out's total is 0. asked, the language
+/// the model was told, is its sentences' and marks' language from the
+/// first chunk, as piquito-c's --language is.
+#[allow(clippy::too_many_arguments)]
 fn run_with<X: Recording>(
     model: &Model,
     x: &X,
+    asked: Option<String>,
     call: impl FnOnce(&mut dyn FnMut(&Done) -> bool) -> Result<bool, String>,
     speakers: Option<&mut Speakers>,
     mut progress: impl FnMut(f64, &[Segment]),
@@ -866,7 +878,7 @@ fn run_with<X: Recording>(
     let mut heard = speakers.map(|s| Heard::new(s, x.source())).transpose()?;
     // speakers turned off partway (Speakers::off_when)
     let mut dropped = false;
-    let mut open = Open::default();
+    let mut open = Open::asked(asked.as_deref());
     let mut done = 0.0;
     // the diarizer's trouble, which ends the run as the chunk callback can't
     let mut failed = None;
@@ -928,10 +940,16 @@ fn run_with<X: Recording>(
     let marks = if whole {
         let (mut tw, mut sp) = (Vec::new(), Vec::new());
         for k in kept.iter().flatten() {
-            tw.extend(k.heard.twords(k.start, model.rate()));
+            let w = k.heard.twords(k.start, model.rate());
+            let ends = word_ends(k.start, k.end, &k.heard, &w, model.rate() as i64);
+            tw.extend(w.into_iter().zip(ends).map(|(w, e)| TWord {
+                end: e,
+                said: e,
+                ..w
+            }));
             add_speech(&mut sp, &k.speech);
         }
-        marks_of(model, &tw, &sp)
+        marks_of(model, asked.as_deref(), &tw, &sp)
     } else {
         Vec::new()
     };
@@ -944,7 +962,7 @@ fn run_with<X: Recording>(
             h.renumber();
         }
         let n = kept.len();
-        let mut open = Open::default();
+        let mut open = Open::asked(asked.as_deref());
         let (mut segs, mut wins) = (Vec::new(), Vec::new());
         for (i, k) in kept.iter().enumerate() {
             let Some(k) = k else {
@@ -1239,6 +1257,14 @@ struct Open {
 }
 
 impl Open {
+    /// None open yet, in the language the model was told, if it was.
+    fn asked(language: Option<&str>) -> Open {
+        Open {
+            lang: language.map(str::to_string),
+            ..Default::default()
+        }
+    }
+
     /// The open sentence as a segment, if there is one, and none open after.
     fn close(&mut self) -> Option<Segment> {
         if self.words.is_empty() {
@@ -1259,10 +1285,10 @@ impl Open {
 /// podcast's 89 chunks, libpktito 3712e60), into the next chunk's first
 /// word. A chunk's words all start inside it. A word the model has no time
 /// for ends where pk_twords put it.
-fn word_ends(c: &Done, tw: &[TWord], rate: i64) -> Vec<i64> {
+fn word_ends(start: i64, end: i64, heard: &pktito::Heard, tw: &[TWord], rate: i64) -> Vec<i64> {
     let ms = |sample: i64| (sample * 1000 + rate / 2) / rate;
-    let w = &c.heard.words;
-    let stop = c.end - c.start;
+    let w = &heard.words;
+    let stop = end - start;
     (0..w.len())
         .map(|k| {
             if w[k].start < 0 {
@@ -1272,7 +1298,7 @@ fn word_ends(c: &Done, tw: &[TWord], rate: i64) -> Vec<i64> {
             if let Some(n) = w.get(k + 1).filter(|n| n.start >= 0) {
                 e = e.min(n.start as i64);
             }
-            ms(c.start + e.max(w[k].start as i64))
+            ms(start + e.max(w[k].start as i64))
         })
         .collect()
 }
@@ -1313,7 +1339,8 @@ fn sentences(
 ) -> Vec<Segment> {
     let rate = model.rate();
     let tw = c.heard.twords(c.start, rate);
-    open.ends.extend(word_ends(c, &tw, rate as i64));
+    open.ends
+        .extend(word_ends(c.start, c.end, c.heard, &tw, rate as i64));
     if let Some(s) = spk {
         open.spk.extend_from_slice(s);
     }
@@ -1521,12 +1548,13 @@ mod sent {
 mod files {
     /// `PKAPP_MODEL=parakeet-tdt-0.6b-v2.pkf PKAPP_SPEECH=conv2.wav
     /// PKAPP_JSON=conv2.json [PKAPP_DIARIZER=nemotron-3-diarization.pkf]
-    /// cargo test the_apps_json -- --ignored`, PKAPP_JSON piquito-c's
-    /// `--cpu --json` of the recording (with --diarizer where
-    /// PKAPP_DIARIZER is): the apps' JSON, made as the window makes it (a
-    /// growing recording's run, what made it, its marks, the speakers'
-    /// default names), is piquito-c's document but for its "chunks", which
-    /// the apps keep none of. Not a lone voice's recording with speakers:
+    /// [PKAPP_LANGUAGE=de] cargo test the_apps_json -- --ignored`,
+    /// PKAPP_JSON piquito-c's `--cpu --json` of the recording (with
+    /// --diarizer and --language where PKAPP_DIARIZER and PKAPP_LANGUAGE
+    /// are): the apps' JSON, made as the window makes it (a growing
+    /// recording's run, the language a person chose, what made it, its
+    /// marks, the speakers' default names), is piquito-c's document but for
+    /// its "chunks", which the apps keep none of. Not a lone voice's recording with speakers:
     /// the apps leave its name out of the captions' lines (format.rs,
     /// Transcript).
     #[test]
@@ -1537,6 +1565,9 @@ mod files {
         let model = Model::load(&var("PKAPP_MODEL")).unwrap();
         let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
         asr.set_gpu(GpuMode::Cpu);
+        if let Ok(code) = std::env::var("PKAPP_LANGUAGE") {
+            asr.set_language(&model, Some(&code));
+        }
         let heard = std::env::var_os("PKAPP_DIARIZER")
             .map(|p| Model::load(std::path::Path::new(&p)).unwrap());
         let mut diar = heard.as_ref().map(|h| {
