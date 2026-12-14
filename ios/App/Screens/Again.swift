@@ -85,11 +85,15 @@ struct AgainSheet: View {
                         Spacer(minLength: 0)
                         languageMenu.disabled(going)
                     }
+                    // the sheet's parts 24 apart (space-4): what to hear
+                    // again, the models under their heading (8, space-2),
+                    // the cards 8 apart and their link 16 under them
+                    // (space-3), and the note with the button 16 under it
                     if open.mark != nil {
-                        scope.disabled(going).padding(.top, 16)
+                        scope.disabled(going).padding(.top, Space.space3)
                     }
-                    GroupLabel(text: L("redo_models")).padding(.top, 24)
-                    VStack(spacing: 8) {
+                    GroupLabel(text: L("redo_models")).padding(.top, Space.space4)
+                    VStack(spacing: Space.space2) {
                         if models.isEmpty {
                             Text(L("redo_none", languageName(lang)))
                                 .pk(PkType.small)
@@ -105,16 +109,20 @@ struct AgainSheet: View {
                                 LanguageDots(r: m.r, tag: false)
                             }
                         }
-                        if models.count > shown.count && !going {
-                            LinkButton(text: L("redo_more", models.count - shown.count)) {
-                                more = true
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        }
                     }
-                    .padding(.top, 8)
+                    .padding(.top, Space.space2)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(L("redo_models"))
+                    if models.count > shown.count && !going {
+                        LinkButton(text: L("redo_more", models.count - shown.count)) {
+                            more = true
+                        }
+                        // its target's 8 over and under its words outside the
+                        // stack, as Android's LinkButton: 16 under the cards
+                        .padding(.vertical, -Space.space2)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, Space.space3)
+                    }
                     Text(
                         L(
                             open.mark != nil && !whole ? "redo_kept_now_passage" : "redo_kept_now",
@@ -124,12 +132,11 @@ struct AgainSheet: View {
                     .font(PkType.small.font(14))
                     .foregroundStyle(Pk.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 24)
-                    foot(chosen?.o, dl: dl).padding(.top, 12)
+                    .padding(.top, Space.space4)
+                    foot(chosen?.o, dl: dl).padding(.top, Space.space3)
                 }
                 .padding(.horizontal, sheetEdge(size))
-                .padding(.top, 8)
-                .padding(.bottom, 20)
+                .padding(.vertical, Space.space3)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Pk.ground)
@@ -237,7 +244,7 @@ struct AgainSheet: View {
             .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .accessibilityElement(children: .combine)
         } else if let dl {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.space3) {
                 Text(
                     dl.step == .failed
                         ? words(dl.problem?.key, host: "models.pktito.net")
@@ -258,7 +265,7 @@ struct AgainSheet: View {
                 }
             }
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.space3) {
                 if let problem {
                     Text(problem).pk(PkType.small).foregroundStyle(Pk.err)
                         .fixedSize(horizontal: false, vertical: true)
@@ -377,7 +384,7 @@ struct VersionsSheet: View {
         let order = t.earlier.indices.sorted { t.earlier[$0].finished > t.earlier[$1].finished }
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: Space.space2) {
                     version(
                         Models.shared.labelOf(t.transcript?.model ?? ""),
                         [L("versions_now")] + t.passages.map(passageLine), on: true
@@ -399,12 +406,12 @@ struct VersionsSheet: View {
                         }
                     }
                     if let problem {
-                        Text(problem).pk(PkType.small).foregroundStyle(Pk.err).padding(.top, 8)
+                        Text(problem).pk(PkType.small).foregroundStyle(Pk.err)
+                            .padding(.top, Space.space3 - Space.space2)
                     }
                 }
                 .padding(.horizontal, sheetEdge(size))
-                .padding(.top, 8)
-                .padding(.bottom, 20)
+                .padding(.vertical, Space.space3)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Pk.ground)
@@ -424,7 +431,7 @@ struct VersionsSheet: View {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 ChoiceRadio(on: on)
                     .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.space1) {
                     Text(name).font(PkType.figure.font(17)).tracking(-0.17).foregroundStyle(Pk.ink)
                     Text(lines.joined(separator: dot))
                         .pk(PkType.small)
@@ -433,8 +440,7 @@ struct VersionsSheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 14)
+            .padding(Space.space3)
             .frame(minHeight: 44)
             .background(
                 on ? Pk.ground : Pk.surface, in: RoundedRectangle(cornerRadius: Radius.radiusUi)

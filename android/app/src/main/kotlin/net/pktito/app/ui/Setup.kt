@@ -131,7 +131,9 @@ private fun Screen(
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val side = if (maxWidth < 600.dp) 16.dp else 40.dp
-        val least = minOf(maxHeight, 520.dp)
+        // a phone's box the window's height, its foot where a thumb is, as
+        // iOS's: 520 in the middle left a 200 dp band over the wordmark
+        val least = if (maxWidth < 600.dp) maxHeight else minOf(maxHeight, 520.dp)
         Box(
             Modifier.fillMaxSize().scrolls(),
             contentAlignment = Alignment.Center,
@@ -140,11 +142,13 @@ private fun Screen(
                 Modifier.widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(min = least)
-                    .padding(start = side, end = side, top = 28.dp, bottom = 24.dp),
+                    // as deep top and bottom, the parts 24 apart and the foot
+                    // at least that under them (space-4)
+                    .padding(start = side, end = side, top = Space.space4, bottom = Space.space4),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(24.dp), content = top)
-                Column(Modifier.padding(top = 24.dp), content = foot)
+                Column(verticalArrangement = Arrangement.spacedBy(Space.space4), content = top)
+                Column(Modifier.padding(top = Space.space4), content = foot)
             }
         }
     }
@@ -227,7 +231,9 @@ private fun Choose(
         top = {
             WordmarkButton(a.about)
             Intro(stringResource(R.string.setup_title))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // the languages a heading 8 over the card or the list (space-2),
+            // the cards 8 apart, the card's note 16 under it (space-3)
+            Column(verticalArrangement = Arrangement.spacedBy(Space.space2)) {
                 Spread {
                     val names = listOfLanguages(res, langs)
                     val label = stringResource(R.string.setup_your_langs, names)
@@ -258,12 +264,17 @@ private fun Choose(
                         why(res, chosen, rec, langs),
                         style = Text14,
                         color = pk.inkMuted,
-                        modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
+                        modifier =
+                            Modifier.padding(
+                                start = 2.dp,
+                                end = 2.dp,
+                                top = Space.space3 - Space.space2,
+                            ),
                     )
                 } else
                     Column(
                         Modifier.selectableGroup().semantics { contentDescription = legend },
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(Space.space2),
                     ) {
                         for (r in list) {
                             val o = offers.find { it.name == r.name } ?: continue
@@ -289,7 +300,7 @@ private fun Choose(
                 }
             // the button and the way to a file of one's own 16 apart, the
             // scale's (.pk-foot-col; it was 14, the layout audit, 2026-11-01)
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Space.space3)) {
                 PkButton(
                     go,
                     { if (chosen.have) a.use(chosen) else a.download(chosen) },

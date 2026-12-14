@@ -44,10 +44,11 @@ private struct Screen<Top: View, Foot: View>: View {
                 // at the window's bottom, 450 under the words. A phone's box is
                 // the window's height, its foot where a thumb is.
                 AtLeast(height: narrow ? g.size.height : min(g.size.height, 520)) {
+                    // the screen's parts 24 apart (space-4), its foot at
+                    // least that under them, its edges as deep top and bottom
                     VStack(alignment: .leading, spacing: 0) {
-                        // 24, as the start screen's (20 before; the desktop's .pk-screen)
-                        VStack(alignment: .leading, spacing: 24) { top }
-                        Spacer(minLength: 20)
+                        VStack(alignment: .leading, spacing: Space.space4) { top }
+                        Spacer(minLength: Space.space4)
                         VStack(alignment: .leading, spacing: 0) { foot }
                     }
                     .frame(maxWidth: 640, alignment: .leading)
@@ -55,8 +56,7 @@ private struct Screen<Top: View, Foot: View>: View {
                     .windowControls($clear)
                     // a phone's 16, as every screen's (the layout audit, 2026-11-01)
                     .padding(.horizontal, narrow ? 16 : 40)
-                    .padding(.top, 28)
-                    .padding(.bottom, 24)
+                    .padding(.vertical, Space.space4)
                 }
                 .frame(maxWidth: .infinity, minHeight: g.size.height)
             }
@@ -141,12 +141,20 @@ private struct Choose: View {
         Screen {
             WordmarkButton()
             Intro(title: L("setup_title"))
-            VStack(alignment: .leading, spacing: 10) {
+            // the languages a heading 8 over the card or the list
+            // (space-2), the cards 8 apart, the card's note 16 under it
+            // (space-3)
+            VStack(alignment: .leading, spacing: Space.space2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(L("setup_your_langs", languageList(langs)))
-                        .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                        // one line, its type's own height: a heading's band over the list
+                        .font(PkType.small.font).foregroundStyle(Pk.inkMuted)
                     Spacer(minLength: 12)
+                    // its target's 8 over and under its words outside the
+                    // row, as Android's LinkButton bleeds them: the row as
+                    // tall as its words, 8 over the card
                     LinkButton(text: L("setup_change")) { editing = true }
+                        .padding(.vertical, -Space.space2)
                 }
                 if !all, let rec, let o = m.offer(rec.name) {
                     ModelChoice(o: o, on: true, radio: false, details: true) {
@@ -157,10 +165,10 @@ private struct Choose: View {
                         .font(PkType.small.font(14))
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 8)
+                        .padding(.top, Space.space3 - Space.space2)
                         .padding(.horizontal, 2)
                 } else {
-                    VStack(spacing: 10) {
+                    VStack(spacing: Space.space2) {
                         ForEach(list) { r in
                             if let o = m.offer(r.name) {
                                 let on = r.name == pick?.name
@@ -183,7 +191,8 @@ private struct Choose: View {
                     : chosen.partial > 0
                         ? L("setup_download_rest", sizeText(chosen.bytes - chosen.partial))
                         : L("setup_download", sizeText(chosen.bytes))
-                VStack(alignment: .leading, spacing: 16) {
+                // the button's notes and links 16 under it (space-3)
+                VStack(alignment: .leading, spacing: Space.space3) {
                     PkButton(
                         text: go, kind: .primary, large: true, stretch: true,
                         leading: chosen.have ? .check : .download
@@ -207,7 +216,7 @@ private struct Choose: View {
                             Spacer(minLength: 16)
                             waitingLine
                         }
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: Space.space3) {
                             other
                             waitingLine
                         }
@@ -245,14 +254,18 @@ private struct Choose: View {
 
     /// "Choose a different model" under the card; under the list, a model
     /// file of one's own
+    /// Its target's 8 over and under its words outside the foot, as
+    /// Android's LinkButton: 16 under the button.
     @ViewBuilder private var other: some View {
         if all {
             LinkButton(text: L("models_open_file")) { AppState.shared.pick = .model }
+                .padding(.vertical, -Space.space2)
         } else {
             LinkButton(text: L("setup_other")) {
                 choice = nil
                 all = true
             }
+            .padding(.vertical, -Space.space2)
         }
     }
 

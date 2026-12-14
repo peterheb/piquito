@@ -233,12 +233,15 @@ fun AgainSheet(
         Column(
             Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = edge, end = edge, bottom = 24.dp)
+                .padding(start = edge, end = edge, bottom = Space.space4)
         ) {
             SheetTitle(stringResource(R.string.redo_title))
-            // the language it transcribes in, a chip with its menu
+            // the sheet's parts 24 apart (space-4), 16 under its title
+            // (space-3) as iOS's under its bar: what to hear again, the models
+            // under their heading (8, space-2), the cards 8 apart and their
+            // link 16 under them, and the note with the button 16 under it
             Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
+                Modifier.fillMaxWidth().padding(top = Space.space3),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -250,8 +253,11 @@ fun AgainSheet(
                 var open by remember { mutableStateOf(false) }
                 val language = stringResource(R.string.redo_language)
                 Box {
+                    // its 48 to a finger 7 over and under the chip, outside the
+                    // row (bleed), so the chip's own edge is the 24 over Model
                     Row(
-                        Modifier.heightIn(min = 48.dp)
+                        Modifier.bleed(vertical = 7.dp)
+                            .heightIn(min = 48.dp)
                             .alpha(if (going) 0.45f else 1f)
                             .control(
                                 RoundedCornerShape(999.dp),
@@ -299,7 +305,7 @@ fun AgainSheet(
             if (mark != null)
                 Row(
                     Modifier.fillMaxWidth()
-                        .padding(top = 16.dp)
+                        .padding(top = Space.space3)
                         .background(p.sunk, Corner)
                         .padding(3.dp)
                         .selectableGroup()
@@ -335,7 +341,7 @@ fun AgainSheet(
                         }
                     }
                 }
-            GroupLabel(stringResource(R.string.redo_models), Modifier.padding(top = 24.dp))
+            GroupLabel(stringResource(R.string.redo_models), Modifier.padding(top = Space.space4))
             val shown = Redo.shown(models, chosen?.name, more)
             Column(
                 Modifier.padding(top = 8.dp).selectableGroup().semantics {
@@ -373,10 +379,11 @@ fun AgainSheet(
                 }
                 val left = models.size - shown.size
                 if (left > 0 && !going)
+                    // the list's 8 and 8 more: 16 (space-3) under the cards
                     LinkButton(
                         stringResource(R.string.redo_more, left),
                         { more = true },
-                        Modifier.padding(top = 4.dp),
+                        Modifier.padding(top = Space.space3 - Space.space2),
                     )
             }
             // the transcript shown: that it is kept, and by whom it was made
@@ -391,9 +398,9 @@ fun AgainSheet(
                 ),
                 style = Type.body.copy(fontSize = 14.sp),
                 color = p.inkMuted,
-                modifier = Modifier.padding(top = 24.dp),
+                modifier = Modifier.padding(top = Space.space4),
             )
-            Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Box(Modifier.fillMaxWidth().padding(top = Space.space3)) {
                 when {
                     hearing ->
                         Text(
@@ -404,7 +411,7 @@ fun AgainSheet(
                         )
                     dl != null -> {
                         val failed = dl.step == "failed"
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.space3)) {
                             Text(
                                 when {
                                     failed ->
@@ -528,11 +535,14 @@ fun VersionsSheet(
                         else Modifier.background(if (now) p.ground else p.surface, Corner)
                     )
                     .semantics { selected = now }
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(Space.space3),
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Box(Modifier.padding(top = 4.dp)) { ChoiceRadio(now) }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(Modifier.padding(top = Space.space1)) { ChoiceRadio(now) }
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(Space.space1),
+                ) {
                     Text(
                         title,
                         style = Type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.W700),
@@ -546,12 +556,12 @@ fun VersionsSheet(
         Column(
             Modifier.fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(start = edge, end = edge, bottom = 24.dp)
+                .padding(start = edge, end = edge, bottom = Space.space4)
         ) {
             SheetTitle(stringResource(R.string.versions_title))
             Column(
-                Modifier.padding(top = 16.dp).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                Modifier.padding(top = Space.space3).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(Space.space2),
             ) {
                 row(
                     nameOf(made),

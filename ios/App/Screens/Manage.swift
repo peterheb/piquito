@@ -65,11 +65,18 @@ struct Manage: View {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(L("setup_your_langs", languageList(m.languages)))
-                            .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                            // one line, its type's own height: a heading's band over the list
+                            .font(PkType.small.font).foregroundStyle(Pk.inkMuted)
                         Spacer(minLength: 12)
+                        // its target's 8 over and under its words outside the row
                         LinkButton(text: L("setup_change")) { editing = true }
+                            .padding(.vertical, -Space.space2)
                     }
-                    GroupLabel(text: L("manage_here_ios", deviceKind)).padding(.top, 16)
+                    // the sheet's parts 24 apart (space-4), each heading 8
+                    // over its list (space-2), rows joined 2 apart, a list's
+                    // link and the total 16 under what they belong to
+                    // (space-3)
+                    GroupLabel(text: L("manage_here_ios", deviceKind)).padding(.top, Space.space4)
                     if all.isEmpty {
                         Text(L("manage_none"))
                             .pk(PkType.small)
@@ -80,7 +87,7 @@ struct Manage: View {
                             ForEach(all) { r in line(r) }
                         }
                         .clipShape(RoundedRectangle(cornerRadius: Radius.radiusUi))
-                        .padding(.top, 8)
+                        .padding(.top, Space.space2)
                     }
                     Button {
                         adding = true
@@ -93,27 +100,30 @@ struct Manage: View {
                             Text(L("manage_add")).font(PkType.ui.font(15))
                         }
                         .foregroundStyle(Pk.ink)
-                        .padding(.vertical, 12)
                         .padding(.horizontal, 2)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .padding(.top, 6)
+                    // its 44 to a finger reaches 11 above its 22 circle, which
+                    // stands the list's 16 under it
+                    .padding(.top, Space.space3 - 11)
+                    .padding(.bottom, -11)
                     if let speakers {
-                        GroupLabel(text: L("manage_speakers_heading")).padding(.top, 18)
+                        GroupLabel(text: L("manage_speakers_heading"))
+                            .padding(.top, Space.space4)
                         VStack(spacing: 2) { line(speakers) }
                             .clipShape(RoundedRectangle(cornerRadius: Radius.radiusUi))
-                            .padding(.top, 8)
+                            .padding(.top, Space.space2)
                     }
+                    // one line, its type's own height, as the languages line
                     Text(used(total, m.free()))
-                        .pk(PkType.small)
+                        .font(PkType.small.font)
                         .foregroundStyle(Pk.inkMuted)
-                        .padding(.top, 16)
+                        .padding(.top, Space.space4)
                 }
                 .padding(.horizontal, sheetEdge(size))
-                .padding(.top, 8)
-                .padding(.bottom, 20)
+                .padding(.vertical, Space.space3)
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Pk.ground)
@@ -190,7 +200,7 @@ struct Manage: View {
         }
         .padding(.leading, r.under ? 42 : 14)
         .padding(.trailing, 6)
-        .padding(.vertical, 12)
+        .padding(.vertical, Space.space3)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(r.on ? Pk.ground : Pk.surface)
         .overlay {
@@ -485,11 +495,18 @@ private struct AddModel: View {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(L("add_ranked", languageList(m.languages)))
-                        .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                        // one line, its type's own height: a heading's band over the list
+                        .font(PkType.small.font).foregroundStyle(Pk.inkMuted)
                     Spacer(minLength: 12)
+                    // its target's 8 over and under its words outside the row
                     LinkButton(text: L("setup_change")) { editing = true }
+                        .padding(.vertical, -Space.space2)
                 }
-                VStack(spacing: 10) {
+                // as setup's list: the heading line 8 over the cards
+                // (space-2), the cards 8 apart, the next heading 24 under
+                // them (space-4), the button 24 under the cards and its
+                // link 16 under it (space-3)
+                VStack(spacing: Space.space2) {
                     ForEach(missing) { r in
                         if let o = m.offer(r.name) {
                             ModelChoice(
@@ -499,17 +516,17 @@ private struct AddModel: View {
                         }
                     }
                 }
-                .padding(.top, 8)
+                .padding(.top, Space.space2)
                 if !here.isEmpty {
-                    GroupLabel(text: L("models_here_ios", deviceKind)).padding(.top, 24)
-                    VStack(spacing: 10) {
+                    GroupLabel(text: L("models_here_ios", deviceKind)).padding(.top, Space.space4)
+                    VStack(spacing: Space.space2) {
                         ForEach(here) { r in
                             if let o = m.offer(r.name) {
                                 ModelChoice(o: o, here: true) { LanguageDots(r: r) }
                             }
                         }
                     }
-                    .padding(.top, 8)
+                    .padding(.top, Space.space2)
                 }
                 if let pick, let o = m.offer(pick.name) {
                     PkButton(
@@ -522,15 +539,17 @@ private struct AddModel: View {
                         done()
                     }
                     .disabled(Downloads.shared.running)
-                    .padding(.top, 18)
+                    .padding(.top, Space.space4)
                 }
                 LinkButton(text: L("models_open_file")) { picking = true }
+                    // its target's 8 over and under its words outside the
+                    // stack, as Android's LinkButton: 16 under the button
+                    .padding(.vertical, -Space.space2)
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 12)
+                    .padding(.top, Space.space3)
             }
             .padding(.horizontal, sheetEdge(size))
-            .padding(.top, 8)
-            .padding(.bottom, 20)
+            .padding(.vertical, Space.space3)
         }
         .scrollBounceBehavior(.basedOnSize)
         .background(Pk.ground)

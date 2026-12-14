@@ -114,10 +114,19 @@ fun ModelChoice(
                 else Modifier.background(ground, Corner)
             )
             .then(if (radio && !here) Modifier.semantics { selected = on } else Modifier)
-            .padding(horizontal = 16.dp, vertical = 14.dp)
+            // 16 round (space-3); under a Details link 8, its target's 8 under
+            // its words making the 16, so the foot is as deep as the top
+            .padding(
+                start = Space.space3,
+                end = Space.space3,
+                top = Space.space3,
+                bottom = if (details && !isOpen) Space.space3 - Space.space2 else Space.space3,
+            )
     ) {
         if (radio) {
-            Box(Modifier.padding(top = 4.dp).alpha(if (here) 0.35f else 1f)) { ChoiceRadio(on) }
+            Box(Modifier.padding(top = Space.space1).alpha(if (here) 0.35f else 1f)) {
+                ChoiceRadio(on)
+            }
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
@@ -138,9 +147,10 @@ fun ModelChoice(
                 byLine(o),
                 style = Type.small,
                 color = p.inkMuted,
-                modifier = Modifier.padding(top = 3.dp),
+                modifier = Modifier.padding(top = Space.space1),
             )
-            Box(Modifier.padding(top = 6.dp)) { line() }
+            // the card's lines 4 apart (space-1), its details 8 under them (space-2)
+            Box(Modifier.padding(top = Space.space1)) { line() }
             // why its download is the CPU's edition: the NPU refused it here
             // (Offer.refused), not a model never downloaded
             if (!o.have && o.refused != null)
@@ -148,9 +158,9 @@ fun ModelChoice(
                     Editions.cpuGetWords(LocalContext.current, o.bytes),
                     style = Type.small,
                     color = p.inkMuted,
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = Space.space1),
                 )
-            if (isOpen) ModelDetails(o, Modifier.padding(top = 12.dp))
+            if (isOpen) ModelDetails(o, Modifier.padding(top = Space.space2))
             else if (details)
                 Text(
                     stringResource(R.string.setup_details),
@@ -158,7 +168,6 @@ fun ModelChoice(
                     color = p.ink,
                     modifier =
                         Modifier.align(Alignment.End)
-                            .padding(top = 2.dp)
                             .control(CornerSm, onClick = { shown = true })
                             .padding(horizontal = 4.dp, vertical = 8.dp),
                 )
@@ -333,7 +342,7 @@ fun ModelDetails(o: Offer, modifier: Modifier = Modifier) {
     val value = Type.small
     Column(modifier) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.sunk))
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(Space.space2))
         val row =
             @Composable { k: String, v: @Composable () -> Unit ->
                 Row(Modifier.padding(vertical = 2.dp)) {

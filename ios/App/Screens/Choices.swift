@@ -42,32 +42,43 @@ struct ModelChoice<Line: View>: View {
                             sizeView
                         }
                     }
+                    // the card's lines 4 apart (space-1), its details a group
+                    // of their own 8 under them (space-2)
                     Text(byLine(o.entry))
                         .pk(PkType.small)
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, 3)
+                        .padding(.top, Space.space1)
                     line
                         .font(PkType.small.font(14))
                         .foregroundStyle(Pk.inkMuted)
-                        .padding(.top, 6)
+                        .padding(.top, Space.space1)
                     if isOpen {
-                        ModelDetails(o: o).padding(.top, 12)
+                        ModelDetails(o: o).padding(.top, Space.space2)
                     } else if details {
-                        Button(L("setup_details")) { shown = true }
-                            .font(PkType.small.font(13))
-                            .underline()
-                            .foregroundStyle(Pk.ink)
-                            .buttonStyle(.plain)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
-                            .padding(.top, 6)
+                        // its target's 8 above and below its words reaches into
+                        // the card's padding, so the card's foot is as deep as
+                        // its top
+                        Button {
+                            shown = true
+                        } label: {
+                            Text(L("setup_details"))
+                                .font(PkType.small.font(13))
+                                .underline()
+                                .foregroundStyle(Pk.ink)
+                                .padding(.vertical, Space.space2)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, -Space.space2)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .padding(.top, Space.space2)
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
+        .padding(Space.space3)
         .background {
             RoundedRectangle(cornerRadius: Radius.radiusUi)
                 .fill(here ? Color.clear : on ? Pk.ground : Pk.surface)
@@ -182,8 +193,11 @@ struct ModelDetails: View {
     var body: some View {
         let credit = Core.credits().first { $0.name == o.name }
         VStack(alignment: .leading, spacing: 0) {
-            Rectangle().fill(Pk.sunk).frame(height: 1).padding(.bottom, 10)
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 8, verticalSpacing: 4) {
+            Rectangle().fill(Pk.sunk).frame(height: 1).padding(.bottom, Space.space2)
+            Grid(
+                alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
+                verticalSpacing: Space.space1
+            ) {
                 row(
                     L("details_languages"),
                     ListFormatter.localizedString(

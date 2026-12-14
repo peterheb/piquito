@@ -338,7 +338,10 @@ fun Manage(
                             R.string.manage_here_computer,
                         )
                     ),
-                    Modifier.padding(top = 16.dp),
+                    // the sheet's parts 24 apart (space-4), each heading 8 over
+                    // its list (space-2), rows joined 2 apart, a list's link
+                    // 16 under it (space-3)
+                    Modifier.padding(top = Space.space4),
                 )
                 if (rows.isEmpty())
                     Text(
@@ -349,7 +352,7 @@ fun Manage(
                     )
                 else
                     Column(
-                        Modifier.padding(top = 8.dp).clip(Corner).selectableGroup(),
+                        Modifier.padding(top = Space.space2).clip(Corner).selectableGroup(),
                         verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         for (r in rows) Line(
@@ -359,12 +362,14 @@ fun Manage(
                             onAsk = { asking = r.key },
                         )
                     }
+                // its 48 to a finger reaches 13 above its 22 circle, which
+                // stands the list's 16 under it
                 Row(
-                    Modifier.padding(top = 6.dp)
+                    Modifier.padding(top = Space.space3 - AddSlack)
                         .fillMaxWidth()
                         .heightIn(min = 48.dp)
                         .control(CornerSm, onClick = a.add)
-                        .padding(horizontal = 2.dp, vertical = 12.dp),
+                        .padding(horizontal = 2.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -383,9 +388,9 @@ fun Manage(
                 if (speakerRow != null) {
                     GroupLabel(
                         stringResource(R.string.manage_speakers_heading),
-                        Modifier.padding(top = 18.dp),
+                        Modifier.padding(top = Space.space4 - AddSlack),
                     )
-                    Box(Modifier.padding(top = 8.dp).clip(Corner)) {
+                    Box(Modifier.padding(top = Space.space2).clip(Corner)) {
                         Line(speakerRow, false, onOpen = {}, onAsk = { asking = speakerRow.key })
                     }
                 }
@@ -393,7 +398,7 @@ fun Manage(
                     used(res, all.sumOf { it.bytes }, free),
                     style = Type.small,
                     color = p.inkMuted,
-                    modifier = Modifier.padding(top = 16.dp),
+                    modifier = Modifier.padding(top = Space.space4),
                 )
             }
         }
@@ -501,8 +506,8 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
             .padding(
                 start = if (r.under) 42.dp else 14.dp,
                 end = 4.dp,
-                top = 12.dp,
-                bottom = 12.dp,
+                top = Space.space3,
+                bottom = Space.space3,
             ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -759,7 +764,7 @@ fun AddModel(
         Column(
             Modifier.fillMaxSize()
                 .scrolls()
-                .padding(start = edge, end = edge, top = 8.dp, bottom = 24.dp)
+                .padding(start = edge, end = edge, top = Space.space2, bottom = Space.space4)
                 .widthIn(max = 640.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -789,8 +794,11 @@ fun AddModel(
                 )
             }
             Column(
-                Modifier.padding(top = 8.dp).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                // as setup's list: the heading line 8 over the cards (space-2),
+                // the cards 8 apart, the next heading 24 under them (space-4),
+                // the button 24 under the cards and its link 16 under it
+                Modifier.padding(top = Space.space2).selectableGroup(),
+                verticalArrangement = Arrangement.spacedBy(Space.space2),
             ) {
                 for (r in missing) {
                     val o = offer(r) ?: continue
@@ -814,11 +822,11 @@ fun AddModel(
                             R.string.models_kept_computer,
                         )
                     ),
-                    Modifier.padding(top = 24.dp),
+                    Modifier.padding(top = Space.space4),
                 )
                 Column(
-                    Modifier.padding(top = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    Modifier.padding(top = Space.space2),
+                    verticalArrangement = Arrangement.spacedBy(Space.space2),
                 ) {
                     for (r in here) {
                         val o = offer(r) ?: continue
@@ -836,7 +844,7 @@ fun AddModel(
                         )
                     else stringResource(R.string.setup_download, sizeOf(res, o.bytes)),
                     { onDownload(o) },
-                    Modifier.fillMaxWidth().padding(top = 18.dp),
+                    Modifier.fillMaxWidth().padding(top = Space.space4),
                     kind = Kind.Primary,
                     large = true,
                     enabled = download == null,
@@ -845,10 +853,14 @@ fun AddModel(
             LinkButton(
                 stringResource(R.string.models_open_file),
                 onOwnFile,
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 12.dp),
+                // 16 under the button (space-3); LinkButton bleeds its target
+                Modifier.align(Alignment.CenterHorizontally).padding(top = Space.space3),
             )
         }
     }
     if (editing)
         LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { editing = false })
 }
+
+/** What a 48 target stands beyond the Add a model row's 22 circle, above it and below. */
+private val AddSlack = (48.dp - 22.dp) / 2
