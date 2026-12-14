@@ -202,8 +202,14 @@ nowhere. piquito-cli and the engine stay English.
 The name is Piquito with a capital P in sentences and in the UI, lowercase
 in identifiers (design/README.md). The store ids (`net.pktito.app`, the
 Play package, the MSIX identity), the engine's `pk_` prefix and `.pkf`
-files keep the old name, and so does the data folder named for the
-bundle id, so a 0.9 install's models, settings and transcripts carry over.
+files keep the old name. The desktop data folder no longer follows the
+bundle id: it is `Piquito` in the system's data folder (`piquito` on
+Linux), and the window and piquito-cli each rename a 0.9 install's
+`net.pktito.app` to it as they start, where only that one is there, so its
+models, settings and transcripts carry over; a rename that fails leaves
+the folder where it is for that run (`model.rs`, `data_dir`). The cache,
+with the transcripts' audio, stays in Tauri's folder for the bundle id,
+beside the webview's own storage.
 The programs are `piquito` (the window) and `piquito-cli`, in `Piquito.app`
 on a Mac, `%LOCALAPPDATA%\Piquito` on Windows and the `piquito` package on
 Linux. The Windows installer first uninstalls a pktito 0.9 install with

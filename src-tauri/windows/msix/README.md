@@ -12,7 +12,7 @@ in main.rs, by `GetCurrentPackageFullName`) and where their data is
 |                           | Setup program                           | Store package                                                                                            |
 | ------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Installed to              | `%LOCALAPPDATA%\Piquito`                | `C:\Program Files\WindowsApps\…`, read-only                                                              |
-| Settings, models, recent  | `%APPDATA%\net.pktito.app`              | the package's own copy of that folder, under its `LocalCache`, unless the folder was there first (below) |
+| Settings, models, recent  | `%APPDATA%\Piquito`                     | the package's own copy of that folder, under its `LocalCache`, unless the folder was there first (below) |
 | Uninstalling              | leaves the data folder                  | deletes the package's own copy, models with it                                                           |
 | `.pkf` as "Piquito model" | registry, hooks.nsh                     | `windows.fileTypeAssociation`                                                                            |
 | `piquito-cli` on the PATH | path.ps1 edits the user's PATH          | an execution alias, in a folder on every user's PATH (below)                                             |
@@ -22,7 +22,7 @@ in main.rs, by `GetCurrentPackageFullName`) and where their data is
 ### Where the data is
 
 Windows redirects only a folder the package makes. Where the setup
-program's copy made `%APPDATA%\net.pktito.app` first, the Store's copy
+program's copy made `%APPDATA%\Piquito` first, the Store's copy
 reads and writes that real folder: the same models, settings and recent
 list as the other copy, and uninstalling it leaves them. (The signed test
 package on the 9950X, 2026-10-26: its recent transcript went into the real

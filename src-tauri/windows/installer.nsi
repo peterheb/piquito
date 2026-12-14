@@ -636,9 +636,10 @@ Section Uninstall
   ${EndIf}
 
   ; Piquito: the app data stays, so Tauri's "delete app data" step, with its
-  ; box, is gone: the models and settings in $APPDATA\${BUNDLEID} are the
-  ; user's to delete. So are the install location and installer language
-  ; Tauri's step cleared from the registry, which a later install reads.
+  ; box, is gone: the models and settings in $APPDATA\Piquito (model.rs,
+  ; data_dir) are the user's to delete. So are the install location and
+  ; installer language Tauri's step cleared from the registry, which a later
+  ; install reads.
 
   !ifmacrodef NSIS_HOOK_POSTUNINSTALL
     !insertmacro NSIS_HOOK_POSTUNINSTALL

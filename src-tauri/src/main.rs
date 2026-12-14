@@ -109,8 +109,9 @@ fn fps_of(path: &Path) -> f64 {
     }
 }
 
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_data_dir().map_err(|e| e.to_string())
+/// The app's data folder, the one piquito-cli finds (model::data_dir).
+fn data_dir() -> Result<PathBuf, String> {
+    model::data_dir().ok_or_else(|| "no data folder for the app on this system".to_string())
 }
 
 /// The Microsoft Store edition: the same exes as the setup program's,
@@ -140,12 +141,13 @@ fn store_edition() -> bool {
 /// the package does not show and uninstalling deletes; then the page hides
 /// the model's Show in File Explorer and says so in Privacy. Windows
 /// redirects only a folder the package makes: where the setup program's
-/// copy made %APPDATA%\net.pktito.app first, the Store's copy reads and
-/// writes that real folder (the signed test package on the 9950X,
-/// 2026-10-26). The package's copy is under its LocalCache, which is not
-/// redirected, and the package sees the two merged, its own first. So the
-/// data is its own when that copy is there, or when no folder is there
-/// yet, as the first write will make one in the package.
+/// copy made the data folder (%APPDATA%\Piquito, model::data_dir) first,
+/// the Store's copy reads and writes that real folder (the signed test
+/// package on the 9950X, 2026-10-26, with the folder's name before 1.0).
+/// The package's copy is under its LocalCache, which is not redirected,
+/// and the package sees the two merged, its own first. So the data is its
+/// own when that copy is there, or when no folder is there yet, as the
+/// first write will make one in the package.
 #[cfg(target_os = "windows")]
 fn data_in_package(data: &Path) -> bool {
     #[link(name = "kernel32")]
@@ -175,7 +177,11 @@ fn data_in_package(_: &Path) -> bool {
 }
 
 /// Where the recent list's audio is kept: the webview may read this folder
-/// and nothing else (tauri.conf.json, assetProtocol).
+/// and nothing else (tauri.conf.json, assetProtocol). Tauri's cache folder,
+/// named for the identifier, net.pktito.app, unlike the data folder
+/// (model::data_dir): it is out of sight, beside the webview's own storage,
+/// which stays there too, and on Windows the app's name in %LOCALAPPDATA%
+/// is the setup program's install folder.
 fn audio_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_cache_dir()
@@ -225,7 +231,7 @@ fn wav_from_kept(app: &AppHandle, id: &str) -> Option<PathBuf> {
 /// 10.5 hours took 35 s, to 58% of the WAVs' bytes (music in them; speech
 /// is nearer a third).
 fn convert_wavs(app: &AppHandle, keep: &[String]) {
-    let (Ok(dir), Ok(heard), Ok(data)) = (audio_dir(app), heard_dir(app), data_dir(app)) else {
+    let (Ok(dir), Ok(heard), Ok(data)) = (audio_dir(app), heard_dir(app), data_dir()) else {
         return;
     };
     audio::to_kept(
@@ -454,7 +460,7 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
     if stretches.iter().all(|g| g.speaker == 0) {
         return;
     }
-    let Ok(data) = data_dir(app) else {
+    let Ok(data) = data_dir() else {
         return;
     };
     if !voices::load_store(&data).is_on() {
@@ -685,8 +691,8 @@ fn retire_idle(state: &AppState, data: &Path) {
 }
 
 #[tauri::command]
-fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem> {
-    let data = data_dir(&app)?;
+fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     if s.model_file.as_ref().map(|p| !p.is_file()).unwrap_or(false) {
         // moved or deleted since: the catalog model is in use again, if there is one
@@ -762,8 +768,8 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
 /// each language, its download here and whether it would be slow here
 /// (editions::ranked).
 #[tauri::command]
-fn ranked(app: AppHandle, languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
-    let dir = data_dir(&app)?.join("models");
+fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
+    let dir = data_dir()?.join("models");
     let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
     Ok(editions::ranked(
         model::CATALOG,
@@ -775,8 +781,8 @@ fn ranked(app: AppHandle, languages: Vec<String>) -> Result<Vec<editions::Ranked
 
 /// The window has said that a retired model's successor took its place.
 #[tauri::command]
-fn seen_replaced(app: AppHandle) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn seen_replaced() -> Result<(), Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     s.replaced = None;
     Ok(model::save_settings(&data, &s)?)
@@ -784,16 +790,16 @@ fn seen_replaced(app: AppHandle) -> Result<(), Problem> {
 
 /// Not now, to the successor the start screen offers (Status::upgrade).
 #[tauri::command]
-fn decline_upgrade(app: AppHandle, name: String) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn decline_upgrade(name: String) -> Result<(), Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     s.declined = Some(name);
     Ok(model::save_settings(&data, &s)?)
 }
 
 #[tauri::command]
-fn set_prefs(app: AppHandle, prefs: model::Prefs) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn set_prefs(prefs: model::Prefs) -> Result<(), Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     s.prefs = prefs;
     Ok(model::save_settings(&data, &s)?)
@@ -833,9 +839,9 @@ fn npu_notice(app: AppHandle) -> Option<(String, Vec<(String, String)>)> {
 
 /// Use a catalog model that is on this computer.
 #[tauri::command]
-fn choose_model(app: AppHandle, name: String) -> Result<(), Problem> {
+fn choose_model(name: String) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     if !model::have_any(&data.join("models"), e) {
         return Err(Problem::new("choose.not_downloaded"));
     }
@@ -856,7 +862,7 @@ fn download_model(
     only: Option<bool>,
 ) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
-    let dir = data_dir(&app)?.join("models");
+    let dir = data_dir()?.join("models");
     let mut slot = state.download.lock().unwrap();
     if let Some(j) = slot.as_ref() {
         if j.alive() && !j.ctl.cancel.load(Ordering::Relaxed) {
@@ -887,11 +893,11 @@ fn download_model(
             let _ = tell.emit("download", s);
         },
         move |_| {
-            if let Ok(data) = data_dir(&done) {
+            if let Ok(data) = data_dir() {
                 retire_idle(&done.state::<AppState>(), &data);
             }
             if fresh {
-                if let Ok(data) = data_dir(&done) {
+                if let Ok(data) = data_dir() {
                     let mut s = model::load_settings(&data);
                     s.model = Some(e.name.into());
                     (s.model_file, s.model_file_is) = (None, None);
@@ -913,7 +919,7 @@ fn download_model(
 /// models' Update, 2026-11-18). A transcription meanwhile waits for the
 /// engine and finds it ready. Nothing where the model has no NPU encoder.
 fn ready(app: &AppHandle, e: &'static model::Entry) {
-    let Ok(data) = data_dir(app) else { return };
+    let Ok(data) = data_dir() else { return };
     let settings = model::load_settings(&data);
     let Some(path) = model::usable(&data, &settings) else {
         return;
@@ -957,7 +963,7 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
 #[tauri::command]
 fn download_diarizer(app: AppHandle, state: State<'_, AppState>) -> Result<(), Problem> {
     let d = model::DIARIZER.ok_or("no diarizer in this build")?;
-    let dir = data_dir(&app)?.join("models");
+    let dir = data_dir()?.join("models");
     let mut slot = state.download.lock().unwrap();
     if let Some(j) = slot.as_ref() {
         if j.alive() && !j.ctl.cancel.load(Ordering::Relaxed) {
@@ -1035,7 +1041,7 @@ async fn find_speakers(app: AppHandle, id: String) -> Result<Found, Problem> {
 fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
     let _awake = awake::awake("Piquito is finding the speakers");
     let state = app.state::<AppState>();
-    let data = data_dir(app)?;
+    let data = data_dir()?;
     // the speaker models are a set: without all of it, none of it runs
     let path = model::diarizer_file(&data)
         .filter(|_| model::speakers_here(&data))
@@ -1131,7 +1137,7 @@ fn cancel(app: &AppHandle, j: &download::Job) -> Result<(), Problem> {
         return Ok(());
     }
     let e = model::entry(&j.name()).ok_or("no such model")?;
-    let _ = model::remove_parts(&data_dir(app)?.join("models"), e);
+    let _ = model::remove_parts(&data_dir()?.join("models"), e);
     j.set_step("cancelled");
     let _ = app.emit("download", j.state());
     Ok(())
@@ -1154,10 +1160,10 @@ fn delete_model(
     part: bool,
 ) -> Result<Option<String>, Problem> {
     if let Some(d) = model::DIARIZER.filter(|d| d.name == name) {
-        return delete_diarizer(&app, &state, d, part).map(|_| None);
+        return delete_diarizer(&state, d, part).map(|_| None);
     }
     let e = model::entry(&name).ok_or("no such model")?;
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let cant = |why: String| Problem::new("manage.cant_delete").detail(why);
     if part {
         if let Some(j) = state.download.lock().unwrap().as_ref() {
@@ -1196,13 +1202,8 @@ fn delete_model(
 /// for neither: it says so (manage.speakers_busy), as a model's Delete
 /// does while it transcribes. The names already found are the transcripts'
 /// own and stay.
-fn delete_diarizer(
-    app: &AppHandle,
-    state: &AppState,
-    d: model::Diarizer,
-    part: bool,
-) -> Result<(), Problem> {
-    let dir = data_dir(app)?.join("models");
+fn delete_diarizer(state: &AppState, d: model::Diarizer, part: bool) -> Result<(), Problem> {
+    let dir = data_dir()?.join("models");
     let cant = |why: String| Problem::new("manage.cant_delete").detail(why);
     if part {
         if let Some(j) = state.download.lock().unwrap().as_ref() {
@@ -1232,20 +1233,16 @@ async fn use_model_file(app: AppHandle, state: State<'_, AppState>) -> Result<bo
     else {
         return Ok(false);
     };
-    use_file(&app, &state, &file.into_path().map_err(|e| e.to_string())?)?;
+    use_file(&state, &file.into_path().map_err(|e| e.to_string())?)?;
     Ok(true)
 }
 
 /// A .pkf opened from outside the window, double-clicked or given on the
 /// command line, as Open a model file uses one: its name, to say so.
 #[tauri::command]
-async fn open_model(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    path: String,
-) -> Result<String, Problem> {
+async fn open_model(state: State<'_, AppState>, path: String) -> Result<String, Problem> {
     let path = PathBuf::from(path);
-    use_file(&app, &state, &path)?;
+    use_file(&state, &path)?;
     Ok(path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -1254,13 +1251,13 @@ async fn open_model(
 
 /// path the model in use once the engine has loaded it (model::choose_file):
 /// one the engine cannot load leaves the one in use as it was.
-fn use_file(app: &AppHandle, state: &AppState, path: &Path) -> Result<(), Problem> {
+fn use_file(state: &AppState, path: &Path) -> Result<(), Problem> {
     {
         let mut slot = state.engine.lock().unwrap();
-        ensure_engine(&mut slot, &data_dir(app)?, path)
+        ensure_engine(&mut slot, &data_dir()?, path)
             .map_err(|why| Problem::new(model::trouble(&why)).detail(why))?;
     }
-    Ok(model::choose_file(&data_dir(app)?, path)?)
+    Ok(model::choose_file(&data_dir()?, path)?)
 }
 
 /// Of these paths, the files that are there: the window queues no others.
@@ -1466,7 +1463,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     });
     let fps = fps_of(path);
     let key = recent::new_id();
-    let data = match data_dir(app) {
+    let data = match data_dir() {
         Ok(d) => d,
         Err(why) => return fail(Problem::from(why)),
     };
@@ -1848,8 +1845,8 @@ fn quiet(state: State<'_, AppState>, id: u32) {
 }
 
 #[tauri::command]
-fn recent_list(app: AppHandle) -> Result<Vec<recent::Item>, Problem> {
-    Ok(recent::list(&data_dir(&app)?))
+fn recent_list() -> Result<Vec<recent::Item>, Problem> {
+    Ok(recent::list(&data_dir()?))
 }
 
 #[derive(Serialize)]
@@ -1880,7 +1877,7 @@ impl Opened {
 
 #[tauri::command]
 fn open_recent(app: AppHandle, id: String) -> Result<Opened, Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let transcript = recent::load(&data, &id)?;
     Ok(Opened::of(&app, &data, &id, transcript))
 }
@@ -1890,7 +1887,7 @@ fn open_recent(app: AppHandle, id: String) -> Result<Opened, Problem> {
 /// as open_recent gives it.
 #[tauri::command]
 fn use_version(app: AppHandle, id: String, n: usize) -> Result<Opened, Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let transcript = recent::use_version(&data, &id, n)?;
     Ok(Opened::of(&app, &data, &id, transcript))
 }
@@ -1919,7 +1916,7 @@ async fn transcribe_passage(app: AppHandle, passage: Rehear) -> Result<Opened, P
 fn rehear(app: &AppHandle, p: Rehear) -> Result<Opened, Problem> {
     let _awake = awake::awake("Piquito is transcribing");
     let state = app.state::<AppState>();
-    let data = data_dir(app)?;
+    let data = data_dir()?;
     let mut t = recent::load(&data, &p.id)?;
     let model_path = model::entry(&p.model)
         .and_then(|e| model::file_of(&data.join("models"), e))
@@ -2043,7 +2040,7 @@ async fn reload_audio(app: AppHandle, id: String) -> Result<String, Problem> {
         if let Some(p) = wav_there(&app, &id).or_else(|| wav_from_kept(&app, &id)) {
             return Ok(p.to_string_lossy().into_owned());
         }
-        let t = recent::load(&data_dir(&app)?, &id)?;
+        let t = recent::load(&data_dir()?, &id)?;
         if !t.item.path.is_file() {
             return Err(Problem::new("play.moved"));
         }
@@ -2066,7 +2063,7 @@ async fn reload_audio(app: AppHandle, id: String) -> Result<String, Problem> {
 /// askClear), since the system's dialog can't make Cancel its default.
 #[tauri::command]
 fn clear_recent(app: AppHandle) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let dir = audio_dir(&app)?;
     let heard = heard_dir(&app)?;
     for i in recent::list(&data) {
@@ -2186,7 +2183,7 @@ async fn pick_folder(app: AppHandle) -> Result<Option<String>, Problem> {
 /// file it was made from is not touched.
 #[tauri::command]
 fn forget_recent(app: AppHandle, id: String) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     recent::remove(&data, &id)?;
     if let Ok(dir) = audio_dir(&app) {
         let _ = fs::remove_file(audio::wav_in(&dir, &id));
@@ -2210,7 +2207,7 @@ fn set_speakers(
     stretches: Vec<transcribe::Stretch>,
     hidden: bool,
 ) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let old = recent::load(&data, &id)?.names;
     let new = names.clone();
     recent::set_speakers(&data, &id, segments, names, stretches, hidden)?;
@@ -2233,8 +2230,8 @@ struct VoicesList {
 }
 
 #[tauri::command]
-fn voices_list(app: AppHandle) -> Result<VoicesList, Problem> {
-    let (on, people) = voices::list(&data_dir(&app)?);
+fn voices_list() -> Result<VoicesList, Problem> {
+    let (on, people) = voices::list(&data_dir()?);
     Ok(VoicesList { on, people })
 }
 
@@ -2249,7 +2246,7 @@ fn voices_changed(app: &AppHandle, changed: Vec<voices::Renamed>) {
 /// the speakers of every transcript already heard are recognized.
 #[tauri::command]
 fn voices_on(app: AppHandle, on: bool) -> Result<(), Problem> {
-    let changed = voices::set_on(&data_dir(&app)?, on).map_err(Problem::from)?;
+    let changed = voices::set_on(&data_dir()?, on).map_err(Problem::from)?;
     voices_changed(&app, changed);
     Ok(())
 }
@@ -2258,7 +2255,7 @@ fn voices_on(app: AppHandle, on: bool) -> Result<(), Problem> {
 /// made one.
 #[tauri::command]
 fn voice_rename(app: AppHandle, person: String, name: String) -> Result<(), Problem> {
-    let changed = voices::rename_person(&data_dir(&app)?, &person, &name).map_err(Problem::from)?;
+    let changed = voices::rename_person(&data_dir()?, &person, &name).map_err(Problem::from)?;
     voices_changed(&app, changed);
     Ok(())
 }
@@ -2266,20 +2263,20 @@ fn voice_rename(app: AppHandle, person: String, name: String) -> Result<(), Prob
 /// A saved speaker forgotten: the names stay in the transcripts.
 #[tauri::command]
 fn voice_delete(app: AppHandle, person: String) -> Result<(), Problem> {
-    let changed = voices::delete_person(&data_dir(&app)?, &person).map_err(Problem::from)?;
+    let changed = voices::delete_person(&data_dir()?, &person).map_err(Problem::from)?;
     voices_changed(&app, changed);
     Ok(())
 }
 
 /// One voice of a saved speaker's several let go.
 #[tauri::command]
-fn voice_remove(app: AppHandle, person: String, voice: String) -> Result<(), Problem> {
-    voices::remove_voice(&data_dir(&app)?, &person, &voice).map_err(Problem::from)
+fn voice_remove(person: String, voice: String) -> Result<(), Problem> {
+    voices::remove_voice(&data_dir()?, &person, &voice).map_err(Problem::from)
 }
 
 #[tauri::command]
-fn voices_delete_all(app: AppHandle) -> Result<(), Problem> {
-    voices::delete_all(&data_dir(&app)?).map_err(Problem::from)
+fn voices_delete_all() -> Result<(), Problem> {
+    voices::delete_all(&data_dir()?).map_err(Problem::from)
 }
 
 /// src, a voice's clip, to play: a copy by name in the audio cache, where
@@ -2305,17 +2302,17 @@ fn voice_audio(app: AppHandle, voice: String) -> Result<String, Problem> {
     if !digits(&voice) {
         return Err(Problem::new("play.cant"));
     }
-    let src = voices::sample_wav(&data_dir(&app)?, &voice);
+    let src = voices::sample_wav(&data_dir()?, &voice);
     clip_to_play(&app, &src, &format!("voice-{voice}"))
 }
 
 /// Which of transcript id's speakers have a clip to play (voice_heard_audio).
 #[tauri::command]
-fn voices_heard(app: AppHandle, id: String) -> Result<Vec<u32>, Problem> {
+fn voices_heard(id: String) -> Result<Vec<u32>, Problem> {
     if !digits(&id) {
         return Ok(Vec::new());
     }
-    Ok(voices::heard_speakers(&data_dir(&app)?, &id))
+    Ok(voices::heard_speakers(&data_dir()?, &id))
 }
 
 /// Speaker n of transcript id, as they were heard in it, to play: the
@@ -2325,7 +2322,7 @@ fn voice_heard_audio(app: AppHandle, id: String, n: u32) -> Result<String, Probl
     if !digits(&id) {
         return Err(Problem::new("play.cant"));
     }
-    let src = voices::heard_wav(&data_dir(&app)?, &id, n);
+    let src = voices::heard_wav(&data_dir()?, &id, n);
     clip_to_play(&app, &src, &format!("heard-{id}-{n}"))
 }
 
@@ -2437,8 +2434,8 @@ fn reveal(path: String) -> Result<(), Problem> {
 /// The model in use, in Finder or Explorer: its file selected, or the
 /// folder the app keeps its models in when none is there.
 #[tauri::command]
-fn reveal_model(app: AppHandle) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn reveal_model() -> Result<(), Problem> {
+    let data = data_dir()?;
     match model::usable(&data, &model::load_settings(&data)) {
         Some(file) => reveal_in_folder(&file),
         None => {
@@ -2957,13 +2954,12 @@ fn remember_size(window: &tauri::Window) {
         return;
     }
     let n = LAST.fetch_add(1, Ordering::Relaxed) + 1;
-    let app = window.app_handle().clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(500));
         if LAST.load(Ordering::Relaxed) != n {
             return;
         }
-        if let Ok(data) = data_dir(&app) {
+        if let Ok(data) = data_dir() {
             let mut s = model::load_settings(&data);
             s.window = Some([size.0, size.1]);
             let _ = model::save_settings(&data, &s);
@@ -3137,6 +3133,9 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
+    // the data folder by its 1.0 name, a 0.9 install's moved to it, before
+    // anything reads it (model::data_dir)
+    let _ = model::data_dir();
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.first().map(|a| a == "--download").unwrap_or(false) {
         match download_alone(&args) {
@@ -3186,16 +3185,14 @@ fn main() {
         .setup(|app| {
             // files downloaded before 0.9.6 given their records, once, off
             // the window's thread (editions::adopt)
-            if let Ok(data) = data_dir(app.handle()) {
+            if let Ok(data) = data_dir() {
                 std::thread::spawn(move || editions::adopt(&data.join("models")));
             }
             // the audio no transcript on the recent list needs, from runs
             // before; before the window opens, so none of this run's goes too
-            if let (Ok(data), Ok(dir), Ok(heard)) = (
-                data_dir(app.handle()),
-                audio_dir(app.handle()),
-                heard_dir(app.handle()),
-            ) {
+            if let (Ok(data), Ok(dir), Ok(heard)) =
+                (data_dir(), audio_dir(app.handle()), heard_dir(app.handle()))
+            {
                 let keep: Vec<String> = recent::list(&data).into_iter().map(|i| i.id).collect();
                 audio::prune(&dir, &keep);
                 audiocache::prune(&heard, &keep);
@@ -3211,7 +3208,7 @@ fn main() {
                 big_icon(&w);
                 tame_webview(&w);
             }
-            let saved = data_dir(app.handle())
+            let saved = data_dir()
                 .map(|d| model::load_settings(&d).window)
                 .unwrap_or(None);
             place_window(&w, saved);

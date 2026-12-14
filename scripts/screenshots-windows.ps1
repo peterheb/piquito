@@ -39,7 +39,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot
 if (-not $App) { $App = "$root\src-tauri\target\release\piquito.exe" }
 if (-not $Out) { $Out = "$root\design\screenshots" }
-$data = "$env:APPDATA\net.pktito.app"
+$data = "$env:APPDATA\Piquito"
 $SCROLL = 129
 $PORT = 9233
 $ground = @{ light = '#f4f6f9'; dark = '#0b1220' }

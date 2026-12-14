@@ -60,6 +60,9 @@ fn main() {
     }
     // its downloads say they are piquito-cli's, not the window's
     model::set_client("piquito-cli");
+    // the app's data folder by its 1.0 name, a 0.9 install's moved to it,
+    // before any command reads it (model::data_dir)
+    let _ = model::data_dir();
     let args: Vec<String> = std::env::args().skip(1).collect();
     // a command line that cannot be acted on, on any computer (an option
     // not known, two that contradict, no file), ends 2; a run that failed

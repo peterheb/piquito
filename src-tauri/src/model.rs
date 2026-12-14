@@ -501,14 +501,52 @@ pub fn entry(name: &str) -> Option<&'static Entry> {
     CATALOG.iter().find(|e| e.name == name)
 }
 
-/// tauri.conf.json's identifier, which names the app's data folder
-pub const IDENTIFIER: &str = "net.pktito.app";
+/// The app's data folder's name in the system's (dirs::data_dir): the app's
+/// own, as someone looking for its models finds it, and lowercase on Linux,
+/// as a program's folders in ~/.local/share are.
+#[cfg(target_os = "linux")]
+pub const DATA_FOLDER: &str = "piquito";
+#[cfg(not(target_os = "linux"))]
+pub const DATA_FOLDER: &str = "Piquito";
 
-/// The app's data folder, its settings, models and recent list: where Tauri
-/// puts it for the window (app_data_dir: the system's data folder, then the
-/// identifier), for piquito-cli, which has no Tauri to ask.
+/// Its name before 1.0: Tauri's for it, tauri.conf.json's identifier, which
+/// stays the Mac App Store's bundle id, so the folder no longer follows it.
+const DATA_FOLDER_BEFORE: &str = "net.pktito.app";
+
+/// The app's data folder, its settings, models, recent list and voices, for
+/// the window (main.rs) and piquito-cli alike: DATA_FOLDER in the system's
+/// data folder. The first call in a process moves the folder from its name
+/// before 1.0 (moved_in), so each program calls it as it starts.
 pub fn data_dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| d.join(IDENTIFIER))
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| dirs::data_dir().map(|d| moved_in(&d)))
+        .clone()
+}
+
+/// The data folder in parent: DATA_FOLDER, renamed from DATA_FOLDER_BEFORE
+/// where that one is there and DATA_FOLDER is not. A rename that fails (on
+/// Windows, a file in it open in another program) leaves the folder as it
+/// was, to be used where it is this time, and says why; the next start
+/// tries again. Where the other program started at the same moment has
+/// moved it, the moved one is used.
+fn moved_in(parent: &Path) -> PathBuf {
+    let new = parent.join(DATA_FOLDER);
+    let old = parent.join(DATA_FOLDER_BEFORE);
+    if fs::symlink_metadata(&new).is_ok() || !old.is_dir() {
+        return new;
+    }
+    match fs::rename(&old, &new) {
+        Ok(()) => new,
+        Err(_) if new.is_dir() => new,
+        Err(e) => {
+            eprintln!(
+                "piquito: the data folder stays {} this time: it could not be renamed {} ({e})",
+                old.display(),
+                new.display()
+            );
+            old
+        }
+    }
 }
 
 /// path, a model file the engine has loaded, the one in use: the catalog
@@ -1867,6 +1905,40 @@ mod tests {
         let s = load_settings(&data);
         assert_eq!((s.model, s.model_file), (None, Some(own)));
         let _ = fs::remove_dir_all(&data);
+    }
+
+    /// The data folder by its name before 1.0 moves to DATA_FOLDER, with
+    /// what is in it, unless there is one by that name already; where the
+    /// rename fails, the old one is used where it is.
+    #[test]
+    fn the_data_folder_moves_to_its_new_name_once() {
+        let parent = scratch("moved-in");
+        let (new, old) = (parent.join(DATA_FOLDER), parent.join(DATA_FOLDER_BEFORE));
+        // neither there: the new name, for the first write to make
+        assert_eq!(moved_in(&parent), new);
+        assert!(!new.exists());
+        // the old one alone: renamed, its settings in it
+        fs::create_dir_all(old.join("models")).unwrap();
+        fs::write(old.join("settings.json"), b"{}").unwrap();
+        assert_eq!(moved_in(&parent), new);
+        assert!(new.join("settings.json").is_file() && new.join("models").is_dir());
+        assert!(!old.exists());
+        // both: the new one, and the old one left alone
+        fs::create_dir_all(&old).unwrap();
+        assert_eq!(moved_in(&parent), new);
+        assert!(old.is_dir());
+        // a rename that fails, in a parent that cannot be written: the old one
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::remove_dir_all(&new).unwrap();
+            fs::set_permissions(&parent, fs::Permissions::from_mode(0o555)).unwrap();
+            let got = moved_in(&parent);
+            fs::set_permissions(&parent, fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(got, old);
+            assert!(old.is_dir() && !new.exists());
+        }
+        let _ = fs::remove_dir_all(&parent);
     }
 
     #[test]

@@ -33,7 +33,7 @@ set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 out=${1:-$here/design/screenshots}
 app=${PIQUITO_APP:-$here/src-tauri/target/release/bundle/macos/Piquito.app}
-data="$HOME/Library/Application Support/net.pktito.app"
+data="$HOME/Library/Application Support/Piquito"
 SCROLL=129
 mp3_url=https://archive.org/download/alice_in_wonderland_librivox/wonderland_ch_01_64kb.mp3
 mp3_sha=fca40613cd198eb2b3e3b36e087b6cbaf22be8d143951d744670973a3c26d0d1

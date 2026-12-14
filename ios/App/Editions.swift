@@ -112,7 +112,9 @@ enum Editions {
         for attempt in 1...2 {
             do {
                 let engine = try Engine(file: model)
-                if refusingForTest { throw CoreError("PIQUITO_REFUSE_NPU=1: a refusal, for a test") }
+                if refusingForTest {
+                    throw CoreError("PIQUITO_REFUSE_NPU=1: a refusal, for a test")
+                }
                 try engine.useNeuralEngine(URL(fileURLWithPath: encoder))
                 UserDefaults.standard.set(ready(v), forKey: "neuralEngineReady." + v.name)
                 return Loaded(engine: engine, edition: r.edition, model: model, refusedNow: false)

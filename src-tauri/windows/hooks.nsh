@@ -22,8 +22,9 @@
 ; uninstall key of its own, so that this install would stand beside it, with
 ; a second Start menu entry and PATH entry. Its own uninstaller takes it
 ; away first, silently: its folder, shortcut, PATH entry and .pkf type (which
-; POSTINSTALL then writes again). The data folder, $APPDATA\net.pktito.app,
-; is both names' and stays, as that uninstaller always leaves it. _?= runs
+; POSTINSTALL then writes again). Its data folder, $APPDATA\net.pktito.app,
+; stays, as that uninstaller always leaves it, for Piquito to rename
+; $APPDATA\Piquito when it starts (model.rs, data_dir). _?= runs
 ; the uninstaller in place, so that ExecWait waits for it, and leaves the
 ; uninstaller itself to delete after. That delete is tried for up to 5 s: on
 ; the X2 Elite (rc.2, 2026-12-13) the file was still held just after ExecWait
