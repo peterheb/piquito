@@ -443,33 +443,50 @@ pub fn in_use(dir: &Path, name: &str) -> Option<&'static Entry> {
     Some(if have_any(dir, by) { by } else { &r.entry })
 }
 
-/// The successor to offer where the model settings name is a retired one:
-/// the retired model transcribes until the person downloads the successor,
+/// The retired model in use: the one settings name, or the one a file of
+/// the person's own is a copy of (Settings::model_file_is), which is used
+/// in its place.
+fn retired_in_use(s: &Settings) -> Option<&'static Retired> {
+    match s.model_file {
+        Some(_) => retired(s.model_file_is.as_deref()?),
+        None => retired(s.model.as_deref()?),
+    }
+}
+
+/// The successor to offer where the model in use is a retired one: the
+/// retired model transcribes until the person downloads the successor,
 /// which is never downloaded unasked. A retired model
 /// that is only here, which piquito-cli may have downloaded by name, is left
 /// alone.
 pub fn successor_wanted(data: &Path) -> Option<&'static Entry> {
-    let s = load_settings(data);
-    let by = entry(retired(s.model.as_deref()?)?.by)?;
+    let by = entry(retired_in_use(&load_settings(data))?.by)?;
     (!have_any(&data.join("models"), by)).then_some(by)
 }
 
-/// Once a retired model's successor is here, where settings name the
-/// retired one: they name the successor, the retired model's files go
-/// where nothing maps them (mapped, the caller's: the engine may hold the
-/// file), and it is returned, for the line that says so (Settings::replaced
-/// keeps it until the window has shown it). None otherwise.
+/// Once a retired model's successor is here, where the model in use is the
+/// retired one (retired_in_use): settings name the successor, the retired
+/// model's files go where nothing maps them (mapped, the caller's: the
+/// engine may hold the file), a file of the person's own that was its copy
+/// is let go and left where it is, and it is returned, for the line that
+/// says so (Settings::replaced keeps it until the window has shown it).
+/// None otherwise.
 pub fn retire(data: &Path, mapped: impl Fn(&Path) -> bool) -> Option<&'static Retired> {
     let dir = data.join("models");
     let mut s = load_settings(data);
-    let r = retired(s.model.as_deref()?)?;
+    let r = retired_in_use(&s)?;
     let by = entry(r.by)?;
     if !have_any(&dir, by) {
         return None;
     }
+    let own = s.model_file.take().is_some();
+    s.model_file_is = None;
     s.model = Some(by.name.to_string());
     s.replaced = Some(r.entry.name.to_string());
     save_settings(data, &s).ok()?;
+    // a file of the person's own is theirs, wherever it is: let go, kept
+    if own {
+        return Some(r);
+    }
     for p in editions::parts(&r.entry) {
         if !mapped(&editions::installed(&dir, p)) {
             editions::remove_part(&dir, p);
@@ -505,26 +522,39 @@ pub fn choose_file(data: &Path, path: &Path) -> Result<(), String> {
         }
         None => {
             s.model_file = Some(path.to_path_buf());
-            // a copy of a catalog model, downloaded by hand: on a Mac its
-            // Core ML encoder serves it too (encoder_of), and Manage models
-            // offers it
-            s.model_file_is = if neural() {
-                copy_of(path).map(|e| e.name.to_string())
-            } else {
-                None
-            };
+            // a copy of a catalog or retired model, downloaded by hand: the
+            // window names it as that model (main.rs, status), a retired
+            // one's successor is offered (successor_wanted), and on a Mac
+            // its Core ML encoder serves it too (encoder_of)
+            s.model_file_is = copy_of(path).map(|e| e.name.to_string());
         }
     }
     save_settings(data, &s)
 }
 
-/// The catalog model the file at path is, byte for byte: its size, then its
-/// SHA-256 (a second or two for 624 MB, once, when it is chosen).
+/// The models a file of the person's own may be a copy of: the catalog's,
+/// then the retired ones, which an older download or another app may have
+/// left.
+fn known() -> impl Iterator<Item = &'static Entry> {
+    CATALOG.iter().chain(RETIRED.iter().map(|r| &r.entry))
+}
+
+/// The catalog or retired model whose whole .pkf has this size and SHA-256:
+/// the phones' bridges, which hash a file as they copy it in.
+pub fn known_copy(bytes: u64, sha: &str) -> Option<&'static Entry> {
+    known().find(|e| e.whole().bytes == bytes && e.whole().sha256 == sha)
+}
+
+/// The catalog or retired model the file at path is, byte for byte: its
+/// size, then its SHA-256 (a second or two for 624 MB, once, when it is
+/// chosen).
 pub fn copy_of(path: &Path) -> Option<&'static Entry> {
     let size = fs::metadata(path).ok()?.len();
-    let e = CATALOG.iter().find(|e| e.whole().bytes == size)?;
+    if !known().any(|e| e.whole().bytes == size) {
+        return None;
+    }
     let mut file = File::open(path).ok()?;
-    (sha256(&mut file, &Ctl::default()).ok()? == e.whole().sha256).then_some(e)
+    known_copy(size, &sha256(&mut file, &Ctl::default()).ok()?)
 }
 
 /// What e runs on in dir on this computer (editions::runs).
@@ -546,7 +576,7 @@ pub fn encoder_of(data: &Path, path: &Path) -> Option<PathBuf> {
     }
     let s = load_settings(data);
     let own = s.model_file.as_deref().is_some_and(|f| same_file(f, path));
-    let e = entry(s.model_file_is.as_deref().filter(|_| neural() && own)?)?;
+    let e = any_entry(s.model_file_is.as_deref().filter(|_| neural() && own)?)?;
     have_encoder(&dir, e).then(|| encoder_in(&dir, e))
 }
 
@@ -1759,6 +1789,39 @@ mod tests {
         assert!(successor_wanted(&data).is_none());
         assert!(retire(&data, |_| false).is_none());
         assert!(have(&dir, v3));
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A file of the person's own that is v3's copy is named and offered as
+    /// v3 is, and gives way to Ultra once it is here: the file let go, kept
+    #[test]
+    fn an_own_copy_of_a_retired_model_gives_way_to_its_successor() {
+        let data = scratch("retire-own");
+        let (v3, ultra) = (&RETIRED[0].entry, entry(RETIRED[0].by).unwrap());
+        assert_eq!(
+            known_copy(v3.whole().bytes, v3.whole().sha256).map(|e| e.name),
+            Some(v3.name)
+        );
+        assert!(known_copy(v3.whole().bytes, ultra.whole().sha256).is_none());
+        let own = data.join("v3-copy.pkf");
+        fs::write(&own, b"stands in for v3's bytes").unwrap();
+        let mut s = load_settings(&data);
+        s.model = Some(entry("parakeet-tdt-0.6b-v2").unwrap().name.into());
+        (s.model_file, s.model_file_is) = (Some(own.clone()), Some(v3.name.into()));
+        save_settings(&data, &s).unwrap();
+        assert_eq!(successor_wanted(&data).map(|e| e.name), Some(ultra.name));
+        assert!(retire(&data, |_| false).is_none());
+        downloaded(&data, ultra);
+        assert_eq!(
+            retire(&data, |_| false).map(|r| r.entry.name),
+            Some(v3.name)
+        );
+        let s = load_settings(&data);
+        assert_eq!(
+            (s.model.as_deref(), s.model_file, s.replaced.as_deref()),
+            (Some(ultra.name), None, Some(v3.name))
+        );
+        assert!(own.is_file());
         let _ = fs::remove_dir_all(&data);
     }
 

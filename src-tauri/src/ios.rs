@@ -208,6 +208,21 @@ fn edition(e: &'static model::Entry, id: &str) -> Result<&'static editions::Edit
         .ok_or_else(|| format!("{}: no edition {id}", e.name))
 }
 
+/// The catalog or retired model a model file copied in is, byte for byte,
+/// by its size and SHA-256 (model::known_copy): {"name", "key", "file"},
+/// file its whole .pkf's name in the models folder, or null. Models.open
+/// puts such a copy where that model's download goes.
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_copy_of(bytes: u64, sha: *const c_char) -> *mut c_char {
+    let sha = arg(sha);
+    answer(|| {
+        Ok(model::known_copy(bytes, &sha).map_or(
+            serde_json::Value::Null,
+            |e| json!({"name": e.name, "key": e.key, "file": e.whole().file}),
+        ))
+    })
+}
+
 /// The catalog for the languages someone speaks (languages, a JSON array
 /// of codes, the first the one spoken most), in the order the screens list
 /// it, each model with whether it is the recommended one and the language

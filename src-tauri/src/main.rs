@@ -286,6 +286,10 @@ struct Status {
     replaced: Option<String>,
     /// A model file of the user's own, used instead when set.
     model_file: Option<PathBuf>,
+    /// The catalog or retired model that file is a copy of, by its key, for
+    /// the window to name it as that model; else the window gives the
+    /// file's name (model::choose_file).
+    model_file_key: Option<&'static str>,
     /// There is a model on this computer to transcribe with.
     ready: bool,
     catalog: Vec<Offer>,
@@ -689,7 +693,7 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
     let mut s = model::load_settings(&data);
     if s.model_file.as_ref().map(|p| !p.is_file()).unwrap_or(false) {
         // moved or deleted since: the catalog model is in use again, if there is one
-        s.model_file = None;
+        (s.model_file, s.model_file_is) = (None, None);
         model::save_settings(&data, &s)?;
     }
     let dir = data.join("models");
@@ -715,6 +719,12 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         model: s
             .model
             .map(|m| model::retired(&m).map_or(m.clone(), |r| r.by.to_string())),
+        model_file_key: s
+            .model_file
+            .as_ref()
+            .and(s.model_file_is.as_deref())
+            .and_then(model::any_entry)
+            .map(|e| e.key),
         model_file: s.model_file,
         catalog: model::CATALOG
             .iter()
@@ -839,7 +849,7 @@ fn choose_model(app: AppHandle, name: String) -> Result<(), Problem> {
     }
     let mut s = model::load_settings(&data);
     s.model = Some(name);
-    s.model_file = None;
+    (s.model_file, s.model_file_is) = (None, None);
     Ok(model::save_settings(&data, &s)?)
 }
 
@@ -892,7 +902,7 @@ fn download_model(
                 if let Ok(data) = data_dir(&done) {
                     let mut s = model::load_settings(&data);
                     s.model = Some(e.name.into());
-                    s.model_file = None;
+                    (s.model_file, s.model_file_is) = (None, None);
                     let _ = model::save_settings(&data, &s);
                 }
             }

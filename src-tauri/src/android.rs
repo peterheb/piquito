@@ -1466,6 +1466,34 @@ pub extern "system" fn Java_net_pktito_app_Engine_catalog<'a>(
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Engine.copyOf(bytes, sha): the catalog or retired model a model file
+/// copied in is, byte for byte, by its size and SHA-256
+/// (model::known_copy), as JSON {"name", "key", "file"}, file its whole
+/// .pkf's name in the models folder; null for none. Models.open puts such a
+/// copy where that model's download goes.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_pktito_app_Engine_copyOf<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+    bytes: jlong,
+    sha: JString<'a>,
+) -> JObject<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JObject<'a>> {
+            let sha = sha.try_to_string(env)?;
+            match model::known_copy(bytes as u64, &sha) {
+                Some(e) => Ok(env
+                    .new_string(
+                        serde_json::json!({"name": e.name, "key": e.key, "file": e.whole().file})
+                            .to_string(),
+                    )?
+                    .into()),
+                None => Ok(JObject::null()),
+            }
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// Engine.ranked(dir, device, languages): the catalog for the languages
 /// someone speaks (a JSON array of codes, the first the one spoken most),
 /// as JSON in the order the screens list it, each model with whether it is
