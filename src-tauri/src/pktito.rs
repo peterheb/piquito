@@ -75,7 +75,10 @@ impl Heard {
         let text = if h.text.is_null() {
             String::new()
         } else {
-            String::from_utf8_lossy(slice(h.text as *const u8, h.text_len)).into_owned()
+            // c_char is u8 on Arm Linux and Android, i8 elsewhere
+            #[allow(clippy::unnecessary_cast)]
+            let bytes = slice(h.text as *const u8, h.text_len);
+            String::from_utf8_lossy(bytes).into_owned()
         };
         let words = match h.n_words {
             n if n > 0 => unsafe { std::slice::from_raw_parts(h.words, n as usize) }.to_vec(),
@@ -728,7 +731,12 @@ impl Gpu {
             let b: Vec<u8> = c
                 .iter()
                 .take_while(|&&c| c != 0)
-                .map(|&c| c as u8)
+                // c_char is u8 on Arm Linux and Android, i8 elsewhere
+                .map(|&c| {
+                    #[allow(clippy::unnecessary_cast)]
+                    let b = c as u8;
+                    b
+                })
                 .collect();
             String::from_utf8_lossy(&b).into_owned()
         };
