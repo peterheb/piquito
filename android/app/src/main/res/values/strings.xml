@@ -108,7 +108,7 @@
          at 27 dp), and a folded phone's cover has 305 for the words -->
     <string name="about_tagline">Speech to text on this device, with open models.</string>
     <string name="about_version">Version %1$s&#160;· %2$s</string>
-    <string name="about_copyright"><![CDATA[Copyright (c) 2026 Peter Hebert, under the <a href="https://github.com/peterheb/pktito/blob/main/LICENSE">MIT license</a>]]></string>
+    <string name="about_copyright"><![CDATA[Copyright (c) 2026 Peter Hebert, under the <a href="https://github.com/peterheb/piquito/blob/main/LICENSE">MIT license</a>]]></string>
     <string name="about_docs">Documentation</string>
     <string name="about_privacy">Privacy</string>
     <!-- About's credit for the models, and the sheet it opens: every model
@@ -135,12 +135,12 @@
     <!-- Privacy (privacy.*), as Android has it: a device, the system's
          pickers, the app's data deleted from it with the app, and nothing
          promised about Android's own backup, which takes the settings and
-         the recent list (AndroidManifest.xml); pktito-site's policy
+         the recent list (AndroidManifest.xml); the site's policy
          (piquito.net/privacy) says the same -->
     <string name="privacy_title">Privacy</string>
     <string name="privacy_intro">Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking.</string>
     <string name="privacy_internet">What reaches the internet</string>
-    <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
+    <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
     <string name="privacy_links"><![CDATA[<b>Links.</b> Links in Piquito open in your browser, and each site\'s own privacy policy applies there.]]></string>
     <string name="privacy_files">Your files</string>
     <string name="privacy_files_text">Piquito can\'t look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose.</string>
@@ -149,7 +149,7 @@
     <string name="privacy_choice_speakers">To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers.</string><!-- privacy.choice_speakers -->
     <string name="privacy_choice_uninstall">Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <string name="privacy_questions">Questions</string>
-    <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:privacy@piquito.net">privacy@piquito.net</a>, or on <a href="https://github.com/peterheb/pktito/issues">GitHub</a>. The full policy is at <a href="https://piquito.net/privacy">piquito.net/privacy</a>.]]></string>
+    <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:privacy@piquito.net">privacy@piquito.net</a>, or on <a href="https://github.com/peterheb/piquito/issues">GitHub</a>. The full policy is at <a href="https://piquito.net/privacy">piquito.net/privacy</a>.]]></string>
     <string name="privacy_updated">Last updated December 14, 2026</string>
     <!-- the licenses (notices.*), from assets/notices.json (android/notices.py) -->
     <string name="notices_title">Licenses</string>

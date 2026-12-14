@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Android app's words in scripts/pseudo.py's pseudo-language, for debug builds: made by it, not edited -->
 <resources>
-    <string name="app_name">[Pįqűįțő ····]</string>
+    <string name="app_name">Piquito</string>
     <string name="ready_lead">[Țřąńșčřįbę ąűďįő őř vįďęő ····· ·]</string>
     <string name="choose">[Čhőőșę ą fįłę… ······]</string>
     <string name="no_model">[Ńő șpęęčh mőďęł ýęț ····· ···]</string>
@@ -85,7 +85,7 @@
     <string name="about_mascot">[Pįqűįțő\'ș mąșčőț, ą bűďgįę bęșįďę ą șpęęčh bűbbłę ąńď ą țřąńșčřįpț ····· ····· ·····]</string>
     <string name="about_tagline">[Șpęęčh țő țęxț őń țhįș ďęvįčę, wįțh őpęń mőďęłș. ····· ····· ·····]</string>
     <string name="about_version">[Vęřșįőń %1$s&#160;· %2$s ····· ·]</string>
-    <string name="about_copyright"><![CDATA[[Čőpýřįghț (č) 2026 Pęțęř Hębęřț, űńďęř țhę <a href="https://github.com/peterheb/pktito/blob/main/LICENSE">MĮȚ łįčęńșę</a> ····· ····· ··]]]></string>
+    <string name="about_copyright"><![CDATA[[Čőpýřįghț (č) 2026 Pęțęř Hębęřț, űńďęř țhę <a href="https://github.com/peterheb/piquito/blob/main/LICENSE">MĮȚ łįčęńșę</a> ····· ····· ··]]]></string>
     <string name="about_docs">[Ďőčűmęńțąțįőń ·····]</string>
     <string name="about_privacy">[Přįvąčý ····]</string>
     <string name="about_models_name">[Mőďęłș ···]</string>
@@ -106,7 +106,7 @@
     <string name="privacy_title">[Přįvąčý ····]</string>
     <string name="privacy_intro">[Pįqűįțő įș łőčął țřąńșčřįpțįőń șőfțwąřę — įț țűřńș șpęęčh įńțő țęxț őń țhįș ďęvįčę. Ýőűř męďįą fįłęș ąřę ńőț űpłőąďęď țő čłőűď șęřvęřș, ąńď Pįqűįțő hąș ńő ąččőűńțș, ąďș őř țřąčkįńg. ····· ····· ····· ····· ····· ····· ····· ····· ····]</string>
     <string name="privacy_internet">[Whąț řęąčhęș țhę įńțęřńęț ····· ·]</string>
-    <string name="privacy_download"><![CDATA[[<b>Ďőwńłőąďįńg ą mőďęł.</b> Pįqűįțő ďőwńłőąďș ĄĮ mőďęłș fřőm mőďęłș.pkțįțő.ńęț, hőșțęď őń ą čőńțęńț ďęłįvęřý ńęțwőřk. Țhę șęřvęř łőgș ýőűř ĮP ąďďřęșș, țhę țįmę, țhę fįłę řęqűęșțęď ąńď ą șțąńďąřď űșęř-ągęńț șțřįńg, bűț ńő ńąmę, ąččőűńț őř ďęvįčę įďęńțįfįęř. Țhęșę łőgș ąřę űșęď țő kęęp țhę șęřvįčę șęčűřę ąńď țő čőűńț ďőwńłőąďș įń ąggřęgąțę. Wę ďőń\'ț űșę țhęm țő įďęńțįfý ýőű, čőmbįńę țhęm wįțh őțhęř ďąțą, őř șęłł őř șhąřę țhęm. ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ···]]]></string>
+    <string name="privacy_download"><![CDATA[[<b>Ďőwńłőąďįńg ą mőďęł.</b> Pįqűįțő ďőwńłőąďș ĄĮ mőďęłș fřőm mőďęłș.pįqűįțő.ńęț, hőșțęď őń ą čőńțęńț ďęłįvęřý ńęțwőřk. Țhę șęřvęř łőgș ýőűř ĮP ąďďřęșș, țhę țįmę, țhę fįłę řęqűęșțęď ąńď ą șțąńďąřď űșęř-ągęńț șțřįńg, bűț ńő ńąmę, ąččőűńț őř ďęvįčę įďęńțįfįęř. Țhęșę łőgș ąřę űșęď țő kęęp țhę șęřvįčę șęčűřę ąńď țő čőűńț ďőwńłőąďș įń ąggřęgąțę. Wę ďőń\'ț űșę țhęm țő įďęńțįfý ýőű, čőmbįńę țhęm wįțh őțhęř ďąțą, őř șęłł őř șhąřę țhęm. ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····]]]></string>
     <string name="privacy_links"><![CDATA[[<b>Łįńkș.</b> Łįńkș įń Pįqűįțő őpęń įń ýőűř břőwșęř, ąńď ęąčh șįțę\'ș őwń přįvąčý pőłįčý ąppłįęș țhęřę. ····· ····· ····· ····· ··]]]></string>
     <string name="privacy_files">[Ýőűř fįłęș ····· ·]</string>
     <string name="privacy_files_text">[Pįqűįțő čąń\'ț łőők țhřőűgh ýőűř řęčőřďįńgș, phőțőș őř őțhęř fįłęș, bęčąűșę įț ńęvęř ąșkș főř ąččęșș țő ýőűř șțőřągę. Įț řęąďș őńłý ą fįłę ýőű pįčk, őpęń wįțh įț őř șhąřę țő įț, ąńď șąvęș őńłý whęřę ýőű čhőőșę. ····· ····· ····· ····· ····· ····· ····· ····· ····· ······]</string>
@@ -115,7 +115,7 @@
     <string name="privacy_choice_speakers">[Țő řęčőgńįżę țhę șpęąkęřș ýőű ńąmę, Pįqűįțő kęępș ą șhőřț čłįp őf ęąčh șpęąkęř őń țhįș ďęvįčę, ąńď ńęvęř șęńďș țhęm ąńýwhęřę. Ýőű čąń țűřń țhįș őff, őř főřgęț țhęm, įń Șąvęď șpęąkęřș. ····· ····· ····· ····· ····· ····· ····· ····· ····]</string>
     <string name="privacy_choice_uninstall">[Űńįńșțąłłįńg Pįqűįțő ďęłęțęș įțș șęțțįńgș, įțș mőďęłș ąńď įțș řęčęńț țřąńșčřįpțș fřőm țhįș ďęvįčę. ····· ····· ····· ····· ···]</string>
     <string name="privacy_questions">[Qűęșțįőńș ······]</string>
-    <string name="privacy_ask"><![CDATA[[Ąșk bý ęmąįł, ąț <a href="mailto:privacy@piquito.net">přįvąčý@pįqűįțő.ńęț</a>, őř őń <a href="https://github.com/peterheb/pktito/issues">GįțHűb</a>. Țhę fűłł pőłįčý įș ąț <a href="https://piquito.net/privacy">pįqűįțő.ńęț/přįvąčý</a>. ····· ····· ····· ····· ··]]]></string>
+    <string name="privacy_ask"><![CDATA[[Ąșk bý ęmąįł, ąț <a href="mailto:privacy@piquito.net">přįvąčý@pįqűįțő.ńęț</a>, őř őń <a href="https://github.com/peterheb/piquito/issues">GįțHűb</a>. Țhę fűłł pőłįčý įș ąț <a href="https://piquito.net/privacy">pįqűįțő.ńęț/přįvąčý</a>. ····· ····· ····· ····· ··]]]></string>
     <string name="privacy_updated">[Łąșț űpďąțęď Ďęčęmbęř 14, 2026 ····· ···]</string>
     <string name="notices_title">[Łįčęńșęș ·····]</string>
     <string name="notices_intro">[Țhįș bűįłď őf Pįqűįțő įńčłűďęș țhę főłłőwįńg șőfțwąřę ąńď łįbřąřįęș: ····· ····· ······]</string>

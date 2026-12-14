@@ -21,7 +21,7 @@ val upload =
         ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
-    namespace = "net.pktito.app"
+    namespace = "net.piquito.app"
     compileSdk = 37
     // the NDK native.sh builds with, whose llvm-strip strips the native
     // libraries Gradle packages (the bundle keeps them whole as its debug

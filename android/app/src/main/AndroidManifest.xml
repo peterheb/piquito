@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- A model's download from models.pktito.net (Downloads): from Android
+    <!-- A model's download from models.piquito.net (Downloads): from Android
          14 a user-initiated data transfer job, whose condition is a
          network, so it reads the network's state; before 14, a dataSync
          foreground service, as above -->
@@ -31,7 +31,7 @@
         android:required="false" />
 
     <!-- no permission to read files: each recording is one the person picked,
-         or opened with pktito or shared to it from another app, and each of
+         or opened with Piquito or shared to it from another app, and each of
          those grants that one -->
     <!-- Android's backup and its move to a new phone take the recent list
          and the settings, not the models or the recordings' copies
@@ -42,7 +42,7 @@
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.Pktito">
+        android:theme="@style/Theme.Piquito">
         <!-- the Snapdragon's FastRPC library, through which Qualcomm's QNN
              reaches the NPU (the encoder there, in a QNN build): a vendor's
              library, which an app from Android 12 on loads only once it
@@ -70,10 +70,6 @@
                 android:defaultHeight="840dp"
                 android:minWidth="480dp"
                 android:minHeight="520dp" />
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Open with, from the Files app: a type and no scheme takes
                  content: and file: alike -->
             <intent-filter>
@@ -90,6 +86,21 @@
                 <data android:mimeType="video/*" />
             </intent-filter>
         </activity>
+        <!-- The launcher's entry, by the activity's name before 1.0 (its
+             package was net.pktito.app): a home screen's icon or shortcut
+             names the component it opens, so one pinned before keeps
+             opening the app. The launcher filter is the alias's alone, as
+             the activity and an alias that both had one would show two
+             icons. -->
+        <activity-alias
+            android:name="net.pktito.app.MainActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <service
             android:name=".TranscribeService"
             android:exported="false"

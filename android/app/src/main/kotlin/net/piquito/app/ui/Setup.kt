@@ -1,0 +1,769 @@
+package net.piquito.app.ui
+
+import android.content.res.Resources
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import net.piquito.app.Copy
+import net.piquito.app.Download
+import net.piquito.app.Models
+import net.piquito.app.Offer
+import net.piquito.app.R
+import net.piquito.app.Ranked
+import net.piquito.app.Redo
+import net.piquito.app.Speakers
+import net.piquito.app.mb
+import net.piquito.app.percent
+import net.piquito.app.progress
+import net.piquito.app.words
+
+/** What the setup screen does with what it is asked. */
+class SetupActions(
+    /** Download a model, or go on with its download. */
+    val download: (Offer) -> Unit,
+    /** Use a model that is here. */
+    val use: (Offer) -> Unit,
+    val pause: () -> Unit,
+    val cancel: () -> Unit,
+    val retry: () -> Unit,
+    /** A model file of one's own, from the system's picker. */
+    val ownFile: () -> Unit,
+    val link: (String) -> Unit,
+    val about: () -> Unit,
+)
+
+/**
+ * The setup screen (ui/app.js, renderSetup): choose a speech model and download it, or use a model
+ * file of one's own, in the desktop's modes, the choice, a download under way or paused, one that
+ * failed; and one of Android's own, a model file of one's own being copied in (Models.open).
+ * waiting counts the recordings opened or shared before there was a model, which are transcribed
+ * once there is.
+ */
+@Composable
+fun Setup(
+    offers: List<Offer>,
+    download: Download?,
+    copying: Copy?,
+    waiting: Int,
+    /** What the speaker models still take, which the first download brings; 0 with them here. */
+    speakers: Long,
+    a: SetupActions,
+    /** The catalog ranked for languages (Models.ranked). */
+    rank: (List<String>) -> List<Ranked>,
+) {
+    when {
+        copying != null -> Copying(copying, a)
+        download == null -> Choose(offers, waiting, speakers, a, rank)
+        download.step == "failed" -> Failed(download, a)
+        // a page of its own for each download, the speaker models' after the
+        // model's: its bar starts empty, not drawn back from full
+        else -> key(download.name) { Downloading(offers, download, waiting, a) }
+    }
+}
+
+/** .pk-text: 400 15/1.5 */
+private val Text15 = Type.body.copy(fontSize = 15.sp)
+
+/**
+ * The screen's frame (app.css, .pk-center > .pk-screen): a column 640 dp wide at most, 16 dp in
+ * from a narrow window's sides, as every screen on a phone (it was 20; the layout audit,
+ * 2026-11-01), and 40 from a wider one's, at least 520 tall where the window has that, in the
+ * middle of the window; what it says at its top, 24 apart, and its foot at its bottom, 24 under
+ * them at the least: the scale's step, as the start screen's (it was 20; the layout audit,
+ * 2026-11-01). Taller than the window, it scrolls.
+ */
+@Composable
+private fun Screen(
+    top: @Composable ColumnScope.() -> Unit,
+    foot: @Composable ColumnScope.() -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val side = if (maxWidth < 600.dp) 16.dp else 40.dp
+        // a phone's box the window's height, its foot where a thumb is, as
+        // iOS's: 520 in the middle left a 200 dp band over the wordmark
+        val least = if (maxWidth < 600.dp) maxHeight else minOf(maxHeight, 520.dp)
+        Box(
+            Modifier.fillMaxSize().scrolls(),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                Modifier.widthIn(max = 640.dp)
+                    .fillMaxWidth()
+                    .heightIn(min = least)
+                    // as deep top and bottom, the parts 24 apart and the foot
+                    // at least that under them (space-4)
+                    .padding(start = side, end = side, top = Space.space4, bottom = Space.space4),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(Space.space4), content = top)
+                Column(Modifier.padding(top = Space.space4), content = foot)
+            }
+        }
+    }
+}
+
+/** The screen's heading, and the words under it (.pk-intro). */
+@Composable
+private fun Intro(title: String, text: String? = null) {
+    // the title's line, 6 over and under its letters, outside the 24 the
+    // screen's parts stand apart: 24 from the wordmark's ink to its ink
+    Column(Modifier.bleed(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // balanced, as the desktop's lead is (app.css, .pk-lead, text-wrap:
+        // balance): a phone left "model" alone on the second line of
+        // "Downloading the English model", and of "Choose a speech model" at
+        // twice the text size (2026-11-01)
+        Text(
+            title,
+            style = Type.lead.copy(lineBreak = LineBreak.Heading),
+            color = pk.ink,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (text != null) Text(text, style = Text15, color = pk.ink)
+    }
+}
+
+/**
+ * Two things on a line, one at its start and one at its end, 16 dp apart at the least, else the
+ * second under the first (.pk-spread, which wraps); on a line, their middles level, or their feet
+ * where bottom is.
+ */
+@Composable
+private fun Spread(
+    bottom: Boolean = false,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier.fillMaxWidth()) { ms, c ->
+        val gap = 16.dp.roundToPx()
+        val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        val w = c.maxWidth
+        if (ps.size < 2 || ps.sumOf { it.width } + gap <= w) {
+            val h = ps.maxOfOrNull { it.height } ?: 0
+            layout(w, h) {
+                ps.forEachIndexed { i, p ->
+                    val y = if (bottom) h - p.height else (h - p.height) / 2
+                    p.place(if (i == 0) 0 else w - p.width, y)
+                }
+            }
+        } else {
+            layout(w, ps[0].height + gap + ps[1].height) {
+                ps[0].place(0, 0)
+                ps[1].place(0, ps[0].height + gap)
+            }
+        }
+    }
+}
+
+/**
+ * The choice (the 1.0 review's setup): the person's languages, with Change, and one card, the model
+ * the core recommends on this phone for them (Models.ranked), with the languages of theirs it
+ * covers and its details, then why it is the one; its button says what choosing it does. The switch
+ * over it, Recommended or All models, lists every model, ranked for the person's languages, as a
+ * radio card with its dots in each of them, the recommended one chosen and open, with the way to a
+ * model file of one's own. A change of languages takes the choice back to the recommendation for
+ * them.
+ */
+@Composable
+private fun Choose(
+    offers: List<Offer>,
+    waiting: Int,
+    speakers: Long,
+    a: SetupActions,
+    rank: (List<String>) -> List<Ranked>,
+) {
+    val res = LocalResources.current
+    val context = LocalContext.current
+    val langs = Models.languages.ifEmpty { listOf("en") }
+    val list = remember(langs, offers) { rank(langs) }
+    val rec = list.firstOrNull { it.recommended } ?: list.firstOrNull() ?: return
+    var all by rememberSaveable { mutableStateOf(false) }
+    var choice by rememberSaveable(langs) { mutableStateOf("") }
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val pick = if (all) list.find { it.name == choice } ?: rec else rec
+    val chosen = offers.find { it.name == pick.name } ?: return
+    val legend = stringResource(R.string.setup_legend)
+    Screen(
+        top = {
+            WordmarkButton(a.about)
+            Intro(stringResource(R.string.setup_title))
+            // the languages a part of their own (LanguagesLine's 24), the
+            // switch between the recommendation and every model 16 over what
+            // it shows (space-3), the cards 8 apart (space-2), the card's
+            // note 16 under it
+            Column {
+                LanguagesLine(
+                    stringResource(R.string.setup_your_langs, listOfLanguages(res, langs))
+                ) {
+                    picking = true
+                }
+                Show(
+                    all,
+                    {
+                        all = it
+                        choice = ""
+                    },
+                    Modifier.padding(bottom = Space.space3),
+                )
+                if (!all) {
+                    ModelChoice(chosen, on = true, radio = false, details = true) {
+                        Text(covers(res, chosen, rec, langs), style = Text14, color = pk.inkMuted)
+                    }
+                    Text(
+                        why(res, chosen, rec, langs),
+                        style = Text14,
+                        color = pk.inkMuted,
+                        modifier =
+                            Modifier.padding(
+                                start = 2.dp,
+                                end = 2.dp,
+                                // 16 from the card to its ink (space-3),
+                                // less the note's line over its letters
+                                // (17.1 at 12)
+                                top = 11.dp,
+                            ),
+                    )
+                } else
+                    Column(
+                        Modifier.selectableGroup().semantics { contentDescription = legend },
+                        verticalArrangement = Arrangement.spacedBy(Space.space2),
+                    ) {
+                        for (r in list) {
+                            val o = offers.find { it.name == r.name } ?: continue
+                            val on = r.name == pick.name
+                            ModelChoice(o, on = on, open = on, onTap = { choice = r.name }) {
+                                LanguageDots(r)
+                            }
+                        }
+                    }
+            }
+        },
+        foot = {
+            val label = Models.label(res, chosen.key)
+            val go =
+                when {
+                    chosen.have -> stringResource(R.string.setup_use, label)
+                    chosen.partial > 0 ->
+                        stringResource(
+                            R.string.setup_download_rest,
+                            sizeOf(res, chosen.bytes - chosen.partial),
+                        )
+                    else -> stringResource(R.string.setup_download, sizeOf(res, chosen.bytes))
+                }
+            // the button and the way to a file of one's own 16 apart, the
+            // scale's (.pk-foot-col; it was 14, the layout audit, 2026-11-01)
+            // the note and the link 16 under the button and each other, ink to
+            // ink: 16 less the line each has over its letters
+            val note = !chosen.have && speakers > 0
+            Column {
+                PkButton(
+                    go,
+                    { if (chosen.have) a.use(chosen) else a.download(chosen) },
+                    Modifier.fillMaxWidth(),
+                    kind = Kind.Primary,
+                    large = true,
+                    leading = if (chosen.have) Icons.check else Icons.download,
+                )
+                // what else the button downloads, said where it does (the desktop's
+                // go-note): a line of its own, as a file waiting has the row below
+                if (note)
+                    Text(
+                        stringResource(R.string.setup_then_speakers, mb(speakers)),
+                        style = Type.small,
+                        color = pk.inkMuted,
+                        modifier = Modifier.padding(top = 12.dp),
+                    )
+                // a model file of one's own under every model's list, as the
+                // desktop's; under the recommendation, no line where nothing waits
+                if (all || waiting > 0)
+                    Spread(modifier = Modifier.padding(top = if (note) 9.dp else 13.dp)) {
+                        if (all) LinkButton(stringResource(R.string.models_open_file), a.ownFile)
+                        else Spacer(Modifier)
+                        if (waiting > 0)
+                            Text(
+                                pluralStringResource(R.plurals.setup_waiting, waiting, waiting),
+                                style = Type.small,
+                                color = pk.inkMuted,
+                            )
+                    }
+            }
+        },
+    )
+    if (picking)
+        LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { picking = false })
+}
+
+/**
+ * Recommended or All models, over what it shows: the one card the core recommends, or every model
+ * ranked for the person's languages, the recommended one chosen.
+ */
+@Composable
+private fun Show(all: Boolean, onShow: (Boolean) -> Unit, modifier: Modifier = Modifier) =
+    TwoWay(
+        stringResource(R.string.setup_show_recommended),
+        stringResource(R.string.setup_show_all),
+        secondOn = all,
+        onPick = onShow,
+        modifier = modifier,
+    )
+
+/** The card's line and the note under it: .pk-text at 14. */
+private val Text14 = Type.body.copy(fontSize = 14.sp)
+
+/**
+ * The languages of the person's a model covers, then how many more, and those it lacks: "Covers
+ * English, Chinese and 12 more languages." The person's languages are listed with commas, the
+ * sentence's own "and" before the count.
+ */
+private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): String {
+    val covered = langs.filter { it in o.languages }
+    val more = o.languages.size - covered.size
+    val line =
+        if (more > 0 && covered.isNotEmpty())
+            res.getQuantityString(
+                R.plurals.setup_covers_more,
+                more,
+                covered.joinToString(", ") { Redo.name(it) },
+                more,
+            )
+        else
+            res.getString(
+                R.string.setup_covers,
+                listOfLanguages(res, covered.ifEmpty { o.languages }),
+            )
+    return if (r.lacks.isEmpty()) line
+    else line + " " + res.getString(R.string.setup_lacks, listOfLanguages(res, r.lacks))
+}
+
+/**
+ * Why a model is recommended: it covers the most of the person's languages, or it is the larger
+ * model for a language where it makes fewer errors, or it balances speed and accuracy in theirs.
+ */
+private fun why(res: Resources, o: Offer, r: Ranked, langs: List<String>): String =
+    when {
+        r.lacks.isNotEmpty() -> res.getString(R.string.setup_why_most)
+        r.largerFor != null -> res.getString(R.string.setup_why_larger, Redo.name(r.largerFor))
+        else ->
+            res.getString(
+                R.string.setup_why_balance,
+                listOfLanguages(res, langs.filter { it in o.languages }),
+            )
+    }
+
+/**
+ * A download under way (app.js, downloadHtml): the model's, from where, how far in a figure and in
+ * megabytes, at what speed and how long is left, its bar, and the buttons to pause it or let it go.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: SetupActions) {
+    val p = pk
+    val res = LocalResources.current
+    val label = offers.find { it.name == d.name }?.let { Models.label(res, it.key) } ?: d.name
+    val done = if (d.total > 0) d.got.toDouble() / d.total else 0.0
+    val paused = d.step == "paused"
+    Screen(
+        top = {
+            WordmarkButton(a.about)
+            Intro(
+                if (d.name == Speakers.offer?.name) {
+                    stringResource(R.string.download_title_speakers)
+                } else {
+                    stringResource(R.string.download_title, label)
+                },
+                stringResource(
+                    R.string.download_from,
+                    d.name,
+                    d.host.ifEmpty { "models.piquito.net" },
+                ),
+            )
+            Column(
+                Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spread(bottom = true) {
+                    // how much has come, while a file is checked as well: an
+                    // edition's first file checked read 100% before the next
+                    // took it back to its share (nano's slim .pkf, 27% of the
+                    // S25's edition; Peter's S25, rc.3)
+                    Figure(percent(done))
+                    Text(
+                        progress(res, d),
+                        style = Type.stamp,
+                        color = p.inkMuted,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                Bar(done, stopped = d.step != "downloading", stringResource(R.string.download_bar))
+            }
+        },
+        foot = {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                PkButton(
+                    stringResource(
+                        if (paused) R.string.download_resume else R.string.download_pause
+                    ),
+                    if (paused) a.retry else a.pause,
+                    kind = if (paused) Kind.Primary else Kind.Default,
+                    large = true,
+                    enabled = d.step != "checking",
+                )
+                PkButton(
+                    stringResource(R.string.download_cancel),
+                    a.cancel,
+                    kind = Kind.Ghost,
+                    large = true,
+                )
+                if (waiting > 0)
+                    Text(
+                        pluralStringResource(R.plurals.setup_waiting, waiting, waiting),
+                        style = Type.small,
+                        color = p.inkMuted,
+                        textAlign = TextAlign.End,
+                        modifier = Modifier.weight(1f),
+                    )
+            }
+        },
+    )
+}
+
+/**
+ * A download that stopped (app.js, failedHtml): what stopped it in a few words, what it has kept,
+ * whether it is trying again by itself, the particulars folded away, and the ways on: try again, a
+ * model file of one's own, or let it go.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Failed(d: Download, a: SetupActions) {
+    val p = pk
+    val res = LocalResources.current
+    val done = if (d.total > 0) d.got.toDouble() / d.total else 0.0
+    Screen(
+        top = {
+            WordmarkButton(a.about)
+            Intro(words(res, d.problem?.key, d.problem?.host ?: ""))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Bar(done, stopped = true, stringResource(R.string.download_bar_stopped))
+                Spread {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.alert, null, tint = p.err, modifier = Modifier.size(16.dp))
+                        Text(
+                            if (d.got > 0)
+                                stringResource(R.string.download_stopped_at, mb(d.got), mb(d.total))
+                            else stringResource(R.string.download_nothing_yet),
+                            style = Type.small,
+                            color = p.err,
+                        )
+                    }
+                    if (d.retry && !d.trying)
+                        Text(
+                            stringResource(R.string.download_retrying),
+                            style = Type.small,
+                            color = p.inkMuted,
+                        )
+                }
+            }
+            val detail = d.problem?.detail ?: ""
+            if (detail.isNotEmpty()) Details(detail)
+        },
+        foot = {
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                PkButton(
+                    stringResource(
+                        if (d.trying) R.string.download_trying else R.string.download_try_again
+                    ),
+                    a.retry,
+                    kind = Kind.Primary,
+                    large = true,
+                    enabled = !d.trying,
+                )
+                // a model file of one's own is no way on for the speaker models
+                if (d.name != Speakers.offer?.name)
+                    PkButton(stringResource(R.string.models_open_file), a.ownFile, large = true)
+                PkButton(
+                    stringResource(R.string.download_cancel),
+                    a.cancel,
+                    kind = Kind.Ghost,
+                    large = true,
+                )
+            }
+        },
+    )
+}
+
+/**
+ * A failure's particulars, folded away under Details (.pk-details), in mono, to select and copy.
+ */
+@Composable
+private fun Details(detail: String) {
+    val p = pk
+    var open by rememberSaveable { mutableStateOf(false) }
+    Column(
+        Modifier.fillMaxWidth()
+            .background(p.sunk, Corner)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Row(
+            Modifier.bleed(6.dp, 6.dp)
+                .control(CornerSm) { open = !open }
+                .semantics {
+                    if (open)
+                        collapse {
+                            open = false
+                            true
+                        }
+                    else
+                        expand {
+                            open = true
+                            true
+                        }
+                }
+                .padding(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.down,
+                null,
+                tint = p.ink,
+                modifier = Modifier.size(16.dp).rotate(if (open) 0f else -90f),
+            )
+            Text(stringResource(R.string.download_details), style = Type.ui, color = p.ink)
+        }
+        if (open)
+            SelectionContainer {
+                Text(
+                    detail,
+                    style = Type.stamp,
+                    color = p.ink,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+    }
+}
+
+/**
+ * A model file of one's own on its way in (Models.open), as a download is shown: Android's own
+ * step, where the desktop uses a file where it is.
+ */
+@Composable
+private fun Copying(c: Copy, a: SetupActions) {
+    val p = pk
+    val res = LocalResources.current
+    val done = if (c.checking) 1.0 else if (c.total > 0) c.got.toDouble() / c.total else 0.0
+    Screen(
+        top = {
+            WordmarkButton(a.about)
+            Intro(stringResource(R.string.copy_title), c.name)
+            Column(
+                Modifier.padding(top = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Spread(bottom = true) {
+                    Figure(percent(done))
+                    Text(
+                        when {
+                            c.checking -> res.getString(R.string.download_checking)
+                            c.total > 0 ->
+                                res.getString(R.string.download_progress, mb(c.got), mb(c.total))
+                            else -> res.getString(R.string.setup_size, mb(c.got))
+                        },
+                        style = Type.stamp,
+                        color = p.inkMuted,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+                Bar(done, stopped = false, stringResource(R.string.copy_title))
+            }
+        },
+        foot = {
+            Row {
+                PkButton(
+                    stringResource(R.string.download_cancel),
+                    a.cancel,
+                    kind = Kind.Ghost,
+                    large = true,
+                    enabled = !c.checking,
+                )
+            }
+        },
+    )
+}
+
+/** How far, as the desktop's figure is set (.pk-figure, 700 64/0.9, its digits tabular). */
+@Composable
+private fun Figure(percent: Int) {
+    val style = Type.figure.copy(fontFeatureSettings = "tnum")
+    Text("$percent%", style = style, color = pk.ink, modifier = Modifier.cssLine(style))
+}
+
+/**
+ * A download's bar (.pk-bar): 6 dp on sunk, its fill the waveform's blue on the light theme and
+ * plume on the dark (their contrast with the track, app.css), ink-muted while it is stopped, moving
+ * as the desktop's does.
+ */
+@Composable
+private fun Bar(done: Double, stopped: Boolean, label: String) {
+    val p = pk
+    val shown by animateFloatAsState(done.toFloat().coerceIn(0f, 1f), tween(300), label = "bar")
+    Box(
+        Modifier.fillMaxWidth()
+            .height(6.dp)
+            .clip(RoundedCornerShape(Radius.radiusDot))
+            .background(p.sunk)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(done.toFloat().coerceIn(0f, 1f), 0f..1f)
+            }
+    ) {
+        Box(
+            Modifier.fillMaxHeight()
+                .fillMaxWidth(shown)
+                .background(if (stopped) p.inkMuted else if (p === Dark) p.plume else p.wave)
+        )
+    }
+}
+
+/**
+ * The model in use on the start screen's top edge, a ghost button whose menu is the desktop's
+ * (app.js, modelMenu): each catalog model for what it is for and whether it is here, Downloaded in
+ * green or its download's size, the one in use checked; a model file of one's own while it is in
+ * use; Open a model file; and Manage models, where what they take is deleted (Manage), as the
+ * desktop's Store edition has it in place of Show in File Explorer: the app's storage is no folder
+ * the person can open. A model that is not here is downloaded.
+ */
+@Composable
+fun ModelButton(
+    offers: List<Offer>,
+    model: String?,
+    own: String?,
+    onPick: (Offer) -> Unit,
+    onOwnFile: () -> Unit,
+    onManage: () -> Unit,
+) {
+    val p = pk
+    val res = LocalResources.current
+    var open by remember { mutableStateOf(false) }
+    val label = own ?: offers.find { it.name == model }?.let { Models.label(res, it.key) } ?: ""
+    val check =
+        @Composable { Icon(Icons.check, null, tint = p.ink, modifier = Modifier.size(16.dp)) }
+    // its chevron's ink on the column's edge, as the desktop's
+    // (#ready-model): its padding, 12, outside it, and the 3.3 dp the ink
+    // stands in the chevron's 16 dp box (Feather's down, from 5 of 24 with
+    // its stroke); at 12 the ink stood 3.2 in (the layout audit, 2026-11-01)
+    val hang = 12.dp + 16.dp * 5 / 24
+    Box {
+        PkButton(
+            label,
+            { open = true },
+            Modifier.offset(x = hang),
+            kind = Kind.Ghost,
+            trailing = Icons.down,
+            file = own != null,
+            held = open,
+        )
+        // the menu's end on the button's, not on the box it hangs past (it
+        // stood 15.3 dp in from the button's on rc.3)
+        Menu(open, { open = false }, shift = hang) {
+            for (o in offers) {
+                val on = own == null && o.name == model
+                val note = buildAnnotatedString {
+                    append(Models.about(res, o.key))
+                    append(DOT)
+                    // a retired model in use is its successor's row, and is here
+                    if (o.have || (on && o.name == Models.successor))
+                        withStyle(SpanStyle(color = p.ok)) {
+                            append(res.getString(R.string.models_downloaded))
+                        }
+                    else append(sizeOf(res, o.bytes))
+                }
+                Item(
+                    Models.label(res, o.key),
+                    null,
+                    hint = if (on) check else null,
+                    selected = on,
+                    note = note,
+                ) {
+                    open = false
+                    if (!on) onPick(o)
+                }
+            }
+            if (own != null) Item(own, null, hint = check, selected = true) { open = false }
+            MenuLine()
+            Item(stringResource(R.string.models_open_file), null) {
+                open = false
+                onOwnFile()
+            }
+            Item(stringResource(R.string.models_manage), null) {
+                open = false
+                onManage()
+            }
+        }
+    }
+}

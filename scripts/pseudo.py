@@ -54,7 +54,7 @@ def padding(n):
 def pseudo(s):
     """s accented, bracketed, and as long as its length's factor makes it;
     the app's name as it is, which a translation keeps"""
-    if s == "pktito":
+    if s == "Piquito":
         return s
     parts = PROTECT.split(s)
     text = sum(len(p) for p in parts[::2])
