@@ -141,7 +141,7 @@ The Windows script does the same with three differences. It scrolls through WebV
 - No stock microphones, headphones or AI brains.
 - The exceptions are two budgies:
   - The mascot: a voxel budgie beside a speech bubble whose waveform moves when it talks, and a transcript card, drawn in WebGL (`ui/mascot.js`, from `scripts/mascot.py`). It belongs to the About pages, the app's and the site's, and nowhere else.
-  - The budgie in flight: a line drawing of the same bird on a dashed trail with a loop or two, on the site alone (its `components/Flight.astro`): beside the home page's "Made for regular people", where the column is wide enough, and in the 404's head. It is drawn in the theme's inks with round strokes like the icons, its body `plume` mixed into the ground, its beak `beak`, and it never moves. It is for warmth on pages that have room, never beside a control or across words; two places is the budget.
+  - The budgie in flight: a line drawing of the same bird on a dashed trail with a loop or two, on the site alone (its `components/Flight.astro`): beside the home page's "Made for regular people", where the column is wide enough, and in the heads of Privacy (flying home to its birdhouse), Download (coming down to the page) and the 404 (flying off), where the head is wide enough to hold it beside its words. It is drawn in the theme's inks with round strokes like the icons, its body `plume` mixed into the ground, its beak `beak`, and it never moves. It is for warmth on pages that have room, never beside a control or across words, and one to a page at most; a page's own bird says something about the page.
 
 ## Motion
 
