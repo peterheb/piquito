@@ -70,6 +70,7 @@ struct Manage: View {
                         Spacer(minLength: 12)
                         // its target's 8 over and under its words outside the row
                         LinkButton(text: L("setup_change")) { editing = true }
+                            .padding(.horizontal, -4)
                             .padding(.vertical, -Space.space2)
                     }
                     // the sheet's parts 24 apart (space-4), each heading 8
@@ -106,8 +107,8 @@ struct Manage: View {
                     }
                     .buttonStyle(.plain)
                     // its 44 to a finger reaches 11 above its 22 circle, which
-                    // stands the list's 16 under it
-                    .padding(.top, Space.space3 - 11)
+                    // stands 18 under the list, the 17.5 a list's link takes
+                    .padding(.top, Space.space3 - 9)
                     .padding(.bottom, -11)
                     if let speakers {
                         GroupLabel(text: L("manage_speakers_heading"))
@@ -164,7 +165,9 @@ struct Manage: View {
             if r.choose != nil || r.on {
                 ChoiceRadio(on: r.on).padding(.top, 3)
             }
-            VStack(alignment: .leading, spacing: 2) {
+            // the name 10 over the dots or the note, ink to ink, as a
+            // card's name over its byline
+            VStack(alignment: .leading, spacing: 8) {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         title(r).fixedSize()
@@ -500,6 +503,7 @@ private struct AddModel: View {
                     Spacer(minLength: 12)
                     // its target's 8 over and under its words outside the row
                     LinkButton(text: L("setup_change")) { editing = true }
+                        .padding(.horizontal, -4)
                         .padding(.vertical, -Space.space2)
                 }
                 // as setup's list: the heading line 8 over the cards
@@ -544,6 +548,7 @@ private struct AddModel: View {
                 LinkButton(text: L("models_open_file")) { picking = true }
                     // its target's 8 over and under its words outside the
                     // stack, as Android's LinkButton: 16 under the button
+                    .padding(.horizontal, -4)
                     .padding(.vertical, -Space.space2)
                     .frame(maxWidth: .infinity)
                     .padding(.top, Space.space3)

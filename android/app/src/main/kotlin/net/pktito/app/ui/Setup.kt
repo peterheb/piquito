@@ -157,7 +157,9 @@ private fun Screen(
 /** The screen's heading, and the words under it (.pk-intro). */
 @Composable
 private fun Intro(title: String, text: String? = null) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // the title's line, 6 over and under its letters, outside the 24 the
+    // screen's parts stand apart: 24 from the wordmark's ink to its ink
+    Column(Modifier.bleed(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // balanced, as the desktop's lead is (app.css, .pk-lead, text-wrap:
         // balance): a phone left "model" alone on the second line of
         // "Downloading the English model", and of "Choose a speech model" at
@@ -178,8 +180,12 @@ private fun Intro(title: String, text: String? = null) {
  * where bottom is.
  */
 @Composable
-private fun Spread(bottom: Boolean = false, content: @Composable () -> Unit) {
-    Layout(content, Modifier.fillMaxWidth()) { ms, c ->
+private fun Spread(
+    bottom: Boolean = false,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier.fillMaxWidth()) { ms, c ->
         val gap = 16.dp.roundToPx()
         val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
         val w = c.maxWidth
@@ -234,7 +240,9 @@ private fun Choose(
             // the languages a heading 8 over the card or the list (space-2),
             // the cards 8 apart, the card's note 16 under it (space-3)
             Column(verticalArrangement = Arrangement.spacedBy(Space.space2)) {
-                Spread {
+                // the line's 2 over and under its letters outside it: 24 under
+                // the title, 9.5 over the card
+                Spread(modifier = Modifier.bleed(vertical = 2.dp)) {
                     val names = listOfLanguages(res, langs)
                     val label = stringResource(R.string.setup_your_langs, names)
                     // the names in ink, the words before them muted (the mock's)
@@ -268,7 +276,9 @@ private fun Choose(
                             Modifier.padding(
                                 start = 2.dp,
                                 end = 2.dp,
-                                top = Space.space3 - Space.space2,
+                                // 16 less the note's line over its letters:
+                                // 17.5 from the card to its ink
+                                top = 4.dp,
                             ),
                     )
                 } else
@@ -300,7 +310,10 @@ private fun Choose(
                 }
             // the button and the way to a file of one's own 16 apart, the
             // scale's (.pk-foot-col; it was 14, the layout audit, 2026-11-01)
-            Column(verticalArrangement = Arrangement.spacedBy(Space.space3)) {
+            // the note and the link 16 under the button and each other, ink to
+            // ink: 16 less the line each has over its letters
+            val note = !chosen.have && speakers > 0
+            Column {
                 PkButton(
                     go,
                     { if (chosen.have) a.use(chosen) else a.download(chosen) },
@@ -311,13 +324,14 @@ private fun Choose(
                 )
                 // what else the button downloads, said where it does (the desktop's
                 // go-note): a line of its own, as a file waiting has the row below
-                if (!chosen.have && speakers > 0)
+                if (note)
                     Text(
                         stringResource(R.string.setup_then_speakers, mb(speakers)),
                         style = Type.small,
                         color = pk.inkMuted,
+                        modifier = Modifier.padding(top = 12.dp),
                     )
-                Spread {
+                Spread(modifier = Modifier.padding(top = if (note) 9.dp else 13.dp)) {
                     if (all) LinkButton(stringResource(R.string.models_open_file), a.ownFile)
                     else
                         LinkButton(

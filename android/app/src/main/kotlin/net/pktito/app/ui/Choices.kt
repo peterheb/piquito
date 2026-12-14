@@ -147,7 +147,9 @@ fun ModelChoice(
                 byLine(o),
                 style = Type.small,
                 color = p.inkMuted,
-                modifier = Modifier.padding(top = Space.space1),
+                // the name's line under its letters makes the rest: 11 ink to ink,
+                // as the byline to the dots
+                modifier = Modifier.padding(top = 2.dp),
             )
             // the card's lines 4 apart (space-1), its details 8 under them (space-2)
             Box(Modifier.padding(top = Space.space1)) { line() }
@@ -430,7 +432,9 @@ fun GroupLabel(text: String, modifier: Modifier = Modifier) {
         text,
         style = Type.ui.copy(fontSize = 13.sp),
         color = pk.inkMuted,
-        modifier = modifier.semantics { heading() },
+        // its line's 2 over and under its letters outside it: 9.5 from its
+        // ink to its list's edge
+        modifier = modifier.bleed(vertical = 2.dp).semantics { heading() },
     )
 }
 

@@ -98,6 +98,11 @@ private struct Intro: View {
                 Text(text).font(PkType.body.font(15)).foregroundStyle(Pk.ink)
             }
         }
+        // the title's line over and under its letters outside the 24 the
+        // screen's parts stand apart: 24 ink to ink from the wordmark and to
+        // the languages line
+        .padding(.top, -6)
+        .padding(.bottom, -5)
     }
 }
 
@@ -154,6 +159,7 @@ private struct Choose: View {
                     // row, as Android's LinkButton bleeds them: the row as
                     // tall as its words, 8 over the card
                     LinkButton(text: L("setup_change")) { editing = true }
+                        .padding(.horizontal, -4)
                         .padding(.vertical, -Space.space2)
                 }
                 if !all, let rec, let o = m.offer(rec.name) {
@@ -165,7 +171,9 @@ private struct Choose: View {
                         .font(PkType.small.font(14))
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.top, Space.space3 - Space.space2)
+                        // 8 more than the group's 8, less the note's line
+                        // over its letters: 17.5 from the card to its ink
+                        .padding(.top, 6)
                         .padding(.horizontal, 2)
                 } else {
                     VStack(spacing: Space.space2) {
@@ -191,8 +199,10 @@ private struct Choose: View {
                     : chosen.partial > 0
                         ? L("setup_download_rest", sizeText(chosen.bytes - chosen.partial))
                         : L("setup_download", sizeText(chosen.bytes))
-                // the button's notes and links 16 under it (space-3)
-                VStack(alignment: .leading, spacing: Space.space3) {
+                // the note and the link 16 under the button and each other,
+                // ink to ink: 16 less the line each has over its letters
+                let note = !chosen.have && Speakers.shared.offer.map { !$0.have } == true
+                VStack(alignment: .leading, spacing: 0) {
                     PkButton(
                         text: go, kind: .primary, large: true, stretch: true,
                         leading: chosen.have ? .check : .download
@@ -206,9 +216,10 @@ private struct Choose: View {
                     }
                     // what else the button downloads, said where it does (the
                     // desktop's go-note)
-                    if !chosen.have, let o = Speakers.shared.offer, !o.have {
+                    if note, let o = Speakers.shared.offer {
                         Text(L("setup_then_speakers", mb(o.bytes)))
                             .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                            .padding(.top, 12)
                     }
                     ViewThatFits(in: .horizontal) {
                         HStack {
@@ -221,6 +232,7 @@ private struct Choose: View {
                             waitingLine
                         }
                     }
+                    .padding(.top, note ? 11 : 13)
                 }
             }
         }
@@ -259,12 +271,14 @@ private struct Choose: View {
     @ViewBuilder private var other: some View {
         if all {
             LinkButton(text: L("models_open_file")) { AppState.shared.pick = .model }
+                .padding(.horizontal, -4)
                 .padding(.vertical, -Space.space2)
         } else {
             LinkButton(text: L("setup_other")) {
                 choice = nil
                 all = true
             }
+            .padding(.horizontal, -4)
             .padding(.vertical, -Space.space2)
         }
     }

@@ -340,8 +340,9 @@ fun Manage(
                     ),
                     // the sheet's parts 24 apart (space-4), each heading 8 over
                     // its list (space-2), rows joined 2 apart, a list's link
-                    // 16 under it (space-3)
-                    Modifier.padding(top = Space.space4),
+                    // 16 under it (space-3); here 24 less the languages line's 4
+                    // under its letters: 24 ink to ink
+                    Modifier.padding(top = Space.space4 - 4.dp),
                 )
                 if (rows.isEmpty())
                     Text(
@@ -388,7 +389,8 @@ fun Manage(
                 if (speakerRow != null) {
                     GroupLabel(
                         stringResource(R.string.manage_speakers_heading),
-                        Modifier.padding(top = Space.space4 - AddSlack),
+                        // and the heading's 2 more: 24 under the circle's edge
+                        Modifier.padding(top = Space.space4 - AddSlack - 2.dp),
                     )
                     Box(Modifier.padding(top = Space.space2).clip(Corner)) {
                         Line(speakerRow, false, onOpen = {}, onAsk = { asking = speakerRow.key })
@@ -398,7 +400,8 @@ fun Manage(
                     used(res, all.sumOf { it.bytes }, free),
                     style = Type.small,
                     color = p.inkMuted,
-                    modifier = Modifier.padding(top = Space.space4),
+                    // 24 less the line's 4 over its letters: 24 ink to ink
+                    modifier = Modifier.padding(top = Space.space4 - 4.dp),
                 )
             }
         }
@@ -822,7 +825,8 @@ fun AddModel(
                             R.string.models_kept_computer,
                         )
                     ),
-                    Modifier.padding(top = Space.space4),
+                    // 24 less the cards' 2 under their edge: 24 ink to ink
+                    Modifier.padding(top = Space.space4 - 2.dp),
                 )
                 Column(
                     Modifier.padding(top = Space.space2),
@@ -853,8 +857,8 @@ fun AddModel(
             LinkButton(
                 stringResource(R.string.models_open_file),
                 onOwnFile,
-                // 16 under the button (space-3); LinkButton bleeds its target
-                Modifier.align(Alignment.CenterHorizontally).padding(top = Space.space3),
+                // 16 less the link's line over its letters: 17.5 under the button
+                Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp),
             )
         }
     }

@@ -341,7 +341,11 @@ fun AgainSheet(
                         }
                     }
                 }
-            GroupLabel(stringResource(R.string.redo_models), Modifier.padding(top = Space.space4))
+            // 24 less the chip row's 2 under its edge: 24 ink to ink
+            GroupLabel(
+                stringResource(R.string.redo_models),
+                Modifier.padding(top = Space.space4 - 2.dp),
+            )
             val shown = Redo.shown(models, chosen?.name, more)
             Column(
                 Modifier.padding(top = 8.dp).selectableGroup().semantics {
@@ -379,11 +383,12 @@ fun AgainSheet(
                 }
                 val left = models.size - shown.size
                 if (left > 0 && !going)
-                    // the list's 8 and 8 more: 16 (space-3) under the cards
+                    // the list's 8 and 5 more, the link's line over its letters
+                    // making the rest: 17.5 under the cards
                     LinkButton(
                         stringResource(R.string.redo_more, left),
                         { more = true },
-                        Modifier.padding(top = Space.space3 - Space.space2),
+                        Modifier.padding(top = 5.dp),
                     )
             }
             // the transcript shown: that it is kept, and by whom it was made
@@ -398,9 +403,12 @@ fun AgainSheet(
                 ),
                 style = Type.body.copy(fontSize = 14.sp),
                 color = p.inkMuted,
-                modifier = Modifier.padding(top = Space.space4),
+                // the link's line and the note's own make up the rest: 24 ink
+                // to ink from the models' part
+                modifier = Modifier.padding(top = 16.dp),
             )
-            Box(Modifier.fillMaxWidth().padding(top = Space.space3)) {
+            // 16 less the note's line under its letters: 17.5 to the buttons
+            Box(Modifier.fillMaxWidth().padding(top = 12.dp)) {
                 when {
                     hearing ->
                         Text(

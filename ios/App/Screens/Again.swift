@@ -119,6 +119,7 @@ struct AgainSheet: View {
                         }
                         // its target's 8 over and under its words outside the
                         // stack, as Android's LinkButton: 16 under the cards
+                        .padding(.horizontal, -4)
                         .padding(.vertical, -Space.space2)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, Space.space3)
@@ -132,7 +133,9 @@ struct AgainSheet: View {
                     .font(PkType.small.font(14))
                     .foregroundStyle(Pk.inkMuted)
                     .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, Space.space4)
+                    // the link's line and the note's own make up the rest: 24
+                    // ink to ink from the models' part
+                    .padding(.top, 21)
                     foot(chosen?.o, dl: dl).padding(.top, Space.space3)
                 }
                 .padding(.horizontal, sheetEdge(size))
