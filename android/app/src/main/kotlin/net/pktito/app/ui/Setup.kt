@@ -27,9 +27,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -352,41 +349,17 @@ private fun Choose(
 
 /**
  * Recommended or All models, over what it shows: the one card the core recommends, or every model
- * ranked for the person's languages, the recommended one chosen. Material's segmented button, the
- * platform's control for a choice of two views, in the app's colours: the one on raised on the
- * ground in ink, the other muted on the sunk track, as the desktop's switch (app.css, .pk-switch).
+ * ranked for the person's languages, the recommended one chosen.
  */
 @Composable
-private fun Show(all: Boolean, onShow: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    val p = pk
-    val colors =
-        SegmentedButtonDefaults.colors(
-            activeContainerColor = p.ground,
-            activeContentColor = p.ink,
-            activeBorderColor = p.inkMuted,
-            inactiveContainerColor = p.sunk,
-            inactiveContentColor = p.inkMuted,
-            inactiveBorderColor = p.inkMuted,
-        )
-    // its 48 to a finger 4 over and under the 40 it draws, outside it (bleed):
-    // the bands over and under it to its edge (29 and 19.8 with them)
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().bleed(vertical = 4.dp)) {
-        for ((i, show) in listOf(false, true).withIndex()) SegmentedButton(
-            selected = all == show,
-            onClick = { onShow(show) },
-            shape = SegmentedButtonDefaults.itemShape(i, 2),
-            colors = colors,
-            label = {
-                Text(
-                    stringResource(
-                        if (show) R.string.setup_show_all else R.string.setup_show_recommended
-                    ),
-                    style = Type.ui,
-                )
-            },
-        )
-    }
-}
+private fun Show(all: Boolean, onShow: (Boolean) -> Unit, modifier: Modifier = Modifier) =
+    TwoWay(
+        stringResource(R.string.setup_show_recommended),
+        stringResource(R.string.setup_show_all),
+        secondOn = all,
+        onPick = onShow,
+        modifier = modifier,
+    )
 
 /** The card's line and the note under it: .pk-text at 14. */
 private val Text14 = Type.body.copy(fontSize = 14.sp)

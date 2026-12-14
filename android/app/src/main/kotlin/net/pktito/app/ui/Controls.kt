@@ -164,14 +164,21 @@ fun Modifier.control(
 
 /**
  * The room a control takes back around itself, as CSS's negative margin does: laid out the size of
- * what it holds less horizontal and vertical on each side, drawn and touched whole, so that the
- * strip's small buttons leave its lines as tall as their words (app.css, .pk-speed, .pk-vol).
+ * what it holds less horizontal on each side and top and bottom (vertical on both unless given),
+ * drawn and touched whole, so that the strip's small buttons leave its lines as tall as their words
+ * (app.css, .pk-speed, .pk-vol).
  */
-fun Modifier.bleed(horizontal: Dp = 0.dp, vertical: Dp = 0.dp) = layout { measurable, constraints ->
+fun Modifier.bleed(
+    horizontal: Dp = 0.dp,
+    vertical: Dp = 0.dp,
+    top: Dp = vertical,
+    bottom: Dp = vertical,
+) = layout { measurable, constraints ->
     val h = horizontal.roundToPx()
-    val v = vertical.roundToPx()
-    val p = measurable.measure(constraints.offset(2 * h, 2 * v))
-    layout(p.width - 2 * h, p.height - 2 * v) { p.place(-h, -v) }
+    val t = top.roundToPx()
+    val b = bottom.roundToPx()
+    val p = measurable.measure(constraints.offset(2 * h, t + b))
+    layout(p.width - 2 * h, p.height - t - b) { p.place(-h, -t) }
 }
 
 /**

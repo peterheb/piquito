@@ -199,38 +199,15 @@ struct AgainSheet: View {
         .accessibilityValue(languageName(lang))
     }
 
-    /// This passage or Whole recording, the two halves of one switch.
+    /// This passage or Whole recording: the platform's segmented control, as
+    /// setup's Recommended | All models, so the app has one switch.
     private var scope: some View {
-        HStack(spacing: 3) {
-            half(L("redo_passage"), on: !whole) { whole = false }
-            half(L("redo_whole"), on: whole) { whole = true }
+        Picker(L("redo_scope"), selection: $whole) {
+            Text(L("redo_passage")).tag(false)
+            Text(L("redo_whole")).tag(true)
         }
-        .padding(3)
-        .background(Pk.sunk, in: RoundedRectangle(cornerRadius: Radius.radiusUi))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L("redo_scope"))
-    }
-
-    private func half(_ text: String, on: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Text(text)
-                .font(PkType.ui.font(15))
-                .foregroundStyle(on ? Pk.ink : Pk.inkMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .background {
-                    if on {
-                        RoundedRectangle(cornerRadius: Radius.radiusSm)
-                            .fill(Pk.ground)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Radius.radiusSm)
-                                    .stroke(Pk.inkMuted, lineWidth: 1))
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     /// The button, or what it set going: the download, as far as it got,

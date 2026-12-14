@@ -329,11 +329,13 @@ fun Manage(
                             R.string.manage_here_tablet,
                             R.string.manage_here_computer,
                         )
-                    )
+                    ),
                     // the sheet's parts 24 apart (space-4; the languages
-                    // line's is its own), each heading 8 over its list
-                    // (space-2), rows joined 2 apart, a list's link 16 under
-                    // it (space-3)
+                    // line's is its own, less the 1.5 the heading keeps over
+                    // its letters: 24.0, 25.5 with it), each heading 8 over
+                    // its list (space-2), rows joined 2 apart, a list's link
+                    // 16 under it (space-3)
+                    Modifier.bleed(top = 1.5.dp),
                 )
                 if (rows.isEmpty())
                     Text(

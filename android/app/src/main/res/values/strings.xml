@@ -313,7 +313,6 @@
     <string name="setup_change">Change</string><!-- setup.change -->
     <!-- under the recommended model; %1$s is a list of language names -->
     <string name="setup_covers">Covers %1$s.</string><!-- setup.covers -->
-    <string name="setup_other">Choose a different model</string><!-- setup.other -->
     <string name="setup_show_recommended">Recommended</string><!-- setup.show_recommended -->
     <string name="setup_show_all">All models</string><!-- setup.show_all -->
     <!-- the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers -->

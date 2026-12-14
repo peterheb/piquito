@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -422,6 +425,63 @@ fun ChoiceRadio(on: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         if (on) Box(Modifier.size(8.dp).background(p.ink, CircleShape))
+    }
+}
+
+/**
+ * A choice of two, as Material's segmented button, the platform's control for it, in the app's
+ * colours: the one on raised on the ground in ink, the other muted on the sunk track, as the
+ * desktop's switch (app.css, .pk-switch). Setup's Recommended | All models and Transcribe again's
+ * passage | whole recording both are one, so the app has one switch.
+ */
+@Composable
+fun TwoWay(
+    first: String,
+    second: String,
+    secondOn: Boolean,
+    onPick: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    description: String? = null,
+) {
+    val p = pk
+    val colors =
+        SegmentedButtonDefaults.colors(
+            activeContainerColor = p.ground,
+            activeContentColor = p.ink,
+            activeBorderColor = p.inkMuted,
+            inactiveContainerColor = p.sunk,
+            inactiveContentColor = p.inkMuted,
+            inactiveBorderColor = p.inkMuted,
+            disabledActiveContainerColor = p.ground,
+            disabledActiveContentColor = p.ink,
+            disabledActiveBorderColor = p.inkMuted,
+            disabledInactiveContainerColor = p.sunk,
+            disabledInactiveContentColor = p.inkMuted,
+            disabledInactiveBorderColor = p.inkMuted,
+        )
+    // its 48 to a finger 4 over and under the 40 it draws, outside it (bleed):
+    // the bands over and under it to its edge (setup's 29 and 19.8 with them);
+    // disabled, its colours dimmed as Transcribe again's language chip is
+    // while it works (0.45)
+    SingleChoiceSegmentedButtonRow(
+        modifier
+            .fillMaxWidth()
+            .bleed(vertical = 4.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .then(
+                if (description == null) Modifier
+                else Modifier.semantics { contentDescription = description }
+            )
+    ) {
+        for ((i, on) in listOf(false, true).withIndex()) SegmentedButton(
+            selected = secondOn == on,
+            onClick = { onPick(on) },
+            shape = SegmentedButtonDefaults.itemShape(i, 2),
+            enabled = enabled,
+            colors = colors,
+            label = { Text(if (on) second else first, style = Type.ui) },
+        )
     }
 }
 

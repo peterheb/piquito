@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -297,48 +296,21 @@ fun AgainSheet(
                     }
                 }
             }
-            // the mark's passage or the whole recording, two halves of a switch
+            // the mark's passage or the whole recording, 24 over the models' label
             if (mark != null)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(bottom = Space.space4)
-                        .background(p.sunk, Corner)
-                        .padding(3.dp)
-                        .selectableGroup()
-                        .semantics { contentDescription = res.getString(R.string.redo_scope) },
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    for ((w, text) in
-                        listOf(
-                            false to stringResource(R.string.redo_passage),
-                            true to stringResource(R.string.redo_whole),
-                        )) {
-                        val on = whole == w
-                        Box(
-                            Modifier.weight(1f)
-                                .heightIn(min = 44.dp)
-                                .then(
-                                    if (on)
-                                        Modifier.background(p.ground, CornerSm)
-                                            .border(1.dp, p.inkMuted, CornerSm)
-                                    else Modifier
-                                )
-                                .selectable(on, enabled = !going, role = Role.RadioButton) {
-                                    whole = w
-                                }
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text,
-                                style = Type.ui.copy(fontSize = 15.sp),
-                                color = if (on) p.ink else p.inkMuted,
-                            )
-                        }
-                    }
-                }
-            // 24 under the language line or the switch (space-4), theirs
-            GroupLabel(stringResource(R.string.redo_models))
+                TwoWay(
+                    stringResource(R.string.redo_passage),
+                    stringResource(R.string.redo_whole),
+                    secondOn = whole,
+                    onPick = { whole = it },
+                    modifier = Modifier.padding(bottom = Space.space4),
+                    enabled = !going,
+                    description = res.getString(R.string.redo_scope),
+                )
+            // 24 under the language line or the switch (space-4), theirs, less
+            // the 1.5 the heading keeps over its letters (24.4 and 24.0; 25.9
+            // and 25.5 with it)
+            GroupLabel(stringResource(R.string.redo_models), Modifier.bleed(top = 1.5.dp))
             val shown = Redo.shown(models, chosen?.name, more)
             Column(
                 Modifier.padding(top = 8.dp).selectableGroup().semantics {
