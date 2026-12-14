@@ -301,6 +301,14 @@ final class Downloads {
     /// it is not made the model in use, as the desktop's download_model with
     /// only (main.rs), and nothing is said of it (Again)
     private(set) var only: String?
+    /// Whether the speaker models follow setup's first model on setup's
+    /// page (downloadThenSpeakers): the page shows their download as it
+    /// showed the model's, the one then the other, and the app opens once
+    /// both are here, not with the speaker models still coming at the work
+    /// screen's foot (where Core ML's compile was short, the setup screen had
+    /// closed before they came). Their download that the Speakers switch
+    /// starts later is the work screen's.
+    private(set) var withSetup = false
 
     /// Whether the phone has a path to the internet. The background session
     /// holds a transfer until there is one and tells the app nothing
@@ -431,6 +439,7 @@ final class Downloads {
         Downloader.shared.stop()
         forget(name)
         UserDefaults.standard.removeObject(forKey: "downloadThenSpeakers")
+        withSetup = false
         state = nil
         only = nil
         Models.shared.refresh()
@@ -475,6 +484,10 @@ final class Downloads {
                     // iOS's time to finish, where the transfer ended while the app was away
                     let time = BackgroundTime("model " + p.file)
                     defer { time.end() }
+                    // the file whole while it is checked, its last bytes
+                    // heard or not
+                    got[p.file] = p.bytes
+                    state?.got = got.values.reduce(0, +)
                     state?.step = .checking
                     _ = try await Task.detached(priority: .userInitiated) {
                         spk != nil
@@ -517,7 +530,14 @@ final class Downloads {
             UserDefaults.standard.removeObject(forKey: "downloading")
             state = nil
             Speakers.shared.refresh()
-            Models.shared.news = L("speakers_ready")
+            // with setup's model, the app opens with both here and says the
+            // model is ready, once: the speaker models came on setup's page
+            if withSetup, let o = Models.shared.model.flatMap({ Models.shared.offer($0) }) {
+                Models.shared.news = L("models_ready", label(o.key))
+            } else {
+                Models.shared.news = L("speakers_ready")
+            }
+            withSetup = false
             return
         }
         // a Neural Engine encoder that replaces none unpacked now (v2's 547
@@ -538,7 +558,15 @@ final class Downloads {
             return
         }
         UserDefaults.standard.removeObject(forKey: "downloading")
-        state = nil
+        // the setup's first model here: the speaker models' download shown
+        // from this one's end, with no moment of none between
+        let then =
+            only != name && UserDefaults.standard.bool(forKey: "downloadThenSpeakers")
+            ? Speakers.shared.offer.flatMap { $0.have ? nil : $0 } : nil
+        state = then.map {
+            DownloadState(name: $0.name, step: .downloading, got: kept($0), total: $0.bytes)
+        }
+        withSetup = then != nil
         // in use once it is here, as the desktop's (main.rs, download_model);
         // the Neural Engine's edition or an update for a model here leaves the
         // one in use as it is
@@ -552,7 +580,7 @@ final class Downloads {
             return
         }
         if first && !upgrade { Models.shared.use(name) } else { Models.shared.refresh() }
-        if !upgrade, let o = Models.shared.offer(name) {
+        if !upgrade, then == nil, let o = Models.shared.offer(name) {
             Models.shared.news = L("models_ready", label(o.key))
         }
         // Core ML's compile, on the screen, where it says what it is doing
