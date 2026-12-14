@@ -243,8 +243,8 @@ pub fn opened(mut t: Transcript) -> serde_json::Value {
 /// kept (transcribe::inside); the marks outside it as they were, and what
 /// the model missed in it.
 pub fn hear_again(
-    model: &crate::pktito::Model,
-    asr: &mut crate::pktito::Asr,
+    model: &crate::engine::Model,
+    asr: &mut crate::engine::Asr,
     x: &[f32],
     t: &mut Transcript,
     start: f64,

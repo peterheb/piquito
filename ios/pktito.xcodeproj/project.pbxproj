@@ -176,8 +176,8 @@
 			);
 			outputPaths = (
 				"$(SRCROOT)/build/PktitoCore.xcframework/Info.plist",
-				"$(SRCROOT)/build/PktitoCore.xcframework/ios-arm64/libpktito_app.a",
-				"$(SRCROOT)/build/PktitoCore.xcframework/ios-arm64-simulator/libpktito_app.a",
+				"$(SRCROOT)/build/PktitoCore.xcframework/ios-arm64/libpiquito_app.a",
+				"$(SRCROOT)/build/PktitoCore.xcframework/ios-arm64-simulator/libpiquito_app.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;

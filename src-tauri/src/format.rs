@@ -2,13 +2,13 @@
 //! alike, so that the two write the same bytes: text and Markdown of its
 //! sentences, each with its time if asked; SRT and WebVTT of its subtitle
 //! track, the engine's cues (pk_captions); and JSON, piquito/1, the
-//! document piquito-c's --json writes too (libpktito's docs/API-1.0.md):
+//! document piquito-c's --json writes too (libpiquito's docs/API-1.0.md):
 //! what made it, the sentences with every word's time, the cues as their
 //! lines, the passages where the model likely failed, and in piquito-cli's
 //! the chunks with their tokens.
 
+use crate::engine;
 use crate::model;
-use crate::pktito;
 use crate::transcribe::{Mark, Segment, Window};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -56,7 +56,7 @@ pub struct Named {
 }
 
 impl Named {
-    pub fn of(m: &pktito::Model) -> Named {
+    pub fn of(m: &engine::Model) -> Named {
         let c = m.caps();
         Named {
             name: m.name(),
@@ -110,18 +110,18 @@ pub struct Made {
 
 impl Made {
     /// A run of model by asr, as asr is asked now (Asr::asking).
-    pub fn of(model: &pktito::Model, asr: &pktito::Asr) -> Made {
+    pub fn of(model: &engine::Model, asr: &engine::Asr) -> Made {
         let caps = model.caps();
         let a = asr.asking(model);
         Made {
-            engine: pktito::version(),
+            engine: engine::version(),
             recognizer: Named::of(model),
             diarizer: None,
             asked: Asked {
                 language: a.language,
                 style: match a.style {
-                    pktito::STYLE_VERBATIM => Some("verbatim".into()),
-                    pktito::STYLE_CLEAN => Some("clean".into()),
+                    engine::STYLE_VERBATIM => Some("verbatim".into()),
+                    engine::STYLE_CLEAN => Some("clean".into()),
                     _ => None,
                 },
                 max_chunk: a.max_chunk_s,
@@ -137,7 +137,7 @@ impl Made {
     }
 
     /// The same, its speakers found by diarizer.
-    pub fn heard_by(mut self, diarizer: Option<&pktito::Model>) -> Made {
+    pub fn heard_by(mut self, diarizer: Option<&engine::Model>) -> Made {
         self.diarizer = diarizer.map(Named::of);
         self
     }
@@ -223,7 +223,7 @@ pub fn text(t: &Transcript, ext: &str, times: bool) -> Result<String, String> {
     text_windows(t, ext, times, &[])
 }
 
-/// text(), and in json the chunks pktito transcribed with their tokens,
+/// text(), and in json the chunks the engine transcribed with their tokens,
 /// where windows has them, as piquito-c writes them (piquito-cli's; the
 /// apps keep no chunks with a transcript, and their files leave them out).
 pub fn text_windows(
@@ -383,7 +383,7 @@ pub fn cues(t: &Transcript) -> Result<Vec<Cue>, String> {
 /// told, else English for a model of English alone, else the engine's guess
 /// from all of them (pk_language_guess), as piquito-c's --language and
 /// file_language have it.
-fn language(t: &Transcript, timed: &[pktito::TWord]) -> Option<String> {
+fn language(t: &Transcript, timed: &[engine::TWord]) -> Option<String> {
     if let Some(l) = t.made.and_then(|m| m.asked.language.clone()) {
         return Some(l);
     }
@@ -391,7 +391,7 @@ fn language(t: &Transcript, timed: &[pktito::TWord]) -> Option<String> {
         Some(e) if e.languages == ["en"] => 1,
         _ => -1,
     };
-    pktito::captions_lang(timed, english)
+    engine::captions_lang(timed, english)
 }
 
 /// t's words as pk_captions is given them, a turn's first with its name in
@@ -400,7 +400,7 @@ fn language(t: &Transcript, timed: &[pktito::TWord]) -> Option<String> {
 #[allow(clippy::type_complexity)]
 fn captioned(
     t: &Transcript,
-) -> Result<(Vec<pktito::TWord>, Vec<Option<u32>>, Vec<pktito::Cue>), String> {
+) -> Result<(Vec<engine::TWord>, Vec<Option<u32>>, Vec<engine::Cue>), String> {
     let t = &t.shown();
     let ms = |s: f64| (s * 1000.0).round() as i64;
     let words: Vec<(&crate::transcribe::Word, Option<u32>)> = t
@@ -408,9 +408,9 @@ fn captioned(
         .iter()
         .flat_map(|s| s.words.iter().map(move |w| (w, t.speaker(s))))
         .collect();
-    let mut timed: Vec<pktito::TWord> = words
+    let mut timed: Vec<engine::TWord> = words
         .iter()
-        .map(|(w, _)| pktito::TWord {
+        .map(|(w, _)| engine::TWord {
             text: w.text.clone(),
             start: ms(w.start),
             end: ms(w.end),
@@ -430,11 +430,11 @@ fn captioned(
             }
         }
     }
-    let raw = pktito::captions(&timed, speaker.as_deref(), lang.as_deref(), ms(t.duration))?;
+    let raw = engine::captions(&timed, speaker.as_deref(), lang.as_deref(), ms(t.duration))?;
     Ok((timed, words.iter().map(|(_, s)| *s).collect(), raw))
 }
 
-/// The document piquito-c's --json writes too, piquito/1 (libpktito's
+/// The document piquito-c's --json writes too, piquito/1 (libpiquito's
 /// docs/API-1.0.md), byte for byte for the same recording, model and
 /// options, but for -v's "run", which piquito-c alone writes: the engine and
 /// the models that made it, each with its file's digest and family; the
@@ -443,7 +443,7 @@ fn captioned(
 /// speaker present by id, a lone voice's too; the segments, each with its
 /// words; the cues, each with its speaker and its lines, the SRT's; the
 /// passages where the model likely failed; and with windows the chunks
-/// pktito transcribed (piquito-cli's; the apps' files leave them out), each
+/// the engine transcribed (piquito-cli's; the apps' files leave them out), each
 /// with its words as the first of the transcript's and how many, and its
 /// tokens. A transcript kept from before its Made was gives its models'
 /// names alone, and no "asked" or "times". A segment to a few lines, a word
@@ -526,7 +526,7 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
         };
         models.push(format!("\"diarizer\": {d}"));
     }
-    let engine = made.map_or_else(pktito::version, |m| m.engine.clone());
+    let engine = made.map_or_else(engine::version, |m| m.engine.clone());
     let asked = made.map_or(String::new(), |m| {
         let a = &m.asked;
         // "context": words to expect, which neither the apps nor piquito-c ask
@@ -568,11 +568,11 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
             lines.join(", ")
         )
     };
-    let timed: Vec<pktito::TWord> = t
+    let timed: Vec<engine::TWord> = t
         .segments
         .iter()
         .flat_map(|s| {
-            s.words.iter().map(|w| pktito::TWord {
+            s.words.iter().map(|w| engine::TWord {
                 text: w.text.clone(),
                 glued: w.glued,
                 ..Default::default()
@@ -803,7 +803,7 @@ mod tests {
     }
 
     /// What made a transcript of Parakeet v2's, as piquito-c's --json names
-    /// it (libpktito 798112e, the catalog's files), with the speaker model
+    /// it (libpiquito 798112e, the catalog's files), with the speaker model
     /// where heard.
     fn v2(heard: bool) -> Made {
         Made {
@@ -1149,7 +1149,7 @@ mod tests {
         let json = text(&t, "json", false).unwrap();
         let head = format!(
             "{{\n  \"format\": \"piquito/1\",\n  \"engine\": {{\"version\": \"{}\"}},\n  \"models\": {{\"recognizer\": {{\"name\": \"parakeet-tdt-0.6b-v2\"}}, \"diarizer\": {{\"name\": \"Nemotron-3-Diarization\"}}}},\n  \"file\": \"talk.wav\",\n  \"duration\": 4,\n  \"language\": \"en\",\n  \"speakers\": [\n",
-            pktito::version()
+            engine::version()
         );
         assert!(json.starts_with(&head), "{json}");
         assert!(json.ends_with("\n  \"marks\": []\n}\n"), "{json}");

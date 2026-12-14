@@ -20,7 +20,7 @@ for t in aarch64-apple-ios aarch64-apple-ios-sim; do
   # release profile strips from the desktop's binaries
   cargo rustc --manifest-path "$here/../src-tauri/Cargo.toml" --lib --crate-type staticlib \
     --target $t $([ "$profile" = release ] && echo --release) -- -C strip=none
-  args="$args -library $here/../src-tauri/target/$t/$profile/libpktito_app.a -headers $here/Core/include"
+  args="$args -library $here/../src-tauri/target/$t/$profile/libpiquito_app.a -headers $here/Core/include"
 done
 rm -rf "$here/build/PktitoCore.xcframework"
 xcodebuild -create-xcframework $args -output "$here/build/PktitoCore.xcframework" >/dev/null

@@ -3,10 +3,10 @@
 //! Hexagon version, no more VTCM than it has).
 //!
 //! A graph gives the same transcript to the byte on every chip of its
-//! version that runs it well (libpktito's tools/qnn/CLIMB.md, 2026-12-13:
+//! version that runs it well (libpiquito's tools/qnn/CLIMB.md, 2026-12-13:
 //! the X Elite's nano and Ultra on an S23 Ultra, the S26's nano on an S26+
 //! and its 2B on the X2 Elite), so the check is exact. The graph's
-//! transcript of check.wav, libpktito's tools/qnn/check.wav (a 9.84 s
+//! transcript of check.wav, libpiquito's tools/qnn/check.wav (a 9.84 s
 //! pangram, one chunk to every model), must have the SHA-256
 //! that models.json holds for it (Runtime::Qnn's check), which piquito-c
 //! gave on the chip the graph was compiled for; the text is piquito-c's
@@ -78,7 +78,7 @@ pub enum Before {
 pub const STOPPED: &str = "the app stopped while checking the NPU, in a crash or a hang";
 
 /// Why a graph for another chip without a check value doesn't run:
-/// models.json gives every QNN edition one (libpktito's tools/catalog.py),
+/// models.json gives every QNN edition one (libpiquito's tools/catalog.py),
 /// so this is a catalog's mistake.
 pub const NO_CHECK: &str = "no check for a graph made for another chip";
 
@@ -168,7 +168,7 @@ static CLIP: &[u8] = include_bytes!("check.lsc");
 /// The SHA-256, in hex, of asr's transcript of check.wav as piquito-c
 /// prints it, a sentence a line: format.rs's .txt.
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
-pub fn heard(model: &crate::pktito::Model, asr: &mut crate::pktito::Asr) -> Result<String, String> {
+pub fn heard(model: &crate::engine::Model, asr: &mut crate::engine::Asr) -> Result<String, String> {
     use sha2::{Digest, Sha256};
     let x = match crate::lsc::read_held(CLIP) {
         Some((rate, x)) if rate as usize == crate::decode::RATE => x,
@@ -200,8 +200,8 @@ pub fn heard(model: &crate::pktito::Model, asr: &mut crate::pktito::Asr) -> Resu
 /// its transcript of check.wav has the SHA-256 sha, else why.
 #[cfg(any(target_os = "android", all(windows, target_arch = "aarch64"), test))]
 pub fn run(
-    model: &crate::pktito::Model,
-    asr: &mut crate::pktito::Asr,
+    model: &crate::engine::Model,
+    asr: &mut crate::engine::Asr,
     sha: &str,
 ) -> Result<(), String> {
     let got = heard(model, asr)?;
@@ -321,15 +321,15 @@ mod tests {
     }
 
     /// check.wav heard by nano on this computer's CPU gives the SHA-256
-    /// piquito-c gives (libpktito's tools/qnn/CLIMB.md, check.wav): the
+    /// piquito-c gives (libpiquito's tools/qnn/CLIMB.md, check.wav): the
     /// app's text and piquito-c's are the same bytes. PIQUITO_NANO names
     /// nano's whole .pkf.
     #[test]
     #[ignore]
-    fn check_wav_on_the_cpu_is_pktito_c_s() {
+    fn check_wav_on_the_cpu_is_piquito_c_s() {
         let m = PathBuf::from(std::env::var_os("PIQUITO_NANO").expect("PIQUITO_NANO"));
-        let model = crate::pktito::Model::load(&m).unwrap();
-        let mut asr = crate::pktito::Asr::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&m).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, 0).unwrap();
         let got = heard(&model, &mut asr).unwrap();
         assert!(got.starts_with("86eeaf1816d3"), "{got}");
     }
@@ -338,7 +338,7 @@ mod tests {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../vendor/pktito/tools/qnn/check.wav")
     }
 
-    /// The clip built in reads as libpktito's check.wav reads, to the bit.
+    /// The clip built in reads as libpiquito's check.wav reads, to the bit.
     #[test]
     fn the_clip_is_check_wav() {
         let (rate, x) = crate::lsc::read_held(CLIP).unwrap();
@@ -348,8 +348,8 @@ mod tests {
         assert!(x.iter().zip(&wav).all(|(a, b)| a.to_bits() == b.to_bits()));
     }
 
-    /// src/check.lsc from libpktito's check.wav as vendored: run it after
-    /// vendoring a pktito whose check.wav changed.
+    /// src/check.lsc from libpiquito's check.wav as vendored: run it after
+    /// vendoring a libpiquito whose check.wav changed.
     #[test]
     #[ignore]
     fn make_the_clip() {

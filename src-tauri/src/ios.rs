@@ -1,5 +1,5 @@
 //! The iOS app's way in (ios/, in Swift): what android.rs is to the Kotlin
-//! app, as C functions over JSON strings, which ios/Core/pktito_app.h
+//! app, as C functions over JSON strings, which ios/Core/piquito_app.h
 //! declares. Swift owns the screen, the files (each a path it has access
 //! to) and the transfers of the downloads (URLSession, which goes on while
 //! the app is in the background); this owns what the desktop's Rust owns,
@@ -13,7 +13,7 @@
 //! to free with pkapp_free_string. A panic is caught and comes back as an
 //! error; it never unwinds into Swift.
 
-use crate::{audio, decode, editions, format, model, pktito, recent, transcribe, voices};
+use crate::{audio, decode, editions, engine, format, model, recent, transcribe, voices};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -26,8 +26,8 @@ use std::sync::Mutex;
 /// transcription at a time.
 struct Loaded {
     // declared first, so dropped first: it reads the model
-    asr: pktito::Asr,
-    model: pktito::Model,
+    asr: engine::Asr,
+    model: engine::Model,
 }
 
 /// A transcript as Swift gets it, and gives back to pkapp_format:
@@ -91,8 +91,8 @@ impl Transcript {
 /// Speakers loads it for each and lets it go after, one at a time.
 struct DiarLoaded {
     // declared first, so dropped first: it reads the model
-    diar: pktito::Diar,
-    model: pktito::Model,
+    diar: engine::Diar,
+    model: engine::Model,
     /// Where its race's count is kept, for what, and the threads it was
     /// given (transcribe::diar_threads, diar_ran).
     dir: PathBuf,
@@ -105,11 +105,11 @@ impl DiarLoaded {
     /// race kept before on this device (transcribe::diar_threads), from the
     /// device's JSON (Device::here).
     fn load(path: &Path, device: &str) -> Result<DiarLoaded, String> {
-        let model = pktito::Model::load(path)?;
+        let model = engine::Model::load(path)?;
         let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let here = self::device(device)?.here;
         let given = transcribe::diar_threads(&dir, &here);
-        let diar = pktito::Diar::new(&model, given)?;
+        let diar = engine::Diar::new(&model, given)?;
         Ok(DiarLoaded {
             diar,
             model,
@@ -192,7 +192,7 @@ pub unsafe extern "C" fn pkapp_free_string(s: *mut c_char) {
 /// int8, fp32)"), for About's version line.
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_backend() -> *mut c_char {
-    give(pktito::backend())
+    give(engine::backend())
 }
 
 /// The iPhone or iPad as Swift describes it (Editions.device): editions.rs's
@@ -256,7 +256,7 @@ pub extern "C" fn pkapp_ranked(
     })
 }
 
-/// The models models.pktito.net serves, each as the core's view of it in
+/// The models models.piquito.net serves, each as the core's view of it in
 /// dir, the app's models folder, for device (editions::view;
 /// docs/EDITIONS.md): the edition chosen, what runs, why the Neural Engine
 /// refused the one that fits best, and the offer, whose files come with
@@ -441,8 +441,8 @@ pub extern "C" fn pkapp_delete(dir: *const c_char, name: *const c_char) {
 pub extern "C" fn pkapp_load(path: *const c_char) -> *mut c_char {
     let path = arg(path);
     answer(|| {
-        let model = pktito::Model::load(Path::new(&path))?;
-        let asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
+        let model = engine::Model::load(Path::new(&path))?;
+        let asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
         let about = json!({
             "name": model.name(),
             "encoder": model.has_encoder(),
@@ -531,7 +531,7 @@ pub extern "C" fn pkapp_transcribe(
         STOP.store(false, Ordering::Relaxed);
         QUIET.store(false, Ordering::Relaxed);
         let fps = decode::frame_rate(&path).unwrap_or(0.0);
-        let x = pktito::Growing::new();
+        let x = engine::Growing::new();
         let (run, decoded) = std::thread::scope(|sc| {
             let decoder = sc.spawn(|| decode::decode_into(&path, &x));
             // the waveform as the reader passes it, over the length the
@@ -821,7 +821,7 @@ pub extern "C" fn pkapp_find_speakers(
         // 10:40 video's speakers are found in 9.4 to 9.8 s for 10.4 to
         // 10.8 (an iPhone 16e, two runs each, 2026-11-20; the same
         // speakers and stretches)
-        let x = pktito::Growing::new();
+        let x = engine::Growing::new();
         let segments = std::mem::take(&mut t.segments);
         let (mut shown, mut sent) = (0, transcribe::Sent::default());
         let tell = |done: f64, bar: &transcribe::SoFar| {
@@ -1086,7 +1086,7 @@ pub extern "C" fn pkapp_hear_again(
     answer(|| {
         let l = unsafe { &mut *(handle as usize as *mut Loaded) };
         let mut t = recent::load(&data, &id).map_err(|p| p.line())?;
-        let g = pktito::Growing::new();
+        let g = engine::Growing::new();
         if let Err(e) = decode::decode_into(&path, &g) {
             let p = e.problem();
             return Ok(json!({ "error": p.line(), "key": p.key, "detail": p.detail }));
@@ -1180,11 +1180,11 @@ pub extern "C" fn pkapp_hear(
         if !path.is_file() {
             return Ok(json!({}));
         }
-        let model = pktito::Model::load(&path)?;
+        let model = engine::Model::load(&path)?;
         // the library's threads (pk_embed_new: a phone's prime and big
         // cores, eight at most): a Galaxy S24's six take 106 ms a clip of
         // 4 s where two take 194, and a recording has 24 clips at most
-        let mut embed = pktito::Embed::new(&model, 0)?;
+        let mut embed = engine::Embed::new(&model, 0)?;
         let r = voices::hear(&data, &id, cut, &mut embed)?;
         voices::prune(&data);
         Ok(match r {

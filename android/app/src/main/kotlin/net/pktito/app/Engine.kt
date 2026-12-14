@@ -3,7 +3,7 @@ package net.pktito.app
 import org.json.JSONObject
 
 /**
- * The engine and the desktop app's Rust core, in libpktito_app.so (native.sh builds it;
+ * The engine and the desktop app's Rust core, in libpiquito_app.so (native.sh builds it;
  * src-tauri/src/android.rs is this object's other half). A transcript crosses as JSON: its
  * duration, whether it is complete, the model that made it, and its segments, each a sentence with
  * its words and their times; the catalog, a download's state and the recent list cross as JSON too.
@@ -11,7 +11,7 @@ import org.json.JSONObject
  */
 object Engine {
     init {
-        System.loadLibrary("pktito_app")
+        System.loadLibrary("piquito_app")
     }
 
     /** Told what the transcription has got to, on its thread. */

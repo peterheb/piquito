@@ -1,18 +1,18 @@
-//! A recording's samples to timed segments: pktito's transcription of a
+//! A recording's samples to timed segments: the engine's transcription of a
 //! whole recording (pk_asr_transcribe: chunks of at most 30 s cut at the
 //! silences, the silence left out, and speech the model wrote no word for
-//! heard again), split into sentences timed by pktito's word timestamps,
+//! heard again), split into sentences timed by the engine's word timestamps,
 //! which each segment keeps, word by word, for the window to follow
 //! playback with. The retry was measured here first (2026-10-26) and went
-//! into pktito with its numbers (its core/transcribe.c and AGENT_NOTES.md,
+//! into libpiquito with its numbers (its core/transcribe.c and AGENT_NOTES.md,
 //! "Transcribing a recording"); on AliceBench both models' tokens came out
-//! of pktito's the same as of this file's own, every one (2026-10-29).
+//! of libpiquito's the same as of this file's own, every one (2026-10-29).
 
-use crate::pktito::{self, Asr, Diar, Done, Model, Span, TWord};
+use crate::engine::{self, Asr, Diar, Done, Model, Span, TWord};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-// A line is a sentence (pk_sentences, core/sentences.c; libpktito's
+// A line is a sentence (pk_sentences, core/sentences.c; libpiquito's
 // AGENT_NOTES.md, "Sentences", has its ends measured): at . ? ! or an ellipsis, not
 // before a small letter or after an abbreviation the times say ends
 // nothing; and one past 30 s is broken into parts of 10 to 20 s, after the
@@ -33,7 +33,7 @@ use std::path::Path;
 // mark nor pause, against the 20 s cut's 78% (33.1 an hour).
 
 /// PIQUITO_THREADS, for finding out what a machine does on fewer threads (the
-/// engine CLI's -t); unset, 0: one a core, and pktito's choice among them.
+/// engine CLI's -t); unset, 0: one a core, and the engine's choice among them.
 pub fn threads_wanted() -> i32 {
     std::env::var("PIQUITO_THREADS")
         .ok()
@@ -48,7 +48,7 @@ pub fn threads_wanted() -> i32 {
 /// recording, and a diarizer given 0 on a chip of more kinds of core than
 /// one races every core against all but the slowest kind on its first
 /// chunks; on a Galaxy S24 the race kept 6 of 8 and cost about 0.3 s a
-/// recording over 6 given (pktito's backend/neon-dp/CLIMB.md, 2026-11-24).
+/// recording over 6 given (libpiquito's backend/neon-dp/CLIMB.md, 2026-11-24).
 /// Two that agree, since a race another app's load turned may keep the
 /// wrong count; a new system or build races again. PIQUITO_THREADS first.
 pub fn diar_threads(dir: &Path, here: &str) -> i32 {
@@ -140,7 +140,7 @@ pub struct Segment {
     pub speaker: Option<u32>,
 }
 
-/// A passage where the model likely failed (pktito::marks, libpktito's
+/// A passage where the model likely failed (engine::marks, libpiquito's
 /// pk_marks): in seconds of the recording, the speech in it the model wrote
 /// no word for, and what showed it ("gap", "sparse", "loop"), for the
 /// transcript's "No words for 1:12 of speech" and its "Try another model".
@@ -162,18 +162,18 @@ fn marks_of(model: &Model, asked: Option<&str>, words: &[TWord], speech: &[Span]
         .map(str::to_string)
         .or_else(|| match crate::model::entry(&model.name()) {
             Some(e) if e.languages == ["en"] => Some("en".to_string()),
-            _ => pktito::language(words),
+            _ => engine::language(words),
         });
-    pktito::marks(words, speech, model.rate(), lang.as_deref())
+    engine::marks(words, speech, model.rate(), lang.as_deref())
         .into_iter()
         .map(|m| Mark {
             start: m.start as f64 / 1000.0,
             end: m.end as f64 / 1000.0,
             unheard: m.unheard as f64 / 1000.0,
             kinds: [
-                (pktito::MARK_GAP, "gap"),
-                (pktito::MARK_SPARSE, "sparse"),
-                (pktito::MARK_LOOP, "loop"),
+                (engine::MARK_GAP, "gap"),
+                (engine::MARK_SPARSE, "sparse"),
+                (engine::MARK_LOOP, "loop"),
             ]
             .iter()
             .filter(|(k, _)| m.kinds & k != 0)
@@ -199,7 +199,7 @@ pub fn language_of(model: &str, segments: &[Segment]) -> Option<String> {
             })
         })
         .collect();
-    pktito::language(&words)
+    engine::language(&words)
 }
 
 /// The stretch of the recording Transcribe again hears again for the
@@ -412,7 +412,7 @@ impl<'a> Speakers<'a> {
 
     /// Told (from, to), in seconds, as a voice is held and the diarizer hears
     /// the recording again from `from` to where it had got, the
-    /// transcription waiting meanwhile (pktito::Hold::notify): for the
+    /// transcription waiting meanwhile (engine::Hold::notify): for the
     /// screen to say so ("Rechecking speakers").
     pub fn on_recheck(mut self, f: impl Fn(f64, f64) + 'a) -> Speakers<'a> {
         self.recheck = Some(Box::new(f));
@@ -529,7 +529,7 @@ impl Growing {
             .count();
         let k = self.said + heard;
         if k > self.said {
-            for c in pktito::speakers(model, rows, &words[self.said..k]) {
+            for c in engine::speakers(model, rows, &words[self.said..k]) {
                 let m = &mut self.number[c as usize];
                 if *m == 0 {
                     self.count += 1;
@@ -608,7 +608,7 @@ pub fn find(
 pub fn find_growing(
     model: &Model,
     diar: &mut Diar,
-    x: &pktito::Growing,
+    x: &engine::Growing,
     segments: Vec<Segment>,
     progress: impl FnMut(f64, &SoFar),
 ) -> Result<(Vec<Segment>, Vec<Stretch>), String> {
@@ -632,10 +632,10 @@ fn find_in(
             end: at(w.end),
         })
         .collect();
-    // the held run (libpktito docs/SHORT_SPEAKERS.md), asked for its rows a
+    // the held run (libpiquito docs/SHORT_SPEAKERS.md), asked for its rows a
     // hundredth of the recording at a time, a second at least, for the bar;
     // a voice held later takes rows given back, and the bar is drawn again
-    let mut hold = pktito::Hold::new(diar, model, x.source())?;
+    let mut hold = engine::Hold::new(diar, model, x.source())?;
     let width = model.speakers();
     let row = (model.frame_seconds() * model.rate() as f64)
         .round()
@@ -667,7 +667,7 @@ fn find_in(
     // stop short of the samples' end by a part of a row)
     progress(1.0, &bar.so_far);
     let rows = held.rows.clone();
-    let mut column = pktito::speakers(model, &rows, &spans);
+    let mut column = engine::speakers(model, &rows, &spans);
     held.others(&spans, &mut column);
     let mut number = vec![0u32; model.speakers()];
     let mut count = 0;
@@ -712,7 +712,7 @@ fn find_in(
             k = e;
         }
     }
-    let stretches = pktito::speaker_segments(model, &rows)
+    let stretches = engine::speaker_segments(model, &rows)
         .into_iter()
         .filter_map(|g| {
             let n = *number.get(g.speaker as usize)?;
@@ -735,11 +735,11 @@ fn find_in(
 ///
 /// A sentence a chunk ends in the middle of is carried into the next: a
 /// chunk's last word ends a segment only where a sentence ends or the
-/// recording does, as any other word does. pktito cuts its chunks at the
+/// recording does, as any other word does. The engine cuts its chunks at the
 /// silences, of at most 30 s, so about half of them fall inside a sentence
-/// (long40: 150 of 310 cuts with v2, 133 with v3, libpktito's count), and
+/// (long40: 150 of 310 cuts with v2, 133 with v3, libpiquito's count), and
 /// each became a sentence's end on the screen; with the far side of a cut
-/// heard as context (libpktito's stitch) the model rarely punctuates one
+/// heard as context (libpiquito's stitch) the model rarely punctuates one
 /// (the 26 English test clips: false sentence ends at the cuts, v2 37% to
 /// 1%, v3 19% to 4%), so a chunk that ends with no . ? or ! is almost
 /// always one still in mid-sentence.
@@ -754,7 +754,7 @@ pub fn run(
     run_windows(model, asr, x, speakers, progress, stop).map(|(segs, _, _, whole)| (segs, whole))
 }
 
-/// A chunk pktito transcribed, for measuring its cuts (piquito-cli's
+/// A chunk the engine transcribed, for measuring its cuts (piquito-cli's
 /// --json): the stretch of the recording whose words are its own (pk_chunk_out.at),
 /// in seconds, how many of the transcript's words are its, in order, how
 /// many stretches of it were heard again (pk_asr_transcribe's retry), and
@@ -831,7 +831,7 @@ pub fn run_windows(
 pub fn run_growing(
     model: &Model,
     asr: &mut Asr,
-    x: &pktito::Growing,
+    x: &engine::Growing,
     speakers: Option<&mut Speakers>,
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
@@ -849,9 +849,9 @@ pub fn run_growing(
 struct Kept {
     start: i64,
     end: i64,
-    heard: pktito::Heard,
+    heard: engine::Heard,
     retried: i32,
-    speech: Vec<pktito::Span>,
+    speech: Vec<engine::Span>,
 }
 
 /// The run of a recording, a decoded array's or a growing one's: call runs
@@ -1001,7 +1001,7 @@ fn run_with<X: Recording>(
         }
         return Ok((all, windows, marks, whole));
     }
-    // a sentence still open where pktito ended with no last chunk to close it
+    // a sentence still open where the engine ended with no last chunk to close it
     let mut rest: Vec<Segment> = open.close().into_iter().collect();
     // none of the speakers found before they were turned off: the
     // transcript is one without them, whose speakers the switch finds
@@ -1030,8 +1030,8 @@ trait Recording {
     /// Its length in samples: a growing one's the container's word for it
     /// until the decoder ends (Growing::estimate).
     fn length(&self) -> usize;
-    /// As the library reads it, for the held run (pktito::Hold).
-    fn source(&self) -> pktito::Source<'_>;
+    /// As the library reads it, for the held run (engine::Hold).
+    fn source(&self) -> engine::Source<'_>;
 }
 
 impl Recording for &[f32] {
@@ -1041,25 +1041,25 @@ impl Recording for &[f32] {
     fn length(&self) -> usize {
         self.len()
     }
-    fn source(&self) -> pktito::Source<'_> {
-        pktito::Source::Floats(self)
+    fn source(&self) -> engine::Source<'_> {
+        engine::Source::Floats(self)
     }
 }
 
-impl Recording for &pktito::Growing {
+impl Recording for &engine::Growing {
     fn growing(&self) -> bool {
         true
     }
     fn length(&self) -> usize {
         self.estimate()
     }
-    fn source(&self) -> pktito::Source<'_> {
-        pktito::Source::Growing(self)
+    fn source(&self) -> engine::Source<'_> {
+        engine::Source::Growing(self)
     }
 }
 
-/// What a run with speakers keeps (Speakers): the held run (pktito::Hold,
-/// libpktito docs/SHORT_SPEAKERS.md), its rows so far, whether it has given
+/// What a run with speakers keeps (Speakers): the held run (engine::Hold,
+/// libpiquito docs/SHORT_SPEAKERS.md), its rows so far, whether it has given
 /// them all, and each diarizer column's speaker, numbered from 1 in the
 /// order its first word comes (0 until it says one), as piquito-c numbers
 /// them (cli.c's chunk_words); the library's columns are numbered by who
@@ -1071,8 +1071,8 @@ impl Recording for &pktito::Growing {
 /// speaker 0, "other" (pk_held_others).
 struct Heard<'h> {
     model: &'h Model,
-    hold: Option<pktito::Hold<'h>>,
-    held: Option<pktito::Held>,
+    hold: Option<engine::Hold<'h>>,
+    held: Option<engine::Held>,
     stretches: &'h mut Vec<Stretch>,
     heard: &'h mut bool,
     off: Option<&'h (dyn Fn() -> bool + 'h)>,
@@ -1083,7 +1083,7 @@ struct Heard<'h> {
 }
 
 impl<'h> Heard<'h> {
-    fn new<'a: 'h>(s: &'h mut Speakers<'a>, x: pktito::Source<'h>) -> Result<Heard<'h>, String> {
+    fn new<'a: 'h>(s: &'h mut Speakers<'a>, x: engine::Source<'h>) -> Result<Heard<'h>, String> {
         let Speakers {
             model,
             diar,
@@ -1094,7 +1094,7 @@ impl<'h> Heard<'h> {
         } = s;
         let model: &'h Model = model;
         stretches.clear();
-        let mut hold = pktito::Hold::new(diar, model, x)?;
+        let mut hold = engine::Hold::new(diar, model, x)?;
         if let Some(f) = recheck.as_deref() {
             hold.notify(f);
         }
@@ -1159,7 +1159,7 @@ impl<'h> Heard<'h> {
                 self.ended = rows.len() / width < want;
             }
         }
-        let mut column = pktito::speakers(self.model, &self.rows, &spans);
+        let mut column = engine::speakers(self.model, &self.rows, &spans);
         if let Some(held) = &self.held {
             held.others(&spans, &mut column);
         }
@@ -1206,7 +1206,7 @@ impl<'h> Heard<'h> {
     fn stretches(mut self) -> Result<(), String> {
         self.end()?;
         let rate = self.model.rate() as f64;
-        let mut out: Vec<Stretch> = pktito::speaker_segments(self.model, &self.rows)
+        let mut out: Vec<Stretch> = engine::speaker_segments(self.model, &self.rows)
             .into_iter()
             .filter_map(|g| {
                 let n = *self.number.get(g.speaker as usize)?;
@@ -1228,7 +1228,7 @@ impl<'h> Heard<'h> {
 
 /// A held run's voices that took no number, as stretches of "other", 0,
 /// in the order of the rest (start, then speaker).
-fn others(held: &pktito::Held, rate: f64) -> Vec<Stretch> {
+fn others(held: &engine::Held, rate: f64) -> Vec<Stretch> {
     held.held
         .iter()
         .filter(|(_, _, s)| s.is_none())
@@ -1282,10 +1282,10 @@ impl Open {
 /// heard in), nor than the next word's start, and no earlier than its own,
 /// as piquito-c's word_ends has it. A token's length is the model's guess,
 /// and a chunk's last word often runs past the chunk (in 67 of a 37-minute
-/// podcast's 89 chunks, libpktito 3712e60), into the next chunk's first
+/// podcast's 89 chunks, libpiquito 3712e60), into the next chunk's first
 /// word. A chunk's words all start inside it. A word the model has no time
 /// for ends where pk_twords put it.
-fn word_ends(start: i64, end: i64, heard: &pktito::Heard, tw: &[TWord], rate: i64) -> Vec<i64> {
+fn word_ends(start: i64, end: i64, heard: &engine::Heard, tw: &[TWord], rate: i64) -> Vec<i64> {
     let ms = |sample: i64| (sample * 1000 + rate / 2) / rate;
     let w = &heard.words;
     let stop = end - start;
@@ -1353,7 +1353,7 @@ fn sentences(
             Some(e) if e.languages == ["en"] => open.lang = Some("en".into()),
             _ => {
                 open.heard.extend(tw.iter().cloned());
-                open.lang = crate::pktito::language(&open.heard);
+                open.lang = crate::engine::language(&open.heard);
                 if open.lang.is_some() {
                     open.heard = Vec::new();
                 }
@@ -1361,7 +1361,7 @@ fn sentences(
         }
     }
     open.words.extend(tw);
-    let found = pktito::sentences(
+    let found = engine::sentences(
         &open.words,
         with.then_some(open.spk.as_slice()),
         open.lang.as_deref(),
@@ -1560,10 +1560,10 @@ mod files {
     #[test]
     #[ignore]
     fn the_apps_json_is_piquito_cs() {
-        use crate::pktito::{Diar, GpuMode, Growing, Model};
+        use crate::engine::{Diar, GpuMode, Growing, Model};
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
         let model = Model::load(&var("PKAPP_MODEL")).unwrap();
-        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
         asr.set_gpu(GpuMode::Cpu);
         if let Ok(code) = std::env::var("PKAPP_LANGUAGE") {
             asr.set_language(&model, Some(&code));
@@ -1623,8 +1623,8 @@ mod files {
     fn passage_heard_again() {
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
         let run = |m: &'static str, x: &[f32]| {
-            let model = crate::pktito::Model::load(&var(m)).unwrap();
-            let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
+            let model = crate::engine::Model::load(&var(m)).unwrap();
+            let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
             super::run_windows(&model, &mut asr, x, None, |_, _| {}, || false).unwrap()
         };
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
@@ -1673,10 +1673,10 @@ mod files {
     fn speakers_turned_off_partway() {
         use std::cell::Cell;
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_MODEL")).unwrap();
-        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
-        let heard = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&heard, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_MODEL")).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+        let heard = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&heard, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let words = |segs: &[super::Segment]| {
             segs.iter()
@@ -1723,9 +1723,9 @@ mod files {
     #[ignore]
     fn language_asked() {
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_MODEL")).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_MODEL")).unwrap();
         assert!(model.caps().takes_language);
-        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let mut text = |lang: Option<&str>| {
             asr.set_language(&model, lang);
@@ -1756,10 +1756,10 @@ mod files {
     #[ignore]
     fn growing_is_whole() {
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_MODEL")).unwrap();
-        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
-        let heard = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&heard, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_MODEL")).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+        let heard = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&heard, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let json = |segs: &[super::Segment]| serde_json::to_string(segs).unwrap();
         for speakers in [false, true] {
@@ -1777,7 +1777,7 @@ mod files {
                 assert!(all);
                 (segs, s.stretches)
             };
-            let g = crate::pktito::Growing::new();
+            let g = crate::engine::Growing::new();
             g.set_estimate(x.len());
             let mut s = super::Speakers::new(&heard, &mut diar);
             let (segs, _, all) = std::thread::scope(|sc| {
@@ -1827,10 +1827,10 @@ mod files {
     #[ignore]
     fn find_in_pieces_is_whole() {
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&model, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
-        let rows = |pieces: usize, diar: &mut crate::pktito::Diar| {
+        let rows = |pieces: usize, diar: &mut crate::engine::Diar| {
             diar.reset();
             let mut r = Vec::new();
             for p in x.chunks(pieces) {
@@ -1859,8 +1859,8 @@ mod files {
     fn find_growing_is_find() {
         use super::{Segment, Word};
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&model, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let secs = x.len() as f64 / model.rate() as f64;
         let words = (0..(secs / 0.4) as usize)
@@ -1880,7 +1880,7 @@ mod files {
         }];
         let json = |r: (Vec<Segment>, Vec<super::Stretch>)| serde_json::to_string(&r).unwrap();
         let whole = json(super::find(&model, &mut diar, &x, segments.clone(), |_, _| {}).unwrap());
-        let g = crate::pktito::Growing::new();
+        let g = crate::engine::Growing::new();
         let (mut calls, mut last) = (0, 0.0);
         let streamed = std::thread::scope(|sc| {
             sc.spawn(|| {
@@ -1922,8 +1922,8 @@ mod files {
     fn find_as_it_goes_is_found() {
         use super::{Segment, Stretch, Word};
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&model, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let secs = x.len() as f64 / model.rate() as f64;
         let words = (0..(secs / 0.4) as usize)

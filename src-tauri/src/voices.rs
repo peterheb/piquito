@@ -2,7 +2,7 @@
 //! transcript is given their name in the next where they speak.
 //!
 //! Once speakers are found, each speaker is heard in a few clean clips
-//! (libpktito's pk_voice_pieces: 4 s of their speech no one else talks
+//! (libpiquito's pk_voice_pieces: 4 s of their speech no one else talks
 //! over, at most eight; for a speaker with little speech, a soundbite or
 //! short answers, windows through what they said and their short pieces
 //! end to end), each clip made a speaker embedding (pk_embed_run),
@@ -15,7 +15,7 @@
 //! naming a speaker). A speaker named by hand is saved as a person, by
 //! that name, with their voice: the embedding of their first clip, and the
 //! clip to play. A new speaker is matched against the people
-//! (pk_voice_name, whose rule and cutoff are libpktito's docs/VOICES.md),
+//! (pk_voice_name, whose rule and cutoff are libpiquito's docs/VOICES.md),
 //! and the person found is given as the speaker's name outright, marked as
 //! recognized. Renaming a recognized speaker is the correction: they are
 //! not proposed as that person again. A speaker no one has named is no one:
@@ -43,7 +43,7 @@
 //! <transcript>.json and voices/heard/<transcript>.<n>.wav (each
 //! transcript's speakers).
 
-use crate::pktito::{self, Embed, SpkSeg};
+use crate::engine::{self, Embed, SpkSeg};
 use crate::recent;
 use crate::transcribe::Stretch;
 use serde::{Deserialize, Serialize};
@@ -53,11 +53,11 @@ use std::sync::Mutex;
 
 /// The clips a speaker is heard in: three name as the eight the rule was
 /// measured with did (186 of 187 returning speakers, none wrongly, with B4;
-/// libpktito's docs/VOICES.md, "Three clips a speaker"), and a recording
+/// libpiquito's docs/VOICES.md, "Three clips a speaker"), and a recording
 /// of eight speakers is 24 clips, not 64: 2.6 s on a Galaxy S24, not 6.8.
 pub const MAX_CLIPS: usize = 3;
 /// The voices a person keeps: what pk_voice_name was measured with
-/// (libpktito's docs/VOICES.md, 2026-12-04). Past it the oldest of those
+/// (libpiquito's docs/VOICES.md, 2026-12-04). Past it the oldest of those
 /// added goes (add_voice).
 pub const MAX_VOICES: usize = 5;
 /// 16 kHz, the diarizer's and the embedder's rate.
@@ -283,7 +283,7 @@ fn write(p: &Path, b: &[u8]) -> Result<(), String> {
     fs::rename(&tmp, p).map_err(|e| e.to_string())
 }
 
-/// The stretches as libpktito takes them, in samples; "other" (0), a held
+/// The stretches as libpiquito takes them, in samples; "other" (0), a held
 /// voice's, kept, as it is someone else's speech.
 fn segs(stretches: &[Stretch]) -> Vec<SpkSeg> {
     stretches
@@ -319,7 +319,7 @@ pub fn cut(x: &[f32], stretches: &[Stretch]) -> Cut {
         // a clip is its pieces end to end: one, or for a speaker of short
         // answers several (pk_voice_pieces); one that runs past the
         // recording is left out
-        let pieces = pktito::voice_pieces(&s, n as i32, MAX_CLIPS);
+        let pieces = engine::voice_pieces(&s, n as i32, MAX_CLIPS);
         let whole = |c: &[(usize, usize)]| {
             let mut out = Vec::with_capacity(CLIP);
             for &(a, len) in c {
@@ -694,12 +694,12 @@ fn recognize(store: &Store, v: &Voice) -> Option<usize> {
             person.push(i as i32);
         }
     }
-    pktito::voice_name(&v.clips, &profiles, &person, dim).map(|i| i as usize)
+    engine::voice_name(&v.clips, &profiles, &person, dim).map(|i| i as usize)
 }
 
 /// s made one of p's voices, their newest. Past MAX_VOICES the oldest of
 /// those added goes, with its clip: the voice the person was saved by
-/// stays, and the newest is what the user said last. libpktito's test
+/// stays, and the newest is what the user said last. libpiquito's test
 /// could not tell this from keeping the first five (5,492 names against
 /// 5,490; the limit was met in 2 of 30 orders of its episodes).
 fn add_voice(data: &Path, p: &mut Person, s: Sample) {
@@ -740,7 +740,7 @@ fn sample_of(data: &Path, store: &Store, from: &str, v: &Voice) -> Sample {
     }
     Sample {
         id,
-        profile: v.clips[pktito::voice_first(&v.clips, v.clips[0].len())].clone(),
+        profile: v.clips[engine::voice_first(&v.clips, v.clips[0].len())].clone(),
         model: v.model.clone(),
         from: from.to_string(),
         speaker: v.speaker,
@@ -1264,7 +1264,7 @@ mod tests {
                 })
             })
             .collect();
-        let m = pktito::Model::load(&get("PIQUITO_EMBEDDER")).unwrap();
+        let m = engine::Model::load(&get("PIQUITO_EMBEDDER")).unwrap();
         let data = tmp("measure");
         for threads in [1, 2, 4] {
             let mut e = Embed::new(&m, threads).unwrap();
@@ -1293,7 +1293,7 @@ mod tests {
     fn renewed() {
         let get = |k: &str| PathBuf::from(std::env::var_os(k).unwrap_or_else(|| panic!("{k}")));
         let data = get("VOICES_DATA");
-        let m = pktito::Model::load(&get("PIQUITO_EMBEDDER")).unwrap();
+        let m = engine::Model::load(&get("PIQUITO_EMBEDDER")).unwrap();
         let mut e = Embed::new(&m, 0).unwrap();
         let count = |data: &Path, model: &str| {
             let s = load_store(data);
@@ -1373,7 +1373,7 @@ mod tests {
                 .collect();
             (x, st)
         };
-        let m = pktito::Model::load(Path::new(&get("PIQUITO_EMBEDDER"))).unwrap();
+        let m = engine::Model::load(Path::new(&get("PIQUITO_EMBEDDER"))).unwrap();
         let mut e = Embed::new(&m, 2).unwrap();
         let data = tmp("two");
         let (a, b) = (get("VOICES_A"), get("VOICES_B"));
@@ -1435,7 +1435,7 @@ mod tests {
     }
 
     fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("pktito-voices-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("piquito-voices-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d

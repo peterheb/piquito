@@ -19,7 +19,7 @@ pub struct Edition {
     pub id: &'static str,
     pub runtime: Runtime,
     /// The model file it loads: the whole .pkf for the CPU's, else the
-    /// slim one (`pktito-tools slim`), the model without its encoder.
+    /// slim one (`piquito-tools slim`), the model without its encoder.
     pub model: Part,
     /// The NPU's encoder: a compiled Core ML model in an Apple Archive, or a
     /// QNN graph; None for the CPU's.
@@ -39,7 +39,7 @@ impl Edition {
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Runtime {
-    /// pktito's own encoder, on any CPU.
+    /// the engine's own encoder, on any CPU.
     Cpu,
     /// Apple's Neural Engine, from these systems on (models.json's; model.rs
     /// says why macOS 15 and iOS 18), on
@@ -90,7 +90,7 @@ pub struct Device {
     pub memory: u32,
 }
 
-/// pktito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
+/// libpiquito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
 /// no GPU a transcriber runs on is not fast for a larger model on its CPU
 /// (core/editions.h says why).
 pub const SMALL_CORES: u32 = 8;
@@ -119,9 +119,9 @@ impl Device {
                 os,
                 qnn: model::chip().map(str::to_string),
                 cores,
-                // pktito's GPU probe (0.35-0.39 s on a GB10) only where the
+                // the engine's GPU probe (0.35-0.39 s on a GB10) only where the
                 // answer can change a pick
-                gpu: cores > 0 && cores < SMALL_CORES && crate::pktito::gpu().asr,
+                gpu: cores > 0 && cores < SMALL_CORES && crate::engine::gpu().asr,
                 // not read: only a Core ML edition asks for memory
                 // (fast_memory), and every Mac with a Neural Engine has 8 GB
                 // or more; 0, not known, the rule takes as enough
@@ -371,11 +371,11 @@ fn best(e: &Entry, d: &Device, allowed: impl Fn(&Edition) -> bool) -> &'static E
     top.map(|(ed, _)| ed).unwrap_or(e.cpu())
 }
 
-/// pktito's ED_SAME_SIZE: downloads closer than this, as a fraction of the
+/// libpiquito's ED_SAME_SIZE: downloads closer than this, as a fraction of the
 /// smaller, are one size to recommend (core/editions.h says why).
 pub const SAME_SIZE: f64 = 0.01;
 
-/// pktito's ED_STEP_UP: how many fewer errors in 100 words a larger
+/// libpiquito's ED_STEP_UP: how many fewer errors in 100 words a larger
 /// download must make, in one of the languages, for recommend to take it
 /// over a smaller one (core/editions.h has the figures it keeps).
 pub const STEP_UP: f64 = 0.015;
@@ -398,7 +398,7 @@ fn newer(a: &str, b: &str) -> i8 {
 
 /// What recommend gives: the model, the language whose errors took it to a
 /// larger model than the smallest that covers the languages (None: the
-/// smallest), and the languages it is not offered for. pktito's ed_pick.
+/// smallest), and the languages it is not offered for. libpiquito's ed_pick.
 #[derive(Clone, Debug)]
 pub struct Recommended<'a, 'l> {
     pub entry: &'a Entry,
@@ -414,7 +414,7 @@ fn download(e: &Entry, d: &Device, r: &Refusals) -> u64 {
 
 /// Whether ed runs fast enough on d for recommend to take its model over a
 /// smaller one: an NPU's edition with the memory it asks, or the CPU's on
-/// a computer that is not small (SMALL_CORES). pktito's fast.
+/// a computer that is not small (SMALL_CORES). libpiquito's fast.
 fn fast(ed: &Edition, d: &Device) -> bool {
     if ed.npu() {
         return ed.fast_memory == 0 || d.memory == 0 || d.memory >= ed.fast_memory;
@@ -434,7 +434,7 @@ pub fn everyday(e: &Entry, language: &str) -> Option<f64> {
 }
 
 /// The languages of languages e is offered for, as bits read from the
-/// first (the first language the highest bit): pktito's has
+/// first (the first language the highest bit): libpiquito's has
 fn covers(e: &Entry, languages: &[&str]) -> u32 {
     languages
         .iter()
@@ -494,8 +494,8 @@ fn step_up(small: &Entry, big: &Entry, languages: &[&str]) -> Option<usize> {
 }
 
 /// The transcriber to start on for the languages someone speaks, the first
-/// the one they speak most, of a catalog on this device: pktito's ed_best
-/// (core/editions.c), which the tests hold this to by pktito's own tables.
+/// the one they speak most, of a catalog on this device: libpiquito's ed_best
+/// (core/editions.c), which the tests hold this to by libpiquito's own tables.
 /// Of the models offered for the most of the languages (the first language
 /// breaking a tie), the smallest download, within SAME_SIZE the fewer
 /// everyday errors, then the later released; then a larger one where it
@@ -1230,7 +1230,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "pktito-editions-test-{name}-{}",
+            "piquito-editions-test-{name}-{}",
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&d);
@@ -1251,19 +1251,19 @@ mod tests {
     }
 
     /// Every device we know of, as its platform describes it, and the
-    /// edition of each model it runs, by the model's name: pktito's
-    /// tests/editions.tsv, which pktito's editioncheck holds its own reading
+    /// edition of each model it runs, by the model's name: libpiquito's
+    /// tests/editions.tsv, which libpiquito's editioncheck holds its own reading
     /// of models.json to (core/editions.c), so the library and the app pick
     /// the same edition on every device. "-" is a model nothing runs unasked:
     /// one the app leaves out (build.rs, offered).
     const TABLE: &str = include_str!("../../vendor/pktito/tests/editions.tsv");
 
-    /// The same devices and what they run of pktito's made-up catalog for
+    /// The same devices and what they run of libpiquito's made-up catalog for
     /// the rules, tests/editions-rules.json
     const RULES_TABLE: &str = include_str!("../../vendor/pktito/tests/editions-rules.tsv");
 
-    /// The model pktito's ed_best gives for a language on a device, of the
-    /// catalog and of the made-up one: pktito's tests/best.tsv and
+    /// The model libpiquito's ed_best gives for a language on a device, of the
+    /// catalog and of the made-up one: libpiquito's tests/best.tsv and
     /// tests/best-rules.tsv
     const BEST_TABLE: &str = include_str!("../../vendor/pktito/tests/best.tsv");
     const BEST_RULES_TABLE: &str = include_str!("../../vendor/pktito/tests/best-rules.tsv");
@@ -1389,9 +1389,9 @@ mod tests {
         }
     }
 
-    /// What the app leaves out of a catalog, on pktito's made-up one, as
+    /// What the app leaves out of a catalog, on libpiquito's made-up one, as
     /// tests/editions-rules.tsv has it: a preview edition, and one that needs
-    /// a later pktito, so the S24 runs the CPU's where the S25 still gets
+    /// a later libpiquito, so the S24 runs the CPU's where the S25 still gets
     /// its graph; and a preview model, whole
     #[test]
     fn held_back_editions_are_never_chosen() {
@@ -1422,7 +1422,7 @@ mod tests {
     }
 
     /// The model for some languages, on the device of each row of a table of
-    /// pktito's that its editioncheck holds ed_best to: the languages
+    /// libpiquito's that its editioncheck holds ed_best to: the languages
     /// (comma-separated, the first the one spoken most), system, os, qnn,
     /// cores ("-" not known), gpu ("gpu" or "-"), memory in GiB ("-" not
     /// known), then the model, the language that took it to a larger one
@@ -1466,11 +1466,11 @@ mod tests {
         assert!(n > 0);
     }
 
-    /// The app recommends the model for some languages that pktito does: on
+    /// The app recommends the model for some languages that libpiquito does: on
     /// the catalog (tests/best.tsv) and on the made-up one, whose rows hold
     /// each clause of the rule (tests/best-rules.tsv)
     #[test]
-    fn the_recommended_model_is_pktitos() {
+    fn the_recommended_model_is_libpiquitos() {
         best_holds_to(BEST_TABLE, CATALOG);
         best_holds_to(BEST_RULES_TABLE, &rules_catalog());
     }

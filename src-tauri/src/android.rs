@@ -12,7 +12,7 @@
 //! RuntimeException, never across into Java.
 
 use crate::{
-    audio, audiocache, decode, download, editions, format, model, pktito, recent, transcribe, view,
+    audio, audiocache, decode, download, editions, engine, format, model, recent, transcribe, view,
     voices,
 };
 use jni::errors::ThrowRuntimeExAndDefault;
@@ -31,8 +31,8 @@ use std::sync::{Arc, Mutex};
 /// transcription at a time (Kotlin's service queues them).
 struct Loaded {
     // declared first, so dropped first: it reads the model
-    asr: pktito::Asr,
-    model: pktito::Model,
+    asr: engine::Asr,
+    model: engine::Model,
     /// its encoder on the NPU (Engine.npu)
     npu: bool,
 }
@@ -105,8 +105,8 @@ impl Transcript {
 /// holds it while the switch is on).
 struct DiarLoaded {
     // declared first, so dropped first: it reads the model
-    diar: pktito::Diar,
-    model: pktito::Model,
+    diar: engine::Diar,
+    model: engine::Model,
     /// Where its race's count is kept, for what, and the threads it was
     /// given (transcribe::diar_threads, diar_ran).
     dir: PathBuf,
@@ -119,11 +119,11 @@ impl DiarLoaded {
     /// race kept before on this device (transcribe::diar_threads), from the
     /// device's JSON (Device::here).
     fn load(path: &Path, device: &str) -> Result<DiarLoaded, String> {
-        let model = pktito::Model::load(path)?;
+        let model = engine::Model::load(path)?;
         let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let here = self::device(device)?.here;
         let given = transcribe::diar_threads(&dir, &here);
-        let diar = pktito::Diar::new(&model, given)?;
+        let diar = engine::Diar::new(&model, given)?;
         Ok(DiarLoaded {
             diar,
             model,
@@ -213,8 +213,8 @@ pub extern "system" fn Java_net_pktito_app_Engine_load<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<jlong> {
             let path = path.try_to_string(env)?;
-            let loaded = pktito::Model::load(Path::new(&path)).and_then(|model| {
-                let asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
+            let loaded = engine::Model::load(Path::new(&path)).and_then(|model| {
+                let asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
                 Ok(Loaded {
                     asr,
                     model,
@@ -254,7 +254,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_about<'a>(
             let about = format!(
                 "{}, {}{}, {} threads",
                 l.model.name(),
-                pktito::backend(),
+                engine::backend(),
                 if l.npu {
                     ", the encoder on the NPU"
                 } else {
@@ -278,7 +278,7 @@ fn npu_libs(libs: &str) {
     );
 }
 
-/// Engine.npuChip(libs): the phone's NPU as QNN describes it (pktito::
+/// Engine.npuChip(libs): the phone's NPU as QNN describes it (engine::
 /// qnn_chip), as editions::Runtime::Qnn's chip names the one a graph is for; an
 /// IOException with why where QNN finds none: a phone of another make, a
 /// Snapdragon whose NPU's library the app does not bring in libs, or a
@@ -292,7 +292,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             npu_libs(&libs.try_to_string(env)?);
-            match pktito::qnn_chip() {
+            match engine::qnn_chip() {
                 Ok(chip) => Ok(env.new_string(chip)?.into()),
                 Err(why) => throw(env, &why).map(|_| JObject::null()),
             }
@@ -301,7 +301,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
 }
 
 /// Engine.npu(handle, graph, libs, device): handle's encoder on the
-/// phone's NPU (pktito::Asr::use_qnn), the graph at graph, compiled for
+/// phone's NPU (engine::Asr::use_qnn), the graph at graph, compiled for
 /// this chip or another of its Hexagon, which is checked first, once on
 /// this phone (device, Editions.device's JSON; npucheck.rs): the seconds it
 /// took, or an IOException with why where QNN refused it or it failed its
@@ -444,7 +444,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
             // (LIB-8): the decoder on a thread of its own, filling x, the
             // transcription reading it as it fills; Stop, while the
             // decoder goes, cancels x, which ends both
-            let x = pktito::Growing::new();
+            let x = engine::Growing::new();
             if let Some(y) = hit {
                 x.set_estimate(y.len());
                 x.push(&y);
@@ -924,7 +924,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
             // the recording as Android's decoder reads it, the diarizer
             // hearing it as it fills (transcribe::find_growing), so that the
             // two take about as long as the slower of them
-            let x = pktito::Growing::new();
+            let x = engine::Growing::new();
             if let Some(y) = hit {
                 x.set_estimate(y.len());
                 x.push(&y);
@@ -1289,7 +1289,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_hearAgain<'a>(
             {
                 Some(x) => x,
                 None => {
-                    let g = pktito::Growing::new();
+                    let g = engine::Growing::new();
                     if let Err(e) = decode::decode_fd_into(fd, &name, &mut |_| false, &g) {
                         let p = e.problem();
                         let why = serde_json::json!({ "key": p.key, "detail": p.detail });
@@ -1396,7 +1396,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_backend<'a>(
 ) -> JObject<'a> {
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
-            Ok(env.new_string(pktito::backend())?.into())
+            Ok(env.new_string(engine::backend())?.into())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -1441,7 +1441,7 @@ fn edition(e: &'static model::Entry, id: &str) -> Result<&'static editions::Edit
         .ok_or_else(|| format!("{}: no edition {id}", e.name))
 }
 
-/// Engine.catalog(dir, device): the models models.pktito.net serves, as
+/// Engine.catalog(dir, device): the models models.piquito.net serves, as
 /// JSON, each as the core's view of it in dir, the app's models folder, for
 /// device (editions::view; docs/EDITIONS.md): the edition chosen, what runs,
 /// why the NPU refused the one that fits best, the offer. No model is
@@ -2035,11 +2035,11 @@ pub extern "system" fn Java_net_pktito_app_Engine_hear<'a>(
         if !path.is_file() {
             return Ok(serde_json::json!({}));
         }
-        let model = pktito::Model::load(&path)?;
+        let model = engine::Model::load(&path)?;
         // the library's threads (pk_embed_new: a phone's prime and big
         // cores, eight at most): a Galaxy S24's six take 106 ms a clip of
         // 4 s where two take 194, and a recording has 24 clips at most
-        let mut embed = pktito::Embed::new(&model, 0)?;
+        let mut embed = engine::Embed::new(&model, 0)?;
         let r = voices::hear(&data, &id, cut, &mut embed)?;
         voices::prune(&data);
         Ok(match r {

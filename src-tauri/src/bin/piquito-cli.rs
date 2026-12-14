@@ -5,7 +5,7 @@
 //! same bytes. It comes with the app, beside the window's program: the
 //! bundles carry every program in src/bin.
 
-use pktito_app::{awake, decode, download, editions, format, model, pktito, score, transcribe};
+use piquito_app::{awake, decode, download, editions, engine, format, model, score, transcribe};
 use std::fs;
 use std::io::{IsTerminal, Write};
 use std::path::{Path, PathBuf, MAIN_SEPARATOR};
@@ -102,7 +102,7 @@ struct Opts {
     threads: i32,
     quiet: bool,
     /// where the encoder runs, said: the CPU even where the Neural Engine's
-    /// encoder is here or a GPU that pktito would run it on, a GPU, or the
+    /// encoder is here or a GPU that the engine would run it on, a GPU, or the
     /// NPU. One at most, and it is that or piquito-cli stops with the reason
     cpu: bool,
     gpu: bool,
@@ -240,8 +240,8 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
     // the computer awake until the last file is written (awake.rs)
     let _awake = awake::awake("piquito-cli is transcribing");
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
-    let model = pktito::Model::load(&path)?;
-    let mut asr = pktito::Asr::new(&model, o.threads)?;
+    let model = engine::Model::load(&path)?;
+    let mut asr = engine::Asr::new(&model, o.threads)?;
     // the display on while a Snapdragon's NPU runs the encoder
     // (Awake::display)
     _awake.display(encoder(&mut asr, &model, &path, o)? == "NPU");
@@ -249,15 +249,15 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
     // the diarizer, with --speakers: its own model and working memory
     let diarizer = match o.speakers {
         true => {
-            let d = pktito::Model::load(&diarizer_path(o.diarizer.as_deref())?)?;
-            let mut diar = pktito::Diar::new(&d, o.threads)?;
+            let d = engine::Model::load(&diarizer_path(o.diarizer.as_deref())?)?;
+            let mut diar = engine::Diar::new(&d, o.threads)?;
             // a device said is the speakers' model's too: the CPU with
             // --cpu, and with --npu, where it has no encoder; a GPU with
             // --gpu, or nothing
             if o.cpu || o.npu {
-                diar.set_gpu(pktito::GpuMode::Cpu);
+                diar.set_gpu(engine::GpuMode::Cpu);
             } else if o.gpu {
-                diar.set_gpu(pktito::GpuMode::Gpu);
+                diar.set_gpu(engine::GpuMode::Gpu);
                 let (on, g) = diar.gpu_open();
                 if !on {
                     return Err(format!(
@@ -317,7 +317,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 made: Some(&made),
                 marks: &marks,
             };
-            // json with pktito's chunks and their tokens, as piquito-c's
+            // json with the engine's chunks and their tokens, as piquito-c's
             let text = format::text_windows(&t, &o.ext, o.times, &windows)?;
             let to = destination(o, file);
             if show {
@@ -362,7 +362,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
 /// so what the run wrote is whole; what it is not is the run that was asked
 /// for, and it ends 1, saying so, as piquito-c's does. `after` is each
 /// model's gpu() when its work is done.
-fn gpu_left(o: &Opts, after: impl Iterator<Item = (bool, pktito::Gpu)>) -> bool {
+fn gpu_left(o: &Opts, after: impl Iterator<Item = (bool, engine::Gpu)>) -> bool {
     if !o.gpu {
         return false;
     }
@@ -453,15 +453,15 @@ fn bench_files(paths: &[String]) -> Result<Vec<PathBuf>, String> {
 /// its samples to its segments (the chunking, the model and the sentences,
 /// as the window runs them), and the whole as the audio's length over the
 /// time it took. Reading the file is left out of the time: its decoder is
-/// the OS's or ffmpeg's, not pktito, and it is a small part. A file that
+/// the OS's or ffmpeg's, not the engine, and it is a small part. A file that
 /// can't be read is said and left out; 1 if any was.
 fn bench_all(o: &Opts) -> Result<i32, String> {
     // awake through the timing too: a sleep in the middle would be timed
     let _awake = awake::awake("piquito-cli is timing a transcription");
     let files = bench_files(&o.files)?;
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
-    let model = pktito::Model::load(&path)?;
-    let mut asr = pktito::Asr::new(&model, o.threads)?;
+    let model = engine::Model::load(&path)?;
+    let mut asr = engine::Asr::new(&model, o.threads)?;
     let encoder = encoder(&mut asr, &model, &path, o)?;
     _awake.display(encoder == "NPU");
     let json = o.ext == "json";
@@ -469,8 +469,8 @@ fn bench_all(o: &Opts) -> Result<i32, String> {
     let (version, name, backend, compiler, threads) = (
         env!("CARGO_PKG_VERSION"),
         model.name(),
-        pktito::backend(),
-        pktito::compiler(),
+        engine::backend(),
+        engine::compiler(),
         asr.threads(),
     );
     if !json {
@@ -635,8 +635,8 @@ fn wer(errors: usize, words: usize) -> f64 {
 }
 
 /// The encoder a transcription runs: on a Mac, the Neural Engine's where the
-/// model is a catalog one whose Core ML encoder is beside it (pktito's
-/// npu/ane.m) and --cpu doesn't say otherwise, else the CPU's, pktito's
+/// model is a catalog one whose Core ML encoder is beside it (libpiquito's
+/// npu/ane.m) and --cpu doesn't say otherwise, else the CPU's, libpiquito's
 /// own. Core ML compiles the encoder for this Mac the first time this
 /// program loads it, which takes a while, once (about 10 s for v2 on the
 /// M4 Pro). Where the Neural Engine can't run it, Core ML's reason is said
@@ -645,8 +645,8 @@ fn wer(errors: usize, words: usize) -> f64 {
 /// Engine" or "CPU", for bench to say.
 #[cfg(target_os = "macos")]
 fn encoder(
-    asr: &mut pktito::Asr,
-    model: &pktito::Model,
+    asr: &mut engine::Asr,
+    model: &engine::Model,
     path: &Path,
     o: &Opts,
 ) -> Result<&'static str, String> {
@@ -729,8 +729,8 @@ fn encoder(
 /// and --gpu need a whole model file.
 #[cfg(all(windows, target_arch = "aarch64"))]
 fn encoder(
-    asr: &mut pktito::Asr,
-    model: &pktito::Model,
+    asr: &mut engine::Asr,
+    model: &engine::Model,
     path: &Path,
     o: &Opts,
 ) -> Result<&'static str, String> {
@@ -743,7 +743,7 @@ fn encoder(
         ));
     }
     if o.cpu {
-        asr.set_gpu(pktito::GpuMode::Cpu);
+        asr.set_gpu(engine::GpuMode::Cpu);
         return Ok("CPU");
     }
     if o.gpu {
@@ -758,7 +758,7 @@ fn encoder(
             .filter(|r| model::same_file(&r.model, path))
             .and_then(|r| r.encoder)
     });
-    let no_npu = |asr: &mut pktito::Asr, why: String| {
+    let no_npu = |asr: &mut engine::Asr, why: String| {
         if o.npu {
             Err(format!("--npu: {why}"))
         } else if whole {
@@ -783,10 +783,10 @@ fn encoder(
     // is said and not used, and its record cleared, not made a refusal: the
     // window refuses where it fails there, and over ssh a laptop in Modern
     // Standby fails a load that runs when it is awake (QNN's 2000 ms
-    // timeout; libpktito's tools/qnn/CLIMB.md, 2026-12-13)
-    use pktito_app::npucheck::{self, Before};
+    // timeout; libpiquito's tools/qnn/CLIMB.md, 2026-12-13)
+    use piquito_app::npucheck::{self, Before};
     let found = model::npu_edition(&graph);
-    let here = pktito_app::editions::Device::this();
+    let here = piquito_app::editions::Device::this();
     let before = found.map_or(Before::Run, |(d, e, ed)| npucheck::before(d, e, ed, here));
     if let Before::Refused(why) = &before {
         return no_npu(asr, format!("the NPU's graph doesn't run here: {why}"));
@@ -835,19 +835,19 @@ fn encoder(
 }
 
 /// Elsewhere the CPU's, or on Linux and Windows a GPU's through CUDA or Vulkan where
-/// pktito's probe of this machine finds it faster (pktito's gpu/CLIMB.md)
+/// the engine's probe of this machine finds it faster (libpiquito's gpu/CLIMB.md)
 /// and --cpu doesn't say otherwise. The GPU's encoder is opened here, not at
 /// the first audio, so that bench says "GPU" only where it runs, and times
 /// the transcription without the model's weights going to the GPU.
 #[cfg(not(any(target_os = "macos", all(windows, target_arch = "aarch64"))))]
 fn encoder(
-    asr: &mut pktito::Asr,
-    _model: &pktito::Model,
+    asr: &mut engine::Asr,
+    _model: &engine::Model,
     _path: &Path,
     o: &Opts,
 ) -> Result<&'static str, String> {
     if o.cpu {
-        asr.set_gpu(pktito::GpuMode::Cpu);
+        asr.set_gpu(engine::GpuMode::Cpu);
         return Ok("CPU");
     }
     if o.gpu {
@@ -861,8 +861,8 @@ fn encoder(
 }
 
 /// --gpu: the encoder on a GPU, or the reason there is none to run it.
-fn on_gpu(asr: &mut pktito::Asr) -> Result<&'static str, String> {
-    asr.set_gpu(pktito::GpuMode::Gpu);
+fn on_gpu(asr: &mut engine::Asr) -> Result<&'static str, String> {
+    asr.set_gpu(engine::GpuMode::Gpu);
     let (on, g) = asr.gpu_open();
     if on {
         Ok(gpu_named(&g))
@@ -871,11 +871,11 @@ fn on_gpu(asr: &mut pktito::Asr) -> Result<&'static str, String> {
     }
 }
 
-/// The GPU bench names, with the API pktito runs it through, as About's
+/// The GPU bench names, with the API the engine runs it through, as About's
 /// version line does: on an NVIDIA GPU CUDA's and Vulkan's speeds differ
 /// (Ultra's AliceBench on the 5090, 3.83 s through CUDA and 5.70 s through
 /// Vulkan, rc.2), so a figure says which it was.
-fn gpu_named(g: &pktito::Gpu) -> &'static str {
+fn gpu_named(g: &engine::Gpu) -> &'static str {
     match g.api.as_str() {
         "cuda" => "GPU (CUDA)",
         "vulkan" => "GPU (Vulkan)",

@@ -23,10 +23,10 @@ pub mod model;
 pub mod mp3;
 pub mod mp4;
 pub mod npucheck;
-// build.rs's comparison of pktito's versions, here for its tests alone
+// build.rs's comparison of libpiquito's versions, here for its tests alone
+pub mod engine;
 #[cfg(test)]
 mod needs;
-pub mod pktito;
 pub mod recent;
 pub mod score;
 #[cfg(unix)]

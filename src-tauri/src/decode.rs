@@ -20,7 +20,7 @@
 // Android reads every file through decode_fd, and none of the desktop's decoders
 #![cfg_attr(target_os = "android", allow(dead_code))]
 
-use crate::pktito::Growing;
+use crate::engine::Growing;
 use crate::strings::Problem;
 use std::env;
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
@@ -141,7 +141,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
 /// (transcribe::find_growing; ios.rs, pkapp_find_speakers): run on a thread
 /// of its own while another reads `into`. AVFoundation hands them over a
 /// buffer at a time, the track's length as the estimate till the end;
-/// pktito's WAV reader in one push with the true length. The cuts decode
+/// the engine's WAV reader in one push with the true length. The cuts decode
 /// makes of the whole - an MP3's to where its sound starts, a FLAC's to its
 /// STREAMINFO length - are made as the samples pass (Cut), so the two give
 /// the same samples (into_is_whole checks it on the Mac). On success `into`
@@ -179,7 +179,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
         match fill_os(path, into) {
             // AVFoundation stopped part way, as it does on a file cut short
             // ("Invalid sample cursor"): what it read, as a file cut short
-            // gives what it has by ffmpeg and pktito's WAV reader
+            // gives what it has by ffmpeg and the engine's WAV reader
             Err(DecodeError::Unreadable(_, detail)) if !into.is_empty() => match ffmpeg() {
                 // ffmpeg reads further into such a file (29.6 s of the media
                 // matrix's m4a-cut-short, where AVFoundation gave 16.7): the
@@ -206,7 +206,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
     }
     // an iPhone has no ffmpeg: a file AVFoundation stops reading part way,
     // as it does one cut short, gives what it read, as a file cut short
-    // does by pktito's WAV reader
+    // does by the engine's WAV reader
     #[cfg(target_os = "ios")]
     match fill_os(path, into) {
         Err(DecodeError::Unreadable(_, detail)) if !into.is_empty() => {
@@ -405,7 +405,7 @@ impl Cut {
     }
 }
 
-/// pktito's WAV reader's account of a file (core/wav.h).
+/// the engine's WAV reader's account of a file (core/wav.h).
 #[repr(C)]
 struct PkWavInfo {
     rate: u32,
@@ -436,7 +436,7 @@ impl Drop for Close {
     }
 }
 
-/// A WAV or an AIFF, by pktito's reader: every format a recording comes in
+/// A WAV or an AIFF, by the engine's reader: every format a recording comes in
 /// (PCM, float, A-law and mu-law; WAV's extensible and RF64, AIFF-C's
 /// uncompressed kinds), held to the library's
 /// docs/MEMORY_SAFETY.md, and through the same mix as every other decoder's
@@ -469,7 +469,7 @@ fn decode_wav(path: &Path, other: impl FnOnce() -> bool) -> Option<Result<Vec<f3
     Some(read_wav(&w, &info))
 }
 
-/// What pktito's reader opened, to its end, through the mix.
+/// What the engine's reader opened, to its end, through the mix.
 fn read_wav(w: &Close, info: &PkWavInfo) -> Result<Vec<f32>, DecodeError> {
     let f = WavFormat {
         rate: info.rate,
@@ -516,7 +516,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
 
 /// The recording open at fd, which Android's document picker hands over
 /// with no name the app may open it by again (android.rs): a WAV or AIFF
-/// by pktito's reader, a FLAC by claxon (flac_fd says why), anything else
+/// by the engine's reader, a FLAC by claxon (flac_fd says why), anything else
 /// by Android's own decoder (native/decode_android.c). Each reads from the
 /// start of a copy of fd, which stays the caller's to close; name says
 /// which file a failure was.
@@ -535,7 +535,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
 /// length, as every decoder's is.
 /// read is told how far Android's decoder has got, a fraction, a whole
 /// percent at a time: a 39-minute AAC podcast took it about a minute on a
-/// Galaxy S24 Ultra (decode_android.c, decoder_for). pktito's readers, a
+/// Galaxy S24 Ultra (decode_android.c, decoder_for). the engine's readers, a
 /// hundred times faster, tell it nothing. read's true stops Android's
 /// decoder where it is (DecodeError::Stopped): the app's Stop, which
 /// waited out the whole decode while only the chunks heard it (0.9.8,
@@ -552,10 +552,10 @@ pub fn decode_fd(
 }
 
 /// The same samples into `into` as they are read, for a transcription that
-/// starts on the first of them (pktito.rs, Asr::transcribe_growing): run
+/// starts on the first of them (engine.rs, Asr::transcribe_growing): run
 /// on a thread of its own while others read `into`. Android's decoder
 /// hands them over a buffer at a time, its track's length as the estimate
-/// till the end (native/decode_android.c); pktito's readers, a hundred
+/// till the end (native/decode_android.c); the engine's readers, a hundred
 /// times faster, in one push with the true length. decode_fd is this, the
 /// pushes put together, so the two give the same samples. On success the
 /// end is the length; on an error `into` fails, and on a stop - read's
@@ -616,7 +616,7 @@ fn flac_fd(fd: c_int) -> Option<Result<Vec<f32>, DecodeError>> {
         Err(e) => return Some(Err(e)),
     };
     let s = r.streaminfo();
-    // full scale at 1, as pktito's WAV reader and ffmpeg's float: a
+    // full scale at 1, as the engine's WAV reader and ffmpeg's float: a
     // 16-bit sample over 32768
     let scale = 1.0 / (1u64 << (s.bits_per_sample - 1)) as f32;
     let f = WavFormat {
@@ -694,7 +694,7 @@ fn copy_of(fd: c_int) -> Result<std::fs::File, DecodeError> {
     Ok(f)
 }
 
-/// The WAV or AIFF open at fd, by pktito's reader; None for a file it does
+/// The WAV or AIFF open at fd, by the engine's reader; None for a file it does
 /// not open, which goes to Android's decoder, as on the desktop to the OS's.
 #[cfg(target_os = "android")]
 fn wav_fd(fd: c_int, name: &str) -> Option<Result<Vec<f32>, DecodeError>> {
@@ -1077,7 +1077,7 @@ fn decode_ffmpeg(ffmpeg: &Path, path: &Path) -> Result<Vec<f32>, DecodeError> {
         // ffmpeg's last line is the one that says why. Of a text file named
         // .mp3, ffmpeg 7 says "Error opening input files: Invalid data found
         // when processing input" (the Mac), and the Windows test's
-        // "C:\pktito-test\fake.mp3: Invalid argument".
+        // "C:\…\fake.mp3: Invalid argument".
         let why = stderr
             .lines()
             .last()

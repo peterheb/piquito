@@ -1,14 +1,14 @@
-//! pktito's desktop app: drop audio or video files, read their transcripts.
+//! Piquito's desktop app: drop audio or video files, read their transcripts.
 //! The audio comes out through the OS's media libraries (or ffmpeg, see
-//! decode.rs) and is transcribed on this computer by pktito; each finished
+//! decode.rs) and is transcribed on this computer by the engine; each finished
 //! transcript is kept on the recent list, and its audio in the cache to
 //! play it back against.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use pktito_app::strings::{t, Problem};
-use pktito_app::{
-    audio, audiocache, awake, decode, download, editions, format, model, pktito, recent, strings,
+use piquito_app::strings::{t, Problem};
+use piquito_app::{
+    audio, audiocache, awake, decode, download, editions, engine, format, model, recent, strings,
     transcribe, voices,
 };
 use serde::{Deserialize, Serialize};
@@ -22,8 +22,8 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 
 /// The model and a transcriber over it, loaded once and kept.
 struct Engine {
-    model: pktito::Model,
-    asr: pktito::Asr,
+    model: engine::Model,
+    asr: engine::Asr,
     path: PathBuf,
     /// its encoder the Neural Engine's: one loaded before its Core ML
     /// encoder came (Manage models' offer) is loaded again
@@ -34,8 +34,8 @@ struct Engine {
 /// for and kept, as the engine is. The diarizer goes first, before the
 /// model it reads.
 struct Diarizer {
-    diar: pktito::Diar,
-    model: pktito::Model,
+    diar: engine::Diar,
+    model: engine::Model,
     path: PathBuf,
 }
 
@@ -43,9 +43,9 @@ struct Diarizer {
 /// transcript's speakers are heard (voices.rs) and kept. The embedder goes
 /// first, before the model it reads.
 struct Embedder {
-    embed: pktito::Embed,
+    embed: engine::Embed,
     #[allow(dead_code)]
-    model: pktito::Model,
+    model: engine::Model,
     path: PathBuf,
 }
 
@@ -73,7 +73,7 @@ struct AppState {
     /// On Linux, the server the player's audio comes from, from the first
     /// file played (serve.rs).
     #[cfg(target_os = "linux")]
-    serve: Mutex<Option<pktito_app::serve::Server>>,
+    serve: Mutex<Option<piquito_app::serve::Server>>,
 }
 
 /// A transcription's model file in AppState.transcribing, until it ends,
@@ -183,7 +183,7 @@ fn audio_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Where each transcript's audio is kept as pktito heard it, an LSC1 file
+/// Where each transcript's audio is kept as the engine heard it, an LSC1 file
 /// (audiocache.rs): what its player's WAV is made from when it is opened,
 /// and what finding its speakers reads. The WAVs in audio_dir are for
 /// playing only: this run's, and let go at the next start.
@@ -393,9 +393,9 @@ fn ensure_engine<'a>(
     let stale = |e: &Engine| e.path != path || (encoder.is_some() && !e.neural);
     if slot.as_ref().map(stale).unwrap_or(true) {
         *slot = None;
-        let model = pktito::Model::load(path)?;
+        let model = engine::Model::load(path)?;
         #[allow(unused_mut)]
-        let mut asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
+        let mut asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
         let neural = encoder_for(&mut asr, &model, encoder.as_deref())?;
         *slot = Some(Engine {
             model,
@@ -413,8 +413,8 @@ fn ensure_diarizer<'a>(
 ) -> Result<&'a mut Diarizer, String> {
     if slot.as_ref().is_none_or(|d| d.path != path) {
         *slot = None;
-        let model = pktito::Model::load(path)?;
-        let diar = pktito::Diar::new(&model, transcribe::threads_wanted())?;
+        let model = engine::Model::load(path)?;
+        let diar = engine::Diar::new(&model, transcribe::threads_wanted())?;
         *slot = Some(Diarizer {
             diar,
             model,
@@ -433,11 +433,11 @@ fn ensure_embedder<'a>(slot: &'a mut Option<Embedder>, data: &Path) -> Option<&'
     let path = model::embedder_file(data)?;
     if slot.as_ref().is_none_or(|e| e.path != path) {
         *slot = None;
-        let model = pktito::Model::load(&path).ok()?;
+        let model = engine::Model::load(&path).ok()?;
         // the library's threads (pk_embed_new: a core of every kind but
         // the slowest, eight at most): a recording's 24 clips at most are
         // 0.45 s of an M4 Pro's eight and 0.8 s of two
-        let embed = pktito::Embed::new(&model, 0).ok()?;
+        let embed = engine::Embed::new(&model, 0).ok()?;
         *slot = Some(Embedder { embed, model, path });
     }
     slot.as_mut()
@@ -506,8 +506,8 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
 /// (an NPU's edition refused here leaves its slim file where no whole one
 /// is beside it; pktito-9950x on the X2 Elite, 2026-12-13).
 fn encoder_for(
-    asr: &mut pktito::Asr,
-    m: &pktito::Model,
+    asr: &mut engine::Asr,
+    m: &engine::Model,
     encoder: Option<&Path>,
 ) -> Result<bool, String> {
     let on = neural(asr, m, encoder)?;
@@ -528,8 +528,8 @@ fn encoder_for(
 /// none, and that is the error.
 #[cfg(target_os = "macos")]
 fn neural(
-    asr: &mut pktito::Asr,
-    m: &pktito::Model,
+    asr: &mut engine::Asr,
+    m: &engine::Model,
     encoder: Option<&Path>,
 ) -> Result<bool, String> {
     let Some(encoder) = encoder else {
@@ -568,11 +568,11 @@ fn neural(
 /// error, after which Manage models offers the whole file.
 #[cfg(all(windows, target_arch = "aarch64"))]
 fn neural(
-    asr: &mut pktito::Asr,
-    m: &pktito::Model,
+    asr: &mut engine::Asr,
+    m: &engine::Model,
     encoder: Option<&Path>,
 ) -> Result<bool, String> {
-    use pktito_app::npucheck::{self, Before};
+    use piquito_app::npucheck::{self, Before};
     let Some(graph) = encoder else {
         return Ok(false);
     };
@@ -614,8 +614,8 @@ fn neural(
 
 #[cfg(not(any(target_os = "macos", all(windows, target_arch = "aarch64"))))]
 fn neural(
-    _asr: &mut pktito::Asr,
-    _m: &pktito::Model,
+    _asr: &mut engine::Asr,
+    _m: &engine::Model,
     _encoder: Option<&Path>,
 ) -> Result<bool, String> {
     Ok(false)
@@ -743,7 +743,7 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         download,
         prefs: s.prefs,
         version: env!("CARGO_PKG_VERSION"),
-        backend: pktito::backend(),
+        backend: engine::backend(),
         neural: model::neural(),
         platform: std::env::consts::OS,
         store: store_edition(),
@@ -807,13 +807,13 @@ fn credits() -> &'static str {
     model::CREDITS
 }
 
-/// This machine's GPU as pktito found it (pktito::gpu), for About, which
+/// This machine's GPU as the engine found it (engine::gpu), for About, which
 /// asks when it first opens: not part of status, since the first answer in
-/// a run of the app is pktito's probe, which opens CUDA and Vulkan and may time the
+/// a run of the app is the engine's probe, which opens CUDA and Vulkan and may time the
 /// GPU against the CPU. Off the window's thread for that.
 #[tauri::command]
-async fn gpu() -> Option<pktito::Gpu> {
-    tauri::async_runtime::spawn_blocking(pktito::gpu).await.ok()
+async fn gpu() -> Option<engine::Gpu> {
+    tauri::async_runtime::spawn_blocking(engine::gpu).await.ok()
 }
 
 /// Qualcomm's notice files for the open-source code in the NPU's libraries,
@@ -932,7 +932,7 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
     #[cfg(all(windows, target_arch = "aarch64"))]
     if model::encoder_of(&data, &path)
         .and_then(|g| model::npu_edition(&g).map(|(d, e, ed)| (d.to_path_buf(), e, ed)))
-        .is_some_and(|(d, e, ed)| pktito_app::npucheck::due(&d, e, ed, editions::Device::this()))
+        .is_some_and(|(d, e, ed)| piquito_app::npucheck::due(&d, e, ed, editions::Device::this()))
     {
         return;
     }
@@ -1041,7 +1041,7 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
         .filter(|_| model::speakers_here(&data))
         .ok_or_else(|| Problem::new("speakers.no_model"))?;
     let mut t = recent::load(&data, id)?;
-    // the recording as pktito heard it, or the file again if the cache let it go
+    // the recording as the engine heard it, or the file again if the cache let it go
     let x = match audiocache::load_any(&heard_dir(app)?, id) {
         Some(x) => x,
         None => {
@@ -1253,7 +1253,7 @@ async fn open_model(
 }
 
 /// path the model in use once the engine has loaded it (model::choose_file):
-/// one pktito cannot load leaves the one in use as it was.
+/// one the engine cannot load leaves the one in use as it was.
 fn use_file(app: &AppHandle, state: &AppState, path: &Path) -> Result<(), Problem> {
     {
         let mut slot = state.engine.lock().unwrap();
@@ -1355,7 +1355,7 @@ struct JobEvent {
     duration: f64,
     segments: Vec<transcribe::Segment>,
     peaks: Vec<u8>,
-    /// The audio as pktito heard it, to play.
+    /// The audio as the engine heard it, to play.
     audio: Option<String>,
     /// A video's frame rate, 0 for audio: for times in frames.
     fps: f64,
@@ -1501,7 +1501,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     // the model loads (decode::decode_into).
     let mut again = false;
     let (x, (r, decoded, transcribed, name, on_npu, heard_by, stretches, loaded, made)) = loop {
-        let x = pktito::Growing::new();
+        let x = engine::Growing::new();
         let stopped = || {
             let s = state.stop.load(Ordering::Relaxed) == id;
             if s {
@@ -1697,7 +1697,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
             w.peaks()
         }
     };
-    // the audio as pktito heard it, to play, once all of it is here: the
+    // the audio as the engine heard it, to play, once all of it is here: the
     // window plays a transcript once it is done
     let audio = audio_dir(app)
         .ok()
@@ -1924,7 +1924,7 @@ fn rehear(app: &AppHandle, p: Rehear) -> Result<Opened, Problem> {
     let model_path = model::entry(&p.model)
         .and_then(|e| model::file_of(&data.join("models"), e))
         .ok_or_else(|| Problem::new("transcribe.no_model"))?;
-    // the recording as pktito heard it, or the file again if the cache let it go
+    // the recording as the engine heard it, or the file again if the cache let it go
     let x = match audiocache::load_any(&heard_dir(app)?, &p.id) {
         Some(x) => x,
         None => {
@@ -1968,7 +1968,7 @@ fn audio_url(app: AppHandle, state: State<'_, AppState>, path: String) -> Result
     }
     let mut serve = state.serve.lock().unwrap();
     if serve.is_none() {
-        let s = pktito_app::serve::Server::start();
+        let s = piquito_app::serve::Server::start();
         *serve = Some(s.map_err(|e| Problem::new("play.cant").detail(e))?);
     }
     Ok(serve.as_ref().unwrap().url(&p))
@@ -2773,8 +2773,8 @@ fn headless(args: &[String]) -> Result<(), String> {
     let x = decode::decode(Path::new(file)).map_err(|e| e.message())?;
     let fps = fps_of(Path::new(file));
     let t1 = Instant::now();
-    let model = pktito::Model::load(&model_path)?;
-    let mut asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
+    let model = engine::Model::load(&model_path)?;
+    let mut asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
     let data = model::data_dir();
     let encoder = data.and_then(|d| model::encoder_of(&d, &model_path));
     encoder_for(&mut asr, &model, encoder.as_deref())?;
@@ -2801,7 +2801,7 @@ fn headless(args: &[String]) -> Result<(), String> {
         (t1 - t0).as_secs_f64(),
         t1.elapsed().as_secs_f64(),
         model.name(),
-        pktito::backend(),
+        engine::backend(),
         asr.threads()
     );
     Ok(())

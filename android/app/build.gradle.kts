@@ -52,7 +52,7 @@ android {
         // the two native.sh builds the library for: without this AndroidX's
         // graphics-path library (Compose's) brought armeabi-v7a and x86 too,
         // and a 32-bit phone that Play offered the app to would have had
-        // no libpktito_app.so for it
+        // no libpiquito_app.so for it
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
@@ -97,7 +97,7 @@ android {
     buildFeatures {
         compose = true
     }
-    // Qualcomm's QNN libraries beside libpktito_app.so, where a QNN build
+    // Qualcomm's QNN libraries beside libpiquito_app.so, where a QNN build
     // put them (the encoder on a Snapdragon's NPU): extracted on install, as
     // when the NPU's skels were among them (they are in the assets now,
     // android/native.sh; packaged in place is untried), and packaged as

@@ -1,4 +1,4 @@
-//! The computer kept awake while pktito transcribes, and only then. Sleep
+//! The computer kept awake while the engine transcribes, and only then. Sleep
 //! when idle doesn't count the work a transcription does as activity, so a
 //! long recording left to transcribe stopped where the computer slept, or
 //! on a Windows laptop that sleeps in Modern Standby went on at a crawl:
@@ -41,7 +41,7 @@ impl Awake {
     /// screen off a Windows laptop goes into Modern Standby, the system
     /// required or not, and there Qualcomm's NPU driver runs the Hexagon
     /// about 4 times slower; a call past 2 s trips the watchdog and resets
-    /// the PC (libpktito's tools/qnn/CLIMB.md, 2026-12-12: the 2B's 468 ms
+    /// the PC (libpiquito's tools/qnn/CLIMB.md, 2026-12-12: the 2B's 468 ms
     /// chunks on snappy). The display on keeps an idle timeout from taking
     /// the screen off mid-run; a closed lid or the power button still do.
     /// NPU runs are short (nano on the X Elite: AliceBench's 2:59 in 38 s),
@@ -193,7 +193,7 @@ mod os {
 
     /// logind's lock on sleep, held by systemd-inhibit for as long as its
     /// cat reads the pipe from here. The pipe closes when the job ends, or
-    /// when pktito dies, so that a crash can't leave the computer unable to
+    /// when Piquito dies, so that a crash can't leave the computer unable to
     /// sleep. None without systemd.
     pub struct Hold(Option<Child>);
 

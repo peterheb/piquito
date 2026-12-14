@@ -298,7 +298,7 @@ scripts\build-windows.ps1 -Arch arm64 -QnnSdk C:\qairt\2.51.0
 ```
 
 **Android:** `android/native.sh` cross-builds the core and engine,
-`libpktito_app.so`, with the NDK's clang for each ABI into
+`libpiquito_app.so`, with the NDK's clang for each ABI into
 `app/src/main/jniLibs`, then Gradle (JDK 21). The debug build is
 `net.pktito.app.dev` ("Piquito dev"), beside the store's app.
 

@@ -1,5 +1,5 @@
 //! The models: which ones there are, where they live, and their download
-//! from models.pktito.net, checked against the published size and SHA-256
+//! from models.piquito.net, checked against the published size and SHA-256
 //! before it is used. A download that stops (paused, or the connection
 //! lost) keeps what it has, and the next one asks only for the rest.
 //! PIQUITO_MODEL_BASE points the download somewhere else (a mirror, or a
@@ -22,7 +22,7 @@ use std::time::Duration;
 /// the CPU's speed for v2 on an M4 Pro with 0.9.5's encoder (AliceBench,
 /// 349x to 117x, WER 0.059% apart, 2026-11-02); 0.9.6's, with the position
 /// term folded, takes 16% less time on an M4 (AliceBench v2, 354x to 423x,
-/// 6 words of 27,118 different; pktito's tools/ane/CLIMB.md,
+/// 6 words of 27,118 different; libpiquito's tools/ane/CLIMB.md,
 /// 2026-11-03). The choice itself is editions::choose's; this says where a
 /// user's own copy of a catalog model may borrow its encoder (encoder_of),
 /// and where piquito-cli downloads and loads one.
@@ -34,7 +34,7 @@ pub fn neural() -> bool {
             .any(|ed| editions::fit(ed, Device::this()) > 0)
 }
 
-/// This PC's NPU as QNN describes it (pktito::qnn_chip), on Windows on Arm,
+/// This PC's NPU as QNN describes it (engine::qnn_chip), on Windows on Arm,
 /// asked once: QNN loads the NPU's library to say. None where it finds none
 /// (a Snapdragon 7c, whose Hexagon QNN refuses; an Arm PC that is no
 /// Snapdragon), where the app's folder has no QNN DLLs, and on every other
@@ -48,11 +48,11 @@ pub fn chip() -> Option<&'static str> {
         static CHIP: OnceLock<Option<String>> = OnceLock::new();
         CHIP.get_or_init(|| {
             if std::env::var_os("PIQUITO_QNN_LOG").is_some() {
-                return crate::pktito::qnn_chip()
+                return crate::engine::qnn_chip()
                     .map_err(|why| eprintln!("piquito: no NPU: {why}"))
                     .ok();
             }
-            hushed(|| crate::pktito::qnn_chip().ok())
+            hushed(|| crate::engine::qnn_chip().ok())
         })
         .as_deref()
     }
@@ -259,7 +259,7 @@ pub fn delete_speakers(dir: &Path, part: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A file models.pktito.net serves, under the first twelve digits of its
+/// A file models.piquito.net serves, under the first twelve digits of its
 /// SHA-256 (part_url): file is its name with its extension.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Part {
@@ -268,16 +268,16 @@ pub struct Part {
     pub sha256: &'static str,
 }
 
-// The models and their editions are pktito's models.json's: build.rs's
+// The models and their editions are libpiquito's models.json's: build.rs's
 // catalog writes those the app offers into OUT_DIR/catalog.rs, with each
 // model's languages and DEFAULT_BASE, where the files are. It offers what
 // piquito-c picks unasked: the stable models that transcribe, with their
 // stable editions, that the pktito vendored loads (its PKTITO_VERSION, each
-// one's `needs`). A preview, a diarizer, or a model for a later pktito is
+// one's `needs`). A preview, a diarizer, or a model for a later libpiquito is
 // piquito-c's to list (`piquito-c models --all`), not the app's. The CPU's
 // edition is the whole .pkf. Every NPU's reads the slim file, the model without its
-// encoder (`pktito-tools slim`), with an encoder built for that NPU from the
-// same checkpoint, whose SHA-256 each names and pktito holds them to.
+// encoder (`piquito-tools slim`), with an encoder built for that NPU from the
+// same checkpoint, whose SHA-256 each names and libpiquito holds them to.
 //
 // - Core ML's: the encoder as a compiled Core ML model, int8, in an Apple
 //   Archive (tools/ane/encoder.py, then `aa archive`). It runs from macOS 15
@@ -287,7 +287,7 @@ pub struct Part {
 //   on macOS 12 to 14, above the app's floor, takes the CPU's. For v2 559 MB
 //   in all where its .pkf is 624, and the same transcript as the .pkf with
 //   that encoder, which runs at 271x on an M1 iPad (AliceBench v2, against
-//   0.9.5's 242x; pktito's tools/ane/CLIMB.md, 2026-11-03).
+//   0.9.5's 242x; libpiquito's tools/ane/CLIMB.md, 2026-11-03).
 // - QNN's: a graph compiled by Qualcomm's QNN on a PC from the whole .pkf,
 //   for one chip (npu/qnn.h, PIQUITO_QNN_TARGET), named in QNN's words
 //   (pk_qnn_chip): the SoC's number in QNN's table, its Hexagon's version,
@@ -300,28 +300,28 @@ pub struct Part {
 //   (SM8750) at 206x, each phone's test.wav to every digit what its own
 //   compile of the graph wrote; with graph 1 the Googlebook (X1E80100)
 //   wrote the slim file's transcript word for word what the whole one wrote
-//   with the same graph (pktito's tools/qnn/CLIMB.md, 2026-11-03). On
+//   with the same graph (libpiquito's tools/qnn/CLIMB.md, 2026-11-03). On
 //   Windows on Arm a graph ran a chapter at 155x to the CPU's 115x on a
 //   Snapdragon X Elite with 1/22 the CPU time (snappy, ch01, 2026-11-05),
 //   and the X2 Elite's ran AliceBench at 221.3x (x2elite, ALICEBENCH.md,
 //   2026-11-08).
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
-/// The models models.pktito.net serves that the window offers:
-/// pktito-tools' conversions of NVIDIA's checkpoints and of Moondream's
+/// The models models.piquito.net serves that the window offers:
+/// piquito-tools' conversions of NVIDIA's checkpoints and of Moondream's
 /// Parakeet Ultra, post-trained from NVIDIA's v3 (CC-BY-4.0), with what the
 /// window says of each; what each one does is from its model card.
 /// Parakeet Ultra is the multilingual model from 0.9.9: on FLEURS's 25
 /// languages its word error rate is 15.8% below v3's (12.62% to 10.62%,
 /// better in 23 of them), and on long recordings 18% below v3's with the
-/// retry on (pktito's PKT-47, Studio, 2026-11-17).
+/// retry on (libpiquito's PKT-47, Studio, 2026-11-17).
 ///
 /// Cohere Transcribe 2 from 1.0. Which one a person starts on is
-/// editions::recommend's, pktito's ed_best: the smallest that covers their
+/// editions::recommend's, libpiquito's ed_best: the smallest that covers their
 /// languages, so nano for English and most of the fourteen, and the 2B
 /// where it makes 1.5 fewer errors in 100 in one of them and runs fast
 /// here (Chinese, Portuguese, Greek, Polish, Arabic). The table is
-/// pktito's tests/best.tsv.
+/// libpiquito's tests/best.tsv.
 ///
 /// The lists of models show them in this order: the recommended first,
 /// v2 last.
@@ -1061,7 +1061,7 @@ pub fn part_url(p: &Part) -> String {
     format!("{}{}/{}", base(), &p.sha256[..12], p.file)
 }
 
-/// A file to download from models.pktito.net into a folder: one of an
+/// A file to download from models.piquito.net into a folder: one of an
 /// edition's (editions::Edition), a .pkf, a Core ML encoder's archive or a
 /// graph. It gathers in part, and is renamed to dst once its size and
 /// SHA-256 are the published ones: in place, or beside the file it replaces
@@ -1151,7 +1151,7 @@ fn base() -> String {
     }
 }
 
-/// The program user_agent names: the window's "pktito" (Android's too)
+/// The program user_agent names: the window's "piquito" (Android's too)
 /// unless another of the app's programs says it is the one (piquito-cli).
 static CLIENT: OnceLock<&'static str> = OnceLock::new();
 
@@ -1160,7 +1160,7 @@ pub fn set_client(name: &'static str) {
     let _ = CLIENT.set(name);
 }
 
-/// What a download says it is (User-Agent), "pktito/0.9.4 (Windows; arm64)":
+/// What a download says it is (User-Agent), "piquito/1.0.0 (Windows; arm64)":
 /// the program, its version and the system, for the CDN's logs to count the
 /// app's downloads by, where ureq's own ("ureq/2.12.1") said only that some
 /// client asked. Nothing in it tells one computer or person from another.
@@ -1176,7 +1176,7 @@ pub fn user_agent() -> String {
         "aarch64" => "arm64",
         other => other,
     };
-    let client = CLIENT.get().copied().unwrap_or("pktito");
+    let client = CLIENT.get().copied().unwrap_or("piquito");
     format!("{client}/{} ({os}; {arch})", env!("CARGO_PKG_VERSION"))
 }
 
@@ -1190,7 +1190,7 @@ pub fn host(url: &str) -> &str {
 /// HTTPS_PROXY (HTTP_PROXY for an http address), else ALL_PROXY, in either
 /// case, and none for a host NO_PROXY lists. ureq reads the environment
 /// only when asked, ALL_PROXY first and NO_PROXY never; unasked, a sandbox
-/// whose only way out is its proxy saw every try at models.pktito.net fail
+/// whose only way out is its proxy saw every try at models.piquito.net fail
 /// in TLS at an address that was not the server, while curl got the file
 /// through the proxy (2026-10-24). A SOCKS ALL_PROXY needs ureq's
 /// socks-proxy feature (Cargo.toml).
@@ -1221,9 +1221,9 @@ fn proxy_for(url: &str) -> Option<ureq::Proxy> {
     ureq::Proxy::new(p.trim()).ok()
 }
 
-/// What a model file pktito could not load means to its user, as the
+/// What a model file the engine could not load means to its user, as the
 /// catalog's key (strings.rs), from the engine's reason (core/model.c's
-/// pk_model_load, os.c's pk_map_file): a newer pktito's model, or one for
+/// pk_model_load, os.c's pk_map_file): a newer engine's model, or one for
 /// another architecture, wants a newer app; a file that is not one at all
 /// is said so; one that is, but cut short or damaged, is told apart from
 /// it, as a download that stopped is. The window words it, and the
@@ -1292,7 +1292,7 @@ pub fn download(
     download_file(&Wanted::model(dir, e), ctl, progress)
 }
 
-/// download() for any file models.pktito.net serves.
+/// download() for any file models.piquito.net serves.
 pub fn download_file(
     w: &Wanted,
     ctl: &Ctl,
@@ -1593,7 +1593,7 @@ mod tests {
     /// A data folder of its own under the system's temporary one
     fn scratch(name: &str) -> PathBuf {
         let d =
-            std::env::temp_dir().join(format!("pktito-model-test-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("piquito-model-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -1722,7 +1722,7 @@ mod tests {
 
     /// The set's download over the network, as the Speakers switch starts
     /// it after an update of the app that added the embedder: the diarizer
-    /// here, the embedder fetched from models.pktito.net and checked.
+    /// here, the embedder fetched from models.piquito.net and checked.
     /// cargo test --lib the_set_downloads -- --ignored
     #[test]
     #[ignore = "downloads the embedder (8.5 MB)"]
@@ -1871,10 +1871,10 @@ mod tests {
 
     #[test]
     fn a_download_says_its_program_version_and_system() {
-        // the shape the CDN's logs are read by: "pktito/0.9.4 (Windows; arm64)"
+        // the shape the CDN's logs are read by: "piquito/1.0.0 (Windows; arm64)"
         let ua = user_agent();
         let (program, system) = ua.split_once(' ').unwrap();
-        assert_eq!(program, format!("pktito/{}", env!("CARGO_PKG_VERSION")));
+        assert_eq!(program, format!("piquito/{}", env!("CARGO_PKG_VERSION")));
         let system = system.strip_prefix('(').and_then(|s| s.strip_suffix(')'));
         let (os, arch) = system.and_then(|s| s.split_once("; ")).unwrap();
         assert!(
@@ -1888,8 +1888,8 @@ mod tests {
     fn a_file_that_is_no_model_is_refused() {
         let data = scratch("junk");
         let junk = data.join("not-a-model.pkf");
-        fs::write(&junk, b"just some bytes, not a pktito model").unwrap();
-        assert!(crate::pktito::Model::load(&junk).is_err());
+        fs::write(&junk, b"just some bytes, not a Piquito model").unwrap();
+        assert!(crate::engine::Model::load(&junk).is_err());
         let _ = fs::remove_dir_all(&data);
     }
 
@@ -1936,7 +1936,7 @@ mod tests {
         fs::create_dir_all(src.join("weights")).unwrap();
         fs::write(src.join("model.mil"), b"program").unwrap();
         fs::write(src.join("weights/weight.bin"), vec![7u8; 1 << 20]).unwrap();
-        // archived as models.pktito.net's are, by aa
+        // archived as models.piquito.net's are, by aa
         let archive = dir.join("e.mlmodelc.aar");
         let made = std::process::Command::new("/usr/bin/aa")
             .args(["archive", "-d"])

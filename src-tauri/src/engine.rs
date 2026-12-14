@@ -1,4 +1,4 @@
-//! pktito's C API (vendor/pktito/core/pktito.h), and safe wrappers for the
+//! libpiquito's C API (vendor/pktito/core/pktito.h), and safe wrappers for the
 //! parts the app uses: a model, a transcriber and its transcription of a
 //! whole recording, sentences, captions.
 
@@ -57,7 +57,7 @@ struct RawHeard {
 /// What was heard in a stretch, kept (pk_heard copied): its text, the
 /// language it was asked in or the model gave, its words and its tokens.
 /// The same for every recognizer: what downstream reads is the text and
-/// the words, never the tokens alone (libpktito's docs/API-1.0.md).
+/// the words, never the tokens alone (libpiquito's docs/API-1.0.md).
 #[derive(Clone, Default, Debug, PartialEq)]
 pub struct Heard {
     pub text: String,
@@ -310,7 +310,7 @@ extern "C" {
     fn pk_asr_free(a: *mut RawAsr);
     // x[0, n) as a recording, read by copying; x lasts the calls that read it
     fn pk_audio_floats(x: *const f32, n: usize) -> Audio;
-    // o NULL: pktito's defaults (pk_transcribe_defaults): chunks of 30.72 s at
+    // o NULL: the engine's defaults (pk_transcribe_defaults): chunks of 30.72 s at
     // most, the far side of a cut in mid-sentence heard, and the retry. The
     // call copies *x and reads it only until it returns.
     fn pk_transcribe_defaults(m: *const RawModel, o: *mut Opts);
@@ -435,7 +435,7 @@ pub struct SpkSeg {
     pub speaker: i32,
 }
 
-// pktito's npu/ane.m, which the Apple builds compile (build.rs): the
+// libpiquito's npu/ane.m, which the Apple builds compile (build.rs): the
 // encoder on the Neural Engine, and the slim model file whose only encoder
 // it is
 #[cfg(any(target_os = "macos", target_os = "ios"))]
@@ -449,7 +449,7 @@ extern "C" {
     fn pk_asr_ane_warm(a: *mut RawAsr, err: *mut c_char, errlen: usize) -> c_int;
 }
 
-// Android's and Windows on Arm's, pktito's npu/qnn.c: the encoder on a
+// Android's and Windows on Arm's, libpiquito's npu/qnn.c: the encoder on a
 // Snapdragon's NPU, in a build with QNN_SDK set (build.rs), without which
 // it says so; the chip it is, for the graph compiled for it; and the slim
 // model file, whose only encoder that graph is
@@ -520,7 +520,7 @@ pub const MARK_SPARSE: c_int = 2;
 pub const MARK_LOOP: c_int = 4;
 
 /// The passages of a recording's transcript where the model likely failed
-/// (pk_marks, libpktito's core/marks.c has the measurements): its words,
+/// (pk_marks, libpiquito's core/marks.c has the measurements): its words,
 /// times from the recording's start; Silero's speech, each segment once,
 /// in samples at rate; and the words' language, None for the rate of the
 /// language that says fewest a second.
@@ -650,7 +650,7 @@ pub fn version() -> String {
         .into_owned()
 }
 
-// pktito's gpu/: the encoders on a GPU (CUDA and Vulkan, where build.rs builds them:
+// libpiquito's gpu/: the encoders on a GPU (CUDA and Vulkan, where build.rs builds them:
 // Linux and Windows), and what every build answers about one. pk_gpu_info,
 // field for field.
 #[repr(C)]
@@ -680,7 +680,7 @@ extern "C" {
 
 /// Where a transcriber's or a diarizer's encoder is to run (pk_asr_set_gpu's
 /// mode): on the CPU, whose transcript is the reference's bits; wherever
-/// pktito's probe of this machine finds faster, as one is made; or on the
+/// the engine's probe of this machine finds faster, as one is made; or on the
 /// GPU whatever the probe timed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum GpuMode {
@@ -689,7 +689,7 @@ pub enum GpuMode {
     Gpu = 2,
 }
 
-/// What pktito found of this machine's GPU (pk_gpu_status).
+/// What the engine found of this machine's GPU (pk_gpu_status).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GpuStatus {
@@ -703,7 +703,7 @@ pub enum GpuStatus {
     Active,
 }
 
-/// A GPU as pktito describes it (pk_gpu_info): the machine's from gpu(), a
+/// A GPU as the engine describes it (pk_gpu_info): the machine's from gpu(), a
 /// transcriber's or a diarizer's own from theirs.
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Gpu {
@@ -716,11 +716,11 @@ pub struct Gpu {
     pub driver: String,
     /// the arithmetic its shaders run, e.g. "tier2-q8 (dot4x8)"
     pub tier: String,
-    /// pktito's sentence for why, in English: for a log, not a window
+    /// the engine's sentence for why, in English: for a log, not a window
     pub reason: String,
     /// of the machine's: a transcriber left to choose runs on it, and a
     /// diarizer does. A GPU that shares the CPU's memory may run the
-    /// diarizer alone (pktito's gpu/CLIMB.md)
+    /// diarizer alone (libpiquito's gpu/CLIMB.md)
     pub asr: bool,
     pub diar: bool,
 }
@@ -759,7 +759,7 @@ impl Gpu {
 }
 
 /// This machine's GPU (pk_gpu_describe), with no model loaded. The first
-/// call in a process runs pktito's probe, which the first model would have
+/// call in a process runs the engine's probe, which the first model would have
 /// run: it opens CUDA and Vulkan and, for a GPU it has no record of, times it against
 /// the CPU (0.35 to 0.39 s on a GB10 for the whole of `piquito-c info`,
 /// 2026-12-02), so not on a thread that draws a window.
@@ -1025,7 +1025,7 @@ impl Asr {
         }
     }
 
-    /// 16 kHz mono samples of any length transcribed as pktito transcribes
+    /// 16 kHz mono samples of any length transcribed as the engine transcribes
     /// a recording (pk_asr_transcribe): Silero's chunks, each one's search
     /// beside the next one's encoder, and the stretches the model wrote no
     /// word for heard again. each(chunk) has the chunks in order as they
@@ -1047,7 +1047,7 @@ impl Asr {
     /// while the rest is decoded. A chunk with a stretch the retry may hear
     /// again comes first provisional, and again after the last chunk, so
     /// that each chunk's last coming is the whole recording's: the tokens of
-    /// pk_asr_transcribe on the decoded array, to the bit (libpktito's
+    /// pk_asr_transcribe on the decoded array, to the bit (libpiquito's
     /// checks). A recording cancelled (Growing::cancel) is one stopped: false.
     pub fn transcribe_growing<F: FnMut(&Done) -> bool>(
         &mut self,
@@ -1208,7 +1208,7 @@ impl Asr {
 
     /// Where its encoder is to run (pk_asr_set_gpu). As one is made it is
     /// GpuMode::Auto. PIQUITO_GPU=0 in the environment keeps it off the
-    /// GPU whatever is set here (pktito's gpu/gpu.c).
+    /// GPU whatever is set here (libpiquito's gpu/gpu.c).
     pub fn set_gpu(&mut self, mode: GpuMode) {
         unsafe { pk_asr_set_gpu(self.raw, mode as c_int) };
     }
@@ -1390,7 +1390,7 @@ impl Source<'_> {
 }
 
 /// Short speakers held out of the diarizer's numbers as the recording is
-/// heard (pk_hold_new, libpktito docs/SHORT_SPEAKERS.md): rows asked for as
+/// heard (pk_hold_new, libpiquito docs/SHORT_SPEAKERS.md): rows asked for as
 /// they are needed, a voice under a minute that went quiet taken out of
 /// them later, and at the end the held voices placed and one voice's two
 /// numbers joined. The diarizer and the recording are its until it is

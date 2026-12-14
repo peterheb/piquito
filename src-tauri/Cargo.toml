@@ -9,10 +9,10 @@ publish = false
 # bundles carry beside it
 default-run = "piquito"
 
-# the library keeps its first name: Android loads libpktito_app.so, iOS
-# links libpktito_app.a, and the JNI names are net.pktito.app's
+# the library, which the phones take: Android loads libpiquito_app.so
+# (android/native.sh), iOS links libpiquito_app.a (ios/native.sh)
 [lib]
-name = "pktito_app"
+name = "piquito_app"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }

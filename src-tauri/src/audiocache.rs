@@ -1,4 +1,4 @@
-//! A transcript's recording as pktito heard it, 16 kHz mono, kept in the
+//! A transcript's recording as the engine heard it, 16 kHz mono, kept in the
 //! cache so that finding its speakers again, or transcribing it again, reads
 //! it back instead of decoding the original once more: Android's decoder
 //! took 20 to 32 s over a 39-minute podcast on a Galaxy S25 Ultra (0.9.8

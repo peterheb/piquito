@@ -270,7 +270,7 @@ int pkapp_decode_fd(int fd, unsigned rate, char *err, size_t errlen, void *ctx,
         ssize_t ob = AMediaCodec_dequeueOutputBuffer(c, &info, 10000);
         if (ob == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
             if (format(c, mix, &ch, &enc)) {
-                rc = fail(err, errlen, "Android's decoder gives samples of a kind pktito does not take (%d)", enc);
+                rc = fail(err, errlen, "Android's decoder gives samples of a kind Piquito does not take (%d)", enc);
                 goto done;
             }
             have_format = 1;
@@ -282,7 +282,7 @@ int pkapp_decode_fd(int fd, unsigned rate, char *err, size_t errlen, void *ctx,
                 if (!have_format) {
                     if (format(c, mix, &ch, &enc)) {
                         AMediaCodec_releaseOutputBuffer(c, (size_t)ob, false);
-                        rc = fail(err, errlen, "Android's decoder gives samples of a kind pktito does not take (%d)", enc);
+                        rc = fail(err, errlen, "Android's decoder gives samples of a kind Piquito does not take (%d)", enc);
                         goto done;
                     }
                     have_format = 1;
@@ -291,7 +291,7 @@ int pkapp_decode_fd(int fd, unsigned rate, char *err, size_t errlen, void *ctx,
                 size_t frames = (size_t)info.size / (enc == PCM_FLOAT ? 4 : 2) / (size_t)ch;
                 const float *y = (const float *)p;
                 if (enc == PCM_16) {
-                    /* torchaudio's int16 / 32768, as pktito's own reader */
+                    /* torchaudio's int16 / 32768, as the engine's own reader */
                     size_t k = frames * (size_t)ch;
                     if (k > xcap) {
                         float *bigger = realloc(x, k * sizeof *x);

@@ -2,13 +2,13 @@
 //! PKTITO_VERSION write them, major.minor.patch. build.rs compares the two
 //! to leave out of the app what its engine can't load (catalog). It reads
 //! this file by its path, and the app compiles it only for its tests, which
-//! hold the comparison to the cases pktito's tests/editioncheck holds
+//! hold the comparison to the cases libpiquito's tests/editioncheck holds
 //! core/editions.c's to.
 
 /// A version's numbers, any missing ones 0 ("0.9" is 0.9.0); None for
 /// what isn't a version. Versions compare as these arrays do, number by
 /// number, so 0.9.10 is after 0.9.8. A pre-release, a.b.c-beta.N or
-/// a.b.c-rc.N, is its release, as pktito's core/model.c reads one
+/// a.b.c-rc.N, is its release, as libpiquito's core/model.c reads one
 /// (version_of): main carries the formats its release is to ship with.
 pub fn version(v: &str) -> Option<[u64; 3]> {
     let v = match v.split_once('-') {

@@ -5,7 +5,7 @@
 //! and from ffmpeg's encoder, which is LAME), and decoding adds 529 more.
 //! LAME and ffmpeg write the delay, and the padding after the sound, in a
 //! LAME tag, in an Info or Xing frame before the first frame of sound, and
-//! a gapless decoder takes them out. The decoders pktito uses do not agree
+//! a gapless decoder takes them out. The decoders Piquito uses do not agree
 //! (2026-10-25: LibriVox's Alice, chapter 1, MPEG-2 at 24 kHz with LAME
 //! 3.96's tag, and three minutes of it as MPEG-1 at 44.1 kHz with ffmpeg's
 //! tag and with none; AVFoundation's samples against ffmpeg's by
