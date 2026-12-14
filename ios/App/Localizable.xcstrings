@@ -2415,7 +2415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask by email, at [peter.hebert@pktito.net](mailto:peter.hebert@pktito.net), or on [GitHub](https://github.com/peterheb/pktito/issues). The full policy is at [pktito.net/privacy](https://pktito.net/privacy)."
+            "value": "Ask by email, at [privacy@piquito.net](mailto:privacy@piquito.net), or on [GitHub](https://github.com/peterheb/pktito/issues). The full policy is at [piquito.net/privacy](https://piquito.net/privacy)."
           }
         }
       }
@@ -2493,7 +2493,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Piquito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick."
+            "value": "Piquito can't look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose."
           }
         }
       }
@@ -2544,7 +2544,7 @@
     },
     "privacy_title": {
       "extractionState": "manual",
-      "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); pktito-site's policy (pktito.net/privacy) says the same",
+      "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); pktito-site's policy (piquito.net/privacy) says the same",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2560,7 +2560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last updated November 1, 2026"
+            "value": "Last updated December 14, 2026"
           }
         }
       }
@@ -3036,6 +3036,30 @@
         }
       }
     },
+    "setup_show_all": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.show_all",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All models"
+          }
+        }
+      }
+    },
+    "setup_show_recommended": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.show_recommended",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        }
+      }
+    },
     "setup_size": {
       "extractionState": "manual",
       "localizations": {
@@ -3122,7 +3146,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recommended for its balance of speed and accuracy in %1$@. You can change models later in Manage models."
+            "value": "Recommended for its balance of speed and accuracy in %1$@."
           }
         }
       }
@@ -3134,7 +3158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This larger model is recommended for %1$@, where it makes fewer errors. You can change models later in Manage models."
+            "value": "This larger model is recommended for %1$@, where it makes fewer errors."
           }
         }
       }
@@ -3146,7 +3170,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No model covers all of your languages, and this one covers the most of them. You can change models later in Manage models."
+            "value": "No model covers all of your languages, and this one covers the most of them."
           }
         }
       }

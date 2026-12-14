@@ -136,20 +136,20 @@
          pickers, the app's data deleted from it with the app, and nothing
          promised about Android's own backup, which takes the settings and
          the recent list (AndroidManifest.xml); pktito-site's policy
-         (pktito.net/privacy) says the same -->
+         (piquito.net/privacy) says the same -->
     <string name="privacy_title">Privacy</string>
     <string name="privacy_intro">Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking.</string>
     <string name="privacy_internet">What reaches the internet</string>
     <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
     <string name="privacy_links"><![CDATA[<b>Links.</b> Links in Piquito open in your browser, and each site\'s own privacy policy applies there.]]></string>
     <string name="privacy_files">Your files</string>
-    <string name="privacy_files_text">Piquito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick.</string>
+    <string name="privacy_files_text">Piquito can\'t look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose.</string>
     <string name="privacy_choices">Your choices</string>
     <string name="privacy_choice_file">To skip the download, use a model file you already have: choose “Open a model file…”.</string>
     <string name="privacy_choice_uninstall">Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <string name="privacy_questions">Questions</string>
-    <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:peter.hebert@pktito.net">peter.hebert@pktito.net</a>, or on <a href="https://github.com/peterheb/pktito/issues">GitHub</a>. The full policy is at <a href="https://pktito.net/privacy">pktito.net/privacy</a>.]]></string>
-    <string name="privacy_updated">Last updated November 1, 2026</string>
+    <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:privacy@piquito.net">privacy@piquito.net</a>, or on <a href="https://github.com/peterheb/pktito/issues">GitHub</a>. The full policy is at <a href="https://piquito.net/privacy">piquito.net/privacy</a>.]]></string>
+    <string name="privacy_updated">Last updated December 14, 2026</string>
     <!-- the licenses (notices.*), from assets/notices.json (android/notices.py) -->
     <string name="notices_title">Licenses</string>
     <string name="notices_intro">This build of Piquito includes the following software and libraries:</string>
@@ -313,6 +313,8 @@
     <!-- under the recommended model; %1$s is a list of language names -->
     <string name="setup_covers">Covers %1$s.</string><!-- setup.covers -->
     <string name="setup_other">Choose a different model</string><!-- setup.other -->
+    <string name="setup_show_recommended">Recommended</string><!-- setup.show_recommended -->
+    <string name="setup_show_all">All models</string><!-- setup.show_all -->
     <!-- the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers -->
     <plurals name="setup_covers_more">
         <item quantity="one">Covers %1$s and %2$d more language.</item>
@@ -323,11 +325,11 @@
     <!-- a model's card, under its name; %1$s is its maker, "Cohere" or "NVIDIA", %2$s its id, "cohere-transcribe-2.0-nano" -->
     <string name="setup_by">by %1$s, %2$s</string>
     <!-- under the recommended model, why: %1$s is a list of the person's language names it covers -->
-    <string name="setup_why_balance">Recommended for its balance of speed and accuracy in %1$s. You can change models later in Manage models.</string>
+    <string name="setup_why_balance">Recommended for its balance of speed and accuracy in %1$s.</string>
     <!-- under the recommended model where a larger one is recommended for a language: %1$s is that language's name -->
-    <string name="setup_why_larger">This larger model is recommended for %1$s, where it makes fewer errors. You can change models later in Manage models.</string>
+    <string name="setup_why_larger">This larger model is recommended for %1$s, where it makes fewer errors.</string>
     <!-- under the recommended model where no model covers every language of the person's -->
-    <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them. You can change models later in Manage models.</string>
+    <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them.</string>
     <!-- a model card's link that opens what it is: its languages, release, license and page -->
     <string name="setup_details">Details</string>
     <!-- the tag on the recommended model in a list of models -->

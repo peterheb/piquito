@@ -109,13 +109,13 @@
     <string name="privacy_download"><![CDATA[[<b>Ďőwńłőąďįńg ą mőďęł.</b> Pįqűįțő ďőwńłőąďș ĄĮ mőďęłș fřőm mőďęłș.pkțįțő.ńęț, hőșțęď őń ą čőńțęńț ďęłįvęřý ńęțwőřk. Țhę șęřvęř łőgș ýőűř ĮP ąďďřęșș, țhę țįmę, țhę fįłę řęqűęșțęď ąńď ą șțąńďąřď űșęř-ągęńț șțřįńg, bűț ńő ńąmę, ąččőűńț őř ďęvįčę įďęńțįfįęř. Țhęșę łőgș ąřę űșęď țő kęęp țhę șęřvįčę șęčűřę ąńď țő čőűńț ďőwńłőąďș įń ąggřęgąțę. Wę ďőń\'ț űșę țhęm țő įďęńțįfý ýőű, čőmbįńę țhęm wįțh őțhęř ďąțą, őř șęłł őř șhąřę țhęm. ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ····· ···]]]></string>
     <string name="privacy_links"><![CDATA[[<b>Łįńkș.</b> Łįńkș įń Pįqűįțő őpęń įń ýőűř břőwșęř, ąńď ęąčh șįțę\'ș őwń přįvąčý pőłįčý ąppłįęș țhęřę. ····· ····· ····· ····· ··]]]></string>
     <string name="privacy_files">[Ýőűř fįłęș ····· ·]</string>
-    <string name="privacy_files_text">[Pįqűįțő őpęńș őńłý țhę řęčőřďįńgș ýőű čhőőșę, őpęń wįțh įț őř șhąřę țő įț, ąńď șąvęș őńłý whęřę ýőű čhőőșę. Įț ąșkș főř ńő ąččęșș țő ýőűř șțőřągę. Ą țřąńșčřįpț ýőű șhąřę gőęș țő țhę ąpp ýőű pįčk. ····· ····· ····· ····· ····· ····· ····· ····· ····· ··]</string>
+    <string name="privacy_files_text">[Pįqűįțő čąń\'ț łőők țhřőűgh ýőűř řęčőřďįńgș, phőțőș őř őțhęř fįłęș, bęčąűșę įț ńęvęř ąșkș főř ąččęșș țő ýőűř șțőřągę. Įț řęąďș őńłý ą fįłę ýőű pįčk, őpęń wįțh įț őř șhąřę țő įț, ąńď șąvęș őńłý whęřę ýőű čhőőșę. ····· ····· ····· ····· ····· ····· ····· ····· ····· ······]</string>
     <string name="privacy_choices">[Ýőűř čhőįčęș ·····]</string>
     <string name="privacy_choice_file">[Țő șkįp țhę ďőwńłőąď, űșę ą mőďęł fįłę ýőű ąłřęąďý hąvę: čhőőșę “Őpęń ą mőďęł fįłę…”. ····· ····· ····· ·····]</string>
     <string name="privacy_choice_uninstall">[Űńįńșțąłłįńg Pįqűįțő ďęłęțęș įțș șęțțįńgș, įțș mőďęłș ąńď įțș řęčęńț țřąńșčřįpțș fřőm țhįș ďęvįčę. ····· ····· ····· ····· ···]</string>
     <string name="privacy_questions">[Qűęșțįőńș ······]</string>
-    <string name="privacy_ask"><![CDATA[[Ąșk bý ęmąįł, ąț <a href="mailto:peter.hebert@pktito.net">pęțęř.hębęřț@pkțįțő.ńęț</a>, őř őń <a href="https://github.com/peterheb/pktito/issues">GįțHűb</a>. Țhę fűłł pőłįčý įș ąț <a href="https://pktito.net/privacy">pkțįțő.ńęț/přįvąčý</a>. ····· ····· ····· ····· ···]]]></string>
-    <string name="privacy_updated">[Łąșț űpďąțęď Ńővęmbęř 1, 2026 ····· ···]</string>
+    <string name="privacy_ask"><![CDATA[[Ąșk bý ęmąįł, ąț <a href="mailto:privacy@piquito.net">přįvąčý@pįqűįțő.ńęț</a>, őř őń <a href="https://github.com/peterheb/pktito/issues">GįțHűb</a>. Țhę fűłł pőłįčý įș ąț <a href="https://piquito.net/privacy">pįqűįțő.ńęț/přįvąčý</a>. ····· ····· ····· ····· ··]]]></string>
+    <string name="privacy_updated">[Łąșț űpďąțęď Ďęčęmbęř 14, 2026 ····· ···]</string>
     <string name="notices_title">[Łįčęńșęș ·····]</string>
     <string name="notices_intro">[Țhįș bűįłď őf Pįqűįțő įńčłűďęș țhę főłłőwįńg șőfțwąřę ąńď łįbřąřįęș: ····· ····· ······]</string>
     <string name="notices_type">[Țýpęfąčęș ąńď įčőńș ····· ···]</string>
@@ -233,15 +233,17 @@
     <string name="setup_change">[Čhąńgę ···]</string>
     <string name="setup_covers">[Čővęřș %1$s. ·····]</string>
     <string name="setup_other">[Čhőőșę ą ďįffęřęńț mőďęł ····· ·]</string>
+    <string name="setup_show_recommended">[Řęčőmmęńďęď ····]</string>
+    <string name="setup_show_all">[Ąłł mőďęłș ····· ·]</string>
     <plurals name="setup_covers_more">
         <item quantity="one">[Čővęřș %1$s ąńď %2$d mőřę łąńgűągę. ····· ··]</item>
         <item quantity="other">[Čővęřș %1$s ąńď %2$d mőřę łąńgűągęș. ····· ···]</item>
     </plurals>
     <string name="setup_lacks">[Łąčkș %1$s. ····]</string>
     <string name="setup_by">[bý %1$s, %2$s ··]</string>
-    <string name="setup_why_balance">[Řęčőmmęńďęď főř įțș bąłąńčę őf șpęęď ąńď ąččűřąčý įń %1$s. Ýőű čąń čhąńgę mőďęłș łąțęř įń Mąńągę mőďęłș. ····· ····· ····· ····· ···]</string>
-    <string name="setup_why_larger">[Țhįș łąřgęř mőďęł įș řęčőmmęńďęď főř %1$s, whęřę įț mąkęș fęwęř ęřřőřș. Ýőű čąń čhąńgę mőďęłș łąțęř įń Mąńągę mőďęłș. ····· ····· ····· ····· ····· ·]</string>
-    <string name="setup_why_most">[Ńő mőďęł čővęřș ąłł őf ýőűř łąńgűągęș, ąńď țhįș őńę čővęřș țhę mőșț őf țhęm. Ýőű čąń čhąńgę mőďęłș łąțęř įń Mąńągę mőďęłș. ····· ····· ····· ····· ····· ····]</string>
+    <string name="setup_why_balance">[Řęčőmmęńďęď főř įțș bąłąńčę őf șpęęď ąńď ąččűřąčý įń %1$s. ····· ····· ··]</string>
+    <string name="setup_why_larger">[Țhįș łąřgęř mőďęł įș řęčőmmęńďęď főř %1$s, whęřę įț mąkęș fęwęř ęřřőřș. ····· ····· ······]</string>
+    <string name="setup_why_most">[Ńő mőďęł čővęřș ąłł őf ýőűř łąńgűągęș, ąńď țhįș őńę čővęřș țhę mőșț őf țhęm. ····· ····· ····· ··]</string>
     <string name="setup_details">[Ďęțąįłș ····]</string>
     <string name="models_recommended">[Řęčőmmęńďęď ····]</string>
     <string name="models_lacks">[Łąčkș %1$s ···]</string>
