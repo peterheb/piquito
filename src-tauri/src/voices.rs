@@ -1427,6 +1427,7 @@ mod tests {
             hidden: false,
             marks: Vec::new(),
             language: String::new(),
+            made: None,
             versions: Vec::new(),
             passages: Vec::new(),
         };

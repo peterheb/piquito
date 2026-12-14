@@ -2,12 +2,15 @@
 //! alike, so that the two write the same bytes: text and Markdown of its
 //! sentences, each with its time if asked; SRT and WebVTT of its subtitle
 //! track, the engine's cues (pk_captions); and JSON, piquito/1, the
-//! document piquito-c's --json writes too: the sentences with every word's
-//! time, the cues as their lines, and in piquito-cli's the chunks.
+//! document piquito-c's --json writes too (libpktito's docs/API-1.0.md):
+//! what made it, the sentences with every word's time, the cues as their
+//! lines, the passages where the model likely failed, and in piquito-cli's
+//! the chunks with their tokens.
 
 use crate::model;
 use crate::pktito;
-use crate::transcribe::{Segment, Window};
+use crate::transcribe::{Mark, Segment, Window};
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// The formats, by the extension each is saved under
@@ -41,6 +44,105 @@ pub fn stem_of(original: &Path) -> String {
         .unwrap_or_else(|| "transcript".into())
 }
 
+/// A model as the JSON names it (piquito/1's "models"): its name, which a
+/// newer file may carry too, its file's digest (pk_model_caps' id, 64 hex
+/// digits), and its family, the file's architecture ("parakeet-tdt",
+/// "cohere-asr", "sortformer"), as piquito-c's json_model writes one.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Named {
+    pub name: String,
+    pub id: String,
+    pub family: String,
+}
+
+impl Named {
+    pub fn of(m: &pktito::Model) -> Named {
+        let c = m.caps();
+        Named {
+            name: m.name(),
+            id: c.id,
+            family: c.family,
+        }
+    }
+}
+
+/// Every option that shaped a transcript, as it was in force (piquito-c's
+/// json_asked): the language the model was told, None where it heard the
+/// language itself; the style ("verbatim", "clean"), None for the model's
+/// own; the longest chunk in seconds; whether speech the model wrote nothing
+/// for was heard again (retry) and a cut in mid-sentence heard with the
+/// speech past it (context_cut); and Parakeet's fast mode, which the apps
+/// never ask.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Asked {
+    pub language: Option<String>,
+    pub style: Option<String>,
+    pub max_chunk: f64,
+    pub retry: bool,
+    pub context_cut: bool,
+    pub fast: bool,
+}
+
+/// How fine a transcript's times are: what each is a multiple of, in
+/// seconds (pk_model_caps' time_step_s: 0.08 for Parakeet, 0.01 for
+/// Cohere), and whose they are, "recognizer", None where the model gives
+/// its words none.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Times {
+    pub step: f64,
+    pub from: Option<String>,
+}
+
+/// What made a transcript, as its JSON says (piquito/1's "engine",
+/// "models", "asked" and "times"): taken from the engine and the models
+/// as it is transcribed, and kept with it, since the file a model's name
+/// stands for may be another by the time the transcript is saved (a model
+/// updated, or deleted). The diarizer's where one found its speakers.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Made {
+    pub engine: String,
+    pub recognizer: Named,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diarizer: Option<Named>,
+    pub asked: Asked,
+    pub times: Times,
+}
+
+impl Made {
+    /// A run of model by asr, as asr is asked now (Asr::asking).
+    pub fn of(model: &pktito::Model, asr: &pktito::Asr) -> Made {
+        let caps = model.caps();
+        let a = asr.asking(model);
+        Made {
+            engine: pktito::version(),
+            recognizer: Named::of(model),
+            diarizer: None,
+            asked: Asked {
+                language: a.language,
+                style: match a.style {
+                    pktito::STYLE_VERBATIM => Some("verbatim".into()),
+                    pktito::STYLE_CLEAN => Some("clean".into()),
+                    _ => None,
+                },
+                max_chunk: a.max_chunk_s,
+                retry: a.retry,
+                context_cut: a.context,
+                fast: false,
+            },
+            times: Times {
+                step: caps.time_step_s,
+                from: caps.word_times.then(|| "recognizer".into()),
+            },
+        }
+    }
+
+    /// The same, its speakers found by diarizer.
+    pub fn heard_by(mut self, diarizer: Option<&pktito::Model>) -> Made {
+        self.diarizer = diarizer.map(Named::of);
+        self
+    }
+}
+
 /// What a transcript is written from: the file's name, the recording's
 /// length in seconds, the model that made it, and its segments; and where
 /// it shows its speakers (the window's switch, piquito-cli's --speakers),
@@ -49,7 +151,9 @@ pub fn stem_of(original: &Path) -> String {
 /// Without names a file has no speakers, whatever its segments know of
 /// them. A lone voice is named in the text only with name_lone, as
 /// piquito-cli names it (piquito-c does too): the apps show one voice as they
-/// show none (Peter, 11-15), and their JSON keeps its speaker all the same.
+/// show none, and their JSON keeps its speaker all the same. For the JSON
+/// alone: what made it (None for a transcript kept by a build from before
+/// it was kept), and the passages where the model likely failed.
 #[derive(Clone, Copy)]
 pub struct Transcript<'a> {
     pub name: &'a str,
@@ -59,6 +163,8 @@ pub struct Transcript<'a> {
     pub names: Option<&'a [String]>,
     pub diarizer: Option<&'a str>,
     pub name_lone: bool,
+    pub made: Option<&'a Made>,
+    pub marks: &'a [Mark],
 }
 
 /// What the held voices that took no number are called in a file
@@ -117,8 +223,9 @@ pub fn text(t: &Transcript, ext: &str, times: bool) -> Result<String, String> {
     text_windows(t, ext, times, &[])
 }
 
-/// text(), and in json the chunks pktito transcribed, where windows has
-/// them (piquito-cli, for measuring the cuts; the apps' files leave them out).
+/// text(), and in json the chunks pktito transcribed with their tokens,
+/// where windows has them, as piquito-c writes them (piquito-cli's; the
+/// apps keep no chunks with a transcript, and their files leave them out).
 pub fn text_windows(
     t: &Transcript,
     ext: &str,
@@ -272,10 +379,14 @@ pub fn cues(t: &Transcript) -> Result<Vec<Cue>, String> {
         .collect())
 }
 
-/// The words' own language, before any name goes in: English for a model
-/// of English alone, else the engine's guess from all of them
-/// (pk_language_guess), as piquito-c's file_language has it.
+/// The words' language, before any name goes in: the one the model was
+/// told, else English for a model of English alone, else the engine's guess
+/// from all of them (pk_language_guess), as piquito-c's --language and
+/// file_language have it.
 fn language(t: &Transcript, timed: &[pktito::TWord]) -> Option<String> {
+    if let Some(l) = t.made.and_then(|m| m.asked.language.clone()) {
+        return Some(l);
+    }
     let english = match t.model.and_then(model::entry) {
         Some(e) if e.languages == ["en"] => 1,
         _ => -1,
@@ -323,17 +434,23 @@ fn captioned(
     Ok((timed, words.iter().map(|(_, s)| *s).collect(), raw))
 }
 
-/// The document piquito-c's --json writes too, piquito/1, byte for byte but
-/// for what only piquito-c adds (--fast's "fast", each chunk's tokens and
-/// -v's "run"): the file, its length, the model and the words' language;
-/// with speakers, the diarizer where it is known and each speaker present,
-/// by id, a lone voice's too; the segments, each with its words; the cues,
-/// each with its speaker and its lines, the SRT's; and with windows the
-/// chunks pktito transcribed (piquito-cli, for measuring the cuts), each
-/// with its words as the first of the transcript's and how many. A segment
-/// to a few lines, a word to a line, a cue to a line.
+/// The document piquito-c's --json writes too, piquito/1 (libpktito's
+/// docs/API-1.0.md), byte for byte for the same recording, model and
+/// options, but for -v's "run", which piquito-c alone writes: the engine and
+/// the models that made it, each with its file's digest and family; the
+/// file and its length; what was asked; the language, the one the model was
+/// told or the words' own; how fine the times are; with speakers, each
+/// speaker present by id, a lone voice's too; the segments, each with its
+/// words; the cues, each with its speaker and its lines, the SRT's; the
+/// passages where the model likely failed; and with windows the chunks
+/// pktito transcribed (piquito-cli's; the apps' files leave them out), each
+/// with its words as the first of the transcript's and how many, and its
+/// tokens. A transcript kept from before its Made was gives its models'
+/// names alone, and no "asked" or "times". A segment to a few lines, a word
+/// to a line, a cue to a line.
 fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
     let j = |s: &str| serde_json::to_string(s).unwrap();
+    let null = |s: &Option<String>| s.as_deref().map_or_else(|| "null".into(), j);
     let seg = |s: &Segment| {
         let words: Vec<String> = s
             .words
@@ -360,10 +477,10 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
     };
     let present: std::collections::BTreeSet<u32> =
         t.segments.iter().filter_map(|s| t.speaker(s)).collect();
-    // a diarizer ran: its name and the speakers, none where no one said a
-    // word, as piquito-c writes them; neither where the speakers are hidden
-    // (no names). Other is last, id 0 and "other": true, so that a reader
-    // tells it from a speaker by neither its name nor its place.
+    // a diarizer ran: the speakers, none where no one said a word, as
+    // piquito-c writes them; not where the speakers are hidden (no names).
+    // Other is last, id 0 and "other": true, so that a reader tells it from
+    // a speaker by neither its name nor its place.
     let mut list: Vec<String> = present
         .iter()
         .filter(|&&n| n > 0)
@@ -375,18 +492,61 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
             j(OTHER)
         ));
     }
-    let diarizer = t
-        .diarizer
-        .map_or(String::new(), |d| format!(",\n  \"diarizer\": {}", j(d)));
-    let speakers = if list.is_empty() {
-        if t.diarizer.is_some() && t.names.is_some() {
-            format!("{diarizer},\n  \"speakers\": []")
-        } else {
-            String::new()
-        }
-    } else {
-        format!("{diarizer},\n  \"speakers\": [\n{}\n  ]", list.join(",\n"))
+    let heard = t.names.is_some() && (!list.is_empty() || t.diarizer.is_some());
+    let speakers = match heard {
+        true => format!(",\n  \"speakers\": {}", json_list(&list)),
+        false => String::new(),
     };
+    // the models, as piquito-c's json_made: the recognizer, and the
+    // diarizer where the speakers are written; a name alone where what made
+    // the transcript was not kept
+    let named = |n: &Named| {
+        format!(
+            "{{\"name\": {}, \"id\": {}, \"family\": {}}}",
+            j(&n.name),
+            j(&n.id),
+            j(&n.family)
+        )
+    };
+    let name_only = |n: &str| format!("{{\"name\": {}}}", j(n));
+    let made = t.made;
+    let mut models = Vec::new();
+    match made {
+        Some(m) => models.push(format!("\"recognizer\": {}", named(&m.recognizer))),
+        None => {
+            if let Some(n) = t.model.filter(|m| !m.is_empty()) {
+                models.push(format!("\"recognizer\": {}", name_only(n)));
+            }
+        }
+    }
+    if let Some(d) = t.diarizer.filter(|_| heard) {
+        let d = match made.and_then(|m| m.diarizer.as_ref()) {
+            Some(n) => named(n),
+            None => name_only(d),
+        };
+        models.push(format!("\"diarizer\": {d}"));
+    }
+    let engine = made.map_or_else(pktito::version, |m| m.engine.clone());
+    let asked = made.map_or(String::new(), |m| {
+        let a = &m.asked;
+        // "context": words to expect, which neither the apps nor piquito-c ask
+        format!(
+            ",\n  \"asked\": {{\"language\": {}, \"style\": {}, \"context\": null, \"max_chunk\": {}, \"retry\": {}, \"context_cut\": {}, \"fast\": {}}}",
+            null(&a.language),
+            null(&a.style),
+            r3(a.max_chunk),
+            a.retry,
+            a.context_cut,
+            a.fast
+        )
+    });
+    let times = made.map_or(String::new(), |m| {
+        format!(
+            ",\n  \"times\": {{\"step\": {}, \"from\": {}}}",
+            r3(m.times.step),
+            null(&m.times.from)
+        )
+    });
     // each word's speaker, for its cue's: a lone voice's too, which the
     // cue's lines leave unnamed
     let spoken: Vec<Option<u32>> = t
@@ -419,13 +579,28 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
             })
         })
         .collect();
-    let lang = language(t, &timed).map_or_else(|| "null".into(), |l| j(&l));
+    let lang = null(&language(t, &timed));
     let segs: Vec<String> = t.segments.iter().map(seg).collect();
     let cues: Vec<String> = cues.iter().map(cue).collect();
+    // the passages where the model likely failed, as piquito-c's json_marks
+    let marks: Vec<String> = t
+        .marks
+        .iter()
+        .map(|m| {
+            let kinds: Vec<String> = m.kinds.iter().map(|k| j(k)).collect();
+            format!(
+                "    {{\"start\": {}, \"end\": {}, \"kinds\": [{}], \"unheard\": {}}}",
+                r3(m.start),
+                r3(m.end),
+                kinds.join(", "),
+                r3(m.unheard)
+            )
+        })
+        .collect();
     // each chunk: its stretch, the silence to the next, its words as the
     // first of the transcript's words (counted across the segments) and
-    // how many (a sentence carried across a cut has words in two), and the
-    // stretches of it heard again
+    // how many (a sentence carried across a cut has words in two), the
+    // stretches of it heard again, and its tokens
     let mut first = 0;
     let chunks: Vec<String> = windows
         .iter()
@@ -436,13 +611,28 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
                 0 => String::new(),
                 n => format!(", \"retried\": {n}"),
             };
+            let tokens: Vec<String> = w
+                .tokens
+                .iter()
+                .map(|k| {
+                    let (key, text) = piece(&k.piece);
+                    format!(
+                        "{{\"id\": {}, \"{key}\": {}, \"start\": {}, \"end\": {}}}",
+                        k.id,
+                        j(&text),
+                        r3(k.start as f64 / 1000.0),
+                        r3(k.end as f64 / 1000.0)
+                    )
+                })
+                .collect();
             let line = format!(
-                "    {{\"start\": {}, \"end\": {}, \"gap\": {}, \"first_word\": {}, \"words\": {}{retried}}}",
+                "    {{\"start\": {}, \"end\": {}, \"gap\": {}, \"first_word\": {}, \"words\": {}{retried}, \"tokens\": [{}]}}",
                 r3(w.start),
                 r3(w.end),
                 gap,
                 first,
-                w.words
+                w.words,
+                tokens.join(", ")
             );
             first += w.words;
             line
@@ -454,13 +644,51 @@ fn json(t: &Transcript, cues: &[Cue], windows: &[Window]) -> String {
         format!(",\n  \"chunks\": [\n{}\n  ]", chunks.join(",\n"))
     };
     format!(
-        "{{\n  \"format\": \"piquito/1\",\n  \"file\": {},\n  \"duration\": {},\n  \"model\": {},\n  \"language\": {lang}{speakers},\n  \"segments\": {},\n  \"captions\": {}{chunks}\n}}\n",
+        "{{\n  \"format\": \"piquito/1\",\n  \"engine\": {{\"version\": {}}},\n  \"models\": {{{}}},\n  \"file\": {},\n  \"duration\": {}{asked},\n  \"language\": {lang}{times}{speakers},\n  \"segments\": {},\n  \"captions\": {},\n  \"marks\": {}{chunks}\n}}\n",
+        j(&engine),
+        models.join(", "),
         j(t.name),
         r3(t.duration),
-        t.model.filter(|m| !m.is_empty()).map(j).unwrap_or_else(|| "null".into()),
         json_list(&segs),
         json_list(&cues),
+        json_list(&marks),
     )
+}
+
+/// A token's piece as the JSON writes it, as piquito-c's json_doc does:
+/// ("piece", its text) where its bytes are whole characters of UTF-8, at
+/// most 255 of them and none past a NUL; else ("bytes", them in hex, at
+/// most 127), a byte of a character that is no text alone.
+fn piece(p: &[u8]) -> (&'static str, String) {
+    if utf8_whole(p) {
+        let p = &p[..p.len().min(255)];
+        let p = &p[..p.iter().position(|&b| b == 0).unwrap_or(p.len())];
+        ("piece", String::from_utf8_lossy(p).into_owned())
+    } else {
+        let hex = p.iter().take(127).map(|b| format!("{b:02x}")).collect();
+        ("bytes", hex)
+    }
+}
+
+/// Whether p is whole characters of UTF-8 by their lead and continuation
+/// bytes alone, as piquito-c's utf8_whole reads them.
+fn utf8_whole(p: &[u8]) -> bool {
+    let mut i = 0;
+    while i < p.len() {
+        let c = p[i];
+        let k = match c {
+            _ if c < 0x80 => 1,
+            _ if c & 0xE0 == 0xC0 => 2,
+            _ if c & 0xF0 == 0xE0 => 3,
+            _ if c & 0xF8 == 0xF0 => 4,
+            _ => return false,
+        };
+        if k > p.len() - i || p[i + 1..i + k].iter().any(|&b| b & 0xC0 != 0x80) {
+            return false;
+        }
+        i += k;
+    }
+    true
 }
 
 /// A JSON list of items one to a line, indented under its key; a list of
@@ -574,6 +802,40 @@ mod tests {
         }
     }
 
+    /// What made a transcript of Parakeet v2's, as piquito-c's --json names
+    /// it (libpktito 798112e, the catalog's files), with the speaker model
+    /// where heard.
+    fn v2(heard: bool) -> Made {
+        Made {
+            engine: "1.0.0-rc.1".into(),
+            recognizer: Named {
+                name: "parakeet-tdt-0.6b-v2".into(),
+                id: "c5c98afb3510492a98ca8b9f5a311b65bfecb40857b6fd834df2eb0d872146ba".into(),
+                family: "parakeet-tdt".into(),
+            },
+            diarizer: heard.then(|| Named {
+                name: "Nemotron-3-Diarization".into(),
+                id: "7c8bfa4864041b5bc689e23fd8278c3982d206ad3ab98c16c52d7e8654deec5e".into(),
+                family: "sortformer".into(),
+            }),
+            asked: Asked {
+                language: None,
+                style: None,
+                max_chunk: 30.72,
+                retry: true,
+                context_cut: true,
+                fast: false,
+            },
+            times: Times {
+                step: 0.08,
+                from: Some("recognizer".into()),
+            },
+        }
+    }
+
+    /// v2(true)'s "models", as piquito-c writes them
+    const MODELS: &str = r#""models": {"recognizer": {"name": "parakeet-tdt-0.6b-v2", "id": "c5c98afb3510492a98ca8b9f5a311b65bfecb40857b6fd834df2eb0d872146ba", "family": "parakeet-tdt"}, "diarizer": {"name": "Nemotron-3-Diarization", "id": "7c8bfa4864041b5bc689e23fd8278c3982d206ad3ab98c16c52d7e8654deec5e", "family": "sortformer"}}"#;
+
     /// A held voice's turn that took no number (speaker 0) is Other's in
     /// every format: named at its start as a speaker's is, "speaker": 0 in
     /// the JSON, and last in its speakers with "other": true, whatever the
@@ -586,6 +848,7 @@ mod tests {
             said(0, vec![word("Yes.", 2.6, 3.0)]),
         ];
         let names = vec!["Ada".to_string()];
+        let made = v2(true);
         let t = Transcript {
             name: "talk.wav",
             duration: 5.0,
@@ -594,6 +857,8 @@ mod tests {
             names: Some(&names),
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
+            made: Some(&made),
+            marks: &[],
         };
         assert_eq!(
             text(&t, "txt", false).unwrap(),
@@ -636,6 +901,7 @@ mod tests {
             said(1, vec![word("Then", 3.4, 3.7), word("begin.", 3.7, 4.2)]),
         ];
         let names = vec!["Ada <A>".to_string()];
+        let made = v2(true);
         let t = Transcript {
             name: "talk.wav",
             duration: 5.0,
@@ -644,6 +910,8 @@ mod tests {
             names: Some(&names),
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
+            made: Some(&made),
+            marks: &[],
         };
         assert_eq!(
             text(&t, "txt", false).unwrap(),
@@ -685,9 +953,10 @@ mod tests {
             "{srt}"
         );
         let json = text(&t, "json", false).unwrap();
+        assert!(json.contains(&format!("\n  {MODELS},\n")), "{json}");
         assert!(
             json.contains(
-                "\n  \"diarizer\": \"Nemotron-3-Diarization\",\n  \"speakers\": [\n    {\"id\": 1, \"name\": \"Ada <A>\"},\n    {\"id\": 2, \"name\": \"Speaker 2\"}\n  ],\n"
+                "\n  \"speakers\": [\n    {\"id\": 1, \"name\": \"Ada <A>\"},\n    {\"id\": 2, \"name\": \"Speaker 2\"}\n  ],\n"
             ),
             "{json}"
         );
@@ -701,7 +970,7 @@ mod tests {
             json.contains("\"speaker\": 2, \"lines\": [\"Speaker 2: Yes.\"]}"),
             "{json}"
         );
-        // no names: no speakers anywhere
+        // no names: no speakers anywhere, and no diarizer among the models
         let plain = Transcript { names: None, ..t };
         assert_eq!(
             text(&plain, "txt", false).unwrap(),
@@ -710,7 +979,7 @@ mod tests {
         for ext in ["srt", "vtt", "json"] {
             let s = text(&plain, ext, false).unwrap();
             assert!(
-                !s.contains("Speaker") && !s.contains("speaker"),
+                !s.contains("Speaker") && !s.contains("speaker") && !s.contains("diarizer"),
                 "{ext}: {s}"
             );
         }
@@ -725,6 +994,7 @@ mod tests {
             said(1, vec![word("Good", 0.5, 0.8), word("morning.", 0.8, 1.3)]),
             said(1, vec![word("Shall", 1.6, 1.9), word("we?", 1.9, 2.3)]),
         ];
+        let made = v2(true);
         let t = Transcript {
             name: "talk.wav",
             duration: 3.0,
@@ -733,6 +1003,8 @@ mod tests {
             names: Some(&[]),
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
+            made: Some(&made),
+            marks: &[],
         };
         assert_eq!(
             text(&t, "txt", false).unwrap(),
@@ -765,14 +1037,22 @@ mod tests {
             .contains("\"lines\": [\"Speaker 1: Good morning."),);
     }
 
-    /// The whole document, piquito/1, as piquito-c's --json writes it too
-    /// (its tokens aside): with piquito-cli's chunks, one heard again.
+    /// The whole document, piquito/1, as piquito-c's --json writes it too:
+    /// what made it, a mark, and piquito-cli's chunks with their tokens, one
+    /// chunk heard again, one token a byte of a character.
     #[test]
     fn the_json_document() {
         let segs = vec![
             said(1, vec![word("Good", 0.5, 0.8), word("morning.", 0.8, 1.3)]),
             said(2, vec![word("Yes.", 2.6, 3.0)]),
         ];
+        let made = v2(true);
+        let marks = [Mark {
+            start: 1.3,
+            end: 2.6,
+            unheard: 1.04,
+            kinds: vec!["gap".into()],
+        }];
         let t = Transcript {
             name: "talk.wav",
             duration: 4.0,
@@ -781,6 +1061,14 @@ mod tests {
             names: Some(&[]),
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: true,
+            made: Some(&made),
+            marks: &marks,
+        };
+        let token = |id, piece: &[u8], start, end| crate::transcribe::Token {
+            id,
+            piece: piece.to_vec(),
+            start,
+            end,
         };
         let windows = [
             Window {
@@ -788,12 +1076,18 @@ mod tests {
                 end: 2.4,
                 words: 2,
                 retried: 0,
+                tokens: vec![
+                    token(1, "▁Good".as_bytes(), 500, 800),
+                    token(2, "▁morning".as_bytes(), 800, 1300),
+                    token(3, b".", 1300, 1300),
+                ],
             },
             Window {
                 start: 2.4,
                 end: 4.0,
                 words: 1,
                 retried: 1,
+                tokens: vec![token(4, b"\xE3", 2600, 2680), token(5, b"", 2680, 3000)],
             },
         ];
         assert_eq!(text_windows(&t, "json", false, &windows).unwrap(), DOCUMENT);
@@ -801,11 +1095,13 @@ mod tests {
 
     const DOCUMENT: &str = r#"{
   "format": "piquito/1",
+  "engine": {"version": "1.0.0-rc.1"},
+  "models": {"recognizer": {"name": "parakeet-tdt-0.6b-v2", "id": "c5c98afb3510492a98ca8b9f5a311b65bfecb40857b6fd834df2eb0d872146ba", "family": "parakeet-tdt"}, "diarizer": {"name": "Nemotron-3-Diarization", "id": "7c8bfa4864041b5bc689e23fd8278c3982d206ad3ab98c16c52d7e8654deec5e", "family": "sortformer"}},
   "file": "talk.wav",
   "duration": 4,
-  "model": "parakeet-tdt-0.6b-v2",
+  "asked": {"language": null, "style": null, "context": null, "max_chunk": 30.72, "retry": true, "context_cut": true, "fast": false},
   "language": "en",
-  "diarizer": "Nemotron-3-Diarization",
+  "times": {"step": 0.08, "from": "recognizer"},
   "speakers": [
     {"id": 1, "name": "Speaker 1"},
     {"id": 2, "name": "Speaker 2"}
@@ -823,12 +1119,82 @@ mod tests {
     {"start": 0.5, "end": 1.8, "speaker": 1, "lines": ["Speaker 1: Good morning."]},
     {"start": 2.6, "end": 3.6, "speaker": 2, "lines": ["Speaker 2: Yes."]}
   ],
+  "marks": [
+    {"start": 1.3, "end": 2.6, "kinds": ["gap"], "unheard": 1.04}
+  ],
   "chunks": [
-    {"start": 0.25, "end": 2.4, "gap": 0, "first_word": 0, "words": 2},
-    {"start": 2.4, "end": 4, "gap": null, "first_word": 2, "words": 1, "retried": 1}
+    {"start": 0.25, "end": 2.4, "gap": 0, "first_word": 0, "words": 2, "tokens": [{"id": 1, "piece": "▁Good", "start": 0.5, "end": 0.8}, {"id": 2, "piece": "▁morning", "start": 0.8, "end": 1.3}, {"id": 3, "piece": ".", "start": 1.3, "end": 1.3}]},
+    {"start": 2.4, "end": 4, "gap": null, "first_word": 2, "words": 1, "retried": 1, "tokens": [{"id": 4, "bytes": "e3", "start": 2.6, "end": 2.68}, {"id": 5, "piece": "", "start": 2.68, "end": 3}]}
   ]
 }
 "#;
+
+    /// A transcript kept before what made it was kept: its models by name
+    /// alone, and no "asked" or "times", which it cannot know; the marks
+    /// none.
+    #[test]
+    fn kept_before_made() {
+        let segs = vec![said(1, vec![word("Yes.", 2.6, 3.0)])];
+        let t = Transcript {
+            name: "talk.wav",
+            duration: 4.0,
+            model: Some("parakeet-tdt-0.6b-v2"),
+            segments: &segs,
+            names: Some(&[]),
+            diarizer: Some("Nemotron-3-Diarization"),
+            name_lone: false,
+            made: None,
+            marks: &[],
+        };
+        let json = text(&t, "json", false).unwrap();
+        let head = format!(
+            "{{\n  \"format\": \"piquito/1\",\n  \"engine\": {{\"version\": \"{}\"}},\n  \"models\": {{\"recognizer\": {{\"name\": \"parakeet-tdt-0.6b-v2\"}}, \"diarizer\": {{\"name\": \"Nemotron-3-Diarization\"}}}},\n  \"file\": \"talk.wav\",\n  \"duration\": 4,\n  \"language\": \"en\",\n  \"speakers\": [\n",
+            pktito::version()
+        );
+        assert!(json.starts_with(&head), "{json}");
+        assert!(json.ends_with("\n  \"marks\": []\n}\n"), "{json}");
+    }
+
+    /// A language the model was told is the document's, and its captions',
+    /// as piquito-c's --language is, whatever the words would say.
+    #[test]
+    fn a_language_asked() {
+        let segs = vec![segment(vec![
+            word("Guten", 0.5, 0.8),
+            word("Morgen.", 0.8, 1.3),
+        ])];
+        let mut made = v2(false);
+        made.recognizer.name = "cohere-transcribe-2.0-nano".into();
+        made.asked.language = Some("de".into());
+        let t = Transcript {
+            name: "talk.wav",
+            duration: 2.0,
+            model: Some("cohere-transcribe-2.0-nano"),
+            segments: &segs,
+            names: None,
+            diarizer: None,
+            name_lone: false,
+            made: Some(&made),
+            marks: &[],
+        };
+        let json = text(&t, "json", false).unwrap();
+        assert!(
+            json.contains("\n  \"asked\": {\"language\": \"de\", \"style\": null, \"context\": null, \"max_chunk\": 30.72, \"retry\": true, \"context_cut\": true, \"fast\": false},\n  \"language\": \"de\",\n"),
+            "{json}"
+        );
+        assert_eq!(language(&t, &[]).as_deref(), Some("de"));
+    }
+
+    /// A token's piece as piquito-c writes one: text where its bytes are
+    /// whole characters, else them in hex.
+    #[test]
+    fn pieces() {
+        assert_eq!(piece("▁Dublin".as_bytes()), ("piece", "▁Dublin".into()));
+        assert_eq!(piece("\u{3042}".as_bytes()), ("piece", "\u{3042}".into()));
+        assert_eq!(piece(b"\xE3\x81"), ("bytes", "e381".into()));
+        assert_eq!(piece(b"a\xFFb"), ("bytes", "61ff62".into()));
+        assert_eq!(piece(b"a\0b"), ("piece", "a".into()));
+    }
 
     #[test]
     fn times_as_the_window_writes_them() {
@@ -869,6 +1235,8 @@ mod tests {
             names: None,
             diarizer: None,
             name_lone: false,
+            made: None,
+            marks: &[],
         };
         assert_eq!(text(&t, "txt", false).unwrap(), "Hello there.\n# Two\n");
         assert_eq!(
@@ -883,10 +1251,11 @@ mod tests {
     }
 
     /// A diarizer that ran over a recording no one said a word in: it is
-    /// named and its speakers are none, as piquito-c writes them; hidden
-    /// (no names), neither is.
+    /// among the models and its speakers are none, as piquito-c writes them;
+    /// hidden (no names), neither is.
     #[test]
     fn no_one_spoke() {
+        let made = v2(true);
         let t = Transcript {
             name: "quiet.wav",
             duration: 10.0,
@@ -895,10 +1264,13 @@ mod tests {
             names: Some(&[]),
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: true,
+            made: Some(&made),
+            marks: &[],
         };
         let json = text(&t, "json", false).unwrap();
+        assert!(json.contains(&format!("\n  {MODELS},\n")), "{json}");
         assert!(
-            json.contains("\n  \"diarizer\": \"Nemotron-3-Diarization\",\n  \"speakers\": [],\n"),
+            json.contains("\n  \"speakers\": [],\n  \"segments\": [],\n"),
             "{json}"
         );
         assert!(super::no_one_spoke("Nemotron-3-Diarization", false, &[]));

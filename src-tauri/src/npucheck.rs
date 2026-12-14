@@ -186,6 +186,8 @@ pub fn heard(model: &crate::pktito::Model, asr: &mut crate::pktito::Asr) -> Resu
         names: None,
         diarizer: None,
         name_lone: true,
+        made: None,
+        marks: &[],
     };
     let text = crate::format::text(&t, "txt", false)?;
     Ok(Sha256::digest(text.as_bytes())

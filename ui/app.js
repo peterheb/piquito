@@ -2466,6 +2466,8 @@ const opened = (t) => ({
   earlier: t.earlier || [],
   passages: t.passages || [],
   proposed: t.proposed || [],
+  // what made it, for its JSON (format.rs, Made)
+  made: t.made || null,
   undo: null,
 });
 
@@ -2685,6 +2687,7 @@ function newFile(path) {
     names: [],
     stretches: [],
     diarizer: "",
+    made: null,
     undo: null,
     fps: 0,
     took: 0,
@@ -2829,6 +2832,7 @@ listen("job", (e) => {
       // the names its speakers had in the file's transcript of before
       names: j.names || [],
       diarizer: j.diarizer || "",
+      made: j.made || null,
       language: j.language || "",
       passages: [],
       earlier: j.earlier || [],
@@ -2971,6 +2975,7 @@ function again(f) {
     names: [],
     stretches: [],
     diarizer: "",
+    made: null,
     undo: null,
     took: 0,
     transcribed: 0,
@@ -5393,6 +5398,7 @@ async function findSpeakers(f) {
       segments: r.segments,
       stretches: r.stretches,
       diarizer: r.diarizer || "",
+      made: r.made || null,
       names: r.names || [],
       hidden: false,
     });
@@ -6494,7 +6500,8 @@ const FORMATS = [
 
 /* A file's text in a format, the bytes piquito-cli writes for it too
    (src-tauri/src/format.rs): times before each sentence of .txt and .md
-   as the Save menu has them, unless told */
+   as the Save menu has them, unless told; the JSON with what made it and
+   the passages where the model likely failed */
 const textOf = (f, ext, times = !!prefs.times) =>
   invoke("text_of", {
     ext,
@@ -6505,6 +6512,8 @@ const textOf = (f, ext, times = !!prefs.times) =>
     times,
     names: namesSaved(f),
     diarizer: f.diarizer || null,
+    made: f.made || null,
+    marks: f.marks || [],
   });
 
 /* A transcript's sentences, without their times */

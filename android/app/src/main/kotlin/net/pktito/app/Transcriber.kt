@@ -294,6 +294,10 @@ object Transcriber {
                     // kept with it through a change to its speakers (Engine.keepSpeakers)
                     o.optString("diarizer").takeIf { it.isNotEmpty() }?.let { put("diarizer", it) }
                     if (hidden) put("hidden", true)
+                    // for its JSON: the passages where the model likely failed, and what
+                    // made it (format.rs, Made), as the core kept them
+                    o.optJSONArray("marks")?.let { put("marks", it) }
+                    o.optJSONObject("made")?.let { put("made", it) }
                 }
                 .toString()
         done = 1.0

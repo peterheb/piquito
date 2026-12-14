@@ -414,7 +414,7 @@ final class Speakers {
                 if t.id == id, t.segments == tr.segments {
                     t.respeak(
                         found.segments, names: found.names, stretches: found.stretches,
-                        diarizer: found.diarizer)
+                        diarizer: found.diarizer, made: found.made)
                 }
                 Voices.shared.hear(id)
             case .failure(let e):

@@ -175,7 +175,7 @@ final class Transcriber {
         transcript = Transcript(
             duration: t.item.duration, complete: true, model: t.item.model, segments: t.segments,
             names: t.names, stretches: t.stretches, diarizer: t.diarizer, hidden: t.hidden,
-            marks: t.marks, language: t.language)
+            marks: t.marks, language: t.language, made: t.made)
         marks = t.marks
         language = t.language
         passages = t.passages
@@ -189,9 +189,10 @@ final class Transcriber {
     /// The transcript's speakers as Speakers changed or found them: its
     /// sentences, their names and stretches, and its JSON with them, which
     /// the formats and the recent list take; with diarizer, the model that
-    /// found them, where a find did.
+    /// found them, where a find did, and what made the transcript with it.
     func respeak(
-        _ segments: [Segment], names: [String], stretches: [Stretch], diarizer: String? = nil
+        _ segments: [Segment], names: [String], stretches: [Stretch], diarizer: String? = nil,
+        made: JSONValue? = nil
     ) {
         self.segments = segments
         self.names = names
@@ -200,6 +201,7 @@ final class Transcriber {
         transcript?.names = names
         transcript?.stretches = stretches
         if let diarizer { transcript?.diarizer = diarizer }
+        if let made { transcript?.made = made }
     }
 
     /// Its speakers hidden, or shown again (Speakers.hide).

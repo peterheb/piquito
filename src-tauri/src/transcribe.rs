@@ -750,16 +750,53 @@ pub fn run(
     run_windows(model, asr, x, speakers, progress, stop).map(|(segs, _, _, whole)| (segs, whole))
 }
 
-/// A chunk pktito transcribed, for measuring its cuts (piquito-cli's -f
-/// json): the stretch of the recording whose words are its own (pk_chunk_out.at),
-/// in seconds, how many of the transcript's words are its, in order, and
-/// how many stretches of it were heard again (pk_asr_transcribe's retry).
-#[derive(Clone, Copy)]
+/// A chunk pktito transcribed, for measuring its cuts (piquito-cli's
+/// --json): the stretch of the recording whose words are its own (pk_chunk_out.at),
+/// in seconds, how many of the transcript's words are its, in order, how
+/// many stretches of it were heard again (pk_asr_transcribe's retry), and
+/// its tokens.
+#[derive(Clone)]
 pub struct Window {
     pub start: f64,
     pub end: f64,
     pub words: usize,
     pub retried: i32,
+    pub tokens: Vec<Token>,
+}
+
+/// A token of a chunk, as piquito-c's JSON has one: its id, its piece of the
+/// vocabulary (Model::piece), and when the model wrote it, [start, end) in
+/// milliseconds of the recording, a half rounded up, as pk_twords rounds a
+/// word's.
+#[derive(Clone)]
+pub struct Token {
+    pub id: i32,
+    pub piece: Vec<u8>,
+    pub start: i64,
+    pub end: i64,
+}
+
+/// A chunk's window, its tokens' pieces from model.
+fn window(model: &Model, c: &Done, words: usize) -> Window {
+    let rate = model.rate() as i64;
+    let ms = |sample: i64| (sample * 1000 + rate / 2) / rate;
+    Window {
+        start: c.start as f64 / rate as f64,
+        end: c.end as f64 / rate as f64,
+        words,
+        retried: c.retried,
+        tokens: c
+            .heard
+            .toks
+            .iter()
+            .map(|k| Token {
+                id: k.id,
+                piece: model.piece(k.id),
+                start: ms(c.start + k.start as i64),
+                end: ms(c.start + k.end as i64),
+            })
+            .collect(),
+    }
 }
 
 /// A run's sentences, each chunk's window, the passages where the model
@@ -821,7 +858,6 @@ fn run_with<X: Recording>(
     stop: impl Fn() -> bool,
     estimate: impl Fn() -> usize,
 ) -> Result<Ran, String> {
-    let rate = model.rate() as f64;
     let mut all = Vec::new();
     let mut windows = Vec::new();
     if stop() {
@@ -875,12 +911,7 @@ fn run_with<X: Recording>(
         // less the ones open from before it
         let words = (segs.iter().map(|s| s.words.len()).sum::<usize>() + open.words.len())
             .saturating_sub(held);
-        windows.push(Window {
-            start: c.start as f64 / rate,
-            end: c.end as f64 / rate,
-            words,
-            retried: c.retried,
-        });
+        windows.push(window(model, c, words));
         done = match c.total {
             0 => (c.end as f64 / estimate().max(1) as f64).min(0.99),
             total => c.done as f64 / total as f64,
@@ -936,12 +967,7 @@ fn run_with<X: Recording>(
             let s = sentences(model, &c, spk.as_deref(), c.last, &mut open);
             let words = (s.iter().map(|s| s.words.len()).sum::<usize>() + open.words.len())
                 .saturating_sub(held);
-            wins.push(Window {
-                start: c.start as f64 / rate,
-                end: c.end as f64 / rate,
-                words,
-                retried: c.retried,
-            });
+            wins.push(window(model, &c, words));
             segs.extend(s);
         }
         segs.extend(open.close());
@@ -1493,6 +1519,68 @@ mod sent {
 
 #[cfg(test)]
 mod files {
+    /// `PKAPP_MODEL=parakeet-tdt-0.6b-v2.pkf PKAPP_SPEECH=conv2.wav
+    /// PKAPP_JSON=conv2.json [PKAPP_DIARIZER=nemotron-3-diarization.pkf]
+    /// cargo test the_apps_json -- --ignored`, PKAPP_JSON piquito-c's
+    /// `--cpu --json` of the recording (with --diarizer where
+    /// PKAPP_DIARIZER is): the apps' JSON, made as the window makes it (a
+    /// growing recording's run, what made it, its marks, the speakers'
+    /// default names), is piquito-c's document but for its "chunks", which
+    /// the apps keep none of. Not a lone voice's recording with speakers:
+    /// the apps leave its name out of the captions' lines (format.rs,
+    /// Transcript).
+    #[test]
+    #[ignore]
+    fn the_apps_json_is_piquito_cs() {
+        use crate::pktito::{Diar, GpuMode, Growing, Model};
+        let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
+        let model = Model::load(&var("PKAPP_MODEL")).unwrap();
+        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
+        asr.set_gpu(GpuMode::Cpu);
+        let heard = std::env::var_os("PKAPP_DIARIZER")
+            .map(|p| Model::load(std::path::Path::new(&p)).unwrap());
+        let mut diar = heard.as_ref().map(|h| {
+            let mut d = Diar::new(h, 0).unwrap();
+            d.set_gpu(GpuMode::Cpu);
+            d
+        });
+        let speech = var("PKAPP_SPEECH");
+        let x = crate::decode::decode(&speech).unwrap();
+        let g = Growing::new();
+        g.set_estimate(x.len());
+        g.push(&x);
+        g.end();
+        let made = crate::format::Made::of(&model, &asr).heard_by(heard.as_ref());
+        let mut speakers = heard
+            .as_ref()
+            .zip(diar.as_mut())
+            .map(|(h, d)| super::Speakers::new(h, d));
+        let (segs, marks, whole) =
+            super::run_growing(&model, &mut asr, &g, speakers.as_mut(), |_, _| {}, || false)
+                .unwrap();
+        assert!(whole && speakers.as_ref().is_none_or(|s| s.heard));
+        let (name, by) = (model.name(), heard.as_ref().map(|h| h.name()));
+        let file = speech.file_name().unwrap().to_string_lossy();
+        let t = crate::format::Transcript {
+            name: &file,
+            duration: x.len() as f64 / crate::decode::RATE as f64,
+            model: Some(&name),
+            segments: &segs,
+            names: heard.as_ref().map(|_| &[][..]),
+            diarizer: by.as_deref(),
+            name_lone: false,
+            made: Some(&made),
+            marks: &marks,
+        };
+        let ours = crate::format::text(&t, "json", false).unwrap();
+        let theirs = std::fs::read_to_string(var("PKAPP_JSON")).unwrap();
+        let theirs = match theirs.find(",\n  \"chunks\": [") {
+            Some(i) => format!("{}\n}}\n", &theirs[..i]),
+            None => theirs,
+        };
+        assert!(ours == theirs, "the apps':\n{ours}");
+    }
+
     /// `PKAPP_MODEL=cohere-transcribe-2.0-nano.pkf
     /// PKAPP_OTHER=parakeet-tdt-0.6b-v2.pkf PKAPP_SPEECH=conv2.wav cargo
     /// test passage_heard_again -- --ignored --nocapture`: a transcript's

@@ -273,6 +273,9 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
     let mut diarizer = diarizer;
     // its model's name, which the JSON names
     let heard_by = diarizer.as_ref().map(|(d, _)| d.name());
+    // what makes the transcripts, which the JSON names: the engine, the
+    // models and what they are asked
+    let made = format::Made::of(&model, &asr).heard_by(diarizer.as_ref().map(|(d, _)| d));
     let show = !o.quiet && std::io::stderr().is_terminal();
     let mut failed = 0;
     for f in &o.files {
@@ -289,7 +292,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
             let mut speakers = diarizer
                 .as_mut()
                 .map(|(d, diar)| transcribe::Speakers::new(d, diar));
-            let (segs, windows, _, _) = transcribe::run_windows(
+            let (segs, windows, marks, _) = transcribe::run_windows(
                 &model,
                 &mut asr,
                 &x,
@@ -311,8 +314,10 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 names: speakers.as_ref().map(|_| &[][..]),
                 diarizer: heard_by.as_deref(),
                 name_lone: true,
+                made: Some(&made),
+                marks: &marks,
             };
-            // json with pktito's chunks, for measuring its cuts
+            // json with pktito's chunks and their tokens, as piquito-c's
             let text = format::text_windows(&t, &o.ext, o.times, &windows)?;
             let to = destination(o, file);
             if show {

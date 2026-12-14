@@ -59,6 +59,10 @@ struct Transcript {
     marks: Vec<transcribe::Mark>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     language: String,
+    /// What made it, for the JSON, as android.rs's Transcript keeps it;
+    /// Swift keeps it as it comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    made: Option<format::Made>,
 }
 
 impl Transcript {
@@ -76,6 +80,8 @@ impl Transcript {
             names: speakers.then_some(&self.names[..]),
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
+            made: self.made.as_ref(),
+            marks: &self.marks,
         }
     }
 }
@@ -514,6 +520,10 @@ pub extern "C" fn pkapp_transcribe(
         let mut d = (diar != 0).then(|| unsafe { &mut *(diar as usize as *mut DiarLoaded) });
         // the diarizer's model's name, which the JSON names
         let heard_by = d.as_ref().map(|d| d.model.name()).unwrap_or_default();
+        // what makes the transcript, which the JSON names: the engine, the
+        // models and what they are asked
+        let made = format::Made::of(&l.model, &l.asr);
+        let made_by = d.as_ref().map(|d| format::Named::of(&d.model));
         let mut speakers = d.as_mut().map(|d| {
             transcribe::Speakers::new(&d.model, &mut d.diar)
                 .off_when(|| QUIET.load(Ordering::Relaxed))
@@ -600,9 +610,9 @@ pub extern "C" fn pkapp_transcribe(
         let language = transcribe::language_of(&l.model.name(), &segments).unwrap_or_default();
         // the diarizer, where it heard the whole recording: not where the
         // switch went off before the end
-        let diarizer = match speakers.as_ref().is_some_and(|s| s.heard) {
-            true => heard_by,
-            false => String::new(),
+        let (diarizer, made_by) = match speakers.as_ref().is_some_and(|s| s.heard) {
+            true => (heard_by, made_by),
+            false => (String::new(), None),
         };
         let t = Transcript {
             duration,
@@ -615,6 +625,10 @@ pub extern "C" fn pkapp_transcribe(
             hidden: false,
             language,
             marks,
+            made: Some(format::Made {
+                diarizer: made_by,
+                ..made
+            }),
         };
         // its speakers' clips, while the audio is here: heard once the
         // transcript is kept and shown (pkapp_keep, pkapp_hear)
@@ -799,6 +813,7 @@ pub extern "C" fn pkapp_find_speakers(
     answer(|| {
         let d = unsafe { &mut *(diar as usize as *mut DiarLoaded) };
         let heard_by = d.model.name();
+        let named = format::Named::of(&d.model);
         let mut t = parse(transcript)?;
         // the recording as AVFoundation reads it, the diarizer hearing it
         // as it fills (transcribe::find_growing), as Android's: the meter
@@ -865,6 +880,9 @@ pub extern "C" fn pkapp_find_speakers(
             .unwrap_or_default();
         // named though it found no one: the JSON's "speakers": []
         t.diarizer = heard_by;
+        if let Some(m) = t.made.as_mut() {
+            m.diarizer = Some(named.clone());
+        }
         t.segments = segments;
         t.stretches = stretches;
         t.names = names;
@@ -875,6 +893,9 @@ pub extern "C" fn pkapp_find_speakers(
             k.names = t.names.clone();
             k.stretches = t.stretches.clone();
             k.diarizer = t.diarizer.clone();
+            if let Some(m) = k.made.as_mut() {
+                m.diarizer = Some(named);
+            }
             k.hidden = false;
             recent::replace(Path::new(&data), &k).map_err(|p| p.line())?;
             stash(if whole { &data } else { "" }, &id, &x, &t.stretches);
@@ -998,6 +1019,7 @@ pub unsafe extern "C" fn pkapp_keep(
             hidden: t.hidden,
             marks: t.marks,
             language: t.language,
+            made: t.made,
             versions: Vec::new(),
             passages: Vec::new(),
         };

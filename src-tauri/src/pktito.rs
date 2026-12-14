@@ -329,6 +329,8 @@ extern "C" {
     ) -> usize;
     fn pk_backend() -> *const c_char;
     fn pk_compiler() -> *const c_char;
+    fn pk_version() -> *const c_char;
+    fn pk_piece(m: *const RawModel, id: i32, len: *mut usize) -> *const c_char;
     // speaker NULL: no speakers, the cues as before them
     fn pk_captions(
         w: *const RawTWord,
@@ -636,6 +638,15 @@ pub fn compiler() -> String {
         .into_owned()
 }
 
+/// The engine's version as it was built (pk_version, PKTITO_VERSION), e.g.
+/// "1.0.0": what a transcript's JSON names as its engine, as piquito-c's
+/// does.
+pub fn version() -> String {
+    unsafe { CStr::from_ptr(pk_version()) }
+        .to_string_lossy()
+        .into_owned()
+}
+
 // pktito's gpu/: the encoders on a GPU (CUDA and Vulkan, where build.rs builds them:
 // Linux and Windows), and what every build answers about one. pk_gpu_info,
 // field for field.
@@ -871,6 +882,19 @@ impl Model {
         self.raw
     }
 
+    /// Token id's piece of the vocabulary, its bytes, with SentencePiece's
+    /// U+2581 still standing for a space (pk_piece): for writing a token on
+    /// its own. A piece may be less than a character, one byte of one, and
+    /// no UTF-8 alone; none for an id the model has no piece for.
+    pub fn piece(&self, id: i32) -> Vec<u8> {
+        let mut len = 0usize;
+        let p = unsafe { pk_piece(self.raw, id, &mut len) };
+        match len {
+            0 => Vec::new(),
+            n => unsafe { std::slice::from_raw_parts(p.cast::<u8>(), n) }.to_vec(),
+        }
+    }
+
     /// The speakers a diarizer's model tells apart (8 for Nemotron 3
     /// Diarization), 0 for a recognizer's.
     pub fn speakers(&self) -> usize {
@@ -910,6 +934,25 @@ struct Opts {
     ask: Ask,
 }
 
+/// What a run is asked (pk_transcribe_opts, Asr::asking): the most a
+/// chunk is in seconds, whether speech the model wrote nothing for is
+/// heard again (retry) and a cut in mid-sentence heard with the speech past
+/// it (context), the language told the model, None for its own hearing,
+/// and the style (PK_STYLE_*, 0 the model's own).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Asking {
+    pub max_chunk_s: f64,
+    pub retry: bool,
+    pub context: bool,
+    pub language: Option<String>,
+    pub style: i32,
+}
+
+/// pk_style: what a model writes, verbatim or with fillers and repeats left
+/// out; 0, PK_STYLE_DEFAULT, the model's own.
+pub const STYLE_VERBATIM: i32 = 1;
+pub const STYLE_CLEAN: i32 = 2;
+
 /// A transcriber: its own working memory and thread pool, one caller at a time.
 pub struct Asr {
     raw: *mut RawAsr,
@@ -946,6 +989,32 @@ impl Asr {
                 o.ask.language = code.as_ptr();
                 (o, code)
             });
+    }
+
+    /// What the next runs of model are asked (pk_transcribe_opts): the
+    /// model's defaults (pk_transcribe_defaults), with the language
+    /// set_language told it, the one thing the app asks.
+    pub fn asking(&self, model: &Model) -> Asking {
+        let mut o: Opts = unsafe { std::mem::zeroed() };
+        match &self.opts {
+            Some((set, _)) => {
+                o.max_chunk_s = set.max_chunk_s;
+                o.retry = set.retry;
+                o.context = set.context;
+                o.ask.style = set.ask.style;
+            }
+            None => unsafe { pk_transcribe_defaults(model.raw(), &mut o) },
+        }
+        Asking {
+            max_chunk_s: o.max_chunk_s,
+            retry: o.retry != 0,
+            context: o.context != 0,
+            language: self
+                .opts
+                .as_ref()
+                .map(|(_, code)| code.to_string_lossy().into_owned()),
+            style: o.ask.style,
+        }
     }
 
     /// 16 kHz mono samples of any length transcribed as pktito transcribes

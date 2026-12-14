@@ -1005,6 +1005,9 @@ struct Found {
     /// before (voices::carry).
     names: Vec<String>,
     diarizer: String,
+    /// What made it, the diarizer now among it (format::Made); None for a
+    /// transcript kept before it was kept.
+    made: Option<format::Made>,
 }
 
 /// How far find_speakers is through the recording of the transcript at
@@ -1050,6 +1053,7 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
     let mut slot = state.diarizer.lock().unwrap();
     let d = ensure_diarizer(&mut slot, &path).map_err(Problem::from)?;
     let heard_by = d.model.name();
+    let named = format::Named::of(&d.model);
     // a whole percent at a time: a 3-hour recording is fed in hundredths;
     // the stretches ended since the last one sent with each
     let (mut shown, mut sent) = (0, transcribe::Sent::default());
@@ -1083,6 +1087,9 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
     let (mut segments, mut stretches) = (segments, stretches);
     let names = voices::carry(&data, &t, id, &mut segments, &mut stretches);
     t.diarizer = heard_by;
+    if let Some(m) = t.made.as_mut() {
+        m.diarizer = Some(named);
+    }
     t.segments = segments;
     t.stretches = stretches;
     t.names = names;
@@ -1095,6 +1102,7 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
         stretches: t.stretches,
         names: t.names,
         diarizer: t.diarizer,
+        made: t.made,
     })
 }
 
@@ -1386,6 +1394,9 @@ struct JobEvent {
     names: Vec<String>,
     /// And the diarizer that found them, its model's name, for the JSON.
     diarizer: String,
+    /// What made it, once it is done, for the JSON (format::Made).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    made: Option<format::Made>,
     /// An error: what happened.
     problem: Option<Problem>,
 }
@@ -1489,7 +1500,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     // as it goes (Windows, Linux), it reads the whole file meanwhile, as
     // the model loads (decode::decode_into).
     let mut again = false;
-    let (x, (r, decoded, transcribed, name, on_npu, heard_by, stretches, loaded)) = loop {
+    let (x, (r, decoded, transcribed, name, on_npu, heard_by, stretches, loaded, made)) = loop {
         let x = pktito::Growing::new();
         let stopped = || {
             let s = state.stop.load(Ordering::Relaxed) == id;
@@ -1537,18 +1548,23 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                         String::new(),
                         Vec::new(),
                         false,
+                        None,
                     );
                 }
             };
             _awake.display(*neural);
             // the language a person chose, or the model's own hearing
             asr.set_language(model, again_with.language.as_deref());
+            // what makes the transcript, which the JSON names: the engine,
+            // the models and what they are asked
+            let mut made = format::Made::of(model, asr);
             // the diarizer's model's name, which the JSON names
             let mut heard_by = String::new();
             let mut speakers = match (&diarizer, dslot.as_mut()) {
                 (Some(p), Some(d)) => match ensure_diarizer(d, p) {
                     Ok(Diarizer { diar, model, .. }) => {
                         heard_by = model.name();
+                        made.diarizer = Some(format::Named::of(model));
                         Some(
                             transcribe::Speakers::new(model, diar)
                                 .off_when(|| state.quiet.load(Ordering::Relaxed) == id)
@@ -1574,6 +1590,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                             String::new(),
                             Vec::new(),
                             false,
+                            None,
                         );
                     }
                 },
@@ -1624,6 +1641,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
             // the switch went off before the end
             if !speakers.as_ref().is_some_and(|s| s.heard) {
                 heard_by = String::new();
+                made.diarizer = None;
             }
             let stretches = speakers.map(|s| s.stretches).unwrap_or_default();
             (
@@ -1635,6 +1653,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 heard_by,
                 stretches,
                 true,
+                Some(made),
             )
         });
         // AVFoundation stopped part way through a file ffmpeg reads further
@@ -1755,6 +1774,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 hidden: false,
                 marks: marks.clone(),
                 language: language.clone(),
+                made: made.clone(),
                 versions: Vec::new(),
                 passages: Vec::new(),
             };
@@ -1799,6 +1819,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 marks,
                 language,
                 earlier,
+                made,
                 ..Default::default()
             });
         }
@@ -2387,6 +2408,8 @@ fn text_of(
     times: bool,
     names: Option<Vec<String>>,
     diarizer: Option<String>,
+    made: Option<format::Made>,
+    marks: Option<Vec<transcribe::Mark>>,
 ) -> Result<String, Problem> {
     Ok(format::text(
         &format::Transcript {
@@ -2397,6 +2420,8 @@ fn text_of(
             names: names.as_deref(),
             diarizer: diarizer.as_deref().filter(|d| !d.is_empty()),
             name_lone: false,
+            made: made.as_ref(),
+            marks: marks.as_deref().unwrap_or_default(),
         },
         &ext,
         times,

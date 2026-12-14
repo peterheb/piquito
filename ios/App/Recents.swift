@@ -62,10 +62,12 @@ struct RecentTranscript: Decodable {
     let language: String
     let passages: [Passage]
     let earlier: [Earlier]
+    /// what made it, for its JSON (Transcript's made)
+    let made: JSONValue?
 
     enum Keys: String, CodingKey {
         case peaks, segments, names, stretches, diarizer, hidden, marks, language, passages,
-            earlier
+            earlier, made
     }
 
     init(from d: Decoder) throws {
@@ -81,6 +83,7 @@ struct RecentTranscript: Decodable {
         language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
         passages = try c.decodeIfPresent([Passage].self, forKey: .passages) ?? []
         earlier = try c.decodeIfPresent([Earlier].self, forKey: .earlier) ?? []
+        made = try c.decodeIfPresent(JSONValue.self, forKey: .made)
     }
 }
 

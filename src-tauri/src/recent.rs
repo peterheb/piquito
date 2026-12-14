@@ -2,6 +2,7 @@
 //! so that the window can open it again, newest first. One file a
 //! transcript under recent/, and recent/index.json listing them.
 
+use crate::format::Made;
 use crate::strings::Problem;
 use crate::transcribe::{Mark, Segment, Stretch};
 use serde::{Deserialize, Serialize};
@@ -97,6 +98,11 @@ pub struct Transcript {
     /// a transcript of before it was kept.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub language: String,
+    /// What made it, for its JSON (format::Made): the engine, the models
+    /// with their files' digests, what the model was asked. Left out of a
+    /// transcript kept before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Made>,
     /// The file's transcripts before this one that Transcribe again kept,
     /// the newest first, to switch back to (use_version); left out where
     /// there are none.
@@ -143,6 +149,8 @@ pub struct Version {
     pub marks: Vec<Mark>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub language: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Made>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub passages: Vec<Passage>,
 }
@@ -183,6 +191,7 @@ impl Transcript {
             hidden: self.hidden,
             marks: self.marks.clone(),
             language: self.language.clone(),
+            made: self.made.clone(),
             passages: self.passages.clone(),
         }
     }
@@ -200,6 +209,7 @@ impl Transcript {
         self.hidden = v.hidden;
         self.marks = v.marks;
         self.language = v.language;
+        self.made = v.made;
         self.passages = v.passages;
     }
 
@@ -516,6 +526,7 @@ mod tests {
             hidden: false,
             marks: Vec::new(),
             language: String::new(),
+            made: None,
             versions: Vec::new(),
             passages: Vec::new(),
         };
@@ -577,6 +588,7 @@ mod tests {
             hidden: false,
             marks: Vec::new(),
             language: String::new(),
+            made: None,
             versions: Vec::new(),
             passages: Vec::new(),
         };
@@ -642,6 +654,7 @@ mod tests {
                     kinds: vec!["gap".into()],
                 }],
                 language: "en".into(),
+                made: None,
                 versions: Vec::new(),
                 passages: Vec::new(),
             }

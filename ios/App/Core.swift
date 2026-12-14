@@ -90,7 +90,8 @@ struct Unheard: Codable, Hashable {
 /// the bar, and the diarizer that found them, each left out of the JSON
 /// without them, as ios.rs's are, and hidden where its own switch hid them.
 /// And the passages where the model likely failed, and the language of its
-/// words, which Transcribe again starts on (ios.rs, Transcript).
+/// words, which Transcribe again starts on (ios.rs, Transcript); and what
+/// made it, for its JSON (format.rs, Made), kept as the core wrote it.
 struct Transcript: Codable {
     let duration: Double
     /// false where stop() ended it before the end
@@ -104,12 +105,13 @@ struct Transcript: Codable {
     var hidden = false
     var marks: [Unheard] = []
     var language = ""
+    var made: JSONValue? = nil
 }
 
 extension Transcript {
     private enum Keys: String, CodingKey {
         case duration, complete, model, segments, names, stretches, diarizer, hidden, marks,
-            language
+            language, made
     }
 
     init(from d: Decoder) throws {
@@ -124,6 +126,7 @@ extension Transcript {
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
         marks = try c.decodeIfPresent([Unheard].self, forKey: .marks) ?? []
         language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
+        made = try c.decodeIfPresent(JSONValue.self, forKey: .made)
     }
 
     func encode(to e: Encoder) throws {
@@ -138,6 +141,47 @@ extension Transcript {
         if hidden { try c.encode(hidden, forKey: .hidden) }
         if !marks.isEmpty { try c.encode(marks, forKey: .marks) }
         if !language.isEmpty { try c.encode(language, forKey: .language) }
+        if let made { try c.encode(made, forKey: .made) }
+    }
+}
+
+/// JSON the core writes and reads back, which Swift keeps as it came and
+/// does not look into (Transcript's made).
+enum JSONValue: Codable, Equatable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([JSONValue])
+    case object([String: JSONValue])
+
+    init(from d: Decoder) throws {
+        let c = try d.singleValueContainer()
+        if c.decodeNil() {
+            self = .null
+        } else if let b = try? c.decode(Bool.self) {
+            self = .bool(b)
+        } else if let n = try? c.decode(Double.self) {
+            self = .number(n)
+        } else if let s = try? c.decode(String.self) {
+            self = .string(s)
+        } else if let a = try? c.decode([JSONValue].self) {
+            self = .array(a)
+        } else {
+            self = .object(try c.decode([String: JSONValue].self))
+        }
+    }
+
+    func encode(to e: Encoder) throws {
+        var c = e.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): try c.encode(n)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
     }
 }
 
