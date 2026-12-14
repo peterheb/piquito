@@ -231,8 +231,9 @@ piquito-cli download nemotron-3-diarization   # the speaker model, for --speaker
 names. The name is the one spelling: it carries the model's version and is
 never given to another model, so a script keeps its model from release to
 release, and it is also the file's name, its entry in models.json and the
-`"model"` of piquito/1. An argument ending in `.pkf` or holding a folder is
-a file. A name the catalog lacks ends 2 with the likely one (`no model nano;
+recognizer's `"name"` in piquito/1's `"models"`. An argument ending in
+`.pkf` or holding a folder is a file. A name the catalog lacks ends 2 with
+the likely one (`no model nano;
 did you mean cohere-transcribe-2.0-nano?`). `--txt`, `--md`, `--srt`,
 `--vtt` and `--json` are the formats; `--cpu`, `--gpu` and `--npu` say where
 the encoder runs (that device, or it says why and stops). On Windows on Arm

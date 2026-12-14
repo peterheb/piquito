@@ -1022,8 +1022,8 @@ fn is_file(m: &str) -> bool {
 /// spelling: it carries the model's version and is never given to another,
 /// so a script that names one keeps that model from release to release,
 /// where a short form ("nano") would come to mean the next one. It is also
-/// the model's file name, its entry in models.json and the "model" of
-/// piquito/1.
+/// the model's file name, its entry in models.json and the recognizer's
+/// "name" in piquito/1's "models".
 fn entry(m: &str) -> Result<&'static model::Entry, String> {
     if speaker_model(m).is_some() {
         return Err(format!(
