@@ -521,7 +521,10 @@ fn rules(json: &Path, engine: [u64; 3], out: &Path) {
     let names = offered("tests/editions-rules.json", &v, engine, &mut rs);
     let _ = writeln!(
         rs,
-        "pub const RULES: &[(&str, &[Edition], &[&str], &[(&str, f64)], &str, &[(&str, f64)])] = &["
+        "/// a model: name, editions, languages, rows, release, everyday rates\n\
+         pub type Rule = (\n    &'static str,\n    &'static [Edition],\n    &'static [&'static str],\n    \
+         &'static [(&'static str, f64)],\n    &'static str,\n    &'static [(&'static str, f64)],\n);\n\n\
+         pub const RULES: &[Rule] = &["
     );
     for n in &names {
         let u = ident(n);

@@ -1613,7 +1613,7 @@ mod tests {
             bytes: body.len() as u64,
             sha256: Box::leak(sha.clone().into_boxed_str()),
             part: dir.join("x.pkf.part"),
-            dst: file_in(&dir, &entry("parakeet-tdt-0.6b-v2").unwrap()),
+            dst: file_in(&dir, entry("parakeet-tdt-0.6b-v2").unwrap()),
         };
         fs::write(&w.part, body).unwrap();
         // the whole of it is here: no request is made
@@ -1625,7 +1625,7 @@ mod tests {
             fs::read_to_string(marker_of(&w.dst)).unwrap(),
             format!("{sha}\n")
         );
-        delete(&data, &entry("parakeet-tdt-0.6b-v2").unwrap()).unwrap();
+        delete(&data, entry("parakeet-tdt-0.6b-v2").unwrap()).unwrap();
         assert!(!w.dst.exists() && !marker_of(&w.dst).exists());
         let _ = fs::remove_dir_all(&data);
     }
@@ -1780,7 +1780,7 @@ mod tests {
         downloaded(&data, v3);
         choose_file(
             &data,
-            &file_in(&dir, &entry("parakeet-tdt-0.6b-v2").unwrap()),
+            &file_in(&dir, entry("parakeet-tdt-0.6b-v2").unwrap()),
         )
         .ok();
         let mut s = load_settings(&data);
