@@ -585,21 +585,6 @@ pub fn dots(catalog: &[Entry], e: &Entry, language: &str) -> Option<u8> {
     Some(5 - [1.0, 2.5, 5.0, 10.0].iter().filter(|&&b| more > b).count() as u8)
 }
 
-/// recommend for each language the catalog lists, alone, by language: each
-/// phone view's best_in, which the phones' screens that take one language
-/// at a time read until they take ranked's list.
-pub fn best_map<'a>(
-    catalog: &'a [Entry],
-    d: &Device,
-    r: &Refusals,
-) -> std::collections::BTreeMap<&'static str, &'a str> {
-    catalog
-        .iter()
-        .flat_map(|e| e.languages.iter().copied())
-        .filter_map(|l| recommend(catalog, &[l], d, r).map(|p| (l, p.entry.name)))
-        .collect()
-}
-
 /// A model in the list the screens show for some languages: setup's, Add a
 /// model's and Transcribe again's.
 #[derive(Clone, Debug, Serialize)]

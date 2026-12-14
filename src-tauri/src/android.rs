@@ -1436,24 +1436,12 @@ pub extern "system" fn Java_net_pktito_app_Engine_catalog<'a>(
                 Ok(d) => d,
                 Err(why) => return throw(env, &why).map(|_| JObject::null()),
             };
-            // and after them a retired model that runs here, with its
-            // successor's name (retired_by): what runs until that is here
-            let best = editions::best_map(model::CATALOG, &d, &editions::Refusals::read(&dir));
             let mut views: Vec<serde_json::Value> = model::CATALOG
                 .iter()
-                .map(|e| (e, editions::view(&dir, e, &d)))
-                .map(|(e, view)| {
-                    let mut v = json(&view);
-                    // the languages first run and Manage models start on it
-                    v["best_in"] = best
-                        .iter()
-                        .filter(|(_, n)| **n == e.name)
-                        .map(|(l, _)| *l)
-                        .collect::<Vec<_>>()
-                        .into();
-                    v
-                })
+                .map(|e| json(&editions::view(&dir, e, &d)))
                 .collect();
+            // and after them a retired model that runs here, with its
+            // successor's name (retired_by): what runs until that is here
             for r in model::retired_here(&dir) {
                 let mut v = json(&editions::view(&dir, &r.entry, &d));
                 v["retired_by"] = r.by.into();

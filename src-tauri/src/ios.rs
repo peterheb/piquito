@@ -264,7 +264,6 @@ pub extern "C" fn pkapp_catalog(dir: *const c_char, device: *const c_char) -> *m
         // and after them a retired model that runs here, with its
         // successor's name (retired_by): what runs until that is here
         let retired = model::retired_here(&dir).map(|r| (&r.entry, Some(r.by)));
-        let best = editions::best_map(model::CATALOG, &d, &editions::Refusals::read(&dir));
         let views: Vec<serde_json::Value> = model::CATALOG
             .iter()
             .map(|e| (e, None))
@@ -272,12 +271,6 @@ pub extern "C" fn pkapp_catalog(dir: *const c_char, device: *const c_char) -> *m
             .map(|(e, by)| (e, by, editions::view(&dir, e, &d)))
             .map(|(e, by, view)| {
                 let mut v = serde_json::to_value(&view).unwrap_or_default();
-                // the languages first run and Manage models start on it
-                v["best_in"] = json!(best
-                    .iter()
-                    .filter(|(_, n)| **n == e.name)
-                    .map(|(l, _)| *l)
-                    .collect::<Vec<_>>());
                 if let Some(o) = &view.offer {
                     let parts: Vec<serde_json::Value> = editions::parts(e)
                         .into_iter()
