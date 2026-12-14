@@ -18,6 +18,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -422,6 +425,97 @@ fun ChoiceRadio(on: Boolean) {
         contentAlignment = Alignment.Center,
     ) {
         if (on) Box(Modifier.size(8.dp).background(p.ink, CircleShape))
+    }
+}
+
+/**
+ * A choice of two, as Material's segmented button, the platform's control for it, in the app's
+ * colours: the one on raised on the ground in ink, the other muted on the sunk track, as the
+ * desktop's switch (app.css, .pk-switch). Setup's Recommended | All models and Transcribe again's
+ * passage | whole recording both are one, so the app has one switch.
+ */
+@Composable
+fun TwoWay(
+    first: String,
+    second: String,
+    secondOn: Boolean,
+    onPick: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    description: String? = null,
+) {
+    val p = pk
+    val colors =
+        SegmentedButtonDefaults.colors(
+            activeContainerColor = p.ground,
+            activeContentColor = p.ink,
+            activeBorderColor = p.inkMuted,
+            inactiveContainerColor = p.sunk,
+            inactiveContentColor = p.inkMuted,
+            inactiveBorderColor = p.inkMuted,
+            disabledActiveContainerColor = p.ground,
+            disabledActiveContentColor = p.ink,
+            disabledActiveBorderColor = p.inkMuted,
+            disabledInactiveContainerColor = p.sunk,
+            disabledInactiveContentColor = p.inkMuted,
+            disabledInactiveBorderColor = p.inkMuted,
+        )
+    // its 48 to a finger 4 over and under the 40 it draws, outside it (bleed):
+    // the bands over and under it to its edge (setup's 29 and 19.8 with them);
+    // disabled, its colours dimmed as Transcribe again's language chip is
+    // while it works (0.45)
+    SingleChoiceSegmentedButtonRow(
+        modifier
+            .fillMaxWidth()
+            .bleed(vertical = 4.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .then(
+                if (description == null) Modifier
+                else Modifier.semantics { contentDescription = description }
+            )
+    ) {
+        for ((i, on) in listOf(false, true).withIndex()) SegmentedButton(
+            selected = secondOn == on,
+            onClick = { onPick(on) },
+            shape = SegmentedButtonDefaults.itemShape(i, 2),
+            enabled = enabled,
+            colors = colors,
+            label = { Text(if (on) second else first, style = Type.ui) },
+        )
+    }
+}
+
+/**
+ * The person's languages and Change, as setup, Add a model and Manage models begin: a part of the
+ * screen of its own (design/README.md, Vertical rhythm), space-4 (24) to whatever follows it, ink
+ * to ink. The band is drawn here, not by each screen, so that no screen's drifts from the others'
+ * (setup and Add a model had 8 under it, Manage models 24, in rc.3).
+ */
+@Composable
+fun LanguagesLine(text: String, onChange: () -> Unit) =
+    LanguagesLine(text, chip = false) {
+        LinkButton(stringResource(R.string.setup_change), onChange)
+    }
+
+/**
+ * The languages line with a control of its own at its end: Transcribe again's language and its
+ * menu, a chip taller than the words, whose edge is the line's ink (chip). The words' line keeps
+ * its 2 over and under its letters outside the row (bleed), as GroupLabel's, and the 1 left under
+ * their descenders comes off the 24: 23.6 to Add a model's first card, 24.0 to setup's switch, 25.5
+ * to Manage models' group label, and from the chip 25.9 to Transcribe again's (rc4 shots, the Pixel
+ * 9 emulator).
+ */
+@Composable
+fun LanguagesLine(text: String, chip: Boolean, control: @Composable () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .padding(bottom = if (chip) Space.space4 else Space.space4 - 1.dp)
+            .then(if (chip) Modifier else Modifier.bleed(vertical = 2.dp)),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(text, style = Type.small, color = pk.inkMuted, modifier = Modifier.weight(1f))
+        control()
     }
 }
 

@@ -270,6 +270,52 @@ struct ChoiceRadio: View {
 }
 
 /// A group's label in a sheet or a list: 13/500, muted.
+/// The person's languages and what changes them, as setup, Add a model and
+/// Manage models begin, and Transcribe again's language and its menu: a
+/// part of the screen of its own, 24 to whatever follows it, ink to ink
+/// (space-4; its words have their own line's height, no more), here and
+/// not in each screen, so that no screen's band drifts from the others'
+/// (setup and Add a model had 8 under it, Manage models 24, in rc.3): 24.3
+/// to setup's switch, 23.0 to Add a model's first card (its border 1
+/// outside it), 24.7 to Manage models' group label, and from the chip 24.7
+/// to Transcribe again's (rc4 shots, the iPhone 17e simulator).
+struct LanguagesLine<Control: View>: View {
+    let text: String
+    /// a control as tall as a chip, its words on the control's middle
+    var center = false
+    @ViewBuilder let control: Control
+
+    var body: some View {
+        HStack(alignment: center ? .center : .firstTextBaseline, spacing: 12) {
+            Text(text).font(PkType.small.font).foregroundStyle(Pk.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            control
+        }
+        .padding(.bottom, Space.space4)
+    }
+}
+
+extension LanguagesLine where Control == ChangeLink {
+    init(text: String, change: @escaping () -> Void) {
+        self.init(text: text) { ChangeLink(action: change) }
+    }
+}
+
+/// Change, at the languages line's end: its target's 4 at the sides and 8
+/// over and under its words outside the line, as Android's LinkButton
+/// bleeds them, so the line is as tall as its words and its end on the
+/// column's.
+struct ChangeLink: View {
+    let action: () -> Void
+
+    var body: some View {
+        LinkButton(text: L("setup_change"), action: action)
+            .padding(.horizontal, -4)
+            .padding(.vertical, -Space.space2)
+    }
+}
+
 struct GroupLabel: View {
     let text: String
 

@@ -310,11 +310,15 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Whether the screen is the setup screen's: no model yet, or one coming, by download or from a
-     * file; a graph coming for a model here is Manage models' (Downloads.faster).
+     * file, and the speaker models that setup's first model brings (Downloads.withSetup); a graph
+     * coming for a model here is Manage models' (Downloads.faster), the speaker models the Speakers
+     * switch asks for the work screen's.
      */
     private fun setup() =
         Models.ready == null ||
-            (Downloads.state != null && !Downloads.faster && !Downloads.speakers) ||
+            (Downloads.state != null &&
+                !Downloads.faster &&
+                (!Downloads.speakers || Downloads.withSetup)) ||
             Models.copying != null
 
     override fun onSaveInstanceState(outState: Bundle) {

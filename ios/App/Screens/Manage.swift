@@ -63,21 +63,14 @@ struct Manage: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(L("setup_your_langs", languageList(m.languages)))
-                            // one line, its type's own height: a heading's band over the list
-                            .font(PkType.small.font).foregroundStyle(Pk.inkMuted)
-                        Spacer(minLength: 12)
-                        // its target's 8 over and under its words outside the row
-                        LinkButton(text: L("setup_change")) { editing = true }
-                            .padding(.horizontal, -4)
-                            .padding(.vertical, -Space.space2)
+                    // the sheet's parts 24 apart (space-4; the languages
+                    // line's is its own), each heading 8 over its list
+                    // (space-2), rows joined 2 apart, a list's link and the
+                    // total 16 under what they belong to (space-3)
+                    LanguagesLine(text: L("setup_your_langs", languageList(m.languages))) {
+                        editing = true
                     }
-                    // the sheet's parts 24 apart (space-4), each heading 8
-                    // over its list (space-2), rows joined 2 apart, a list's
-                    // link and the total 16 under what they belong to
-                    // (space-3)
-                    GroupLabel(text: L("manage_here_ios", deviceKind)).padding(.top, Space.space4)
+                    GroupLabel(text: L("manage_here_ios", deviceKind))
                     if all.isEmpty {
                         Text(L("manage_none"))
                             .pk(PkType.small)
@@ -496,20 +489,13 @@ private struct AddModel: View {
             ?? missing.first
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(L("add_ranked", languageList(m.languages)))
-                        // one line, its type's own height: a heading's band over the list
-                        .font(PkType.small.font).foregroundStyle(Pk.inkMuted)
-                    Spacer(minLength: 12)
-                    // its target's 8 over and under its words outside the row
-                    LinkButton(text: L("setup_change")) { editing = true }
-                        .padding(.horizontal, -4)
-                        .padding(.vertical, -Space.space2)
-                }
-                // as setup's list: the heading line 8 over the cards
-                // (space-2), the cards 8 apart, the next heading 24 under
+                // the languages line a part of its own, 24 over the cards;
+                // the cards 8 apart (space-2), the next heading 24 under
                 // them (space-4), the button 24 under the cards and its
                 // link 16 under it (space-3)
+                LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
+                    editing = true
+                }
                 VStack(spacing: Space.space2) {
                     ForEach(missing) { r in
                         if let o = m.offer(r.name) {
@@ -520,7 +506,6 @@ private struct AddModel: View {
                         }
                     }
                 }
-                .padding(.top, Space.space2)
                 if !here.isEmpty {
                     GroupLabel(text: L("models_here_ios", deviceKind)).padding(.top, Space.space4)
                     VStack(spacing: Space.space2) {

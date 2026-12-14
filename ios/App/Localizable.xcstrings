@@ -3036,18 +3036,6 @@
         }
       }
     },
-    "setup_other": {
-      "extractionState": "manual",
-      "comment": "the desktop's setup.other",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Choose a different model"
-          }
-        }
-      }
-    },
     "setup_show_all": {
       "extractionState": "manual",
       "comment": "the desktop's setup.show_all",

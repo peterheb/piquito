@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -239,112 +238,79 @@ fun AgainSheet(
             // (space-3) as iOS's under its bar: what to hear again, the models
             // under their heading (8, space-2), the cards 8 apart and their
             // link 16 under them, and the note with the button 16 under it
-            Row(
-                Modifier.fillMaxWidth().padding(top = Space.space3),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.redo_language),
-                    style = Type.small,
-                    color = p.inkMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                var open by remember { mutableStateOf(false) }
-                val language = stringResource(R.string.redo_language)
-                Box {
-                    // its 48 to a finger 7 over and under the chip, outside the
-                    // row (bleed), so the chip's own edge is the 24 over Model
-                    Row(
-                        Modifier.bleed(vertical = 7.dp)
-                            .heightIn(min = 48.dp)
-                            .alpha(if (going) 0.45f else 1f)
-                            .control(
-                                RoundedCornerShape(999.dp),
-                                enabled = !going,
-                                held = open,
-                                label = "$language, ${Redo.name(lang)}",
-                            ) {
-                                open = true
-                            }
-                            .padding(vertical = 7.dp)
-                            .background(p.sunk, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(Redo.name(lang), style = Type.ui.copy(fontSize = 15.sp), color = p.ink)
-                        Icon(Icons.down, null, tint = p.ink, modifier = Modifier.size(14.dp))
-                    }
-                    Menu(open, { open = false }) {
-                        for (c in Redo.languages(offers)) Item(
-                            Redo.name(c),
-                            null,
-                            selected = c == lang,
-                            hint =
-                                if (c == lang)
-                                    ({
-                                        Icon(
-                                            Icons.check,
-                                            null,
-                                            tint = p.ink,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    })
-                                else null,
+            var open by remember { mutableStateOf(false) }
+            val language = stringResource(R.string.redo_language)
+            Box(Modifier.padding(top = Space.space3)) {
+                LanguagesLine(language, chip = true) {
+                    Box {
+                        // its 48 to a finger 7 over and under the chip, outside the
+                        // row (bleed), so the chip's own edge is the 24 over Model
+                        Row(
+                            Modifier.bleed(vertical = 7.dp)
+                                .heightIn(min = 48.dp)
+                                .alpha(if (going) 0.45f else 1f)
+                                .control(
+                                    RoundedCornerShape(999.dp),
+                                    enabled = !going,
+                                    held = open,
+                                    label = "$language, ${Redo.name(lang)}",
+                                ) {
+                                    open = true
+                                }
+                                .padding(vertical = 7.dp)
+                                .background(p.sunk, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            open = false
-                            lang = c
-                            more = false
-                            pick = null
+                            Text(
+                                Redo.name(lang),
+                                style = Type.ui.copy(fontSize = 15.sp),
+                                color = p.ink,
+                            )
+                            Icon(Icons.down, null, tint = p.ink, modifier = Modifier.size(14.dp))
+                        }
+                        Menu(open, { open = false }) {
+                            for (c in Redo.languages(offers)) Item(
+                                Redo.name(c),
+                                null,
+                                selected = c == lang,
+                                hint =
+                                    if (c == lang)
+                                        ({
+                                            Icon(
+                                                Icons.check,
+                                                null,
+                                                tint = p.ink,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        })
+                                    else null,
+                            ) {
+                                open = false
+                                lang = c
+                                more = false
+                                pick = null
+                            }
                         }
                     }
                 }
             }
-            // the mark's passage or the whole recording, two halves of a switch
+            // the mark's passage or the whole recording, 24 over the models' label
             if (mark != null)
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(top = Space.space3)
-                        .background(p.sunk, Corner)
-                        .padding(3.dp)
-                        .selectableGroup()
-                        .semantics { contentDescription = res.getString(R.string.redo_scope) },
-                    horizontalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    for ((w, text) in
-                        listOf(
-                            false to stringResource(R.string.redo_passage),
-                            true to stringResource(R.string.redo_whole),
-                        )) {
-                        val on = whole == w
-                        Box(
-                            Modifier.weight(1f)
-                                .heightIn(min = 44.dp)
-                                .then(
-                                    if (on)
-                                        Modifier.background(p.ground, CornerSm)
-                                            .border(1.dp, p.inkMuted, CornerSm)
-                                    else Modifier
-                                )
-                                .selectable(on, enabled = !going, role = Role.RadioButton) {
-                                    whole = w
-                                }
-                                .padding(horizontal = 8.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text,
-                                style = Type.ui.copy(fontSize = 15.sp),
-                                color = if (on) p.ink else p.inkMuted,
-                            )
-                        }
-                    }
-                }
-            // 24 less the chip row's 2 under its edge: 24 ink to ink
-            GroupLabel(
-                stringResource(R.string.redo_models),
-                Modifier.padding(top = Space.space4 - 2.dp),
-            )
+                TwoWay(
+                    stringResource(R.string.redo_passage),
+                    stringResource(R.string.redo_whole),
+                    secondOn = whole,
+                    onPick = { whole = it },
+                    modifier = Modifier.padding(bottom = Space.space4),
+                    enabled = !going,
+                    description = res.getString(R.string.redo_scope),
+                )
+            // 24 under the language line or the switch (space-4), theirs, less
+            // the 1.5 the heading keeps over its letters (24.4 and 24.0; 25.9
+            // and 25.5 with it)
+            GroupLabel(stringResource(R.string.redo_models), Modifier.bleed(top = 1.5.dp))
             val shown = Redo.shown(models, chosen?.name, more)
             Column(
                 Modifier.padding(top = 8.dp).selectableGroup().semantics {

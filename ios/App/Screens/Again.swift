@@ -80,19 +80,18 @@ struct AgainSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .center, spacing: 12) {
-                        Text(L("redo_language")).pk(PkType.small).foregroundStyle(Pk.inkMuted)
-                        Spacer(minLength: 0)
+                    // the sheet's parts 24 apart (space-4; the language
+                    // line's is its own): what to hear again, the models
+                    // under their heading (8, space-2), the cards 8 apart
+                    // and their link 16 under them (space-3), and the note
+                    // with the button 16 under it
+                    LanguagesLine(text: L("redo_language"), center: true) {
                         languageMenu.disabled(going)
                     }
-                    // the sheet's parts 24 apart (space-4): what to hear
-                    // again, the models under their heading (8, space-2),
-                    // the cards 8 apart and their link 16 under them
-                    // (space-3), and the note with the button 16 under it
                     if open.mark != nil {
-                        scope.disabled(going).padding(.top, Space.space3)
+                        scope.disabled(going).padding(.bottom, Space.space4)
                     }
-                    GroupLabel(text: L("redo_models")).padding(.top, Space.space4)
+                    GroupLabel(text: L("redo_models"))
                     VStack(spacing: Space.space2) {
                         if models.isEmpty {
                             Text(L("redo_none", languageName(lang)))
@@ -200,38 +199,15 @@ struct AgainSheet: View {
         .accessibilityValue(languageName(lang))
     }
 
-    /// This passage or Whole recording, the two halves of one switch.
+    /// This passage or Whole recording: the platform's segmented control, as
+    /// setup's Recommended | All models, so the app has one switch.
     private var scope: some View {
-        HStack(spacing: 3) {
-            half(L("redo_passage"), on: !whole) { whole = false }
-            half(L("redo_whole"), on: whole) { whole = true }
+        Picker(L("redo_scope"), selection: $whole) {
+            Text(L("redo_passage")).tag(false)
+            Text(L("redo_whole")).tag(true)
         }
-        .padding(3)
-        .background(Pk.sunk, in: RoundedRectangle(cornerRadius: Radius.radiusUi))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(L("redo_scope"))
-    }
-
-    private func half(_ text: String, on: Bool, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Text(text)
-                .font(PkType.ui.font(15))
-                .foregroundStyle(on ? Pk.ink : Pk.inkMuted)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 38)
-                .background {
-                    if on {
-                        RoundedRectangle(cornerRadius: Radius.radiusSm)
-                            .fill(Pk.ground)
-                            .overlay(
-                                RoundedRectangle(cornerRadius: Radius.radiusSm)
-                                    .stroke(Pk.inkMuted, lineWidth: 1))
-                    }
-                }
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        .pickerStyle(.segmented)
+        .labelsHidden()
     }
 
     /// The button, or what it set going: the download, as far as it got,
