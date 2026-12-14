@@ -2431,6 +2431,18 @@
         }
       }
     },
+    "privacy_choice_speakers": {
+      "extractionState": "manual",
+      "comment": "the desktop's privacy.choice_speakers",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers."
+          }
+        }
+      }
+    },
     "privacy_choice_uninstall": {
       "extractionState": "manual",
       "localizations": {

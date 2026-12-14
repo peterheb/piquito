@@ -123,7 +123,7 @@ private struct Credits: View {
     /// Documentation, Privacy and GitHub
     @ViewBuilder private var links: some View {
         let small = PkType.small
-        linked(L("about_docs"), "https://pktito.net/docs").pk(small)
+        linked(L("about_docs"), "https://piquito.net/docs").pk(small)
         Button {
             open(.privacy)
         } label: {
@@ -363,6 +363,7 @@ private struct Privacy: View {
                 h3(L("privacy_choices"))
                 VStack(alignment: .leading, spacing: 0) {
                     item(L("privacy_choice_file"))
+                    item(L("privacy_choice_speakers"))
                     item(L("privacy_choice_uninstall_ios"))
                 }
                 .padding(.bottom, 6)
