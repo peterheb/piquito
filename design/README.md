@@ -105,6 +105,8 @@ About lies over whichever screen opened it, and the Privacy and license sheets o
   - The parts of a screen or a sheet stand `space-4` (24) apart, and a sheet's body starts and ends 24 inside its head and foot.
   - A part and the note or links that are its own (a card's reason, a button's links, a list's Show more) stand `space-3` (16) apart.
   - A group's label stands `space-2` (8) above its group, and a part's step below what comes before it. The cards of one list stand `space-2` apart; the rows of a joined list 2.
+  - A line that says what a list is for, such as "Your languages: English" with its Change, is a part of its own, not the list's label: `space-4` under it on every screen that has it. Each platform draws it in one place that owns that band, so no screen sets it.
+  - A switch that chooses what a list shows (setup's Recommended | All models) stands `space-3` (16) above the list, as a part's own control.
   - Inside a card, a name and its byline stand 8 apart and its other lines 12.
   - A box's top and bottom bands are equal, except where a bar is flush with its edge, as a sheet's head and foot are.
   - Where a margin serves the rhythm, it is its step less the half-leading of the words beside it, and its comment gives the step the eye gets. A button with no fill is its words and icon; a filled one, or a pill, is its box, and a pill is no taller than its line's words.
