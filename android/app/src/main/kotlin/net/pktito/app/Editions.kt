@@ -1,5 +1,6 @@
 package net.pktito.app
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -130,7 +131,8 @@ object Editions {
     /**
      * The phone for the core, as JSON (editions.rs, Device): Android and its API level, the chip
      * where QNN found an NPU (null while that isn't known yet, and the NPU is none), and what a
-     * refusal holds for, this system and this install of the app (here). Any thread.
+     * refusal holds for, this system and this install of the app (here), and its memory. Any
+     * thread.
      */
     fun device(context: Context): String =
         JSONObject()
@@ -138,7 +140,19 @@ object Editions {
             .put("os", JSONArray().put(Build.VERSION.SDK_INT).put(0))
             .put("qnn", chip(context)?.takeIf { it.isNotEmpty() } ?: JSONObject.NULL)
             .put("here", here(context))
+            .put("memory", memory(context))
             .toString()
+
+    /**
+     * The phone's memory in whole GiB, rounded down, for the recommendation rule: an NPU edition
+     * that asks for more (editions.rs, fast_memory) is not counted fast here. totalMem is what the
+     * kernel has after the firmware's share, so an 8 GB phone reports 7.
+     */
+    private fun memory(context: Context): Long {
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
+        return info.totalMem shr 30
+    }
 
     /**
      * 0.9.6's refusals, kept in the preferences under npu_failed.<model> and keyed on its build,

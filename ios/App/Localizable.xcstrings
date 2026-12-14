@@ -1092,7 +1092,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. It's your only model. Your original file stays."
+            "value": "Frees %1$@. It's your only model. Your original file stays."
           }
         }
       }
@@ -1103,7 +1103,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. Piquito will use the %2$@ model. Your original file stays."
+            "value": "Frees %1$@. Piquito will use the %2$@ model. Your original file stays."
           }
         }
       }
@@ -1125,7 +1125,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. The download starts over."
+            "value": "Frees %1$@. The download starts over."
           }
         }
       }
@@ -1147,7 +1147,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. The download starts over."
+            "value": "Frees %1$@. The download starts over."
           }
         }
       }
@@ -1158,7 +1158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. Transcripts keep their speakers."
+            "value": "Frees %1$@. Transcripts keep their speakers."
           }
         }
       }
@@ -1180,7 +1180,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB."
+            "value": "Frees %1$@."
           }
         }
       }
@@ -1191,7 +1191,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. It's your only model."
+            "value": "Frees %1$@. It's your only model."
           }
         }
       }
@@ -1202,7 +1202,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. Piquito will use the %2$@ model."
+            "value": "Frees %1$@. Piquito will use the %2$@ model."
           }
         }
       }
@@ -1237,7 +1237,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More accurate than Parakeet v3 · %1$@ MB"
+            "value": "More accurate than Parakeet v3 · %1$@"
           }
         }
       }
@@ -1294,7 +1294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloading · %1$@ of %2$@ MB"
+            "value": "Downloading · %1$@ of %2$@"
           }
         }
       }
@@ -1351,7 +1351,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ on the NPU · %2$@ MB"
+            "value": "%1$@ on the NPU · %2$@"
           }
         }
       }
@@ -1362,30 +1362,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ on the Neural Engine · %2$@ MB"
+            "value": "%1$@ on the Neural Engine · %2$@"
           }
         }
       }
     },
-    "manage_free_gb": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ GB free"
-          }
-        }
-      }
-    },
-    "manage_free_mb": {
+    "manage_free": {
       "extractionState": "manual",
       "comment": "Android's own: the room left, a download under way, the copy of a model file opened",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ MB free"
+            "value": "%1$@ free"
           }
         }
       }
@@ -1397,6 +1386,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download"
+          }
+        }
+      }
+    },
+    "manage_here_computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this computer · new transcriptions use the chosen one"
           }
         }
       }
@@ -1436,17 +1436,6 @@
         }
       }
     },
-    "manage_in_use": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In use"
-          }
-        }
-      }
-    },
     "manage_none": {
       "extractionState": "manual",
       "localizations": {
@@ -1464,7 +1453,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paused download · %1$@ of %2$@ MB"
+            "value": "Paused download · %1$@ of %2$@"
           }
         }
       }
@@ -1477,17 +1466,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "More for %1$@"
-          }
-        }
-      }
-    },
-    "manage_size": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ MB"
           }
         }
       }
@@ -1533,7 +1511,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update required · %1$@ MB"
+            "value": "Update required · %1$@"
           }
         }
       }
@@ -1578,29 +1556,18 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ model · %2$@ MB"
+            "value": "%1$@ model · %2$@"
           }
         }
       }
     },
-    "manage_used_gb": {
+    "manage_used": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ GB used"
-          }
-        }
-      }
-    },
-    "manage_used_mb": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ MB used"
+            "value": "%1$@ used"
           }
         }
       }
@@ -1744,18 +1711,6 @@
         }
       }
     },
-    "models_downloading": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.downloading",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Downloading %1$lld%%"
-          }
-        }
-      }
-    },
     "models_here_ios": {
       "extractionState": "manual",
       "comment": "in place of a model's size, where it is on the device; %1$s is \"iPhone\" or \"iPad\" (Android's models_kept_phone)",
@@ -1793,7 +1748,7 @@
     },
     "models_kept_phone": {
       "extractionState": "manual",
-      "comment": "the desktop's models.kept",
+      "comment": "under a model whose family has another size; %1$s is the other's name, \"Cohere 2B\"; the desktop's models.kept",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1829,23 +1784,12 @@
     },
     "models_langs_title": {
       "extractionState": "manual",
+      "comment": "Manage models' language chips: the one that opens the list of every language to add or remove",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Your languages"
-          }
-        }
-      }
-    },
-    "models_larger": {
-      "extractionState": "manual",
-      "comment": "under a model whose family has another size; %1$s is the other's name, \"Cohere 2B\"; the desktop's models.larger",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ is larger and more accurate."
           }
         }
       }
@@ -1857,42 +1801,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage models…"
-          }
-        }
-      }
-    },
-    "models_more": {
-      "extractionState": "manual",
-      "comment": "%2$s is a language's name; the desktop's models.more",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld more for %2$@"
-          }
-        }
-      }
-    },
-    "models_more_langs": {
-      "extractionState": "manual",
-      "comment": "Manage models' language chips: the one that opens the list of every language to add or remove",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More languages"
-          }
-        }
-      }
-    },
-    "models_n_languages": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.n_languages",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld languages"
           }
         }
       }
@@ -1943,6 +1851,17 @@
         }
       }
     },
+    "models_slow_computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this computer"
+          }
+        }
+      }
+    },
     "models_slow_ios": {
       "extractionState": "manual",
       "comment": "a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is \"iPhone\" or \"iPad\"",
@@ -1974,18 +1893,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Slow on this tablet"
-          }
-        }
-      }
-    },
-    "models_smaller": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.smaller",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ is smaller and faster."
           }
         }
       }
@@ -2795,18 +2702,6 @@
         }
       }
     },
-    "redo_best": {
-      "extractionState": "manual",
-      "comment": "the desktop's redo.best",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Most accurate in %1$@"
-          }
-        }
-      }
-    },
     "redo_download_go": {
       "extractionState": "manual",
       "comment": "the desktop's redo.download_go",
@@ -2815,18 +2710,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download and transcribe"
-          }
-        }
-      }
-    },
-    "redo_download_size": {
-      "extractionState": "manual",
-      "comment": "a model's second line: the size of a model not downloaded, 647 MB",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ download"
           }
         }
       }
@@ -2855,30 +2738,6 @@
         }
       }
     },
-    "redo_installed": {
-      "extractionState": "manual",
-      "comment": "the desktop's redo.installed",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Installed"
-          }
-        }
-      }
-    },
-    "redo_kept": {
-      "extractionState": "manual",
-      "comment": "the desktop's redo.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You can switch back to this version."
-          }
-        }
-      }
-    },
     "redo_kept_now": {
       "extractionState": "manual",
       "comment": "Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version",
@@ -2902,18 +2761,6 @@
         }
       }
     },
-    "redo_kept_passage": {
-      "extractionState": "manual",
-      "comment": "the desktop's redo.kept_passage",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only this passage changes. You can switch back."
-          }
-        }
-      }
-    },
     "redo_language": {
       "extractionState": "manual",
       "comment": "the desktop's redo.language",
@@ -2922,18 +2769,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Language"
-          }
-        }
-      }
-    },
-    "redo_made": {
-      "extractionState": "manual",
-      "comment": "the sheet's note: the model that made the transcript, then what happens to it; the desktop's redo.made",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Made by %1$@."
           }
         }
       }

@@ -244,11 +244,11 @@ struct Manage: View {
         let m = Models.shared
         let text: String
         if !inUse {
-            text = L("manage_ask_text", mb(bytes))
+            text = L("manage_ask_text", sizeText(bytes))
         } else if let then = m.next(model: m.model, deleting: deleting) {
-            text = L("manage_ask_text_switch", mb(bytes), label(then.key))
+            text = L("manage_ask_text_switch", sizeText(bytes), label(then.key))
         } else {
-            text = L("manage_ask_text_last", mb(bytes))
+            text = L("manage_ask_text_last", sizeText(bytes))
         }
         return (L("manage_ask_title", name), text)
     }
@@ -283,7 +283,7 @@ struct Manage: View {
                     out.append(
                         Row(
                             id: "better:" + o.name, title: L("manage_better"),
-                            note: L("manage_better_text", mb(o.bytes)),
+                            note: L("manage_better_text", sizeText(o.bytes)),
                             act: (L("manage_get"), { Downloads.shared.start(o) }), under: true))
                 }
             }
@@ -308,7 +308,7 @@ struct Manage: View {
                 out.append(
                     Row(
                         id: "part:" + o.name, title: name, size: sizeText(o.bytes),
-                        note: L("manage_downloading", mb(dl.got), mb(dl.total)),
+                        note: L("manage_downloading", sizeText(dl.got), sizeText(dl.total)),
                         act: (
                             L("stop"),
                             {
@@ -321,9 +321,9 @@ struct Manage: View {
                 out.append(
                     Row(
                         id: "part:" + o.name, title: name, size: sizeText(o.bytes),
-                        note: L("manage_paused", mb(got), mb(o.bytes)),
+                        note: L("manage_paused", sizeText(got), sizeText(o.bytes)),
                         delete: (
-                            L("manage_ask_part_title"), L("manage_ask_part_text", mb(got)),
+                            L("manage_ask_part_title"), L("manage_ask_part_text", sizeText(got)),
                             {
                                 if dl != nil {
                                     Downloads.shared.cancel()
@@ -341,9 +341,9 @@ struct Manage: View {
             let bytes = Int64((try? own.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
             let text =
                 m.next(model: m.model, deleting: nil).map {
-                    L("manage_ask_own_switch", mb(bytes), label($0.key))
+                    L("manage_ask_own_switch", sizeText(bytes), label($0.key))
                 }
-                ?? L("manage_ask_own_last", mb(bytes))
+                ?? L("manage_ask_own_last", sizeText(bytes))
             let name = m.labelOf(own.path)
             out.append(
                 Row(
@@ -372,14 +372,15 @@ struct Manage: View {
                 id: "have:" + o.name, title: title,
                 note: L("manage_downloaded_size", sizeText(o.bytes)),
                 delete: (
-                    L("manage_ask_speakers_title"), L("manage_ask_speakers_text", mb(o.bytes)),
+                    L("manage_ask_speakers_title"),
+                    L("manage_ask_speakers_text", sizeText(o.bytes)),
                     { s.deleted(Speakers.shared.delete(part: false)) }
                 ), deletable: !held, bytes: o.bytes)
         }
         if let dl, dl.going {
             return Row(
                 id: "part:" + o.name, title: title,
-                note: L("manage_downloading", mb(dl.got), mb(dl.total)),
+                note: L("manage_downloading", sizeText(dl.got), sizeText(dl.total)),
                 act: (
                     L("stop"),
                     {
@@ -392,9 +393,9 @@ struct Manage: View {
             let got = dl?.got ?? kept
             return Row(
                 id: "part:" + o.name, title: title,
-                note: L("manage_paused", mb(got), mb(o.bytes)),
+                note: L("manage_paused", sizeText(got), sizeText(o.bytes)),
                 delete: (
-                    L("manage_ask_part_title"), L("manage_ask_speakers_part_text", mb(got)),
+                    L("manage_ask_part_title"), L("manage_ask_speakers_part_text", sizeText(got)),
                     {
                         if dl != nil {
                             Downloads.shared.cancel()
@@ -409,7 +410,7 @@ struct Manage: View {
             // more: Speakers is off until it comes, asked for here
             return Row(
                 id: "more:" + o.name, title: title,
-                note: L("manage_speakers_more", mb(o.bytes)),
+                note: L("manage_speakers_more", sizeText(o.bytes)),
                 act: (L("manage_update_get"), { Downloads.shared.startSpeakers() }))
         }
         return nil
@@ -432,7 +433,8 @@ struct Manage: View {
         let get = { Downloads.shared.start(o) }
         if let dl, dl.going {
             return Row(
-                id: id, title: title, note: L("manage_downloading", mb(dl.got), mb(dl.total)),
+                id: id, title: title,
+                note: L("manage_downloading", sizeText(dl.got), sizeText(dl.total)),
                 act: (L("stop"), { Downloads.shared.cancel() }), under: true)
         }
         if let dl, dl.step == .failed {
@@ -443,16 +445,16 @@ struct Manage: View {
         if dl != nil || o.partial > 0 {
             return Row(
                 id: id, title: title,
-                note: L("manage_paused", mb(dl?.got ?? o.partial), mb(bytes)),
+                note: L("manage_paused", sizeText(dl?.got ?? o.partial), sizeText(bytes)),
                 act: (L("download_resume"), get), under: true)
         }
         if update {
             return Row(
-                id: id, title: title, note: L("manage_update_text", name, mb(bytes)),
+                id: id, title: title, note: L("manage_update_text", name, sizeText(bytes)),
                 act: (L("manage_update_get"), get), under: true)
         }
         return Row(
-            id: id, title: title, note: L("manage_faster_text_ios", name, mb(bytes)),
+            id: id, title: title, note: L("manage_faster_text_ios", name, sizeText(bytes)),
             act: (L("manage_get"), get), under: true)
     }
 }
@@ -545,16 +547,8 @@ private struct AddModel: View {
     }
 }
 
-/// What the models take, in megabytes under a gigabyte and in gigabytes to
-/// a hundredth from one (manage.used_mb, used_gb), and the room left.
+/// What the models take and the room left, each in the size the cards
+/// give (sizeText): "581 MB used · 23.6 GB free".
 private func used(_ total: Int64, _ free: Int64) -> String {
-    let used =
-        total < 1_000_000_000
-        ? L("manage_used_mb", mb(total))
-        : L("manage_used_gb", String(format: "%.2f", locale: .current, Double(total) / 1e9))
-    let left =
-        free < 1_000_000_000
-        ? L("manage_free_mb", mb(free))
-        : L("manage_free_gb", String(format: "%.1f", locale: .current, Double(free) / 1e9))
-    return used + dot + left
+    L("manage_used", sizeText(total)) + dot + L("manage_free", sizeText(free))
 }

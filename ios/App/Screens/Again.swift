@@ -241,7 +241,7 @@ struct AgainSheet: View {
                 Text(
                     dl.step == .failed
                         ? words(dl.problem?.key, host: "models.pktito.net")
-                        : L("manage_downloading", mb(dl.got), mb(dl.total))
+                        : L("manage_downloading", sizeText(dl.got), sizeText(dl.total))
                 )
                 .pk(PkType.small)
                 .foregroundStyle(dl.step == .failed ? Pk.err : Pk.inkMuted)

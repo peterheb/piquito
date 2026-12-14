@@ -381,6 +381,19 @@ object Engine {
     @JvmStatic external fun catalog(dir: String, device: String): String
 
     /**
+     * The catalog's models ranked for languages (a JSON list of codes, the one spoken most first)
+     * on device, as JSON (editions.rs, Ranked): the recommended one first, each with its dots per
+     * language, null where the model does not take that language, and whether it is slow here.
+     */
+    @JvmStatic external fun ranked(dir: String, device: String, languages: String): String
+
+    /**
+     * The catalog or retired model a file of bytes and sha (hex SHA-256) is a copy of, as JSON
+     * {name, key, file}, or null when it is a model of one's own.
+     */
+    @JvmStatic external fun copyOf(bytes: Long, sha: String): String?
+
+    /**
      * The files in dir from before 0.9.6 given their records, and swaps cut short finished: once a
      * launch, off the main thread.
      */

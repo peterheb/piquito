@@ -38,6 +38,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -544,13 +545,18 @@ class Shots {
             18_400_000_000,
             toast,
             compact,
-            ManageActions({}, {}, {}, {}, {}, {}, {}),
+            ManageActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
             retired,
+            rankOf(offers(have = true, both = both)),
         )
 
     private val manageUp = { compose.onAllNodes(isDialog()).onFirst() }
     private val askDelete = {
-        compose.onAllNodesWithText("Delete").onFirst().performClick()
+        compose
+            .onAllNodesWithContentDescription("More for", substring = true)
+            .onFirst()
+            .performClick()
+        compose.onNodeWithText("Delete…").performClick()
         compose.onAllNodes(isDialog()).onLast()
     }
 
@@ -569,7 +575,11 @@ class Shots {
         )
 
     private val askLast = {
-        compose.onAllNodesWithText("Delete").onLast().performClick()
+        compose
+            .onAllNodesWithContentDescription("More for", substring = true)
+            .onLast()
+            .performClick()
+        compose.onNodeWithText("Delete…").performClick()
         compose.onAllNodes(isDialog()).onLast()
     }
 
@@ -722,6 +732,26 @@ class Shots {
                 "No address associated with hostname\nGET https://models.pktito.net/8bfa6750b83c/parakeet-tdt-0.6b-v2.pkf\nRange: bytes=262144000-",
         )
 
+    /**
+     * The ranked list the core would give for offers (editions.rs, ranked), for the screens that
+     * take one: in the offers' order, the first recommended, five dots in each language a model
+     * takes and null where it does not, none slow.
+     */
+    private fun rankOf(offers: List<Offer>) = { langs: List<String> ->
+        offers
+            .filter { it.retiredBy == null }
+            .mapIndexed { i, o ->
+                Ranked(
+                    o.name,
+                    i == 0,
+                    null,
+                    langs.map { l -> l to (if (l in o.languages) 5 else null) },
+                    o.bytes,
+                    false,
+                )
+            }
+    }
+
     /** the speaker models' two files, which the setup's first download brings (models.json) */
     private val SPEAKER_SET = 100_498_048L + 5_699_456L
 
@@ -731,7 +761,16 @@ class Shots {
         copying: Copy? = null,
         waiting: Int = 0,
         npu: Boolean = false,
-    ) = Setup(offers(npu = npu), null, d, copying, waiting, SPEAKER_SET, setupActions)
+    ) =
+        Setup(
+            offers(npu = npu),
+            d,
+            copying,
+            waiting,
+            SPEAKER_SET,
+            setupActions,
+            rankOf(offers(npu = npu)),
+        )
 
     @Test fun setup() = shot("setup", false) { setupScreen() }
 
@@ -750,10 +789,10 @@ class Shots {
                 offers(npu = true, refused = true),
                 null,
                 null,
-                null,
                 0,
                 SPEAKER_SET,
                 setupActions,
+                rankOf(offers(npu = true, refused = true)),
             )
         }
 
@@ -2107,7 +2146,6 @@ class Shots {
             emptyList(),
             Part(File("$name.pkf"), bytes, ""),
             taken = if (have) bytes else 0,
-            measured = m.toMap(),
         )
 
     private val redoOffers =
@@ -2163,6 +2201,7 @@ class Shots {
             hearing,
             compact = true,
             AgainActions({ _, _, _ -> }, {}, {}, {}, {}),
+            rankOf(redoOffers),
         )
     }
 

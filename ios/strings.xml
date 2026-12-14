@@ -12,7 +12,7 @@
     <string name="manage_faster_ios">Faster on this %1$s</string>
     <!-- the start screen's line where the Neural Engine's edition of a model is offered, as Android's offers_faster_phone; %1$s is "iPhone" or "iPad", %2$s the model's name in the menu -->
     <string name="offers_faster_ios">The %2$s model can run faster on this %1$s.</string>
-    <string name="manage_faster_text_ios">%1$s on the Neural Engine&#160;· %2$s&#160;MB</string>
+    <string name="manage_faster_text_ios">%1$s on the Neural Engine&#160;· %2$s</string>
     <!-- the strip, where the recording found doesn't play (Android's play_cant names Android) -->
     <string name="play_cant_ios">iOS can\'t play this file</string>
     <!-- the play button's spoken name while iOS reads through the recording, so that a time sought to is exactly that time (a long FLAC can take a few seconds) -->

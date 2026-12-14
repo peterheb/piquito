@@ -76,53 +76,24 @@ class Earlier(val model: String, val finished: Long, val passages: List<Passage>
 }
 
 /**
- * Transcribe again (the desktop's ui/app.js, redo): the models that write a language, the most
- * accurate first, and their accuracy as five dots. Pure, for the sheet (ui/Again.kt) and its tests.
+ * Transcribe again (the desktop's ui/app.js, redo): the models for a transcript's language, as the
+ * core ranks them (Models.ranked), less the model that made it, and the languages to choose from.
+ * Pure, for the sheet (ui/Again.kt) and its tests.
  */
 object Redo {
     /**
-     * Accuracy as five dots, by how many more words in a hundred a model gets wrong than the most
-     * accurate model in the language: five within one, then 2.5, 5 and 10 (app.js, dotsOf). By the
-     * difference and not the ratio (they're all pretty good in English): a ratio gave v2 four to
-     * the 2B's five for 1.92% to 1.68%, a word in four hundred.
+     * Of ranked, the models of the catalog offered for lang (its dots not null), not made, the
+     * model that made the transcript: the core's order, the recommended one first.
      */
-    val STEPS = doubleArrayOf(1.0, 2.5, 5.0, 10.0)
-
-    /** Whether o makes the fewest errors in lang of the models of all. */
-    fun best(all: List<Offer>, o: Offer, lang: String): Boolean {
-        val e = o.measured[lang] ?: return false
-        return all.none { (it.measured[lang] ?: Double.POSITIVE_INFINITY) < e }
+    fun models(ranked: List<Ranked>, made: String): List<Ranked> = ranked.filter { r ->
+        r.name != made && r.dots.firstOrNull()?.second != null
     }
-
-    /** o's dots in lang among the models of all; 0 for a model not measured in it. */
-    fun dots(all: List<Offer>, o: Offer, lang: String): Int {
-        val e = o.measured[lang] ?: return 0
-        val best = all.mapNotNull { it.measured[lang] }.minOrNull() ?: return 0
-        val more = (e - best) * 100
-        return 5 - STEPS.count { more > it }
-    }
-
-    /**
-     * The models offered for lang, not made, the model that made the transcript (app.js,
-     * redoModels): the most dots first, and among models with as many, one already here, then the
-     * smaller, then the fewer errors. Dots a point apart are as good as each other, and in 1.0
-     * every choice leans toward the smaller model: ranked by errors alone, English opened on the
-     * 2B, a 2.2 GB download, over installed models with five dots too.
-     */
-    fun models(all: List<Offer>, lang: String, made: String): List<Offer> =
-        all.filter { lang in it.languages && it.name != made }
-            .sortedWith(
-                compareByDescending<Offer> { dots(all, it, lang) }
-                    .thenByDescending { it.have }
-                    .thenBy { it.bytes }
-                    .thenBy { it.measured[lang] ?: Double.POSITIVE_INFINITY }
-            )
 
     /**
      * Of models, those shown: all with more, else the first two, or down to the one picked where it
      * is further down (app.js, renderRedo).
      */
-    fun shown(models: List<Offer>, pick: String?, more: Boolean): List<Offer> {
+    fun shown(models: List<Ranked>, pick: String?, more: Boolean): List<Ranked> {
         if (more) return models
         val at = models.indexOfFirst { it.name == pick }
         return models.take(maxOf(2, at + 1))
