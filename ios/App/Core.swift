@@ -155,6 +155,25 @@ enum Core {
         try take(pkapp_catalog(Store.models.path, Editions.device), as: [ModelView].self)
     }
 
+    /// The catalog for the person's languages, the first the one they speak
+    /// most, in the order setup, Add a model and Transcribe again list it,
+    /// the recommended model first (editions.rs, ranked): any thread.
+    static func ranked(_ languages: [String]) -> [Ranked] {
+        let json = (try? JSONEncoder().encode(languages)).map {
+            String(decoding: $0, as: UTF8.self)
+        }
+        return
+            (try? take(
+                pkapp_ranked(Store.models.path, Editions.device, json ?? "[]"), as: [Ranked].self))
+            ?? []
+    }
+
+    /// The catalog or retired model a file of the person's own is, byte for
+    /// byte, by its size and SHA-256 (model.rs, known_copy): nil for none.
+    static func copyOf(bytes: Int64, sha: String) -> Known? {
+        (try? take(pkapp_copy_of(UInt64(max(bytes, 0)), sha), as: Known?.self)) ?? nil
+    }
+
     /// The credit of each model the app can use, from the catalog (build.rs,
     /// credits), for About's Models.
     static func credits() -> [ModelCredit] {

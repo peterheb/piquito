@@ -119,7 +119,8 @@ final class Models {
     func offer(_ name: String) -> Offer? { offers.first { $0.name == name } }
 
     /// A model's name as the screen gives it, the catalog's for one of its
-    /// own or retired, else its file's (app.js, nameOfModel).
+    /// own or retired, else its file's without .pkf (app.js, nameOfModel):
+    /// a file of the person's own by its name, whatever it holds.
     func labelOf(_ name: String) -> String {
         if let o = offer(name) ?? retired.first(where: { $0.name == name }) { return label(o.key) }
         let file = (name as NSString).lastPathComponent
@@ -329,7 +330,8 @@ final class Models {
     /// A model file the person chose, copied in and checked by the engine,
     /// off the main thread: then in use, and told says so (true), or says
     /// what is wrong with it (false), and it is gone again. A copy that is
-    /// a catalog model's .pkf, byte for byte, is that model's CPU edition.
+    /// a catalog or retired model's .pkf, byte for byte, is that model's CPU
+    /// edition.
     func open(_ url: URL, told: @escaping (String, Bool) -> Void) {
         let name =
             url.lastPathComponent.hasPrefix(".") || url.lastPathComponent.isEmpty
@@ -337,10 +339,9 @@ final class Models {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         stopCopy.set(false)
         copying = Copy(name: name, got: 0, total: size)
-        let catalog = offers.map { (name: $0.name, key: $0.key, whole: $0.entry.whole) }
         let stop = stopCopy
         Task.detached(priority: .userInitiated) {
-            let said = Models.copyIn(url, name: name, size: size, catalog: catalog, stop: stop)
+            let said = Models.copyIn(url, name: name, size: size, stop: stop)
             await MainActor.run {
                 self.copying = nil
                 self.refresh()
@@ -352,8 +353,7 @@ final class Models {
     func stopCopying() { stopCopy.set(true) }
 
     nonisolated private static func copyIn(
-        _ url: URL, name: String, size: Int64,
-        catalog: [(name: String, key: String, whole: Part)], stop: Flag
+        _ url: URL, name: String, size: Int64, stop: Flag
     ) -> (String, Bool)? {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -383,11 +383,11 @@ final class Models {
             }
             let bytes =
                 (try? part.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-            // the catalog's whole .pkf, byte for byte: that model's CPU
-            // edition, with the record the core reads it by
-            if let same = catalog.first(where: { $0.whole.sha256 == sha && $0.whole.bytes == bytes }
-            ) {
-                let dst = Store.file(same.whole.file)
+            // a catalog or retired model's whole .pkf, byte for byte (v3's,
+            // which the catalog retired for Ultra): that model's CPU edition,
+            // where its download goes, with the record the core reads it by
+            if let same = Core.copyOf(bytes: bytes, sha: sha) {
+                let dst = Store.file(same.file)
                 try? fm.removeItem(at: dst)
                 try fm.moveItem(at: part, to: dst)
                 try? (sha + "\n").write(to: Store.marker(dst), atomically: true, encoding: .utf8)

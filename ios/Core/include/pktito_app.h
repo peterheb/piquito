@@ -25,6 +25,15 @@ char *pkapp_backend(void);
  * "offer": {"kind", "bytes", "kept", "files", "parts": [{"file", "bytes",
  * "sha256", "url"}]} or null] */
 char *pkapp_catalog(const char *dir, const char *device);
+/* The catalog for languages (a JSON array of codes, the first the one
+ * spoken most), in the order the screens list it: [{"name", "recommended",
+ * "larger_for" (a language, or null), "dots": [[language, 0-5 or null for
+ * one it lacks]], "bytes", "slow"}] (editions::ranked) */
+char *pkapp_ranked(const char *dir, const char *device, const char *languages);
+/* The catalog or retired model a file of bytes with this SHA-256 is:
+ * {"name", "key", "file"}, file its whole .pkf's name in the models folder,
+ * or null (model::known_copy) */
+char *pkapp_copy_of(uint64_t bytes, const char *sha);
 /* The models' credits, for About's Models: [{"name", "task", "by", "license",
  * "license_url", "source", and "changes" and "notice" where it has them}] */
 char *pkapp_credits(void);

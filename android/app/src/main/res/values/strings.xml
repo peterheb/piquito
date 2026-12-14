@@ -197,6 +197,9 @@
     <string name="redo_made">Made by %1$s.</string><!-- redo.made -->
     <string name="redo_kept">You can switch back to this version.</string><!-- redo.kept -->
     <string name="redo_kept_passage">Only this passage changes. You can switch back.</string><!-- redo.kept_passage -->
+    <!-- Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version -->
+    <string name="redo_kept_now">The current version, from %1$s, is kept in Earlier versions.</string>
+    <string name="redo_kept_now_passage">Only this passage changes. The current version, from %1$s, is kept in Earlier versions.</string>
     <string name="redo_go">Transcribe</string><!-- redo.go -->
     <string name="redo_download_go">Download and transcribe</string><!-- redo.download_go -->
     <string name="redo_hearing">Transcribing the passage…</string><!-- redo.hearing -->
@@ -230,6 +233,22 @@
     <string name="models_kept_phone">On this phone</string><!-- models.kept -->
     <string name="models_kept_tablet">On this tablet</string><!-- models.kept -->
     <string name="models_kept_computer">On this computer</string><!-- models.kept -->
+    <!-- Manage models, over the models on the device, as choices: the one chosen is the one a new transcription uses -->
+    <string name="manage_here_phone">On this phone&#160;· new transcriptions use the chosen one</string>
+    <string name="manage_here_tablet">On this tablet&#160;· new transcriptions use the chosen one</string>
+    <!-- Manage models, under the models on the device: the list of every model, ranked for the person's languages, to download one more -->
+    <string name="manage_add">Add a model…</string>
+    <string name="add_title">Add a model</string>
+    <!-- Add a model, over its list; %1$s is a list of the person's language names -->
+    <string name="add_ranked">Ranked for %1$s</string>
+    <!-- a model row's menu in Manage models: what it is, and its delete, which asks first -->
+    <string name="manage_delete_ask">Delete…</string>
+    <!-- the spoken name of a model row's menu button; %1$s is the model's name -->
+    <string name="manage_row_more">More for %1$s</string>
+    <!-- Manage models, the heading over the speaker models -->
+    <string name="manage_speakers_heading">Speakers</string>
+    <!-- Manage models, under the speaker models; %1$s is a size with its unit, "109 MB" -->
+    <string name="manage_downloaded_size">Downloaded&#160;· %1$s</string>
     <string name="manage_size">%1$s&#160;MB</string>
     <string name="manage_in_use">In use</string>
     <string name="manage_delete">Delete</string>
@@ -309,6 +328,38 @@
     <!-- under the recommended model; %1$s is a list of language names -->
     <string name="setup_covers">Covers %1$s.</string><!-- setup.covers -->
     <string name="setup_other">Choose a different model</string><!-- setup.other -->
+    <!-- the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers -->
+    <plurals name="setup_covers_more">
+        <item quantity="one">Covers %1$s and %2$d more language.</item>
+        <item quantity="other">Covers %1$s and %2$d more languages.</item>
+    </plurals>
+    <!-- after setup_covers, where no model covers every language of the person's; %1$s is a list of the language names it lacks -->
+    <string name="setup_lacks">Lacks %1$s.</string>
+    <!-- a model's card, under its name; %1$s is its maker, "Cohere" or "NVIDIA", %2$s its id, "cohere-transcribe-2.0-nano" -->
+    <string name="setup_by">by %1$s, %2$s</string>
+    <!-- under the recommended model, why: %1$s is a list of the person's language names it covers -->
+    <string name="setup_why_balance">Recommended for its balance of speed and accuracy in %1$s. You can change models later in Manage models.</string>
+    <!-- under the recommended model where a larger one is recommended for a language: %1$s is that language's name -->
+    <string name="setup_why_larger">This larger model is recommended for %1$s, where it makes fewer errors. You can change models later in Manage models.</string>
+    <!-- under the recommended model where no model covers every language of the person's -->
+    <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them. You can change models later in Manage models.</string>
+    <!-- a model card's link that opens what it is: its languages, release, license and page -->
+    <string name="setup_details">Details</string>
+    <!-- the tag on the recommended model in a list of models -->
+    <string name="models_recommended">Recommended</string>
+    <!-- in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names -->
+    <string name="models_lacks">Lacks %1$s</string>
+    <!-- in a model's row, where this device runs it well under the recommended model's speed -->
+    <string name="models_slow_phone">Slow on this phone</string>
+    <string name="models_slow_tablet">Slow on this tablet</string>
+    <!-- the dots' spoken words: %1$s is a language's name, %2$d how many of five -->
+    <string name="models_accuracy_in">Accuracy in %1$s: %2$d of 5</string>
+    <!-- a model's details, the labels beside each line -->
+    <string name="details_languages">Languages</string>
+    <string name="details_released">Released</string>
+    <string name="details_license">License</string>
+    <!-- a model's details, the link to its page on Hugging Face -->
+    <string name="details_source">Model page</string>
     <plurals name="setup_waiting">
         <item quantity="one">%d file waiting</item>
         <item quantity="other">%d files waiting</item>

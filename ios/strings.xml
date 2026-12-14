@@ -23,4 +23,10 @@
     <string name="notices_libraries_ios">Libraries</string>
     <!-- Privacy, Your choices (Android's privacy_choice_uninstall says uninstalling): what deleting the app deletes from the iPhone or iPad; what iOS keeps in its own backups is iOS's to say -->
     <string name="privacy_choice_uninstall_ios">Deleting Piquito deletes its settings, its models and its recent transcripts from this device.</string>
+    <!-- a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is "iPhone" or "iPad" -->
+    <string name="models_slow_ios">Slow on this %1$s</string>
+    <!-- in place of a model's size, where it is on the device; %1$s is "iPhone" or "iPad" (Android's models_kept_phone) -->
+    <string name="models_here_ios">On this %1$s</string>
+    <!-- Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is "iPhone" or "iPad" -->
+    <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the chosen one</string>
 </resources>

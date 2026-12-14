@@ -160,6 +160,29 @@
         }
       }
     },
+    "add_ranked": {
+      "extractionState": "manual",
+      "comment": "Add a model, over its list; %1$s is a list of the person's language names",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ranked for %1$@"
+          }
+        }
+      }
+    },
+    "add_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a model"
+          }
+        }
+      }
+    },
     "app_name": {
       "extractionState": "manual",
       "localizations": {
@@ -461,6 +484,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't read this file"
+          }
+        }
+      }
+    },
+    "details_languages": {
+      "extractionState": "manual",
+      "comment": "a model's details, the labels beside each line",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages"
+          }
+        }
+      }
+    },
+    "details_license": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "License"
+          }
+        }
+      }
+    },
+    "details_released": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Released"
+          }
+        }
+      }
+    },
+    "details_source": {
+      "extractionState": "manual",
+      "comment": "a model's details, the link to its page on Hugging Face",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model page"
           }
         }
       }
@@ -1005,6 +1074,18 @@
         }
       }
     },
+    "manage_add": {
+      "extractionState": "manual",
+      "comment": "Manage models, under the models on the device: the list of every model, ranked for the person's languages, to download one more",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a model…"
+          }
+        }
+      }
+    },
     "manage_ask_own_last": {
       "extractionState": "manual",
       "localizations": {
@@ -1183,6 +1264,30 @@
         }
       }
     },
+    "manage_delete_ask": {
+      "extractionState": "manual",
+      "comment": "a model row's menu in Manage models: what it is, and its delete, which asks first",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete…"
+          }
+        }
+      }
+    },
+    "manage_downloaded_size": {
+      "extractionState": "manual",
+      "comment": "Manage models, under the speaker models; %1$s is a size with its unit, \"109 MB\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaded · %1$@"
+          }
+        }
+      }
+    },
     "manage_downloading": {
       "extractionState": "manual",
       "localizations": {
@@ -1296,6 +1401,41 @@
         }
       }
     },
+    "manage_here_ios": {
+      "extractionState": "manual",
+      "comment": "Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this %1$@ · new transcriptions use the chosen one"
+          }
+        }
+      }
+    },
+    "manage_here_phone": {
+      "extractionState": "manual",
+      "comment": "Manage models, over the models on the device, as choices: the one chosen is the one a new transcription uses",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this phone · new transcriptions use the chosen one"
+          }
+        }
+      }
+    },
+    "manage_here_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this tablet · new transcriptions use the chosen one"
+          }
+        }
+      }
+    },
     "manage_in_use": {
       "extractionState": "manual",
       "localizations": {
@@ -1329,6 +1469,18 @@
         }
       }
     },
+    "manage_row_more": {
+      "extractionState": "manual",
+      "comment": "the spoken name of a model row's menu button; %1$s is the model's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More for %1$@"
+          }
+        }
+      }
+    },
     "manage_size": {
       "extractionState": "manual",
       "localizations": {
@@ -1358,6 +1510,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "The speaker models are in use."
+          }
+        }
+      }
+    },
+    "manage_speakers_heading": {
+      "extractionState": "manual",
+      "comment": "Manage models, the heading over the speaker models",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speakers"
           }
         }
       }
@@ -1533,6 +1697,18 @@
         }
       }
     },
+    "models_accuracy_in": {
+      "extractionState": "manual",
+      "comment": "the dots' spoken words: %1$s is a language's name, %2$d how many of five",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accuracy in %1$@: %2$lld of 5"
+          }
+        }
+      }
+    },
     "models_by": {
       "extractionState": "manual",
       "comment": "who a model is by (NVIDIA) and its license's short name (CC-BY-4.0), which is a link",
@@ -1580,6 +1756,18 @@
         }
       }
     },
+    "models_here_ios": {
+      "extractionState": "manual",
+      "comment": "in place of a model's size, where it is on the device; %1$s is \"iPhone\" or \"iPad\" (Android's models_kept_phone)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this %1$@"
+          }
+        }
+      }
+    },
     "models_intro": {
       "extractionState": "manual",
       "localizations": {
@@ -1623,6 +1811,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "On this tablet"
+          }
+        }
+      }
+    },
+    "models_lacks": {
+      "extractionState": "manual",
+      "comment": "in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lacks %1$@"
           }
         }
       }
@@ -1719,6 +1919,18 @@
         }
       }
     },
+    "models_recommended": {
+      "extractionState": "manual",
+      "comment": "the tag on the recommended model in a list of models",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        }
+      }
+    },
     "models_replaced": {
       "extractionState": "manual",
       "comment": "once Parakeet Ultra has taken v3's place; %1$s is its name in the menu, \"Parakeet Ultra\" (models.replaced)",
@@ -1727,6 +1939,41 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ replaces Parakeet v3"
+          }
+        }
+      }
+    },
+    "models_slow_ios": {
+      "extractionState": "manual",
+      "comment": "a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this %1$@"
+          }
+        }
+      }
+    },
+    "models_slow_phone": {
+      "extractionState": "manual",
+      "comment": "in a model's row, where this device runs it well under the recommended model's speed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this phone"
+          }
+        }
+      }
+    },
+    "models_slow_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this tablet"
           }
         }
       }
@@ -2632,6 +2879,29 @@
         }
       }
     },
+    "redo_kept_now": {
+      "extractionState": "manual",
+      "comment": "Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current version, from %1$@, is kept in Earlier versions."
+          }
+        }
+      }
+    },
+    "redo_kept_now_passage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this passage changes. The current version, from %1$@, is kept in Earlier versions."
+          }
+        }
+      }
+    },
     "redo_kept_passage": {
       "extractionState": "manual",
       "comment": "the desktop's redo.kept_passage",
@@ -2800,6 +3070,18 @@
         }
       }
     },
+    "setup_by": {
+      "extractionState": "manual",
+      "comment": "a model's card, under its name; %1$s is its maker, \"Cohere\" or \"NVIDIA\", %2$s its id, \"cohere-transcribe-2.0-nano\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "by %1$@, %2$@"
+          }
+        }
+      }
+    },
     "setup_change": {
       "extractionState": "manual",
       "comment": "the desktop's setup.change",
@@ -2824,6 +3106,42 @@
         }
       }
     },
+    "setup_covers_more": {
+      "extractionState": "manual",
+      "comment": "the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Covers %1$@ and %2$lld more language."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Covers %1$@ and %2$lld more languages."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "setup_details": {
+      "extractionState": "manual",
+      "comment": "a model card's link that opens what it is: its languages, release, license and page",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Details"
+          }
+        }
+      }
+    },
     "setup_download": {
       "extractionState": "manual",
       "comment": "%1$s is a size with its unit, \"502 MB\" or \"2.2 GB\"; the desktop's setup.download",
@@ -2844,6 +3162,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resume · %1$@ left"
+          }
+        }
+      }
+    },
+    "setup_lacks": {
+      "extractionState": "manual",
+      "comment": "after setup_covers, where no model covers every language of the person's; %1$s is a list of the language names it lacks",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lacks %1$@."
           }
         }
       }
@@ -2946,6 +3276,42 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "setup_why_balance": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: %1$s is a list of the person's language names it covers",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended for its balance of speed and accuracy in %1$@. You can change models later in Manage models."
+          }
+        }
+      }
+    },
+    "setup_why_larger": {
+      "extractionState": "manual",
+      "comment": "under the recommended model where a larger one is recommended for a language: %1$s is that language's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This larger model is recommended for %1$@, where it makes fewer errors. You can change models later in Manage models."
+          }
+        }
+      }
+    },
+    "setup_why_most": {
+      "extractionState": "manual",
+      "comment": "under the recommended model where no model covers every language of the person's",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model covers all of your languages, and this one covers the most of them. You can change models later in Manage models."
           }
         }
       }
