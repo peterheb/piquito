@@ -2229,7 +2229,10 @@ function updateDownload() {
     return;
   }
   $("dl-host").textContent = dl.host || "models.pktito.net";
-  $("dl-pct").textContent = `${percent(dl.step === "checking" ? 1 : p)}%`;
+  // the share that is here, checking or not: an edition of two files (a
+  // .pkf and its Neural Engine or QNN encoder) is checked after each, and
+  // 100% for the first one's check read as done, then fell back
+  $("dl-pct").textContent = `${percent(p)}%`;
   const sizes = { got: mb(dl.got), total: mb(dl.total) };
   let nums = t("download.progress", sizes);
   if (dl.step === "checking") nums = t("download.checking");
