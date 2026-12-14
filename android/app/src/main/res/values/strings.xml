@@ -146,6 +146,7 @@
     <string name="privacy_files_text">Piquito can\'t look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose.</string>
     <string name="privacy_choices">Your choices</string>
     <string name="privacy_choice_file">To skip the download, use a model file you already have: choose “Open a model file…”.</string>
+    <string name="privacy_choice_speakers">To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers.</string><!-- privacy.choice_speakers -->
     <string name="privacy_choice_uninstall">Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <string name="privacy_questions">Questions</string>
     <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:privacy@piquito.net">privacy@piquito.net</a>, or on <a href="https://github.com/peterheb/pktito/issues">GitHub</a>. The full policy is at <a href="https://piquito.net/privacy">piquito.net/privacy</a>.]]></string>

@@ -222,7 +222,7 @@ private fun Credits(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Words(
-                    link(stringResource(R.string.about_docs), "https://pktito.net/docs", onLink),
+                    link(stringResource(R.string.about_docs), "https://piquito.net/docs", onLink),
                     Type.small,
                     p.inkMuted,
                 )
@@ -618,6 +618,7 @@ private fun Privacy(onLink: (String) -> Unit, modifier: Modifier) {
             h3(stringResource(R.string.privacy_choices))
             Column(Modifier.padding(bottom = 6.dp)) {
                 item(stringResource(R.string.privacy_choice_file))
+                item(stringResource(R.string.privacy_choice_speakers))
                 item(stringResource(R.string.privacy_choice_uninstall))
             }
             h3(stringResource(R.string.privacy_questions))
