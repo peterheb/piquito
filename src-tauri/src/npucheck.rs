@@ -322,12 +322,12 @@ mod tests {
 
     /// check.wav heard by nano on this computer's CPU gives the SHA-256
     /// piquito-c gives (libpktito's tools/qnn/CLIMB.md, check.wav): the
-    /// app's text and piquito-c's are the same bytes. PKTITO_NANO names
+    /// app's text and piquito-c's are the same bytes. PIQUITO_NANO names
     /// nano's whole .pkf.
     #[test]
     #[ignore]
     fn check_wav_on_the_cpu_is_pktito_c_s() {
-        let m = PathBuf::from(std::env::var_os("PKTITO_NANO").expect("PKTITO_NANO"));
+        let m = PathBuf::from(std::env::var_os("PIQUITO_NANO").expect("PIQUITO_NANO"));
         let model = crate::pktito::Model::load(&m).unwrap();
         let mut asr = crate::pktito::Asr::new(&model, 0).unwrap();
         let got = heard(&model, &mut asr).unwrap();

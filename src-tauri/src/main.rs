@@ -319,7 +319,7 @@ struct Status {
     /// The model that tells the speakers apart, where this build offers one.
     diarizer: Option<DiarizerOffer>,
     /// Whether speakers can be recognized across recordings: the build
-    /// offers the speaker embedder (model::EMBEDDER), or PKTITO_EMBEDDER
+    /// offers the speaker embedder (model::EMBEDDER), or PIQUITO_EMBEDDER
     /// names its file (voices.rs).
     voices: bool,
 }
@@ -370,7 +370,7 @@ fn file_dialog(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
 }
 
 /// Load the model at path into the engine, unless it is the one there, on
-/// PKTITO_THREADS's threads (transcribe::threads_wanted); on a Mac with its
+/// PIQUITO_THREADS's threads (transcribe::threads_wanted); on a Mac with its
 /// Core ML encoder where it has one, on Windows on Arm with its graph for
 /// the NPU (model::encoder_of, neural).
 fn ensure_engine<'a>(
@@ -484,7 +484,7 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
         let t = Instant::now();
         match voices::hear(&data, &id, cut, &mut e.embed) {
             Ok(r) => {
-                if std::env::var_os("PKTITO_VOICES_LOG").is_some() {
+                if std::env::var_os("PIQUITO_VOICES_LOG").is_some() {
                     eprintln!("voices: {id} heard in {:.3} s", t.elapsed().as_secs_f64());
                 }
                 if let Some(r) = r {
@@ -536,7 +536,7 @@ fn neural(
         return Ok(false);
     };
     let tried = if editions::refusing_for_test() {
-        Err("PKTITO_REFUSE_NPU=1".to_string())
+        Err("PIQUITO_REFUSE_NPU=1".to_string())
     } else {
         asr.use_ane(Some(encoder))
     };
@@ -581,7 +581,7 @@ fn neural(
         npucheck::before(dir, e, ed, editions::Device::this())
     });
     let tried = if editions::refusing_for_test() {
-        Err("PKTITO_REFUSE_NPU=1".to_string())
+        Err("PIQUITO_REFUSE_NPU=1".to_string())
     } else if let Before::Refused(why) = &before {
         Err(why.clone())
     } else {
@@ -2765,9 +2765,9 @@ fn headless(args: &[String]) -> Result<(), String> {
     let json = args.iter().any(|a| a == "--json");
     let model_path = match args.iter().position(|a| a == "--model") {
         Some(i) => PathBuf::from(args.get(i + 1).ok_or("--model needs a path")?),
-        None => std::env::var("PKTITO_MODEL")
+        None => std::env::var("PIQUITO_MODEL")
             .map(PathBuf::from)
-            .map_err(|_| "--model PKF, or PKTITO_MODEL")?,
+            .map_err(|_| "--model PKF, or PIQUITO_MODEL")?,
     };
     let t0 = Instant::now();
     let x = decode::decode(Path::new(file)).map_err(|e| e.message())?;

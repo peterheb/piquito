@@ -13,7 +13,7 @@
 # DIR keeps the chapters (default ~/.cache/alicebench-v1); any missing, or
 # not the bytes below, are downloaded: 200 MB of FLAC, or on Linux 330 MB of
 # WAV, which piquito-cli reads there without ffmpeg (ALICEBENCH_FORMAT=flac
-# or wav chooses). PKTITO_CLI names the piquito-cli to time, else the one on
+# or wav chooses). PIQUITO_CLI names the piquito-cli to time, else the one on
 # the PATH, else the Mac app's.
 #
 # The model is AliceBench's own copy, in DIR/models, apart from the app's
@@ -71,9 +71,9 @@ wonderland_ch_12 922986f0c8f45fe6465daf990b832d664f24b8fdc159c45082ea449abac64ff
 '
 dir=${1:-$HOME/.cache/alicebench-v1}
 
-cli=${PKTITO_CLI:-$(command -v piquito-cli || true)}
+cli=${PIQUITO_CLI:-$(command -v piquito-cli || true)}
 [ -n "$cli" ] || cli=/Applications/Piquito.app/Contents/MacOS/piquito-cli
-[ -x "$cli" ] || { echo "alicebench: no piquito-cli; set PKTITO_CLI to one" >&2; exit 2; }
+[ -x "$cli" ] || { echo "alicebench: no piquito-cli; set PIQUITO_CLI to one" >&2; exit 2; }
 
 if command -v sha256sum >/dev/null; then sha() { sha256sum "$1" | cut -d' ' -f1; }
 else sha() { shasum -a 256 "$1" | cut -d' ' -f1; }; fi

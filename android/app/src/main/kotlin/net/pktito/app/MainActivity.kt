@@ -233,19 +233,19 @@ class MainActivity : ComponentActivity() {
             BundleCompat.getParcelable(it, "waiting", Uri::class.java)
         }
         // a debug build's downloads from where files/model_base says, as the
-        // desktop's from PKTITO_MODEL_BASE (model.rs): a server on the PC
+        // desktop's from PIQUITO_MODEL_BASE (model.rs): a server on the PC
         // through adb reverse, for files models.pktito.net does not serve yet
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
             File(filesDir, "model_base")
                 .takeIf { it.isFile }
-                ?.let { Os.setenv("PKTITO_MODEL_BASE", it.readText().trim(), true) }
+                ?.let { Os.setenv("PIQUITO_MODEL_BASE", it.readText().trim(), true) }
         // and every NPU refusing where files/refuse_npu is there, for a
         // refusal's path on any phone (editions.rs, refusing_for_test)
         if (
             applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 &&
                 File(filesDir, "refuse_npu").isFile
         )
-            Os.setenv("PKTITO_REFUSE_NPU", "1", true)
+            Os.setenv("PIQUITO_REFUSE_NPU", "1", true)
         // the NPU's chip, for the edition each model downloads in, asked of QNN
         // once a system and build: waited for a second at most, so that the
         // first frame shows the sizes of the edition the phone runs

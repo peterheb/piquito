@@ -11,7 +11,7 @@ Placeholders, markup and plural forms stay as they are. For debug builds
 only:
 
 - ui/locales/en-XA.json, which a debug build's window takes for English
-  when run with PKTITO_PSEUDO=1 (src-tauri/src/strings.rs)
+  when run with PIQUITO_PSEUDO=1 (src-tauri/src/strings.rs)
 - android/app/src/debug/res/values-en-rXA/strings.xml, the Android app's
   words in the en-XA locale, which only a debug build has
 

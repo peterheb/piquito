@@ -1243,9 +1243,9 @@ mod tests {
 
     /// The cost of hearing a transcript's speakers: VOICES_WAV, a 16 kHz
     /// mono WAV, with VOICES_TURNS, piquito-c speakers' "start end speaker"
-    /// lines, through cut and hear with PKTITO_EMBEDDER's model.
+    /// lines, through cut and hear with PIQUITO_EMBEDDER's model.
     ///
-    ///     VOICES_WAV=… VOICES_TURNS=… PKTITO_EMBEDDER=… \
+    ///     VOICES_WAV=… VOICES_TURNS=… PIQUITO_EMBEDDER=… \
     ///       cargo test --release --lib voices::tests::measure -- --ignored --nocapture
     #[test]
     #[ignore]
@@ -1264,7 +1264,7 @@ mod tests {
                 })
             })
             .collect();
-        let m = pktito::Model::load(&get("PKTITO_EMBEDDER")).unwrap();
+        let m = pktito::Model::load(&get("PIQUITO_EMBEDDER")).unwrap();
         let data = tmp("measure");
         for threads in [1, 2, 4] {
             let mut e = Embed::new(&m, threads).unwrap();
@@ -1283,17 +1283,17 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
     }
 
-    /// A store's embeddings made again by PKTITO_EMBEDDER's model:
+    /// A store's embeddings made again by PIQUITO_EMBEDDER's model:
     /// VOICES_DATA, a copy of an app's data folder, which is changed.
     ///
-    ///     VOICES_DATA=… PKTITO_EMBEDDER=… \
+    ///     VOICES_DATA=… PIQUITO_EMBEDDER=… \
     ///       cargo test --release --lib voices::tests::renewed -- --ignored --nocapture
     #[test]
     #[ignore]
     fn renewed() {
         let get = |k: &str| PathBuf::from(std::env::var_os(k).unwrap_or_else(|| panic!("{k}")));
         let data = get("VOICES_DATA");
-        let m = pktito::Model::load(&get("PKTITO_EMBEDDER")).unwrap();
+        let m = pktito::Model::load(&get("PIQUITO_EMBEDDER")).unwrap();
         let mut e = Embed::new(&m, 0).unwrap();
         let count = |data: &Path, model: &str| {
             let s = load_store(data);
@@ -1373,7 +1373,7 @@ mod tests {
                 .collect();
             (x, st)
         };
-        let m = pktito::Model::load(Path::new(&get("PKTITO_EMBEDDER"))).unwrap();
+        let m = pktito::Model::load(Path::new(&get("PIQUITO_EMBEDDER"))).unwrap();
         let mut e = Embed::new(&m, 2).unwrap();
         let data = tmp("two");
         let (a, b) = (get("VOICES_A"), get("VOICES_B"));

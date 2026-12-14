@@ -971,10 +971,10 @@ pub fn refuse(dir: &Path, e: &Entry, ed: &Edition, d: &Device, why: &str) {
     remove_part(dir, enc);
 }
 
-/// Whether the test-only switch PKTITO_REFUSE_NPU=1 is set: every NPU then
+/// Whether the test-only switch PIQUITO_REFUSE_NPU=1 is set: every NPU then
 /// refuses, so that a refusal's path can be walked on any device.
 pub fn refusing_for_test() -> bool {
-    std::env::var("PKTITO_REFUSE_NPU").is_ok_and(|v| v == "1")
+    std::env::var("PIQUITO_REFUSE_NPU").is_ok_and(|v| v == "1")
 }
 
 /// What runs: an edition, the model file it loads and its encoder.

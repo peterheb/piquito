@@ -8,8 +8,8 @@
 //! have (AVFoundation, Media Foundation: native/decode_*.{m,c}), and when
 //! the OS cannot read a file and ffmpeg is on the PATH, ffmpeg tries it;
 //! Linux has no one media library, so there ffmpeg reads everything but
-//! WAV and AIFF. PKTITO_DECODER=ffmpeg
-//! uses ffmpeg alone; PKTITO_DECODER=os the OS alone.
+//! WAV and AIFF. PIQUITO_DECODER=ffmpeg
+//! uses ffmpeg alone; PIQUITO_DECODER=os the OS alone.
 //!
 //! Each decoder hands over its samples at their own rate, and the same mix
 //! (native/mix.h) brings them to one channel and 16 kHz, so a file reads the
@@ -82,7 +82,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
     if !path.is_file() {
         return Err(DecodeError::Unreadable("decode.not_found", String::new()));
     }
-    let forced = env::var("PKTITO_DECODER")
+    let forced = env::var("PIQUITO_DECODER")
         .unwrap_or_default()
         .to_lowercase();
     if forced != "ffmpeg" && forced != "os" {
@@ -165,12 +165,12 @@ pub fn decode_into(path: &Path, into: &Growing) -> Result<(), DecodeError> {
 /// after it has handed some on is that file's error, as decode's would be
 /// (the samples it gave are no use to ffmpeg's). ffmpeg's are pushed once
 /// it has read them all: the formats it is there for are the rare ones.
-/// PKTITO_DECODER as decode has it.
+/// PIQUITO_DECODER as decode has it.
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
     #[cfg(target_os = "macos")]
     {
-        let forced = env::var("PKTITO_DECODER")
+        let forced = env::var("PIQUITO_DECODER")
             .unwrap_or_default()
             .to_lowercase();
         if forced == "ffmpeg" {
@@ -1355,12 +1355,12 @@ mod tests {
     }
 
     /// decode_into's samples are decode's, bit for bit, on every file of
-    /// PKTITO_MEDIA (scripts/media-matrix.sh's directory, or any other);
+    /// PIQUITO_MEDIA (scripts/media-matrix.sh's directory, or any other);
     /// passes with nothing to read where it is not set.
     #[cfg(target_os = "macos")]
     #[test]
     fn into_is_whole() {
-        let Ok(dir) = env::var("PKTITO_MEDIA") else {
+        let Ok(dir) = env::var("PIQUITO_MEDIA") else {
             return;
         };
         let mut seen = 0;

@@ -32,10 +32,10 @@ use std::path::Path;
 // and in Dutch, where 13% and 9% of sentences run past 30 s; 1% at neither
 // mark nor pause, against the 20 s cut's 78% (33.1 an hour).
 
-/// PKTITO_THREADS, for finding out what a machine does on fewer threads (the
+/// PIQUITO_THREADS, for finding out what a machine does on fewer threads (the
 /// engine CLI's -t); unset, 0: one a core, and pktito's choice among them.
 pub fn threads_wanted() -> i32 {
-    std::env::var("PKTITO_THREADS")
+    std::env::var("PIQUITO_THREADS")
         .ok()
         .and_then(|t| t.trim().parse().ok())
         .unwrap_or(0)
@@ -50,7 +50,7 @@ pub fn threads_wanted() -> i32 {
 /// chunks; on a Galaxy S24 the race kept 6 of 8 and cost about 0.3 s a
 /// recording over 6 given (pktito's backend/neon-dp/CLIMB.md, 2026-11-24).
 /// Two that agree, since a race another app's load turned may keep the
-/// wrong count; a new system or build races again. PKTITO_THREADS first.
+/// wrong count; a new system or build races again. PIQUITO_THREADS first.
 pub fn diar_threads(dir: &Path, here: &str) -> i32 {
     let wanted = threads_wanted();
     if wanted != 0 {

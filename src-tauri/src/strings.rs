@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 const EN: &str = include_str!("../../ui/locales/en.json");
 
 /// The words in scripts/pseudo.py's pseudo-language, which a debug build
-/// run with PKTITO_PSEUDO=1 takes for English: longer, accented and
+/// run with PIQUITO_PSEUDO=1 takes for English: longer, accented and
 /// bracketed, to show whether the window holds a language less compact
 /// than English, a string cut short, and one hard-coded or put together
 /// from pieces. Not in a release build.
@@ -28,7 +28,7 @@ const PSEUDO: &str = include_str!("../../ui/locales/en-XA.json");
 
 fn source() -> &'static str {
     #[cfg(debug_assertions)]
-    if std::env::var_os("PKTITO_PSEUDO").is_some() {
+    if std::env::var_os("PIQUITO_PSEUDO").is_some() {
         return PSEUDO;
     }
     EN

@@ -339,11 +339,11 @@ the S24, the iPhone 16e) and the M1 iPad:
    encoder, nothing for the `.pkf` (adopted by its hash); after it, the
    0.9.6 encoder runs.
 3. A 0.9.6 install: nothing offered.
-4. A catalog bump: a local server (`PKTITO_MODEL_BASE`) serving a
+4. A catalog bump: a local server (`PIQUITO_MODEL_BASE`) serving a
    re-signed copy of one encoder under a new SHA-256: Update offered, the
    old one runs until the swap, the new one after; killed mid-swap, it
    finishes at the next launch.
-5. A refusal (`PKTITO_REFUSE_NPU=1`, a test-only switch): CPU chosen,
+5. A refusal (`PIQUITO_REFUSE_NPU=1`, a test-only switch): CPU chosen,
    Download offered where the whole file isn't here; a new app version
    tries the NPU again.
 

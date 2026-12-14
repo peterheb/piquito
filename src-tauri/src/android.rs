@@ -307,7 +307,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
 /// took, or an IOException with why where QNN refused it or it failed its
 /// check, the model's own encoder then the one, where it has one; Kotlin
 /// records it as a refusal (Engine.refuse).
-/// Under PKTITO_REFUSE_NPU=1 (editions::refusing_for_test) every graph is
+/// Under PIQUITO_REFUSE_NPU=1 (editions::refusing_for_test) every graph is
 /// refused, for a refusal's path on any phone.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
@@ -324,7 +324,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
             let l = unsafe { &mut *(handle as *mut Loaded) };
             let graph = graph.try_to_string(env)?;
             if editions::refusing_for_test() {
-                return throw(env, "PKTITO_REFUSE_NPU=1").map(|_| 0.0);
+                return throw(env, "PIQUITO_REFUSE_NPU=1").map(|_| 0.0);
             }
             let d = match self::device(&device.try_to_string(env)?) {
                 Ok(d) => d,

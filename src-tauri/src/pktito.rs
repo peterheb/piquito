@@ -1207,7 +1207,7 @@ impl Asr {
     }
 
     /// Where its encoder is to run (pk_asr_set_gpu). As one is made it is
-    /// GpuMode::Auto. PKTITO_GPU=0 in the environment keeps it off the
+    /// GpuMode::Auto. PIQUITO_GPU=0 in the environment keeps it off the
     /// GPU whatever is set here (pktito's gpu/gpu.c).
     pub fn set_gpu(&mut self, mode: GpuMode) {
         unsafe { pk_asr_set_gpu(self.raw, mode as c_int) };

@@ -381,7 +381,7 @@ class Shots {
             accuracy,
             if (npu || faster) "qnn-sm8650" else "cpu",
             if (have) Runs("cpu", File("$name.pkf"), null) else null,
-            if (refused) "PKTITO_REFUSE_NPU=1" else null,
+            if (refused) "PIQUITO_REFUSE_NPU=1" else null,
             get,
             if (have) whole else get?.bytes ?: whole,
             emptyList(),

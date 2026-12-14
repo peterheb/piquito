@@ -199,7 +199,7 @@ struct Root: View {
         /// or manage opens that, and with about, -sheet privacy or notices one
         /// of its sheets;
         /// -download english or multilingual downloads that model (its server
-        /// PKTITO_MODEL_BASE, where the environment gives one), and with it
+        /// PIQUITO_MODEL_BASE, where the environment gives one), and with it
         /// -pauseAfter S pauses it S seconds on, and -resumeAfter S goes on S
         /// seconds after that; -pretend setup, download, checking, paused,
         /// failed, preparing, loading, transcribing, error or toast shows that

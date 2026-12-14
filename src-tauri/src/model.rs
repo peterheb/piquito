@@ -2,7 +2,7 @@
 //! from models.pktito.net, checked against the published size and SHA-256
 //! before it is used. A download that stops (paused, or the connection
 //! lost) keeps what it has, and the next one asks only for the rest.
-//! PKTITO_MODEL_BASE points the download somewhere else (a mirror, or a
+//! PIQUITO_MODEL_BASE points the download somewhere else (a mirror, or a
 //! local server while testing). Which of a model's editions runs here, and
 //! what Manage models offers, is editions.rs's.
 
@@ -40,14 +40,14 @@ pub fn neural() -> bool {
 /// Snapdragon), where the app's folder has no QNN DLLs, and on every other
 /// system (Device::this). Finding none is the ordinary answer and says
 /// nothing: QNN's reason, seven lines of its own errors on an RTX Spark
-/// (piquito-cli models, 2026-11-21), is printed only where PKTITO_QNN_LOG
+/// (piquito-cli models, 2026-11-21), is printed only where PIQUITO_QNN_LOG
 /// asks for QNN's messages.
 pub fn chip() -> Option<&'static str> {
     #[cfg(all(windows, target_arch = "aarch64"))]
     {
         static CHIP: OnceLock<Option<String>> = OnceLock::new();
         CHIP.get_or_init(|| {
-            if std::env::var_os("PKTITO_QNN_LOG").is_some() {
+            if std::env::var_os("PIQUITO_QNN_LOG").is_some() {
                 return crate::pktito::qnn_chip()
                     .map_err(|why| eprintln!("piquito: no NPU: {why}"))
                     .ok();
@@ -188,11 +188,11 @@ pub fn diarizer_file(data: &Path) -> Option<PathBuf> {
 
 /// The speaker embedder's model (build.rs's EMBEDDER, models.json's first
 /// embed entry), which recognizes a speaker across recordings (voices.rs):
-/// in the app's models where it has been downloaded. PKTITO_EMBEDDER, a
+/// in the app's models where it has been downloaded. PIQUITO_EMBEDDER, a
 /// .pkf's path, stands for it, for work on the app before the file is
 /// served.
 pub fn embedder_file(data: &Path) -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("PKTITO_EMBEDDER").map(PathBuf::from) {
+    if let Some(p) = std::env::var_os("PIQUITO_EMBEDDER").map(PathBuf::from) {
         return p.is_file().then_some(p);
     }
     let p = data.join("models").join(EMBEDDER?.model.file);
@@ -289,7 +289,7 @@ pub struct Part {
 //   that encoder, which runs at 271x on an M1 iPad (AliceBench v2, against
 //   0.9.5's 242x; pktito's tools/ane/CLIMB.md, 2026-11-03).
 // - QNN's: a graph compiled by Qualcomm's QNN on a PC from the whole .pkf,
-//   for one chip (npu/qnn.h, PKTITO_QNN_TARGET), named in QNN's words
+//   for one chip (npu/qnn.h, PIQUITO_QNN_TARGET), named in QNN's words
 //   (pk_qnn_chip): the SoC's number in QNN's table, its Hexagon's version,
 //   its VTCM in MB, and whether it has DLBC and a signed PD. A Snapdragon
 //   X's QNN on Windows names no SoC (2147483647,73,8,1,1 on snappy's X1E,
@@ -1143,7 +1143,7 @@ impl Wanted {
 }
 
 fn base() -> String {
-    let base = std::env::var("PKTITO_MODEL_BASE").unwrap_or_else(|_| DEFAULT_BASE.to_string());
+    let base = std::env::var("PIQUITO_MODEL_BASE").unwrap_or_else(|_| DEFAULT_BASE.to_string());
     if base.ends_with('/') {
         base
     } else {

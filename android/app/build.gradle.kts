@@ -7,14 +7,14 @@ plugins {
 }
 
 // Play's upload key, kept outside the tree: a properties file (storeFile,
-// storePassword, keyAlias, keyPassword) at PKTITO_UPLOAD or
+// storePassword, keyAlias, keyPassword) at PIQUITO_UPLOAD or
 // ~/.pktito-upload/upload.properties. Without one a release builds
 // unsigned. Play signs what it installs with its own key (Play App
 // Signing); this one only proves an upload is ours, and a lost one is
 // replaced through Play's support, not by a new listing
 val upload =
     File(
-            System.getenv("PKTITO_UPLOAD")
+            System.getenv("PIQUITO_UPLOAD")
                 ?: "${System.getProperty("user.home")}/.pktito-upload/upload.properties"
         )
         .takeIf { it.isFile }

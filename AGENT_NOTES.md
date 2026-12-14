@@ -36,8 +36,8 @@ the system's media library:
 - **Linux:** ffmpeg, which the .deb depends on.
 
 On macOS and Windows a file the OS cannot read is handed to ffmpeg when
-ffmpeg is on the PATH. `PKTITO_DECODER=ffmpeg` uses ffmpeg for everything,
-`PKTITO_DECODER=os` the OS alone.
+ffmpeg is on the PATH. `PIQUITO_DECODER=ffmpeg` uses ffmpeg for everything,
+`PIQUITO_DECODER=os` the OS alone.
 
 One minute of speech in each format below, made by
 `scripts/media-matrix.sh` and transcribed by `scripts/media-check.sh`, on
@@ -122,13 +122,13 @@ through the zone's own endpoint (`ny.storage.bunnycdn.com`; the plain
 `storage.bunnycdn.com` refuses its password), the password read from a
 file; bunny checks each file against its SHA-256, and the script checks
 what the zone then holds. `scripts/models-tree.sh` lays files out the same
-way for a local server, and `PKTITO_MODEL_BASE` points downloads at another
+way for a local server, and `PIQUITO_MODEL_BASE` points downloads at another
 server:
 
 ```sh
 scripts/models-tree.sh ../pktito/models/*.pkf /tmp/models
 (cd /tmp/models && python3 -m http.server 8765) &
-PKTITO_MODEL_BASE=http://127.0.0.1:8765/ cargo tauri dev
+PIQUITO_MODEL_BASE=http://127.0.0.1:8765/ cargo tauri dev
 ```
 
 Python's server ignores ranges, so a download from it that stops starts
@@ -322,9 +322,9 @@ does.
 
 ```sh
 src-tauri/target/debug/piquito --transcribe talk.mp4 --model cohere-transcribe-2.0-nano.pkf [--json]
-PKTITO_MODEL_BASE=http://127.0.0.1:8765/ src-tauri/target/debug/piquito --download cohere-transcribe-2.0-nano /tmp/m
+PIQUITO_MODEL_BASE=http://127.0.0.1:8765/ src-tauri/target/debug/piquito --download cohere-transcribe-2.0-nano /tmp/m
 scripts/media-matrix.sh speech.wav /tmp/matrix
-PKTITO_DECODER=os scripts/media-check.sh src-tauri/target/debug/piquito cohere-transcribe-2.0-nano.pkf speech.wav /tmp/matrix
+PIQUITO_DECODER=os scripts/media-check.sh src-tauri/target/debug/piquito cohere-transcribe-2.0-nano.pkf speech.wav /tmp/matrix
 ```
 
 **Formatting:** `scripts/fmt.sh` runs prettier, cargo fmt, swift-format,

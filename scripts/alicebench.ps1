@@ -3,7 +3,7 @@
 #
 #     powershell -ExecutionPolicy Bypass -File alicebench.ps1 [DIR]
 #
-# DIR keeps the chapters (default %LOCALAPPDATA%\alicebench-v1); PKTITO_CLI
+# DIR keeps the chapters (default %LOCALAPPDATA%\alicebench-v1); PIQUITO_CLI
 # names the piquito-cli to time, else the one on the PATH (the app's installer
 # puts it there). The model is AliceBench's own copy of the whole .pkf, in
 # DIR\models, apart from the app's models folder, which the app may change
@@ -31,9 +31,9 @@ wonderland_ch_12.flac 922986f0c8f45fe6465daf990b832d664f24b8fdc159c45082ea449aba
     [pscustomobject]@{ Name = $name; File = $file }
 }
 
-$cli = $env:PKTITO_CLI
+$cli = $env:PIQUITO_CLI
 if (-not $cli) { $cli = (Get-Command piquito-cli -ErrorAction SilentlyContinue).Source }
-if (-not $cli) { Write-Error 'alicebench: no piquito-cli; set PKTITO_CLI to one' }
+if (-not $cli) { Write-Error 'alicebench: no piquito-cli; set PIQUITO_CLI to one' }
 
 New-Item -ItemType Directory -Force $Dir | Out-Null
 foreach ($c in $chapters) {

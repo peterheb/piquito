@@ -387,7 +387,7 @@ fn catalog(json: &Path, engine: [u64; 3], out: &Path) {
         &mut rs,
         "diarize",
         "DIARIZER",
-        "PKTITO_DIARIZER_PREVIEW",
+        "PIQUITO_DIARIZER_PREVIEW",
     );
     // the speaker embedder, fetched with the diarizer, for speakers
     // recognized across recordings (voices.rs)
@@ -398,7 +398,7 @@ fn catalog(json: &Path, engine: [u64; 3], out: &Path) {
         &mut rs,
         "embed",
         "EMBEDDER",
-        "PKTITO_EMBEDDER_PREVIEW",
+        "PIQUITO_EMBEDDER_PREVIEW",
     );
     credits("models.json", &v, &mut rs);
     std::fs::write(out, rs).expect("OUT_DIR/catalog.rs");
@@ -445,11 +445,11 @@ fn credits(src: &str, v: &serde_json::Value, rs: &mut String) {
 /// The diarizer the app offers, as DIARIZER: the first diarize entry of a
 /// catalog in models.json's form that is stable and that this engine loads
 /// (the approved design's default diarizer), with its licence and its CPU
-/// edition's file; None where there is none. With PKTITO_DIARIZER_PREVIEW
+/// edition's file; None where there is none. With PIQUITO_DIARIZER_PREVIEW
 /// set, the first one whatever its status and needs: for building speakers
 /// into the app (PKT-27) before the entry goes stable with the engine that
 /// loads it. A release is built without it. The same for the speaker
-/// embedder, its task "embed", as EMBEDDER, with PKTITO_EMBEDDER_PREVIEW.
+/// embedder, its task "embed", as EMBEDDER, with PIQUITO_EMBEDDER_PREVIEW.
 fn diarizer(
     src: &str,
     v: &serde_json::Value,
@@ -581,8 +581,8 @@ fn main() {
     println!("cargo:rerun-if-changed=../vendor/pktito");
     println!("cargo:rerun-if-changed=native");
     println!("cargo:rerun-if-env-changed=QNN_SDK");
-    println!("cargo:rerun-if-env-changed=PKTITO_DIARIZER_PREVIEW");
-    println!("cargo:rerun-if-env-changed=PKTITO_EMBEDDER_PREVIEW");
+    println!("cargo:rerun-if-env-changed=PIQUITO_DIARIZER_PREVIEW");
+    println!("cargo:rerun-if-env-changed=PIQUITO_EMBEDDER_PREVIEW");
     // the catalog's models the app offers, and those of the made-up one
     // that holds it to the rules (catalog, rules)
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
