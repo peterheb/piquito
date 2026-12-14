@@ -2430,10 +2430,14 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   height: 16px;
 }
 /* Add a model's foot: Open a model file… on the left, Cancel and
-   Download on the right */
+   Download on the right. The foot's 12 px on the right is for a ghost
+   button, whose last letter then sits 24 in (Manage models' Show in
+   Finder); a filled button's edge is what shows, so these keep 24 from
+   the sheet's edge, as Open a model file… does on the left */
 .pk-foot-btns {
   display: flex;
   gap: 10px;
+  margin-right: 12px;
 }
 .pk-bar-sm {
   display: block;
