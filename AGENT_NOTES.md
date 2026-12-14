@@ -2,8 +2,8 @@
 
 How the apps work and why, with the measurements behind the choices. The
 page for people is [README.md](README.md). The engine is
-[libpktito](https://github.com/peterheb/libpktito), vendored in
-`vendor/pktito` (`scripts/vendor-pktito.sh`; `vendor/pktito/VENDORED` names
+[libpiquito](https://github.com/peterheb/libpiquito), vendored in
+`vendor/piquito` (`scripts/vendor-piquito.sh`; `vendor/piquito/VENDORED` names
 the commit), and its own AGENT_NOTES.md holds the engine's measurements.
 
 Three apps share one Rust core, `src-tauri`'s library, with the engine
@@ -79,14 +79,14 @@ far as their decoders do, HE-AAC most, by a word or two a minute.
 
 ## Models
 
-The catalog is libpktito's `models.json`, compiled into each build
+The catalog is libpiquito's `models.json`, compiled into each build
 (`src-tauri/build.rs`); the app never fetches a model list, so it works
 offline with the files it has and asks nothing of the network until a
 download is asked for. Each model has editions, one per runtime (the CPU's,
 the Neural Engine's, a Snapdragon chip's QNN graph), and the core picks the
 one this device runs best (`src-tauri/src/editions.rs`, a port of the
 engine's `core/editions.c`, held to the same tables by `cargo test`:
-`vendor/pktito/tests/editions.tsv` and `best.tsv`).
+`vendor/piquito/tests/editions.tsv` and `best.tsv`).
 
 - **First run** asks for the person's languages and recommends one model:
   the one `models.json`'s `picks` give that language on a computer or a
@@ -112,11 +112,12 @@ icon on every desktop system (`src-tauri/windows/hooks.nsh`, the app's
 Info.plist, `src-tauri/linux`).
 
 Each file lives under the first twelve digits of its SHA-256, as
-`https://models.pktito.net/8bfa6750b83c/parakeet-tdt-0.6b-v2.pkf`, so an
+`https://models.piquito.net/8bfa6750b83c/parakeet-tdt-0.6b-v2.pkf`, so an
 address never serves two different files and a CDN can keep each one
-forever. models.pktito.net is a bunny.net storage zone behind a pull zone
-with that hostname (a CNAME in Cloudflare's DNS, not proxied, so that bunny
-can issue its certificate); shipped apps fetch from it, so it keeps serving.
+forever. The server is a bunny.net storage zone behind a pull zone with
+two hostnames, models.piquito.net and 0.9's models.pktito.net (each a CNAME in
+Cloudflare's DNS, not proxied, so that bunny can issue its certificate);
+0.9's apps fetch from the old one, so it keeps serving.
 `scripts/models-upload.sh` puts converted models in the storage zone
 through the zone's own endpoint (`ny.storage.bunnycdn.com`; the plain
 `storage.bunnycdn.com` refuses its password), the password read from a
@@ -126,7 +127,7 @@ way for a local server, and `PIQUITO_MODEL_BASE` points downloads at another
 server:
 
 ```sh
-scripts/models-tree.sh ../pktito/models/*.pkf /tmp/models
+scripts/models-tree.sh ../libpiquito/models/*.pkf /tmp/models
 (cd /tmp/models && python3 -m http.server 8765) &
 PIQUITO_MODEL_BASE=http://127.0.0.1:8765/ cargo tauri dev
 ```
@@ -140,7 +141,7 @@ Text appears as each part of a recording finishes, and Stop ends it after
 the part it is on, keeping the text so far. The recording is cut into parts
 and put back together by the engine's `pk_asr_transcribe`, which also
 transcribes again a stretch where the voice activity detector heard speech
-and the model wrote nothing (libpktito's AGENT_NOTES.md, "Transcribing a
+and the model wrote nothing (libpiquito's AGENT_NOTES.md, "Transcribing a
 recording"). Sentences come from the engine's `pk_sentences`, captions from
 `pk_captions`.
 
@@ -246,7 +247,7 @@ the encoder runs (that device, or it says why and stops). On Windows on Arm
 it keeps the display on while the NPU runs, as the window does, so that the
 screen's timeout does not take the laptop into Modern Standby, where the
 X Elite's NPU runs about 4 times slower and the 2B's chunks pass the 2 s
-Windows allows a call (libpktito's tools/qnn/CLIMB.md, 2026-12-12). Over
+Windows allows a call (libpiquito's tools/qnn/CLIMB.md, 2026-12-12). Over
 ssh Windows keeps no display on for a program, so a long `--npu` run there
 wants the laptop awake by other means; `--times` puts
 each sentence's time before it in `.txt` and `.md`; `-o` names the file, or
@@ -267,7 +268,7 @@ no ffmpeg), benches it with the model English starts on, and checks each
 chapter's transcript against the one the CPU gives on every machine. FLAC,
 because each OS decodes an MP3 to other samples. The M4 Pro, in use, nano
 on its CPU: 319.2x real time (2026-12-11). The full table, every model on
-every machine, is libpktito's README.
+every machine, is libpiquito's README.
 
 ## Building
 
@@ -318,8 +319,9 @@ sizes, themes, text scales and en-XA into `app/build/shots` without a
 device. Release builds and Play uploads are signed on the machine that
 holds the upload key.
 
-**iOS:** the Xcode project `ios/pktito.xcodeproj` runs `ios/native.sh`,
-which builds the core and engine as `ios/build/PktitoCore.xcframework`.
+**iOS:** the Xcode project `ios/Piquito.xcodeproj` (target and scheme
+Piquito) runs `ios/native.sh`, which builds the core and engine as
+`ios/build/PiquitoCore.xcframework`.
 TestFlight builds are signed by the team that distributes the app.
 
 **Checking without a window:** `--json` prints the segments and their words
@@ -355,7 +357,7 @@ It fails naming each crate added, removed or changed since `ui/notices.js`
 was written; run it without `--check` and commit the file. Cargo knows only
 crates: a typeface, an icon set or a file shipped beside the app added
 since the last release goes into the script's `EXTRAS` by hand, its license
-text into `scripts/licenses`. pktito-site's README (Installers) posts the
+text into `scripts/licenses`. piquito-site's README (Installers) posts the
 builds.
 
 ## Design
@@ -366,6 +368,6 @@ voice, color, type, layout; `design/tokens.json`, which
 files), with Archivo and Commit Mono in `ui/fonts` under the SIL Open Font
 License. The icon set in `src-tauri/icons` comes from
 `cargo tauri icon design/app-icon.svg`. The site is
-[pktito-site](https://github.com/peterheb/pktito-site), built from the same
+[piquito-site](https://github.com/peterheb/piquito-site), built from the same
 design system; `npm run sync` there copies its files and the screenshots
 (`design/screenshots`) from a checkout of this repository beside it.

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The NPU's graphs in DIR held to the catalog (pktito's models.json, the
-vendored copy's QNN editions) before they go to models.pktito.net: each
-file's size and SHA-256 the catalog's, and its header as pktito's npu/qnn.c
+"""The NPU's graphs in DIR held to the catalog (libpiquito's models.json, the
+vendored copy's QNN editions) before they go to models.piquito.net: each
+file's size and SHA-256 the catalog's, and its header as libpiquito's npu/qnn.c
 writes it (the vendored copy's PK_QNN_GRAPH, 616 bytes, little-endian) saying what
 the catalog says the file is - the chip it lists the graph under, and the
 model: the key the engine makes from the slim file the app downloads with
@@ -22,11 +22,11 @@ import struct
 import sys
 
 here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# the graph the vendored engine reads (vendor/pktito/npu/qnn.c)
+# the graph the vendored engine reads (vendor/piquito/npu/qnn.c)
 MAGIC = re.search(
     r'#define PK_QNN_GRAPH "([^"]+)"',
     open(
-        os.path.join(here, "vendor", "pktito", "npu", "qnn.c"), encoding="utf-8"
+        os.path.join(here, "vendor", "piquito", "npu", "qnn.c"), encoding="utf-8"
     ).read(),
 ).group(1)
 # magic, key, chip, made, built, names[6][16], id[6], rank[6], dims[6][4], bytes
@@ -39,7 +39,7 @@ def catalog():
     sha256): the QNN editions of the vendored models.json, which the app
     offers (build.rs)"""
     with open(
-        os.path.join(here, "vendor", "pktito", "models.json"), encoding="utf-8"
+        os.path.join(here, "vendor", "piquito", "models.json"), encoding="utf-8"
     ) as f:
         models = json.load(f)["models"]
     out = []
@@ -84,7 +84,7 @@ def held(path, size, sha256):
 
 
 def pkf(path):
-    """a .pkf's params and metadata (pktito's core/pkf.h)"""
+    """a .pkf's params and metadata (libpiquito's core/pkf.h)"""
     with open(path, "rb") as f:
         b = f.read(256)
         (n_params,) = struct.unpack_from("<I", b, 104)

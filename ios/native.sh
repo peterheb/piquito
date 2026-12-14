@@ -1,5 +1,5 @@
 #!/bin/sh
-# The app's native library: the engine (vendor/pktito, whose encoder runs
+# The app's native library: the engine (vendor/piquito, whose encoder runs
 # on the Neural Engine through npu/ane.m), and the Rust core the desktop
 # app shares (src-tauri's library; src/ios.rs is its C side), cross-built for
 # iOS devices and the Simulator into build/PiquitoCore.xcframework, with

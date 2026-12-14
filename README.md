@@ -11,22 +11,22 @@ uploaded anywhere.
 
 ## Download
 
-| System                                      | Download                                                                                                                                                                                                |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **macOS** 12 or later, Apple silicon        | [Disk image (.dmg)](https://pktito.net/download/macos)                                                                                                                                                  |
-| **Windows** 10 or later                     | [Installer for Intel and AMD](https://pktito.net/download/windows) · [Installer for Arm](https://pktito.net/download/windows-arm64) · [Microsoft Store](https://apps.microsoft.com/detail/9MW58B2T1ZVW) |
-| **Linux**: Ubuntu 22.04, Debian 12 or later | [.deb for x86-64](https://pktito.net/download/linux-deb) · [.deb for Arm64](https://pktito.net/download/linux-deb-arm64)                                                                                |
-| **iPhone and iPad**, iOS 18 or later        | [App Store](https://apps.apple.com/app/id6829990587)                                                                                                                                                    |
-| **Android** 10 or later                     | [Google Play](https://play.google.com/store/apps/details?id=net.pktito.app)                                                                                                                             |
+| System                                      | Download                                                                                                                                                                                                  |
+| ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **macOS** 12 or later, Apple silicon        | [Disk image (.dmg)](https://piquito.net/download/macos)                                                                                                                                                   |
+| **Windows** 10 or later                     | [Installer for Intel and AMD](https://piquito.net/download/windows) · [Installer for Arm](https://piquito.net/download/windows-arm64) · [Microsoft Store](https://apps.microsoft.com/detail/9MW58B2T1ZVW) |
+| **Linux**: Ubuntu 22.04, Debian 12 or later | [.deb for x86-64](https://piquito.net/download/linux-deb) · [.deb for Arm64](https://piquito.net/download/linux-deb-arm64)                                                                                |
+| **iPhone and iPad**, iOS 18 or later        | [App Store](https://apps.apple.com/app/id6829990587)                                                                                                                                                      |
+| **Android** 10 or later                     | [Google Play](https://play.google.com/store/apps/details?id=net.pktito.app)                                                                                                                               |
 
 The desktop apps come with a command-line tool, `piquito-cli`, which is also
 available on its own:
-[macOS](https://pktito.net/download/cli-macos) ·
-[Windows](https://pktito.net/download/cli-windows) ·
-[Windows on Arm](https://pktito.net/download/cli-windows-arm64) ·
-[Linux x86-64](https://pktito.net/download/cli-linux) ·
-[Linux Arm64](https://pktito.net/download/cli-linux-arm64). Every file's
-SHA-256 is in [SHA256SUMS](https://pktito.net/download/sha256sums).
+[macOS](https://piquito.net/download/cli-macos) ·
+[Windows](https://piquito.net/download/cli-windows) ·
+[Windows on Arm](https://piquito.net/download/cli-windows-arm64) ·
+[Linux x86-64](https://piquito.net/download/cli-linux) ·
+[Linux Arm64](https://piquito.net/download/cli-linux-arm64). Every file's
+SHA-256 is in [SHA256SUMS](https://piquito.net/download/sha256sums).
 
 The links always point to the newest version, built from this repository.
 
@@ -60,16 +60,16 @@ Nemotron 3 diarizer and the ReDimNet2 voice model.
 ## Privacy
 
 Piquito never sends your recordings or transcripts anywhere. The only thing
-it downloads is the models, from models.pktito.net, when you ask for one.
-The [privacy policy](https://pktito.net/privacy) says what that server
+it downloads is the models, from models.piquito.net, when you ask for one.
+The [privacy policy](https://piquito.net/privacy) says what that server
 records.
 
 ## Building it yourself
 
 The desktop app is a [Tauri](https://tauri.app) app with a Rust core, and
 the phone apps use the same core with Kotlin on Android and Swift on iOS.
-The speech engine is [libpktito](https://github.com/peterheb/libpktito), a
-C11 library included in `vendor/pktito`. To run the desktop app from source:
+The speech engine is [libpiquito](https://github.com/peterheb/libpiquito), a
+C11 library included in `vendor/piquito`. To run the desktop app from source:
 
 ```sh
 cargo install tauri-cli --version "^2" --locked

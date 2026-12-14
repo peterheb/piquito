@@ -1,0 +1,107 @@
+MIT License
+
+Copyright (c) 2026 Peter Hebert
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+
+The model files are not covered by the license above.
+
+A recognizer's .pkf file, which tools/piquito-tools writes, holds the weights
+of one of these checkpoints, rounded to int8 and rearranged, and those
+weights are their makers', under the license named:
+
+  cohere-transcribe-2.0-nano  Cohere     Apache-2.0
+      https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano
+  cohere-transcribe-2.0       Cohere     Apache-2.0
+      https://huggingface.co/CohereLabs/cohere-transcribe-2.0
+  parakeet-ultra              Moondream  CC-BY-4.0
+      https://huggingface.co/moondream/parakeet-ultra
+  parakeet-tdt-0.6b-v2        NVIDIA     CC-BY-4.0
+      https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2
+  parakeet-tdt-0.6b-v3        NVIDIA     CC-BY-4.0
+      https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+
+Apache-2.0 is the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0); CC-BY-4.0 is the Creative
+Commons Attribution 4.0 International license
+(https://creativecommons.org/licenses/by/4.0/).
+
+Whoever shares one shares those weights, modified, and owes their maker
+what its license asks: CC-BY-4.0's attribution, or Apache-2.0's notice that
+the files were changed. Every such file carries it in its "notice" metadata
+(`piquito-c info` prints it). The Parakeet architectures core/ implements are
+NeMo's (https://github.com/NVIDIA-NeMo/NeMo, Apache-2.0), reimplemented from
+their descriptions and their code's arithmetic, without NeMo's code.
+
+-------------------------------------------------------------------------------
+
+The diarizer's .pkf file holds the weights of NVIDIA's Nemotron 3
+Diarization, rounded to int8 and rearranged, under the OpenMDW License
+Agreement, version 1.1 (https://openmdw.ai/license/1-1, and
+tools/licenses/OpenMDW-1.1.txt):
+
+  Nemotron-3-Diarization  https://huggingface.co/nvidia/Nemotron-3-Diarization
+
+Whoever shares that file shares those weights, modified, and retains with
+them a copy of the agreement and the model's notices of origin, as the
+agreement asks; the file carries both, in its "license_text" and "notice"
+metadata.
+
+-------------------------------------------------------------------------------
+
+The voice embedder's .pkf file, which tells speakers apart across
+recordings, holds the weights of Palabra.ai's ReDimNet2 B4, with its larger
+kernels rounded to int8 and renamed, under the MIT License
+(tools/licenses/ReDimNet2-MIT.txt):
+
+  redimnet2-b4-vox2-lm  https://github.com/PalabraAI/redimnet2/releases/tag/v1.0.0
+
+The file carries that license's text and the model's notice, in its
+"license_text" and "notice" metadata.
+
+-------------------------------------------------------------------------------
+
+A recognizer's .pkf also holds Silero VAD's weights, and core/vad.c and
+core/segment.c are a port of Silero VAD's model and of its two state
+machines (by way of vadito, whose code core/wav.c, core/resample.c and
+core/vmath.h also come from, under the MIT license above). Silero's notice:
+
+MIT License
+
+Copyright (c) 2020-present Silero Team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

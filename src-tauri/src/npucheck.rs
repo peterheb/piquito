@@ -335,7 +335,7 @@ mod tests {
     }
 
     fn check_wav() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../vendor/pktito/tools/qnn/check.wav")
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../vendor/piquito/tools/qnn/check.wav")
     }
 
     /// The clip built in reads as libpiquito's check.wav reads, to the bit.

@@ -1,4 +1,4 @@
-//! libpiquito's C API (vendor/pktito/core/pktito.h), and safe wrappers for the
+//! libpiquito's C API (vendor/piquito/core/piquito.h), and safe wrappers for the
 //! parts the app uses: a model, a transcriber and its transcription of a
 //! whole recording, sentences, captions.
 
@@ -641,7 +641,7 @@ pub fn compiler() -> String {
         .into_owned()
 }
 
-/// The engine's version as it was built (pk_version, PKTITO_VERSION), e.g.
+/// The engine's version as it was built (pk_version, PIQUITO_VERSION), e.g.
 /// "1.0.0": what a transcript's JSON names as its engine, as piquito-c's
 /// does.
 pub fn version() -> String {

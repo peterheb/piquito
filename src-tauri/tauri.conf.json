@@ -47,7 +47,7 @@
     "resources": {
       "../ui/fonts/Archivo-OFL.txt": "licenses/Archivo-OFL.txt",
       "../ui/fonts/CommitMono-OFL.txt": "licenses/CommitMono-OFL.txt",
-      "../vendor/pktito/LICENSE": "licenses/pktito-LICENSE.txt"
+      "../vendor/piquito/LICENSE": "licenses/libpiquito-LICENSE.txt"
     },
     "macOS": {
       "minimumSystemVersion": "12.0"

@@ -6,7 +6,7 @@
 # have; without it both exes import libunwind.dll. clang 23 against MSYS2's
 # gcc 16.2 for the x64 engine, on a 9950X: AliceBench 271.5x against
 # 262.3x, transcripts byte for byte the same, and -10.3% on the avx2
-# backend, -2.4% on avx2-vnni and -2.0% on avx512-vnni (libpktito and
+# backend, -2.4% on avx2-vnni and -2.0% on avx512-vnni (libpiquito and
 # pktito-9950x, 2026-10-27).
 [target.aarch64-pc-windows-gnullvm]
 linker = "aarch64-w64-mingw32-clang"

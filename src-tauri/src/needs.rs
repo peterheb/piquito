@@ -1,5 +1,5 @@
-//! pktito's versions as models.json's `needs` and core/pktito.h's
-//! PKTITO_VERSION write them, major.minor.patch. build.rs compares the two
+//! libpiquito's versions as models.json's `needs` and core/piquito.h's
+//! PIQUITO_VERSION write them, major.minor.patch. build.rs compares the two
 //! to leave out of the app what its engine can't load (catalog). It reads
 //! this file by its path, and the app compiles it only for its tests, which
 //! hold the comparison to the cases libpiquito's tests/editioncheck holds

@@ -157,7 +157,7 @@ try {
     Copy-Item "$tauri\windows\msix\Assets\*.png" "$layout\Assets"
     # licenses beside the exes, as the setup program installs them
     Copy-Item "$root\ui\fonts\Archivo-OFL.txt", "$root\ui\fonts\CommitMono-OFL.txt" "$layout\licenses"
-    Copy-Item "$root\vendor\pktito\LICENSE" "$layout\licenses\pktito-LICENSE.txt"
+    Copy-Item "$root\vendor\piquito\LICENSE" "$layout\licenses\libpiquito-LICENSE.txt"
     $here | ForEach-Object { Copy-Item "$Exes\$_" "$layout\$_" }
 
     (Get-Content -Raw "$tauri\windows\msix\AppxManifest.xml") `

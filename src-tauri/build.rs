@@ -1,4 +1,4 @@
-//! Compiles pktito (vendor/pktito, scripts/vendor-pktito.sh) the way its
+//! Compiles libpiquito (vendor/piquito, scripts/vendor-piquito.sh) the way its
 //! Makefile does: the core, ref and the dispatcher at the family's baseline,
 //! and each SIMD backend of the target's family with its own instruction
 //! set, so one binary runs on every CPU of the family and picks the fastest
@@ -109,20 +109,22 @@ fn assembles(os: &str, root: &Path, name: &str, flags: &[&str], src: &str) -> bo
 #[path = "src/needs.rs"]
 mod needs;
 
-/// The version of the pktito vendored, core/pktito.h's PKTITO_VERSION, which
+/// The version of the libpiquito vendored, core/piquito.h's PIQUITO_VERSION, which
 /// a model's or an edition's `needs` in models.json is held to
 fn engine_version(root: &Path) -> [u64; 3] {
     let h =
-        std::fs::read_to_string(root.join("core/pktito.h")).expect("libpiquito's core/pktito.h");
+        std::fs::read_to_string(root.join("core/piquito.h")).expect("libpiquito's core/piquito.h");
     h.lines()
         .find_map(|l| {
             let mut w = l.split_whitespace();
-            (w.next() == Some("#define") && w.next() == Some("PKTITO_VERSION"))
+            (w.next() == Some("#define") && w.next() == Some("PIQUITO_VERSION"))
                 .then(|| w.next())
                 .flatten()
         })
         .and_then(|v| needs::version(v.trim_matches('"')))
-        .expect("core/pktito.h: PKTITO_VERSION, major.minor.patch, a pre-release's suffix after it")
+        .expect(
+            "core/piquito.h: PIQUITO_VERSION, major.minor.patch, a pre-release's suffix after it",
+        )
 }
 
 /// compiler-rt's builtins for the Mac, libclang_rt.osx.a, from the runtime
@@ -578,8 +580,8 @@ fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
-    let root = manifest.join("../vendor/pktito");
-    println!("cargo:rerun-if-changed=../vendor/pktito");
+    let root = manifest.join("../vendor/piquito");
+    println!("cargo:rerun-if-changed=../vendor/piquito");
     println!("cargo:rerun-if-changed=native");
     println!("cargo:rerun-if-env-changed=QNN_SDK");
     println!("cargo:rerun-if-env-changed=PIQUITO_DIARIZER_PREVIEW");
@@ -778,7 +780,7 @@ fn main() {
     for o in &objects {
         core.object(o);
     }
-    core.compile("pktito");
+    core.compile("piquito");
 
     // lsc, the lossless snippet codec: the audio the app heard, kept in its
     // LSC1 files (audiocache.rs). C11 and libm, nothing of libpiquito's; its

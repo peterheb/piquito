@@ -1,6 +1,6 @@
 //! A media file's audio as 16 kHz mono float samples.
 //!
-//! pktito's own reader (vendor/pktito, core/wav.h) reads WAV and AIFF on
+//! The engine's own reader (vendor/piquito, core/wav.h) reads WAV and AIFF on
 //! every platform, so a server, a sandbox or a Windows without Media
 //! Foundation (Server, the N editions) needs nothing more for them, and
 //! Windows, whose Media Foundation has no AIFF reader, reads a Mac's AIFF.

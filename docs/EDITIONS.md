@@ -22,7 +22,7 @@ hardware it has, downloads what the core names, and runs it.
 - **Knowing a file is current.** An encoder counts as here if
   `model.mil` exists in its folder, and every other file if its size is
   the catalog's. 0.9.6's encoder replaced 0.9.5's (the position term folded
-  in, 16% less time a call on an M4, pktito's tools/ane/CLIMB.md,
+  in, 16% less time a call on an M4, libpiquito's tools/ane/CLIMB.md,
   2026-11-03), and a Mac or iPhone that has 0.9.5's keeps it. The S24's v2
   and v3 graphs are both 714,506,856 bytes, so a rebuilt graph of the same
   size can't be told from the old one at all. 0.9.6 started writing
@@ -71,25 +71,25 @@ pub enum Runtime {
 `<first 12 of the SHA>/<file>`. A rebuilt encoder is a new `Part` under
 the same edition id, and so a new address.
 
-The editions themselves are pktito's models.json, the one catalog the
+The editions themselves are libpiquito's models.json, the one catalog the
 library's `piquito-c models` reads too, vendored with the engine
-(scripts/vendor-pktito.sh). Each model there has a task (transcribe or
-diarize), a status (stable or preview) and, where it needs a later pktito
+(scripts/vendor-piquito.sh). Each model there has a task (transcribe or
+diarize), a status (stable or preview) and, where it needs a later libpiquito
 than some, `needs`; an edition may have a status and needs of its own.
 build.rs writes into the build what the app offers: the stable models
-that transcribe, with their stable editions, that the vendored pktito
-(its PKTITO_VERSION) loads, in models.json's order, with each model's
+that transcribe, with their stable editions, that the vendored libpiquito
+(its PIQUITO_VERSION) loads, in models.json's order, with each model's
 languages. That is what piquito-c picks unasked. A preview, a diarizer,
-or a model for a later pktito is piquito-c's to list
+or a model for a later libpiquito is piquito-c's to list
 (`piquito-c models --all`) and never reaches the app. model.rs's `CATALOG`
 gives each model with what the window says of it: its key, label, about
 and accuracy. A new edition of a runtime the app knows comes with a newer
-pktito alone. A new stable model needs an `Entry` as well (a test holds
+libpiquito alone. A new stable model needs an `Entry` as well (a test holds
 `CATALOG` to the models build.rs offers), and a new runtime stops the
-build until the app knows it. pktito's tests/editions.tsv says what each
-known device runs, and pktito's editioncheck and the app's tests hold
+build until the app knows it. libpiquito's tests/editions.tsv says what each
+known device runs, and libpiquito's editioncheck and the app's tests hold
 both `choose`s to it; tests/editions-rules.json and .tsv, a made-up
-catalog of a preview edition, one needing a later pktito and a preview
+catalog of a preview edition, one needing a later libpiquito and a preview
 model, hold both to what they leave out.
 
 ## The device
@@ -112,7 +112,7 @@ pub struct Device {
 | macOS              | None                                        | macOS version + app version                       |
 | iOS / iPadOS       | None                                        | `UIDevice.systemVersion` + `CFBundleVersion`      |
 | Android            | `Engine.npuChip`, as Editions.chip asks now | `Build.FINGERPRINT` + `lastUpdateTime`            |
-| Windows on Arm     | `pktito::qnn_chip`, as `model::chip` asks   | OS build + app version + the NPU driver's version |
+| Windows on Arm     | `engine::qnn_chip`, as `model::chip` asks   | OS build + app version + the NPU driver's version |
 | Windows x64, Linux | None                                        | app version                                       |
 
 `here` is a string the core only compares, so each platform puts in it

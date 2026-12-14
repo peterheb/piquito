@@ -272,7 +272,7 @@ pub struct Part {
 // catalog writes those the app offers into OUT_DIR/catalog.rs, with each
 // model's languages and DEFAULT_BASE, where the files are. It offers what
 // piquito-c picks unasked: the stable models that transcribe, with their
-// stable editions, that the pktito vendored loads (its PKTITO_VERSION, each
+// stable editions, that the libpiquito vendored loads (its PIQUITO_VERSION, each
 // one's `needs`). A preview, a diarizer, or a model for a later libpiquito is
 // piquito-c's to list (`piquito-c models --all`), not the app's. The CPU's
 // edition is the whole .pkf. Every NPU's reads the slim file, the model without its

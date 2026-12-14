@@ -1256,17 +1256,17 @@ mod tests {
     /// of models.json to (core/editions.c), so the library and the app pick
     /// the same edition on every device. "-" is a model nothing runs unasked:
     /// one the app leaves out (build.rs, offered).
-    const TABLE: &str = include_str!("../../vendor/pktito/tests/editions.tsv");
+    const TABLE: &str = include_str!("../../vendor/piquito/tests/editions.tsv");
 
     /// The same devices and what they run of libpiquito's made-up catalog for
     /// the rules, tests/editions-rules.json
-    const RULES_TABLE: &str = include_str!("../../vendor/pktito/tests/editions-rules.tsv");
+    const RULES_TABLE: &str = include_str!("../../vendor/piquito/tests/editions-rules.tsv");
 
     /// The model libpiquito's ed_best gives for a language on a device, of the
     /// catalog and of the made-up one: libpiquito's tests/best.tsv and
     /// tests/best-rules.tsv
-    const BEST_TABLE: &str = include_str!("../../vendor/pktito/tests/best.tsv");
-    const BEST_RULES_TABLE: &str = include_str!("../../vendor/pktito/tests/best-rules.tsv");
+    const BEST_TABLE: &str = include_str!("../../vendor/piquito/tests/best.tsv");
+    const BEST_RULES_TABLE: &str = include_str!("../../vendor/piquito/tests/best-rules.tsv");
 
     /// What build.rs makes of the made-up catalog, by the rules that make
     /// the app's of models.json: RULES, the models it offers, with their
