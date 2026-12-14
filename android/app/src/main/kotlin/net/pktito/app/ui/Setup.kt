@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,9 +27,13 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,7 +57,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
@@ -109,7 +113,9 @@ fun Setup(
         copying != null -> Copying(copying, a)
         download == null -> Choose(offers, waiting, speakers, a, rank)
         download.step == "failed" -> Failed(download, a)
-        else -> Downloading(offers, download, waiting, a)
+        // a page of its own for each download, the speaker models' after the
+        // model's: its bar starts empty, not drawn back from full
+        else -> key(download.name) { Downloading(offers, download, waiting, a) }
     }
 }
 
@@ -209,10 +215,11 @@ private fun Spread(
 /**
  * The choice (the 1.0 review's setup): the person's languages, with Change, and one card, the model
  * the core recommends on this phone for them (Models.ranked), with the languages of theirs it
- * covers and its details, then why it is the one; its button says what choosing it does. "Choose a
- * different model" lists every model, ranked for the person's languages, as a radio card with its
- * dots in each of them, the recommended one chosen and open, with the way to a model file of one's
- * own. A change of languages takes the choice back to the recommendation for them.
+ * covers and its details, then why it is the one; its button says what choosing it does. The switch
+ * over it, Recommended or All models, lists every model, ranked for the person's languages, as a
+ * radio card with its dots in each of them, the recommended one chosen and open, with the way to a
+ * model file of one's own. A change of languages takes the choice back to the recommendation for
+ * them.
  */
 @Composable
 private fun Choose(
@@ -237,33 +244,24 @@ private fun Choose(
         top = {
             WordmarkButton(a.about)
             Intro(stringResource(R.string.setup_title))
-            // the languages a heading 8 over the card or the list (space-2),
-            // the cards 8 apart, the card's note 16 under it (space-3)
-            Column(verticalArrangement = Arrangement.spacedBy(Space.space2)) {
-                // the line's 2 over and under its letters outside it: 24 under
-                // the title, 9.5 over the card
-                Spread(modifier = Modifier.bleed(vertical = 2.dp)) {
-                    val names = listOfLanguages(res, langs)
-                    val label = stringResource(R.string.setup_your_langs, names)
-                    // the names in ink, the words before them muted (the mock's)
-                    Text(
-                        remember(label, names) {
-                            buildAnnotatedString {
-                                val at = label.indexOf(names)
-                                append(label)
-                                if (at >= 0)
-                                    addStyle(
-                                        SpanStyle(fontWeight = FontWeight.W500),
-                                        at,
-                                        at + names.length,
-                                    )
-                            }
-                        },
-                        style = Text15,
-                        color = pk.inkMuted,
-                    )
-                    LinkButton(stringResource(R.string.setup_change), { picking = true })
+            // the languages a part of their own (LanguagesLine's 24), the
+            // switch between the recommendation and every model 16 over what
+            // it shows (space-3), the cards 8 apart (space-2), the card's
+            // note 16 under it
+            Column {
+                LanguagesLine(
+                    stringResource(R.string.setup_your_langs, listOfLanguages(res, langs))
+                ) {
+                    picking = true
                 }
+                Show(
+                    all,
+                    {
+                        all = it
+                        choice = ""
+                    },
+                    Modifier.padding(bottom = Space.space3),
+                )
                 if (!all) {
                     ModelChoice(chosen, on = true, radio = false, details = true) {
                         Text(covers(res, chosen, rec, langs), style = Text14, color = pk.inkMuted)
@@ -276,9 +274,10 @@ private fun Choose(
                             Modifier.padding(
                                 start = 2.dp,
                                 end = 2.dp,
-                                // 16 less the note's line over its letters:
-                                // 17.5 from the card to its ink
-                                top = 4.dp,
+                                // 16 from the card to its ink (space-3),
+                                // less the note's line over its letters
+                                // (17.1 at 12)
+                                top = 11.dp,
                             ),
                     )
                 } else
@@ -331,28 +330,62 @@ private fun Choose(
                         color = pk.inkMuted,
                         modifier = Modifier.padding(top = 12.dp),
                     )
-                Spread(modifier = Modifier.padding(top = if (note) 9.dp else 13.dp)) {
-                    if (all) LinkButton(stringResource(R.string.models_open_file), a.ownFile)
-                    else
-                        LinkButton(
-                            stringResource(R.string.setup_other),
-                            {
-                                choice = ""
-                                all = true
-                            },
-                        )
-                    if (waiting > 0)
-                        Text(
-                            pluralStringResource(R.plurals.setup_waiting, waiting, waiting),
-                            style = Type.small,
-                            color = pk.inkMuted,
-                        )
-                }
+                // a model file of one's own under every model's list, as the
+                // desktop's; under the recommendation, no line where nothing waits
+                if (all || waiting > 0)
+                    Spread(modifier = Modifier.padding(top = if (note) 9.dp else 13.dp)) {
+                        if (all) LinkButton(stringResource(R.string.models_open_file), a.ownFile)
+                        else Spacer(Modifier)
+                        if (waiting > 0)
+                            Text(
+                                pluralStringResource(R.plurals.setup_waiting, waiting, waiting),
+                                style = Type.small,
+                                color = pk.inkMuted,
+                            )
+                    }
             }
         },
     )
     if (picking)
         LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { picking = false })
+}
+
+/**
+ * Recommended or All models, over what it shows: the one card the core recommends, or every model
+ * ranked for the person's languages, the recommended one chosen. Material's segmented button, the
+ * platform's control for a choice of two views, in the app's colours: the one on raised on the
+ * ground in ink, the other muted on the sunk track, as the desktop's switch (app.css, .pk-switch).
+ */
+@Composable
+private fun Show(all: Boolean, onShow: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val p = pk
+    val colors =
+        SegmentedButtonDefaults.colors(
+            activeContainerColor = p.ground,
+            activeContentColor = p.ink,
+            activeBorderColor = p.inkMuted,
+            inactiveContainerColor = p.sunk,
+            inactiveContentColor = p.inkMuted,
+            inactiveBorderColor = p.inkMuted,
+        )
+    // its 48 to a finger 4 over and under the 40 it draws, outside it (bleed):
+    // the bands over and under it to its edge (29 and 19.8 with them)
+    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().bleed(vertical = 4.dp)) {
+        for ((i, show) in listOf(false, true).withIndex()) SegmentedButton(
+            selected = all == show,
+            onClick = { onShow(show) },
+            shape = SegmentedButtonDefaults.itemShape(i, 2),
+            colors = colors,
+            label = {
+                Text(
+                    stringResource(
+                        if (show) R.string.setup_show_all else R.string.setup_show_recommended
+                    ),
+                    style = Type.ui,
+                )
+            },
+        )
+    }
 }
 
 /** The card's line and the note under it: .pk-text at 14. */
@@ -430,7 +463,11 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Spread(bottom = true) {
-                    Figure(percent(if (d.step == "checking") 1.0 else done))
+                    // how much has come, while a file is checked as well: an
+                    // edition's first file checked read 100% before the next
+                    // took it back to its share (nano's slim .pkf, 27% of the
+                    // S25's edition; Peter's S25, rc.3)
+                    Figure(percent(done))
                     Text(
                         progress(res, d),
                         style = Type.stamp,
@@ -533,7 +570,9 @@ private fun Failed(d: Download, a: SetupActions) {
                     large = true,
                     enabled = !d.trying,
                 )
-                PkButton(stringResource(R.string.models_open_file), a.ownFile, large = true)
+                // a model file of one's own is no way on for the speaker models
+                if (d.name != Speakers.offer?.name)
+                    PkButton(stringResource(R.string.models_open_file), a.ownFile, large = true)
                 PkButton(
                     stringResource(R.string.download_cancel),
                     a.cancel,
@@ -701,22 +740,24 @@ fun ModelButton(
     val label = own ?: offers.find { it.name == model }?.let { Models.label(res, it.key) } ?: ""
     val check =
         @Composable { Icon(Icons.check, null, tint = p.ink, modifier = Modifier.size(16.dp)) }
+    // its chevron's ink on the column's edge, as the desktop's
+    // (#ready-model): its padding, 12, outside it, and the 3.3 dp the ink
+    // stands in the chevron's 16 dp box (Feather's down, from 5 of 24 with
+    // its stroke); at 12 the ink stood 3.2 in (the layout audit, 2026-11-01)
+    val hang = 12.dp + 16.dp * 5 / 24
     Box {
-        // its chevron's ink on the column's edge, as the desktop's
-        // (#ready-model): its padding, 12, outside it, and the 3.3 dp the
-        // ink stands in the chevron's 16 dp box (Feather's down, from 5 of
-        // 24 with its stroke); at 12 the ink stood 3.2 in (the layout audit,
-        // 2026-11-01)
         PkButton(
             label,
             { open = true },
-            Modifier.offset(x = 12.dp + 16.dp * 5 / 24),
+            Modifier.offset(x = hang),
             kind = Kind.Ghost,
             trailing = Icons.down,
             file = own != null,
             held = open,
         )
-        Menu(open, { open = false }) {
+        // the menu's end on the button's, not on the box it hangs past (it
+        // stood 15.3 dp in from the button's on rc.3)
+        Menu(open, { open = false }, shift = hang) {
             for (o in offers) {
                 val on = own == null && o.name == model
                 val note = buildAnnotatedString {

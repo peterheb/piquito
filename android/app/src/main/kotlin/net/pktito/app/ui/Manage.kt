@@ -313,21 +313,13 @@ fun Manage(
                 Modifier.fillMaxWidth().scrolls().padding(start = edge, end = edge, bottom = 24.dp)
             ) {
                 SheetTitle(stringResource(R.string.manage_title))
-                Row(
-                    Modifier.fillMaxWidth().padding(top = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(R.string.setup_your_langs, listOfLanguages(res, langs)),
-                        style = Type.small,
-                        color = p.inkMuted,
-                        modifier = Modifier.weight(1f),
-                    )
-                    LinkButton(
-                        stringResource(R.string.setup_change),
-                        { editing = true },
-                        Modifier.padding(start = 12.dp),
-                    )
+                // 16, and the 2 the line takes back over its letters
+                Box(Modifier.padding(top = 18.dp)) {
+                    LanguagesLine(
+                        stringResource(R.string.setup_your_langs, listOfLanguages(res, langs))
+                    ) {
+                        editing = true
+                    }
                 }
                 GroupLabel(
                     stringResource(
@@ -337,12 +329,11 @@ fun Manage(
                             R.string.manage_here_tablet,
                             R.string.manage_here_computer,
                         )
-                    ),
-                    // the sheet's parts 24 apart (space-4), each heading 8 over
-                    // its list (space-2), rows joined 2 apart, a list's link
-                    // 16 under it (space-3); here 24 less the languages line's 4
-                    // under its letters: 24 ink to ink
-                    Modifier.padding(top = Space.space4 - 4.dp),
+                    )
+                    // the sheet's parts 24 apart (space-4; the languages
+                    // line's is its own), each heading 8 over its list
+                    // (space-2), rows joined 2 apart, a list's link 16 under
+                    // it (space-3)
                 )
                 if (rows.isEmpty())
                     Text(
@@ -780,27 +771,18 @@ fun AddModel(
                 )
                 SheetTitle(title, Modifier.padding(start = 8.dp))
             }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.add_ranked, listOfLanguages(res, langs)),
-                    style = Type.small,
-                    color = p.inkMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                LinkButton(
-                    stringResource(R.string.setup_change),
-                    { editing = true },
-                    Modifier.padding(start = 12.dp),
-                )
+            // 16, and the 2 the line takes back over its letters
+            Box(Modifier.padding(top = 18.dp)) {
+                LanguagesLine(stringResource(R.string.add_ranked, listOfLanguages(res, langs))) {
+                    editing = true
+                }
             }
             Column(
-                // as setup's list: the heading line 8 over the cards (space-2),
-                // the cards 8 apart, the next heading 24 under them (space-4),
-                // the button 24 under the cards and its link 16 under it
-                Modifier.padding(top = Space.space2).selectableGroup(),
+                // the languages line a part of its own, 24 over the cards; the
+                // cards 8 apart (space-2), the next heading 24 under them
+                // (space-4), the button 24 under the cards and its link 16
+                // under it
+                Modifier.selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(Space.space2),
             ) {
                 for (r in missing) {

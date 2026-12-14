@@ -178,6 +178,15 @@ object Downloads {
         get() = state?.let { d -> d.name == Speakers.offer?.name } == true
 
     /**
+     * Whether the speaker models follow setup's first model on setup's page (THEN): the page shows
+     * their download as it showed the model's, the one then the other, and the app opens once both
+     * are here, as iOS's, rather than with the speaker models still coming at the work screen's
+     * foot. Their download that the Speakers switch starts later is the work screen's.
+     */
+    var withSetup by mutableStateOf(false)
+        private set
+
+    /**
      * The speaker models after the model downloading, in the job or service that download has: the
      * setup screen's first model brings them (start, speakers), so that the Speakers switch does
      * not stop a first transcript for a download of its own (Peter on his S25, 2026-12-06). One job
@@ -193,14 +202,15 @@ object Downloads {
      * The files of the model of that name downloaded (Offer.get), or their download gone on with
      * from what it kept: the screen says so at once, from what is here, as app.js's startDownload;
      * a download that is waiting to try again tries now. With speakers, the speaker models follow
-     * it (THEN).
+     * it (THEN); without it, as Try again and Resume start it, it keeps what it had, so that a
+     * first download paused and resumed still brings them.
      */
-    fun start(context: Context, o: Offer, speakers: Boolean = false, only: Boolean = false) {
+    fun start(context: Context, o: Offer, speakers: Boolean? = null, only: Boolean = false) {
         if (running) return Engine.retryDownload()
         val get = o.get ?: return
         prefs(context)
             .edit()
-            .putBoolean(THEN, speakers)
+            .apply { if (speakers != null) putBoolean(THEN, speakers) }
             .apply { if (only) putString(ONLY, o.name) else remove(ONLY) }
             .apply()
         this.only = o.name.takeIf { only }
@@ -259,6 +269,7 @@ object Downloads {
     fun retry(context: Context) {
         val name = state?.name ?: return
         if (running) return Engine.retryDownload()
+        if (speakers) return startSpeakers(context)
         Models.offers.find { it.name == name }?.let { start(context, it) }
     }
 
@@ -290,6 +301,7 @@ object Downloads {
             only = null
             prefs(context).edit().remove(ONLY).apply()
         }
+        withSetup = false
         if (Engine.cancelDownload(Models.dir(context).path, name, files)) return
         cancelJob(context)
         state = null
@@ -356,7 +368,26 @@ object Downloads {
         faster: Boolean,
         speakers: Boolean,
     ) {
-        val here = fetch(app, name, files, need, faster, speakers)
+        // the setup's: the speaker models next, their download shown from the
+        // model's end, with no moment of none between (after)
+        val then = if (speakers || !prefs(app).getBoolean(THEN, false)) null else Speakers.offer
+        val after =
+            then
+                ?.takeUnless { it.have }
+                ?.let {
+                    Download(
+                        it.name,
+                        "downloading",
+                        it.kept,
+                        it.bytes,
+                        0.0,
+                        "",
+                        null,
+                        retry = false,
+                        trying = false,
+                    )
+                }
+        val here = fetch(app, name, files, need, faster, speakers, after)
         // Transcribe again's download ended, here or not: its sheet goes on from there
         if (prefs(app).getString(ONLY, null) == name) {
             prefs(app).edit().remove(ONLY).apply()
@@ -364,31 +395,14 @@ object Downloads {
         }
         // the setup's: the speaker models next, where the model came whole; one that
         // stopped keeps what it has, and the switch asks for the rest as before
-        val next = here && !speakers && prefs(app).getBoolean(THEN, false)
         if (here || speakers) prefs(app).edit().remove(THEN).apply()
-        if (next)
-            Speakers.offer
-                ?.takeUnless { it.have }
-                ?.let { d ->
-                    val set = JSONArray(listOf(d.file)).toString()
-                    // what Cancel deletes the parts of
-                    synchronized(this) { this.files = set }
-                    main.post {
-                        state =
-                            Download(
-                                d.name,
-                                "downloading",
-                                d.kept,
-                                d.bytes,
-                                0.0,
-                                "",
-                                null,
-                                retry = false,
-                                trying = false,
-                            )
-                    }
-                    fetch(app, d.name, set, d.bytes - d.kept, faster = false, speakers = true)
-                }
+        if (here && then != null && after != null) {
+            val d = then
+            val set = JSONArray(listOf(d.file)).toString()
+            // what Cancel deletes the parts of
+            synchronized(this) { this.files = set }
+            fetch(app, d.name, set, d.bytes - d.kept, faster = false, speakers = true, model = name)
+        }
         synchronized(this) {
             worker = null
             over?.invoke()
@@ -396,7 +410,11 @@ object Downloads {
         }
     }
 
-    /** One model's files downloaded and put in use; whether they all came. */
+    /**
+     * One model's files downloaded and put in use; whether they all came. after is what the screen
+     * shows once they are here, where another download follows them in this thread: null for none.
+     * model is the speaker models' setup's model, whose line the app opens with once both are here.
+     */
     private fun fetch(
         app: Context,
         name: String,
@@ -404,6 +422,8 @@ object Downloads {
         need: Long,
         faster: Boolean,
         speakers: Boolean,
+        after: Download? = null,
+        model: String? = null,
     ): Boolean {
         // room for the rest made where Android can make it (Models.room); where
         // it cannot, the download stops when the storage is full, as the
@@ -421,7 +441,15 @@ object Downloads {
                         override fun state(json: String) {
                             val d = Download.parse(json)
                             main.post {
-                                state = d.takeUnless { it.step == "done" || it.step == "cancelled" }
+                                state =
+                                    when (d.step) {
+                                        "done" -> after
+                                        "cancelled" -> null
+                                        else -> d
+                                    }
+                                // setup's page holds from the model's end until the
+                                // speaker models are here
+                                if (d.step == "done") withSetup = after != null
                             }
                             // Android drops a notification's updates past a few a
                             // second; one that has ended has none, its job's or its
@@ -460,10 +488,20 @@ object Downloads {
         }
         main.post {
             Models.refresh(app)
+            // with setup's model, the app opens with both here and says the
+            // model is ready, once: the speaker models came on setup's page
+            val ready = model?.let { m -> Models.offers.find { it.name == m } }
             if (speakers) {
                 Speakers.refresh(app)
-                if (path.isNotEmpty()) Models.news = app.getString(R.string.speakers_ready)
-            } else if (path.isNotEmpty() && Models.news == null)
+                if (path.isNotEmpty())
+                    Models.news =
+                        if (ready != null)
+                            app.getString(
+                                R.string.models_ready,
+                                Models.label(app.resources, ready.key),
+                            )
+                        else app.getString(R.string.speakers_ready)
+            } else if (path.isNotEmpty() && Models.news == null && after == null)
                 // a retired model's successor's line is refresh's (Models.retire)
                 Models.offers
                     .find { it.name == name }

@@ -594,6 +594,8 @@ fun Menu(
     onDismiss: () -> Unit,
     gap: Dp = 6.dp,
     wide: Boolean = false,
+    /** How far its button is drawn past its box (offset), toward the end: its edge the button's. */
+    shift: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
     val p = pk
@@ -601,7 +603,7 @@ fun Menu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
-        offset = DpOffset(0.dp, gap),
+        offset = DpOffset(shift, gap),
         shape = Corner,
         containerColor = p.ground,
         shadowElevation = 12.dp,

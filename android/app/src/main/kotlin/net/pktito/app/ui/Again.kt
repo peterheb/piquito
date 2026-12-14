@@ -239,63 +239,60 @@ fun AgainSheet(
             // (space-3) as iOS's under its bar: what to hear again, the models
             // under their heading (8, space-2), the cards 8 apart and their
             // link 16 under them, and the note with the button 16 under it
-            Row(
-                Modifier.fillMaxWidth().padding(top = Space.space3),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    stringResource(R.string.redo_language),
-                    style = Type.small,
-                    color = p.inkMuted,
-                    modifier = Modifier.weight(1f),
-                )
-                var open by remember { mutableStateOf(false) }
-                val language = stringResource(R.string.redo_language)
-                Box {
-                    // its 48 to a finger 7 over and under the chip, outside the
-                    // row (bleed), so the chip's own edge is the 24 over Model
-                    Row(
-                        Modifier.bleed(vertical = 7.dp)
-                            .heightIn(min = 48.dp)
-                            .alpha(if (going) 0.45f else 1f)
-                            .control(
-                                RoundedCornerShape(999.dp),
-                                enabled = !going,
-                                held = open,
-                                label = "$language, ${Redo.name(lang)}",
-                            ) {
-                                open = true
-                            }
-                            .padding(vertical = 7.dp)
-                            .background(p.sunk, RoundedCornerShape(999.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(Redo.name(lang), style = Type.ui.copy(fontSize = 15.sp), color = p.ink)
-                        Icon(Icons.down, null, tint = p.ink, modifier = Modifier.size(14.dp))
-                    }
-                    Menu(open, { open = false }) {
-                        for (c in Redo.languages(offers)) Item(
-                            Redo.name(c),
-                            null,
-                            selected = c == lang,
-                            hint =
-                                if (c == lang)
-                                    ({
-                                        Icon(
-                                            Icons.check,
-                                            null,
-                                            tint = p.ink,
-                                            modifier = Modifier.size(16.dp),
-                                        )
-                                    })
-                                else null,
+            var open by remember { mutableStateOf(false) }
+            val language = stringResource(R.string.redo_language)
+            Box(Modifier.padding(top = Space.space3)) {
+                LanguagesLine(language, chip = true) {
+                    Box {
+                        // its 48 to a finger 7 over and under the chip, outside the
+                        // row (bleed), so the chip's own edge is the 24 over Model
+                        Row(
+                            Modifier.bleed(vertical = 7.dp)
+                                .heightIn(min = 48.dp)
+                                .alpha(if (going) 0.45f else 1f)
+                                .control(
+                                    RoundedCornerShape(999.dp),
+                                    enabled = !going,
+                                    held = open,
+                                    label = "$language, ${Redo.name(lang)}",
+                                ) {
+                                    open = true
+                                }
+                                .padding(vertical = 7.dp)
+                                .background(p.sunk, RoundedCornerShape(999.dp))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            open = false
-                            lang = c
-                            more = false
-                            pick = null
+                            Text(
+                                Redo.name(lang),
+                                style = Type.ui.copy(fontSize = 15.sp),
+                                color = p.ink,
+                            )
+                            Icon(Icons.down, null, tint = p.ink, modifier = Modifier.size(14.dp))
+                        }
+                        Menu(open, { open = false }) {
+                            for (c in Redo.languages(offers)) Item(
+                                Redo.name(c),
+                                null,
+                                selected = c == lang,
+                                hint =
+                                    if (c == lang)
+                                        ({
+                                            Icon(
+                                                Icons.check,
+                                                null,
+                                                tint = p.ink,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        })
+                                    else null,
+                            ) {
+                                open = false
+                                lang = c
+                                more = false
+                                pick = null
+                            }
                         }
                     }
                 }
@@ -304,7 +301,7 @@ fun AgainSheet(
             if (mark != null)
                 Row(
                     Modifier.fillMaxWidth()
-                        .padding(top = Space.space3)
+                        .padding(bottom = Space.space4)
                         .background(p.sunk, Corner)
                         .padding(3.dp)
                         .selectableGroup()
@@ -340,11 +337,8 @@ fun AgainSheet(
                         }
                     }
                 }
-            // 24 less the chip row's 2 under its edge: 24 ink to ink
-            GroupLabel(
-                stringResource(R.string.redo_models),
-                Modifier.padding(top = Space.space4 - 2.dp),
-            )
+            // 24 under the language line or the switch (space-4), theirs
+            GroupLabel(stringResource(R.string.redo_models))
             val shown = Redo.shown(models, chosen?.name, more)
             Column(
                 Modifier.padding(top = 8.dp).selectableGroup().semantics {
