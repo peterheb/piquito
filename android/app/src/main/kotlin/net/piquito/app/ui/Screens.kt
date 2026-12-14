@@ -182,8 +182,8 @@ private fun OfferLine(text: String, onManage: () -> Unit, onNotNow: () -> Unit) 
 }
 
 /**
- * The start screen's switch, Tell speakers apart (Speakers.on): the one thing that decides whether
- * a new transcription finds the speakers. busy while their model downloads.
+ * The start screen's Speakers switch (Speakers.on): the one thing that decides whether a new
+ * transcription finds the speakers. busy while their model downloads.
  */
 class TellApart(val on: Boolean, val busy: Boolean, val set: (Boolean) -> Unit)
 
@@ -214,7 +214,7 @@ private fun TellApartRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Column(Modifier.weight(1f, fill = spread)) {
-            Text(stringResource(R.string.speakers_tell_apart), style = Type.ui, color = p.ink)
+            Text(stringResource(R.string.speakers_switch), style = Type.ui, color = p.ink)
             Text(
                 stringResource(R.string.speakers_tell_apart_note),
                 style = Type.small,

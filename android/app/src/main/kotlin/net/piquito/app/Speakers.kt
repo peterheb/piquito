@@ -66,10 +66,10 @@ object Speakers {
     class Joined(val seg: Seg, val words: Int, val speaker: Int, val at: Long)
 
     /**
-     * The start screen's switch, Tell speakers apart: whether a new transcription finds the
-     * speakers, a recording shared in from another app too. Off at first on a phone, where the
-     * speaker model takes as long again as the words or more (RunningSpeakers); nothing else turns
-     * it on or off, not the button on a transcript nor the menu while one runs.
+     * The start screen's Speakers switch: whether a new transcription finds the speakers, a
+     * recording shared in from another app too. Off at first on a phone, where the speaker model
+     * takes as long again as the words or more (RunningSpeakers); nothing else turns it on or off,
+     * not the button on a transcript nor the menu while one runs.
      */
     var on by mutableStateOf(false)
         private set

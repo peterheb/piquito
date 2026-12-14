@@ -26,13 +26,13 @@ private struct TopRow: View {
     }
 }
 
-/// Tell speakers apart, the switch beside where a file is chosen (Android's
-/// TellApartRow): whether a new transcription finds the speakers
-/// (Speakers.on), and what that costs under it, where a phone has no tip to
-/// say it. In the zone as wide as its words and switch, in the middle as
-/// Choose is; on the side, spread, its switch at the column's edge as the
-/// list under it is laid out. Not there where the build offers no speaker
-/// model; dimmed while that model downloads.
+/// Speakers, the switch beside where a file is chosen (Android's
+/// TellApartRow), named as the desktop's and a transcript's: whether a new
+/// transcription finds the speakers (Speakers.on), and what that costs under
+/// it, where a phone has no tip to say it. In the zone as wide as its words
+/// and switch, in the middle as Choose is; on the side, spread, its switch at
+/// the column's edge as the list under it is laid out. Not there where the
+/// build offers no speaker model; dimmed while that model downloads.
 private struct TellApart: View {
     var spread = false
 
@@ -60,7 +60,7 @@ private struct TellApart: View {
             isOn: Binding(get: { spk.on }, set: { AppState.shared.switchSpeakers($0) })
         ) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("speakers_tell_apart"))
+                Text(L("speakers_switch"))
                     .font(PkType.ui.font)
                     .foregroundStyle(Pk.ink)
                 Text(L("speakers_tell_apart_note"))

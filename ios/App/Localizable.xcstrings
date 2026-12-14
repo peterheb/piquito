@@ -3571,19 +3571,9 @@
         }
       }
     },
-    "speakers_tell_apart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tell speakers apart"
-          }
-        }
-      }
-    },
     "speakers_tell_apart_note": {
       "extractionState": "manual",
+      "comment": "under the start screen's Speakers switch, what turning it on costs: the desktop says it in the switch's tip (ready.speakers_tip), which a phone has no pointer to show",
       "localizations": {
         "en": {
           "stringUnit": {

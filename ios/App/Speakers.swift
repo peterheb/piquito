@@ -76,12 +76,12 @@ final class Speakers {
         let at: Date
     }
 
-    /// The start screen's switch, Tell speakers apart: whether a new
-    /// transcription finds the speakers, a recording shared in from another
-    /// app too. Off at first on a phone, where the speaker model takes as
-    /// long again as the words or more (the S25: 54 to 57 s with, 20 to 28 s
-    /// without, 2026-11-19); the desktop's is on. Nothing else turns it on or
-    /// off, not the switch on a transcript nor the menu while one runs.
+    /// The start screen's Speakers switch: whether a new transcription finds
+    /// the speakers, a recording shared in from another app too. Off at first
+    /// on a phone, where the speaker model takes as long again as the words
+    /// or more (the S25: 54 to 57 s with, 20 to 28 s without, 2026-11-19);
+    /// the desktop's is on. Nothing else turns it on or off, not the switch
+    /// on a transcript nor the menu while one runs.
     private(set) var on = false
     /// The last move's sentence made one again, its row lit a moment; nil
     /// after an Undo.

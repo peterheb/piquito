@@ -242,8 +242,8 @@ final class AppState {
         !Transcriber.shared.hidden && !Speakers.present(Transcriber.shared.segments).isEmpty
     }
 
-    /// The start screen's switch, Tell speakers apart (Speakers.on): whether
-    /// a new transcription finds the speakers. On, the first time it asks to
+    /// The start screen's Speakers switch (Speakers.on): whether a new
+    /// transcription finds the speakers. On, the first time it asks to
     /// download the speaker model, and is on once the download is asked for;
     /// while that download has failed, it tries again. It finds none for a
     /// transcript from before: the switch on that transcript does
