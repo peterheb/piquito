@@ -612,6 +612,7 @@ private fun Privacy(onLink: (String) -> Unit, modifier: Modifier) {
             para(AnnotatedString(stringResource(R.string.privacy_intro)))
             h3(stringResource(R.string.privacy_internet))
             para(html(stringResource(R.string.privacy_download), onLink))
+            para(html(stringResource(R.string.privacy_stores), onLink))
             para(html(stringResource(R.string.privacy_links), onLink))
             h3(stringResource(R.string.privacy_files))
             para(AnnotatedString(stringResource(R.string.privacy_files_text)))

@@ -21,6 +21,8 @@
     <string name="about_else_list_ios">SwiftUI, Rust crates, typefaces, icons, etc.</string>
     <!-- the licenses' heading over the libraries (Android's notices_libraries says Android) -->
     <string name="notices_libraries_ios">Libraries</string>
+    <!-- Privacy, What reaches the internet (Android's privacy_stores names Google Play): the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours -->
+    <string name="privacy_stores_ios"><![CDATA[<b>App stores.</b> If you got Piquito from the App Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string>
     <!-- Privacy, Your choices (Android's privacy_choice_uninstall says uninstalling): what deleting the app deletes from the iPhone or iPad; what iOS keeps in its own backups is iOS's to say -->
     <string name="privacy_choice_uninstall_ios">Deleting Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <!-- a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is "iPhone" or "iPad" -->

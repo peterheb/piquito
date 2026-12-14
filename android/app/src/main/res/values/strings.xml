@@ -141,6 +141,8 @@
     <string name="privacy_intro">Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking.</string>
     <string name="privacy_internet">What reaches the internet</string>
     <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
+    <!-- the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours -->
+    <string name="privacy_stores"><![CDATA[<b>App stores.</b> If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string><!-- privacy.stores_html -->
     <string name="privacy_links"><![CDATA[<b>Links.</b> Links in Piquito open in your browser, and each site\'s own privacy policy applies there.]]></string>
     <string name="privacy_files">Your files</string>
     <string name="privacy_files_text">Piquito can\'t look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose.</string>

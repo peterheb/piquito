@@ -357,6 +357,7 @@ private struct Privacy: View {
                 para(Text(L("privacy_intro")))
                 h3(L("privacy_internet"))
                 para(linked(markdown: L("privacy_download")))
+                para(linked(markdown: L("privacy_stores_ios")))
                 para(linked(markdown: L("privacy_links")))
                 h3(L("privacy_files"))
                 para(Text(L("privacy_files_text")))

@@ -463,6 +463,7 @@
   "privacy.intro": "Piquito is local transcription software — it turns speech into text on this computer. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking.",
   "privacy.internet": "What reaches the internet",
   "privacy.download_html": "<b>Downloading a model.</b> Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them.",
+  "privacy.stores_html": "<b>App stores.</b> If you got Piquito from the Mac App Store or the Microsoft Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.",
   "privacy.links_html": "<b>Links.</b> Links in Piquito open in your browser, and each site's own privacy policy applies there.",
   "privacy.choices": "Your choices",
   "privacy.choice_file": "To skip the download, use a model file you already have: choose “Open a model file…”.",

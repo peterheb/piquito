@@ -2554,6 +2554,30 @@
         }
       }
     },
+    "privacy_stores": {
+      "extractionState": "manual",
+      "comment": "the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours; the desktop's privacy.stores_html",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**App stores.** If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none."
+          }
+        }
+      }
+    },
+    "privacy_stores_ios": {
+      "extractionState": "manual",
+      "comment": "Privacy, What reaches the internet (Android's privacy_stores names Google Play): the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**App stores.** If you got Piquito from the App Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none."
+          }
+        }
+      }
+    },
     "privacy_title": {
       "extractionState": "manual",
       "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); the site's policy (piquito.net/privacy) says the same",
