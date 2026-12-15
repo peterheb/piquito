@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -509,6 +508,9 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
     ) {
         if (choose != null || r.on) Box(Modifier.padding(top = 4.dp)) { ChoiceRadio(r.on) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            // the name has the line but for its size and the 10 between: a spacer weighed
+            // beside it would take half of what is left, and "Parakeet Ultra" was cut to
+            // "Parak… Ultra" with room to spare on a 384 dp phone
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     r.title,
@@ -518,11 +520,16 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
                     color = p.ink,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
-                    modifier = Modifier.weight(1f, fill = false),
+                    modifier = Modifier.weight(1f),
                 )
-                Spacer(Modifier.weight(1f).widthIn(min = 10.dp))
                 if (r.size.isNotEmpty())
-                    Text(r.size, style = Type.stamp, color = p.inkMuted, maxLines = 1)
+                    Text(
+                        r.size,
+                        style = Type.stamp,
+                        color = p.inkMuted,
+                        maxLines = 1,
+                        modifier = Modifier.padding(start = 10.dp),
+                    )
             }
             if (r.ranked != null) LanguageDots(r.ranked, tag = false)
             else if (r.note.isNotEmpty()) Text(r.note, style = Type.small, color = p.inkMuted)
