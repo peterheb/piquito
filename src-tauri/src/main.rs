@@ -1278,7 +1278,14 @@ fn existing(paths: Vec<String>) -> Vec<String> {
 /// to the page as they come.
 #[tauri::command]
 fn initial_files(state: State<'_, AppState>) -> Vec<String> {
-    let mut files = files_in(std::env::args().skip(1), Path::new(""));
+    // a name that is not Unicode is left out: the window's IPC cannot carry
+    // it (a lone surrogate), and env::args would panic on it
+    let mut files = files_in(
+        std::env::args_os()
+            .skip(1)
+            .filter_map(|a| a.into_string().ok()),
+        Path::new(""),
+    );
     let mut opened = state.opened.lock().unwrap();
     files.append(&mut opened);
     state.page_ready.store(true, Ordering::Release);
@@ -3145,7 +3152,12 @@ fn main() {
     // the data folder by its 1.0 name, a 0.9 install's moved to it, before
     // anything reads it (model::data_dir)
     let _ = model::data_dir();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // args_os: env::args panics on a name that is not Unicode, which NTFS
+    // allows, before the window or a word to say why (initial_files)
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     if args.first().map(|a| a == "--download").unwrap_or(false) {
         match download_alone(&args) {
             Ok(p) => println!("\nverified: {}", p.display()),

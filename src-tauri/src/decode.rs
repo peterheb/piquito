@@ -445,10 +445,12 @@ impl Drop for Close {
 /// which is the usual one up to two channels; more than two go to the other
 /// reader, which has the file's own, when there is one (`other`). A file
 /// cut short gives what it has, as ffmpeg's does. On Windows the reader's
-/// fopen takes the UTF-8 name through the manifest's code page (build.rs);
-/// before Windows 10 1903, which ignores it, a name past ASCII opens
+/// fopen takes the UTF-8 name through the manifest's code page (build.rs),
+/// and a path past MAX_PATH in its verbatim form (for_reader); before
+/// Windows 10 1903, which ignores the code page, a name past ASCII opens
 /// nothing here and goes to Media Foundation.
 fn decode_wav(path: &Path, other: impl FnOnce() -> bool) -> Option<Result<Vec<f32>, DecodeError>> {
+    let path = for_reader(path);
     let c_path = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
     let mut info = PkWavInfo {
         rate: 0,
@@ -1214,12 +1216,92 @@ fn rate_ffmpeg(ffmpeg: &Path, path: &Path) -> Option<f64> {
     line[..at].rsplit([' ', ',']).next()?.parse().ok()
 }
 
+/// Win32 holds a path to MAX_PATH, 260 characters with its end, unless the
+/// process is longPathAware (windows/app.manifest) and the system's
+/// LongPathsEnabled is set, which a fresh Windows 11's is not. Rust's std
+/// goes past it on its own, so everything else the app does with a long
+/// path works; the C readers are held to it (ERROR_PATH_NOT_FOUND at 268,
+/// 318 and 418 characters, the 9950X, rc.7).
+#[cfg(target_os = "windows")]
+fn past_max_path(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    let whole = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    whole.as_os_str().encode_wide().count() >= 260
+}
+
+/// The path the engine's reader opens (decode_wav): past MAX_PATH on
+/// Windows its verbatim form, \\?\, which fopen takes at any length.
+fn for_reader(path: &Path) -> std::borrow::Cow<'_, Path> {
+    #[cfg(target_os = "windows")]
+    if past_max_path(path) {
+        if let Ok(p) = std::fs::canonicalize(path) {
+            return std::borrow::Cow::Owned(p);
+        }
+    }
+    std::borrow::Cow::Borrowed(path)
+}
+
+/// The file as Media Foundation opens it. It takes no \\?\ path (0x80070035
+/// for a short one, 0x80070003 for a long one), so past MAX_PATH it reads
+/// a hard link to the file under a short name in the temp folder, free on
+/// the same volume, or where there can be no link a copy; either goes when
+/// this is dropped.
+#[cfg(target_os = "windows")]
+struct OsPath(Option<PathBuf>);
+
+#[cfg(target_os = "windows")]
+impl OsPath {
+    fn of(path: &Path) -> Result<OsPath, DecodeError> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        if !past_max_path(path) {
+            return Ok(OsPath(None));
+        }
+        // its extension kept: Media Foundation picks its reader by it
+        let ext = path
+            .extension()
+            .map(|e| format!(".{}", e.to_string_lossy()))
+            .unwrap_or_default();
+        let short = std::env::temp_dir().join(format!(
+            "piquito-{}-{}{ext}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_file(&short);
+        if std::fs::hard_link(path, &short).is_err() {
+            std::fs::copy(path, &short)
+                .map_err(|e| DecodeError::Unreadable(UNREADABLE, e.to_string()))?;
+        }
+        Ok(OsPath(Some(short)))
+    }
+
+    fn or<'a>(&'a self, path: &'a Path) -> &'a Path {
+        self.0.as_deref().unwrap_or(path)
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for OsPath {
+    fn drop(&mut self) {
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "ios", target_os = "windows"))]
 fn rate_os(path: &Path) -> f64 {
     use std::ffi::{c_char, CString};
     extern "C" {
         fn pkapp_video_rate_os(path: *const c_char) -> f64;
     }
+    #[cfg(target_os = "windows")]
+    let short = match OsPath::of(path) {
+        Ok(s) => s,
+        Err(_) => return 0.0,
+    };
+    #[cfg(target_os = "windows")]
+    let path = short.or(path);
     match CString::new(path.to_string_lossy().as_bytes()) {
         Ok(c) => unsafe { pkapp_video_rate_os(c.as_ptr()) },
         Err(_) => 0.0,
@@ -1244,6 +1326,10 @@ fn decode_os(path: &Path) -> Result<Vec<f32>, DecodeError> {
             errlen: usize,
         ) -> c_int;
     }
+    #[cfg(target_os = "windows")]
+    let short = OsPath::of(path)?;
+    #[cfg(target_os = "windows")]
+    let path = short.or(path);
     let c = CString::new(path.to_string_lossy().as_bytes())
         .map_err(|_| DecodeError::Unreadable(UNREADABLE, "bad file name".into()))?;
     let mut out: *mut f32 = std::ptr::null_mut();

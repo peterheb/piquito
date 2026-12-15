@@ -63,7 +63,22 @@ fn main() {
     // the app's data folder by its 1.0 name, a 0.9 install's moved to it,
     // before any command reads it (model::data_dir)
     let _ = model::data_dir();
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // a name that is not Unicode, which NTFS allows (a lone surrogate) and
+    // nothing after this can carry, is said rather than a panic
+    let args: Vec<String> = match std::env::args_os()
+        .skip(1)
+        .map(|a| a.into_string())
+        .collect()
+    {
+        Ok(a) => a,
+        Err(bad) => {
+            eprintln!(
+                "piquito-cli: {}: the name is not valid Unicode; rename the file to use it",
+                bad.to_string_lossy()
+            );
+            std::process::exit(2);
+        }
+    };
     // a command line that cannot be acted on, on any computer (an option
     // not known, two that contradict, no file), ends 2; a run that failed
     // ends 1, so that a script can tell a call to correct from one to retry

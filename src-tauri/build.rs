@@ -852,7 +852,10 @@ fn main() {
     // 1903 and later): the engine opens the model, and its reader a WAV,
     // with CreateFileA and fopen on the UTF-8 path Rust hands it, which in
     // the old code page names another file, or none, past ASCII - a
-    // %APPDATA% under C:\Users\José. Android and iOS have no Tauri (Cargo.toml)
+    // %APPDATA% under C:\Users\José. And longPathAware, which lets Win32 take
+    // a path past MAX_PATH where the system's LongPathsEnabled is set; where
+    // it is not, decode.rs gets the C readers past it (past_max_path).
+    // Android and iOS have no Tauri (Cargo.toml)
     if os == "android" || os == "ios" {
         return;
     }
