@@ -1094,7 +1094,8 @@ fn listed<'a>(env: &mut Env<'a>, data: &Path) -> jni::errors::Result<JObject<'a>
 /// and a video's frame rate. data is the app's files folder, which
 /// Android's backup and its move to a new phone take (Recents.data); the
 /// models and the recordings' copies stay in no_backup, which they leave
-/// out.
+/// out. null where the list can't be read (recent::read): the screen shows
+/// none and lets go of nothing for not being on it (Recents.refresh).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_piquito_app_Engine_recent<'a>(
     mut unowned: EnvUnowned<'a>,
@@ -1104,7 +1105,11 @@ pub extern "system" fn Java_net_piquito_app_Engine_recent<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             let data = PathBuf::from(data.try_to_string(env)?);
-            listed(env, &data)
+            let json = match recent::read(&data) {
+                Ok(items) => serde_json::to_string(&items).unwrap_or_default(),
+                Err(_) => "null".to_string(),
+            };
+            Ok(env.new_string(json)?.into())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }

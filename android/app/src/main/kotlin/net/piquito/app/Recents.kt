@@ -52,6 +52,12 @@ object Recents {
     private val main = Handler(Looper.getMainLooper())
     private var pruned = false
 
+    /**
+     * Whether the list could be read (Engine.recent): where it could not, prune lets go of nothing
+     * for not being on it, which would be everything.
+     */
+    private var readable = true
+
     @Volatile private var moved = false
 
     /**
@@ -119,7 +125,9 @@ object Recents {
     fun copyOf(context: Context, id: String) = File(copies(context), id)
 
     fun refresh(context: Context) {
-        items = parse(Engine.recent(data(context)))
+        val json = Engine.recent(data(context))
+        readable = json != "null"
+        items = if (readable) parse(json) else emptyList()
     }
 
     private fun parse(json: String): List<Item> {
@@ -150,6 +158,7 @@ object Recents {
         pruned = true
         File(context.cacheDir, "audio").deleteRecursively()
         context.cacheDir.listFiles { f -> f.name.startsWith(COPY) }?.forEach { it.delete() }
+        if (!readable) return
         drop(context, items)
         release(context, items)
     }

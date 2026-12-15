@@ -937,8 +937,13 @@ pub extern "C" fn pkapp_keep_speakers(
     })
 }
 
+/// unreadable where the list can't be read (recent::read): the screen
+/// shows none and lets go of nothing for not being on it (Recents.prune).
 fn listed(data: &Path) -> serde_json::Value {
-    json!({ "items": recent::list(data) })
+    match recent::read(data) {
+        Ok(items) => json!({ "items": items }),
+        Err(_) => json!({ "items": [], "unreadable": true }),
+    }
 }
 
 /// The recent list (recent.rs), newest first: {"items"}. data is the app's

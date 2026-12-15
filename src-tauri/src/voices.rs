@@ -1208,10 +1208,13 @@ pub fn delete_all(data: &Path) -> Result<(), String> {
 }
 
 /// The voices of transcripts no longer on the recent list let go: each
-/// one's embeddings and clips to play. The people stay.
+/// one's embeddings and clips to play. The people stay. Nothing where the
+/// list can't be read (recent::ids).
 pub fn prune(data: &Path) {
     let _g = LOCK.lock().unwrap();
-    let keep: Vec<String> = recent::list(data).into_iter().map(|i| i.id).collect();
+    let Some(keep) = recent::ids(data) else {
+        return;
+    };
     let Ok(rd) = fs::read_dir(root(data).join("heard")) else {
         return;
     };

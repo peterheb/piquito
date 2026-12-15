@@ -87,7 +87,11 @@ struct RecentTranscript: Decodable {
     }
 }
 
-private struct Listed: Decodable { let items: [RecentItem] }
+private struct Listed: Decodable {
+    let items: [RecentItem]
+    /// true where the core could not read the list (ios.rs, listed)
+    let unreadable: Bool?
+}
 
 /// The recent list, the desktop's (recent.rs) through the core (ios.rs):
 /// the 50 latest finished transcripts, newest first, kept in Application
@@ -106,6 +110,10 @@ final class Recents {
     static let shared = Recents()
 
     private(set) var items: [RecentItem] = []
+
+    /// Whether the list could be read (refresh): where it could not, prune
+    /// lets go of nothing for not being on it, which would be everything.
+    private var readable = true
 
     nonisolated static let data: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[
@@ -190,7 +198,10 @@ final class Recents {
     }
 
     func refresh() {
-        items = Recents.list(Recents.call { pkapp_recent($0) })
+        let listed = try? JSONDecoder().decode(
+            Listed.self, from: Recents.call { pkapp_recent($0) })
+        items = listed?.items ?? []
+        readable = listed != nil && listed?.unreadable != true
     }
 
     nonisolated private static func call(
@@ -200,10 +211,6 @@ final class Recents {
         guard let s else { return Data() }
         defer { pkapp_free_string(s) }
         return Data(bytes: s, count: strlen(s))
-    }
-
-    nonisolated private static func list(_ d: Data) -> [RecentItem] {
-        (try? JSONDecoder().decode(Listed.self, from: d))?.items ?? []
     }
 
     /// What keeping a transcript gave: where the recording went, if it was
@@ -316,6 +323,7 @@ final class Recents {
     /// The bookmarks and copies no transcript on the list has, nor the one
     /// on the screen.
     func prune() {
+        guard readable else { return }
         let keep = Set(items.map(\.id) + [Transcriber.shared.id])
         for dir in [Recents.bookmarks, Recents.copies] {
             for f

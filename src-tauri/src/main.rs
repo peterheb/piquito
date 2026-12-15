@@ -3267,16 +3267,19 @@ fn main() {
                 std::thread::spawn(move || editions::adopt(&data.join("models")));
             }
             // the audio no transcript on the recent list needs, from runs
-            // before; before the window opens, so none of this run's goes too
+            // before; before the window opens, so none of this run's goes
+            // too. Not where the list can't be read (recent::ids), which
+            // would let go of every transcript's.
             if let (Ok(data), Ok(dir), Ok(heard)) =
                 (data_dir(), audio_dir(app.handle()), heard_dir(app.handle()))
             {
-                let keep: Vec<String> = recent::list(&data).into_iter().map(|i| i.id).collect();
-                audio::prune(&dir, &keep);
-                audiocache::prune(&heard, &keep);
-                // then the WAVs, 0.9.8's converted (convert_wavs)
-                let app = app.handle().clone();
-                std::thread::spawn(move || convert_wavs(&app, &keep));
+                if let Some(keep) = recent::ids(&data) {
+                    audio::prune(&dir, &keep);
+                    audiocache::prune(&heard, &keep);
+                    // then the WAVs, 0.9.8's converted (convert_wavs)
+                    let app = app.handle().clone();
+                    std::thread::spawn(move || convert_wavs(&app, &keep));
+                }
             }
             #[cfg(target_os = "macos")]
             menu_bar(app)?;

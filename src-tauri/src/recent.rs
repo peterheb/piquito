@@ -7,7 +7,9 @@ use crate::strings::Problem;
 use crate::transcribe::{Mark, Segment, Stretch};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The most the list keeps; the oldest goes first.
@@ -312,19 +314,107 @@ fn valid(id: &str) -> bool {
     !id.is_empty() && id.len() <= 24 && id.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// The list, newest first, as recent/index.json has it. Where that file is
+/// missing, or can't be read or parsed, and transcripts are on disk (a
+/// crash while it was written, a data folder copied back without it), the
+/// list is made again from them (rebuilt) and written back, so that Recent
+/// shows them again. Err only where neither can be read.
+pub fn read(data: &Path) -> Result<Vec<Item>, String> {
+    let why = match fs::read(dir(data).join("index.json")) {
+        Ok(b) => match serde_json::from_slice(&b) {
+            Ok(items) => return Ok(items),
+            Err(e) => e.to_string(),
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => "missing".to_string(),
+        Err(e) => e.to_string(),
+    };
+    let items = rebuilt(data)?;
+    if !items.is_empty() {
+        eprintln!(
+            "recent: index.json {why}: the list made again from {} transcripts",
+            items.len()
+        );
+        if let Err(e) = write_list(data, &items) {
+            eprintln!("recent: the list made again not written: {e}");
+        }
+    }
+    Ok(items)
+}
+
+/// The list to show: read's, and none where it can't be read.
 pub fn list(data: &Path) -> Vec<Item> {
-    fs::read(dir(data).join("index.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    read(data).unwrap_or_default()
+}
+
+/// The ids on the list, for a sweep that lets go of what no transcript on
+/// it needs (cached audio, speakers heard, the phones' copies): None where
+/// the list can't be read, so that the sweep lets go of nothing rather than
+/// of everything.
+pub fn ids(data: &Path) -> Option<Vec<String>> {
+    match read(data) {
+        Ok(items) => Some(items.into_iter().map(|i| i.id).collect()),
+        Err(why) => {
+            eprintln!("recent: {why}: nothing let go for not being on it");
+            None
+        }
+    }
+}
+
+/// The list made again from the transcripts in recent/, which each carry
+/// their line of it (Transcript::item): newest first by id (new_id, when
+/// the work started), KEEP at most. One that can't be read is left out and
+/// left alone. Empty where there is no recent/ yet; Err where it can't be
+/// listed.
+fn rebuilt(data: &Path) -> Result<Vec<Item>, String> {
+    let rd = match fs::read_dir(dir(data)) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("the recent list can't be read: {e}")),
+    };
+    let mut items: Vec<Item> = rd
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let id = name.strip_suffix(".json").filter(|id| valid(id))?;
+            let item: Item = serde_json::from_slice(&fs::read(e.path()).ok()?).ok()?;
+            (item.id == id).then_some(item)
+        })
+        .collect();
+    // ids are digits: the longer the later, then as text
+    items.sort_by(|a, b| (b.id.len(), &b.id).cmp(&(a.id.len(), &a.id)));
+    items.truncate(KEEP);
+    Ok(items)
 }
 
 fn write_list(data: &Path, items: &[Item]) -> Result<(), String> {
-    fs::write(
-        dir(data).join("index.json"),
-        serde_json::to_vec(items).unwrap(),
+    write_whole(
+        &dir(data).join("index.json"),
+        &serde_json::to_vec(items).unwrap(),
     )
     .map_err(|e| e.to_string())
+}
+
+/// bytes written to path whole or not at all: to a file of its own beside
+/// it, flushed to the disk, then renamed over it, so that a crash or a full
+/// disk part way leaves the file it was, as voices.rs and audiocache.rs
+/// write theirs. The name is this write's alone (the process and a count),
+/// so two threads' writes never share one, and no transcript's name
+/// (rebuilt reads only <id>.json).
+fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static N: AtomicU64 = AtomicU64::new(0);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_extension(format!("{}-{n}.part", std::process::id()));
+    let done = (|| {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
 }
 
 /// Keep t at the top of the list, in place of any earlier transcript of the
@@ -332,12 +422,12 @@ fn write_list(data: &Path, items: &[Item]) -> Result<(), String> {
 pub fn add(data: &Path, t: &Transcript) -> Result<Vec<String>, String> {
     let d = dir(data);
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    fs::write(
-        d.join(format!("{}.json", t.item.id)),
-        serde_json::to_vec(t).unwrap(),
+    write_whole(
+        &d.join(format!("{}.json", t.item.id)),
+        &serde_json::to_vec(t).unwrap(),
     )
     .map_err(|e| e.to_string())?;
-    let mut items = list(data);
+    let mut items = read(data)?;
     let mut gone: Vec<String> = Vec::new();
     items.retain(|i| {
         let keep = i.path != t.item.path && i.id != t.item.id;
@@ -369,7 +459,7 @@ pub fn remove(data: &Path, id: &str) -> Result<(), String> {
     if !valid(id) {
         return Err("no such transcript".into());
     }
-    let mut items = list(data);
+    let mut items = read(data)?;
     items.retain(|i| i.id != id);
     let _ = fs::remove_file(dir(data).join(format!("{id}.json")));
     write_list(data, &items)
@@ -386,7 +476,7 @@ pub fn relink(data: &Path, id: &str, path: &Path, size: u64, modified: u64) -> R
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or("no such transcript")?;
-    let mut items = list(data);
+    let mut items = read(data)?;
     let Some(i) = items.iter_mut().find(|i| i.id == id) else {
         return Err("no such transcript".into());
     };
@@ -395,7 +485,7 @@ pub fn relink(data: &Path, id: &str, path: &Path, size: u64, modified: u64) -> R
         item.size = size;
         item.modified = modified;
     }
-    fs::write(&file, serde_json::to_vec(&t).unwrap()).map_err(|e| e.to_string())?;
+    write_whole(&file, &serde_json::to_vec(&t).unwrap()).map_err(|e| e.to_string())?;
     write_list(data, &items)
 }
 
@@ -435,9 +525,9 @@ pub fn set_speakers(
     t.names = names;
     t.stretches = stretches;
     t.hidden = hidden;
-    fs::write(
-        dir(data).join(format!("{id}.json")),
-        serde_json::to_vec(&t).unwrap(),
+    write_whole(
+        &dir(data).join(format!("{id}.json")),
+        &serde_json::to_vec(&t).unwrap(),
     )
     .map_err(|e| Problem::from(e.to_string()))
 }
@@ -447,9 +537,9 @@ pub fn replace(data: &Path, t: &Transcript) -> Result<(), Problem> {
     if !valid(&t.item.id) {
         return Err("no such transcript".into());
     }
-    fs::write(
-        dir(data).join(format!("{}.json", t.item.id)),
-        serde_json::to_vec(t).unwrap(),
+    write_whole(
+        &dir(data).join(format!("{}.json", t.item.id)),
+        &serde_json::to_vec(t).unwrap(),
     )
     .map_err(|e| Problem::from(e.to_string()))
 }
@@ -473,7 +563,7 @@ pub fn use_version(data: &Path, id: &str, n: usize) -> Result<Transcript, Proble
 /// list with it, which says its model and time too.
 pub fn put(data: &Path, t: &Transcript) -> Result<(), Problem> {
     replace(data, t)?;
-    let mut items = list(data);
+    let mut items = read(data).map_err(Problem::from)?;
     if let Some(i) = items.iter_mut().find(|i| i.id == t.item.id) {
         *i = t.item.clone();
         write_list(data, &items).map_err(Problem::from)?;
@@ -495,6 +585,128 @@ mod tests {
             "finished": 1, "took": 2.0, "model": "parakeet-tdt-0.6b-v2",
         }))
         .unwrap()
+    }
+
+    fn bare(id: &str) -> Transcript {
+        Transcript {
+            item: item(id, &format!("/{id}.mp3")),
+            peaks: vec![1],
+            segments: Vec::new(),
+            names: Vec::new(),
+            stretches: Vec::new(),
+            diarizer: String::new(),
+            hidden: false,
+            marks: Vec::new(),
+            language: String::new(),
+            made: None,
+            versions: Vec::new(),
+            passages: Vec::new(),
+        }
+    }
+
+    fn ids_of(data: &Path) -> Vec<String> {
+        list(data).into_iter().map(|i| i.id).collect()
+    }
+
+    /// An index.json cut short by a crash, or missing beside its
+    /// transcripts, is made again from them, newest first, and written
+    /// back; a transcript that can't be read is left out and left alone,
+    /// and a file that isn't a transcript is passed over.
+    #[test]
+    fn rebuilt_when_unreadable() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-re-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        for id in ["7", "80", "900", "1000"] {
+            add(&data, &bare(id)).unwrap();
+        }
+        assert_eq!(ids_of(&data), ["1000", "900", "80", "7"]);
+        let index = dir(&data).join("index.json");
+        fs::write(&index, b"[{\"id\":\"10").unwrap();
+        fs::write(dir(&data).join("80.json"), b"{\"id\":").unwrap();
+        fs::write(dir(&data).join("notes.json"), b"{}").unwrap();
+        assert_eq!(ids_of(&data), ["1000", "900", "7"]);
+        // written back: the next read is the file's, not made again
+        let back: Vec<Item> = serde_json::from_slice(&fs::read(&index).unwrap()).unwrap();
+        assert_eq!(back.len(), 3);
+        assert!(dir(&data).join("80.json").is_file());
+        // missing beside its transcripts: the same
+        fs::remove_file(&index).unwrap();
+        assert_eq!(ids_of(&data), ["1000", "900", "7"]);
+        // a change to the list on a damaged index keeps the rest
+        fs::write(&index, b"").unwrap();
+        remove(&data, "900").unwrap();
+        assert_eq!(ids_of(&data), ["1000", "7"]);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A data folder with no list yet has an empty one, and nothing is
+    /// written for it.
+    #[test]
+    fn fresh_list_is_empty() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-new-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        assert!(read(&data).unwrap().is_empty());
+        assert_eq!(ids(&data), Some(Vec::new()));
+        assert!(!dir(&data).exists());
+        fs::create_dir_all(dir(&data)).unwrap();
+        assert!(read(&data).unwrap().is_empty());
+        assert!(!dir(&data).join("index.json").exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// Where the list can't be read at all (recent/ isn't a folder), a
+    /// sweep that lets go of what is not on it lets go of nothing, and a
+    /// change to the list writes nothing; once the list reads, empty, the
+    /// sweep goes ahead.
+    #[test]
+    fn unreadable_list_lets_go_of_nothing() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        let heard = data.join("voices").join("heard");
+        fs::create_dir_all(&heard).unwrap();
+        fs::write(heard.join("5.json"), b"{}").unwrap();
+        fs::write(dir(&data), b"not a folder").unwrap();
+        assert!(read(&data).is_err());
+        assert_eq!(ids(&data), None);
+        assert!(list(&data).is_empty());
+        assert!(remove(&data, "5").is_err());
+        crate::voices::prune(&data);
+        assert!(heard.join("5.json").is_file());
+        fs::remove_file(dir(&data)).unwrap();
+        assert_eq!(ids(&data), Some(Vec::new()));
+        crate::voices::prune(&data);
+        assert!(!heard.join("5.json").exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A write is whole or not made: it leaves the new bytes and nothing
+    /// beside them, and one that fails leaves what was there and no part.
+    #[test]
+    fn writes_whole() {
+        let d = std::env::temp_dir().join(format!("pkapp-recent-whole-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("index.json");
+        write_whole(&p, b"[1]").unwrap();
+        write_whole(&p, b"[1,2]").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"[1,2]");
+        let names = |d: &Path| -> Vec<String> {
+            let mut v: Vec<String> = fs::read_dir(d)
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&d), ["index.json"]);
+        // a rename that can't be made: over a folder
+        let q = d.join("17.json");
+        fs::create_dir(&q).unwrap();
+        assert!(write_whole(&q, b"{}").is_err());
+        assert!(q.is_dir());
+        assert_eq!(names(&d), ["17.json", "index.json"]);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
