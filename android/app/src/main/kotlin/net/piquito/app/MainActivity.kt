@@ -897,7 +897,7 @@ class MainActivity : ComponentActivity() {
                         ),
                         rank,
                     )
-                else if (sided && (t.step.isNotEmpty() || Recents.items.isNotEmpty()))
+                else if (sided)
                     Side(
                         Recents.items,
                         readyActions,

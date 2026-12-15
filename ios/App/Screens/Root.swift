@@ -41,7 +41,7 @@ struct Root: View {
                         About()
                     } else if t.step == .none && s.setup {
                         Setup(waiting: s.waiting != nil ? 1 : 0)
-                    } else if sided && (t.step != .none || !Recents.shared.items.isEmpty) {
+                    } else if sided {
                         Side()
                     } else if t.step == .none {
                         Ready()

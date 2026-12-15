@@ -360,8 +360,9 @@ const shown = () => (about ? "about" : viewName());
 /* The start screen's top row and recent list as a column at the window's
    left, the side, where the window holds it at its least beside the work at
    the 680 px the window opens at, 920 (app.css, the side): "home" beside
-   the drop zone, while the list has anything in it, and "open" beside a
-   file or the batch; "" for none. */
+   the drop zone, the bird in the list's place while it is empty, so that
+   the controls and the zone are where they will be with files; "open"
+   beside a file or the batch; "" for none. */
 const SIDE = 300,
   SIDE_MIN = 240,
   SIDE_MAX = 480,
@@ -370,7 +371,7 @@ const wide = matchMedia(`(min-width: ${SIDE_MIN + WORK_MIN}px)`);
 function sideMode(v = viewName()) {
   if (!wide.matches) return "";
   if (v === "work" || v === "batch") return "open";
-  return v === "ready" && (recent.length || files.length) ? "home" : "";
+  return v === "ready" ? "home" : "";
 }
 
 /* The side's width: dragged at its edge, or fitted to its longest name by a

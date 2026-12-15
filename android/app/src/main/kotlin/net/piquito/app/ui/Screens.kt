@@ -242,14 +242,15 @@ private fun TellApartRow(
  * The start screen (ui/index.html, #ready): the wordmark and the model in use, its menu
  * (ModelButton), on the column's top edge, and under them the prompt and its button in a dashed
  * zone, as the desktop's drop zone, which says where a file goes. A phone has nothing to drop, so
- * the zone says what it is for. The wordmark opens About. With transcripts on the recent list, the
- * column is the screen's height and the list takes what is left under the zone (app.css,
- * .has-recent); without, the top row and the zone have their middle in the window's, as iOS's and
- * the desktop's (.pk-ready). Where the top row and the zone, as tall as their words make them,
- * leave the list under 160 dp, the screen scrolls as a whole, the list with it: the desktop's
- * window is never that short, but a split screen is, and a phone on its side at any text size. The
- * emulator's Pixel 5 on its side has 345 dp, which leave the list 66 at the default text size and
- * 38 at twice it; upright at twice it they leave 427 (2026-11-01).
+ * the zone says what it is for. The wordmark opens About. The column is the screen's height and the
+ * recent list takes what is left under the zone (app.css, .pk-ready); while the list is empty the
+ * bird has its place (EmptyBird), so that the zone is where it will be with transcripts, as iOS's
+ * and the desktop's: it had sat in the window's middle with the top row and moved up when the first
+ * transcript came, away from where the thumb had learned it. Where the top row and the zone, as
+ * tall as their words make them, leave the list under 160 dp, the screen scrolls as a whole, the
+ * list with it: the desktop's window is never that short, but a split screen is, and a phone on its
+ * side at any text size. The emulator's Pixel 5 on its side has 345 dp, which leave the list 66 at
+ * the default text size and 38 at twice it; upright at twice it they leave 427 (2026-11-01).
  */
 @Composable
 fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> Unit) {
@@ -260,7 +261,7 @@ fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> 
     var zone by remember { mutableIntStateOf(0) }
     BoxWithConstraints(
         Modifier.fillMaxSize(),
-        contentAlignment = if (listed) Alignment.TopCenter else Alignment.Center,
+        contentAlignment = Alignment.TopCenter,
     ) {
         // what they leave the list, less the column's 11 dp above and 16
         // below and its two gaps of 24
@@ -270,30 +271,15 @@ fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> 
         Column(
             Modifier.widthIn(max = 640.dp)
                 .fillMaxWidth()
-                .then(
-                    when {
-                        short -> Modifier.scrolls()
-                        listed -> Modifier.fillMaxHeight()
-                        else -> Modifier
-                    }
-                )
+                .then(if (short) Modifier.scrolls() else Modifier.fillMaxHeight())
                 // 16 from a phone's sides, as every screen there, and 40 in
                 // the 640 dp column of a wider one (design/README.md, Edges);
                 // its steps the scale's 24, and 32 over the list with the
                 // list's own 8; its top row on the work header's line, 11
                 // down round its 40 as the side's, and 16 under the list
                 // (app.css, .pk-ready): they were 20 in, steps of 22, and
-                // 20 above and below (the layout audit, 2026-11-01). With
-                // nothing on the list, the column in the window's middle, 16
-                // above and below, so that the top row and the zone have
-                // their middle there: at 11 above they stood 2.6 dp over it
-                // on a phone
-                .padding(
-                    start = edge,
-                    end = edge,
-                    top = if (listed) 11.dp else 16.dp,
-                    bottom = 16.dp,
-                ),
+                // 20 above and below (the layout audit, 2026-11-01)
+                .padding(start = edge, end = edge, top = 11.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp),
         ) {
             TopRow(a, model, Modifier.onSizeChanged { top = it.height })
@@ -312,6 +298,10 @@ fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> 
                     scrolls = !short,
                     if (short) Modifier else Modifier.weight(1f),
                 )
+            // in the room the list would have, at most 72% of the column's
+            // width and 400 wide, as the desktop's; none where the screen
+            // scrolls, with no room left to give it
+            else if (!short) EmptyBird(Modifier.weight(1f).fillMaxWidth(), 400.dp, 0.72f)
         }
     }
     if (asking)
@@ -394,13 +384,13 @@ class Opened(val id: String, val name: String, val step: String, val done: Doubl
 
 /**
  * A window with room for the work beside it (MainActivity, sided) keeps the start screen's top row
- * and recent list in a column at its left, the side, as the desktop's does from 1160 px (app.css,
- * the side): beside the drop zone while the list has anything in it (open, null), and beside the
- * transcript open, whose row it marks, or heads the list with where the list does not have it
- * (LiveRow); Choose a file… stands in there for the zone's. 300 dp, the desktop's 300 px. Another
- * row there leaves the one open as Back would, and opens (ReadyActions.open). While a transcription
- * runs, the rows and Choose wait for it, dimmed: Android transcribes one file at a time, and a
- * phone has no way back from one under way either.
+ * and recent list in a column at its left, the side, as the desktop's does from 920 px (app.css,
+ * the side): beside the drop zone (open, null), the bird in the list's place while the list is
+ * empty (EmptyBird), and beside the transcript open, whose row it marks, or heads the list with
+ * where the list does not have it (LiveRow); Choose a file… stands in there for the zone's. 300 dp,
+ * the desktop's 300 px. Another row there leaves the one open as Back would, and opens
+ * (ReadyActions.open). While a transcription runs, the rows and Choose wait for it, dimmed: Android
+ * transcribes one file at a time, and a phone has no way back from one under way either.
  */
 @Composable
 fun Side(
@@ -459,6 +449,7 @@ fun Side(
                     live = live,
                     enabled = !running,
                 )
+            else if (open == null) EmptyBird(Modifier.weight(1f).fillMaxWidth(), 400.dp)
         }
         Box(Modifier.weight(1f).fillMaxHeight()) {
             // the zone in the middle, 560 wide, 40 from either edge at the least

@@ -329,7 +329,7 @@ html[data-chrome="mac"]:not([data-fullscreen]) .pk-about > .pk-back {
    starts past them, at 744 px wide (640 px centred, 40 px padding), and
    below them where it would not. */
 @media (min-width: 744px) {
-  html[data-chrome="mac"]:not([data-fullscreen]) .has-recent .pk-ready {
+  html[data-chrome="mac"]:not([data-fullscreen]) .pk-ready {
     padding-top: 15px;
   }
 }
@@ -926,18 +926,20 @@ html[data-chrome="win"][data-head-under] .pk-head {
 }
 
 /* ready */
-/* with nothing on the recent list, its top row and zone together in the
-   window's middle, as iOS's start screen: held 600 tall from its top, their
-   middle sat 235 px down an 800 px window */
+/* the window's height, its top row on the work header's line (15 down
+   round its 32, as the side's), the zone under it and the recent list
+   taking what is left: a tall window shows more of it. Laid out so with an
+   empty list too, the bird in the list's place, so that the zone is where
+   it will be with files: it had sat in the window's middle with the top
+   row while the list was empty, and moved up when the first file came,
+   away from where the hand had learned it */
 .pk-ready {
-  height: auto;
+  height: 100%;
   min-height: 0;
   /* its steps on the scale, 24, and 32 over the recent list (8 more);
      they were 22 and 30 (the layout audit, 2026-11-01) */
   gap: 24px;
-  /* 16 above and below, so that alone in the window's middle it is in its
-     middle (they were 20 and 20) */
-  padding-top: 16px;
+  padding-top: 15px;
   padding-bottom: 16px;
 }
 /* the model's button with its chevron on the strip's right edge, as the
@@ -997,13 +999,70 @@ html[data-chrome="win"][data-head-under] .pk-head {
   gap: 4px;
   min-height: 0;
 }
-/* with a recent list the column is the window's height, the list taking
-   what is left below the button: a tall window shows more of it */
-.has-recent .pk-ready {
-  height: 100%;
-  /* its top row on the work header's line, 15 down round its 32, as the
-     side's */
-  padding-top: 15px;
+/* The budgie in flight, the site's drawing (design/README.md, Imagery), in
+   the recent list's place while the list is empty: under the zone in a
+   narrow window, in the side in a wide one, in the middle of the room the
+   list would have. It never moves, and in a window too short for it, it
+   gives up its height before anything else does: the drawing shrinks in
+   its box, to nothing. Its colours each with a plain one first, for a web
+   view without color-mix. */
+.pk-empty-bird {
+  order: 2;
+  flex: 0 1 154px;
+  min-height: 0;
+  width: min(400px, 72%);
+  margin: auto;
+}
+html[data-side] .pk-empty-bird {
+  flex-basis: auto;
+  width: 100%;
+  height: auto;
+}
+.has-recent .pk-empty-bird,
+html[data-side="open"] .pk-empty-bird {
+  display: none;
+}
+.pk-empty-bird .trail {
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 5 7;
+  opacity: 0.6;
+}
+.pk-empty-bird g :is(path, ellipse) {
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pk-empty-bird .body {
+  fill: var(--surface);
+  fill: color-mix(in srgb, var(--plume) 38%, var(--ground));
+}
+.pk-empty-bird .wing {
+  fill: var(--ground);
+  fill: color-mix(in srgb, var(--plume) 12%, var(--ground));
+}
+.pk-empty-bird .fine {
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+.pk-empty-bird .beak {
+  fill: var(--beak);
+  stroke-width: 1.1;
+}
+.pk-empty-bird .feet {
+  stroke-width: 1.1;
+}
+.pk-empty-bird .eye {
+  fill: var(--ink);
+}
+.pk-empty-bird .glint {
+  fill: var(--ground);
+}
+.pk-empty-bird .cheek {
+  fill: var(--plume-press);
+  stroke: none;
 }
 .has-recent .pk-recent {
   margin-top: 8px;

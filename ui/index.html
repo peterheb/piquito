@@ -94,6 +94,51 @@
             </div>
             <ul id="recent-list"></ul>
           </section>
+          <!-- the budgie in flight, in the recent list's place while the
+           list is empty (design/README.md, Imagery): the site's drawing,
+           piquito.net's components/Flight.astro, "loop" -->
+          <svg
+            class="pk-empty-bird"
+            viewBox="0 0 520 200"
+            fill="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              class="trail"
+              d="M4 168 C70 172 130 160 175 132 C215 107 236 62 210 46 C186 32 152 54 166 86 C180 116 232 124 282 113 C306.4 112.5 336.3 109.5 362.1 98.5"
+            ></path>
+            <g transform="translate(356 24) scale(1.35)">
+              <path
+                class="body"
+                d="M39 40 L12 50.5 C12.5 53 14.5 54.5 17 54 L40 45 Z"
+              ></path>
+              <path class="fine" d="M38.5 42.8 L15 52.2"></path>
+              <path
+                class="body"
+                d="M76 27 C76 20.5 71.5 16 66 16 C60.5 16 56.5 19.5 56 24.5 C50 27 43 32 37.5 38 C36 41 37 44 40 45.5 C48 50.5 62 50.5 69 43.5 C74 39 76 33.5 76 27 Z"
+              ></path>
+              <path
+                class="wing"
+                d="M61.5 25 C58.5 16 51 8.5 40.5 4.5 Q40 9.5 44 11.5 Q44 16.5 48 18 Q48.5 22.5 52 24 Q52.5 27.5 55 29.5"
+              ></path>
+              <path class="fine" d="M46 9 C50 11.5 54 15 56.5 19"></path>
+              <path
+                class="beak"
+                d="M76 26 C80 26 81.6 29 80.2 32.6 C79.2 31.6 77.6 31 76.2 31.4"
+              ></path>
+              <path class="feet" d="M55.5 49 L53.5 52.6 M60 49.4 L59 53"></path>
+              <circle class="eye" cx="69.8" cy="24.6" r="1.75"></circle>
+              <circle class="glint" cx="70.3" cy="24" r=".5"></circle>
+              <ellipse
+                class="cheek"
+                cx="72.6"
+                cy="33.4"
+                rx="1.7"
+                ry="1.4"
+              ></ellipse>
+            </g>
+          </svg>
           <div
             class="pk-side-edge"
             id="side-edge"
