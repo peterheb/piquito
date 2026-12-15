@@ -32,7 +32,7 @@ final class Transcriber {
     /// Its speakers hidden by the Speakers switch on it, kept with it
     /// (recent.rs, hidden): this transcript's alone, never the start
     /// screen's switch (Speakers.on), which decides whether a new
-    /// transcription finds them (Peter, 2026-11-19).
+    /// transcription finds them.
     private(set) var hidden = false
     private(set) var stretches: [Stretch] = []
     /// whether this run finds the speakers as it goes, the switch on and
@@ -65,6 +65,17 @@ final class Transcriber {
     }
     /// the finished transcript, for the formats
     private(set) var transcript: Transcript?
+    /// the passages where the model likely failed, each a line in the rows
+    /// with Try another model (Work, Again), and the language of its words,
+    /// which Transcribe again starts on (transcribe.rs, Mark; main.rs,
+    /// language)
+    private(set) var marks: [Unheard] = []
+    private(set) var language = ""
+    /// Transcribe again's: the passages another model heard again in it,
+    /// and the transcripts it took the place of, its earlier versions
+    /// (recent.rs, opened)
+    private(set) var passages: [Passage] = []
+    private(set) var earlier: [Earlier] = []
     /// a video's frame rate, for times in frames; 0 for audio
     private(set) var fps = 0.0
     /// opened from the recent list, not transcribed in this run
@@ -108,6 +119,10 @@ final class Transcriber {
         pace = 0
         lately = []
         transcript = nil
+        marks = []
+        language = ""
+        passages = []
+        earlier = []
         fps = 0
         reopened = false
         why = nil
@@ -159,7 +174,12 @@ final class Transcriber {
         transcribed = t.item.transcribed
         transcript = Transcript(
             duration: t.item.duration, complete: true, model: t.item.model, segments: t.segments,
-            names: t.names, stretches: t.stretches, diarizer: t.diarizer, hidden: t.hidden)
+            names: t.names, stretches: t.stretches, diarizer: t.diarizer, hidden: t.hidden,
+            marks: t.marks, language: t.language, made: t.made)
+        marks = t.marks
+        language = t.language
+        passages = t.passages
+        earlier = t.earlier
         done = 1
         reopened = true
         step = .done
@@ -169,9 +189,10 @@ final class Transcriber {
     /// The transcript's speakers as Speakers changed or found them: its
     /// sentences, their names and stretches, and its JSON with them, which
     /// the formats and the recent list take; with diarizer, the model that
-    /// found them, where a find did.
+    /// found them, where a find did, and what made the transcript with it.
     func respeak(
-        _ segments: [Segment], names: [String], stretches: [Stretch], diarizer: String? = nil
+        _ segments: [Segment], names: [String], stretches: [Stretch], diarizer: String? = nil,
+        made: JSONValue? = nil
     ) {
         self.segments = segments
         self.names = names
@@ -180,6 +201,7 @@ final class Transcriber {
         transcript?.names = names
         transcript?.stretches = stretches
         if let diarizer { transcript?.diarizer = diarizer }
+        if let made { transcript?.made = made }
     }
 
     /// Its speakers hidden, or shown again (Speakers.hide).
@@ -296,18 +318,113 @@ final class Transcriber {
         }
     }
 
-    /// The recording at url transcribed, as pktito transcribes one on every
-    /// platform; finished, it goes on the recent list. The screen stays on
+    /// A catalog model other than the one in use, for Transcribe again's run
+    /// alone (Again), loaded in the engine's place as the desktop's
+    /// ensure_engine does: the one in use is let go first, a phone keeping
+    /// one model in memory, and loaded again for the next transcription
+    /// (model). It runs as the core says it runs here, on the Neural Engine
+    /// where its edition is that one's, as every load does (Editions.engine).
+    private func engine(named name: String) async throws -> Engine {
+        if let engine, loadedName == name { return engine }
+        if let loading { _ = try? await loading.value }
+        engine = nil
+        loadedName = nil
+        loadedModel = nil
+        let task = Task.detached(priority: .userInitiated) { () throws -> Editions.Loaded in
+            if Core.pending(name) { try? Core.settle(name) }
+            guard let v = try Core.catalog().first(where: { $0.name == name }) else {
+                throw CoreError(L("no_model"))
+            }
+            return try Editions.engine(for: v)
+        }
+        do {
+            let l = try await task.value
+            engine = l.engine
+            loadedName = name
+            loadedModel = l.model
+            edition = l.edition
+            if l.refusedNow { Models.shared.news = L("prepare_cpu", deviceKind) }
+            Models.shared.refresh()
+            return l.engine
+        } catch let r as Editions.Refused {
+            Models.shared.refresh()
+            guard r.holds else { throw CoreError(L("model_file_damaged")) }
+            let bytes = Models.shared.offer(name)?.bytes ?? 0
+            throw CoreError(L("prepare_cpu_get", deviceKind, mb(bytes)))
+        } catch {
+            Models.shared.refresh()
+            throw error
+        }
+    }
+
+    /// Transcribe again for the passage of mark (Again): its words heard
+    /// again by the catalog model name, told language unless "", and put in
+    /// place of the transcript's there, the rest as it was and the
+    /// transcript before kept as an earlier version (recent.rs, hear_again).
+    /// A mark is a minute or two, seconds of work, which the sheet waits
+    /// for. Throws what went wrong in the screen's words.
+    func hearAgain(_ mark: Unheard, model name: String, language: String) async throws {
+        guard step == .done, !id.isEmpty, let url else { throw CoreError(L("play_moved")) }
+        let id = self.id
+        trace("transcribe again: \(name) for \(clock(mark.start))-\(clock(mark.end))")
+        do {
+            let engine = try await engine(named: name)
+            let r = try await Task.detached(priority: .userInitiated) {
+                () throws -> RecentTranscript in
+                let scoped = url.startAccessingSecurityScopedResource()
+                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                return try engine.hearAgain(
+                    url, id: id, start: mark.start, end: mark.end, language: language)
+            }.value
+            // still the transcript it was asked for
+            guard self.id == id else { return }
+            reopen(r)
+            Recents.shared.refresh()
+        } catch let e as CoreError where e.key != nil {
+            trace("can't transcribe again: \(e.localizedDescription)")
+            throw CoreError(words(e.key))
+        }
+    }
+
+    /// The transcript's earlier version n shown in its place, what it showed
+    /// kept where n was (recent.rs, use_version).
+    func useVersion(_ n: Int) async throws {
+        let id = self.id
+        let r = try await Task.detached(priority: .userInitiated) { try Core.useVersion(id, n) }
+            .value
+        guard self.id == id else { return }
+        reopen(r)
+        Recents.shared.refresh()
+    }
+
+    /// The recording at url transcribed, as Piquito transcribes one on every
+    /// platform; finished, it goes on the recent list. With again, a catalog
+    /// model's name: Transcribe again's whole recording, with that model for
+    /// this run alone, the transcript it takes the place of kept in it as an
+    /// earlier version (Recents.keep), told the language told unless "". The screen stays on
     /// while it runs, and it goes on when the person leaves the app, where
     /// the system lets it (Continued).
-    func start(_ url: URL) {
+    func start(_ url: URL, again: String? = nil, told: String = "") {
         guard !running else { return }
-        begin(url.lastPathComponent, url)
+        // the name the transcript had, again: a copy's file is the same
+        let named = again != nil && !name.isEmpty ? name : url.lastPathComponent
+        // again, the speakers as the transcript showed them, whatever the
+        // start screen's switch says (app.js, redoGo),
+        // read before begin lets its rows go
+        let spoken = !hidden && !Speakers.present(segments).isEmpty
+        // again, the path the list has for the transcript it takes the place
+        // of, which the core finds it by (ios.rs, pkapp_keep): iOS gives the
+        // app's container a new path at an update, and the recording is found
+        // by its bookmark or copy, by id, wherever that is (Recents.recording)
+        let path =
+            again == nil
+            ? url.path : Recents.shared.items.first { $0.id == self.id }?.path ?? url.path
+        begin(named, url)
         let id = self.id
         let name = self.name
-        // with the switch on and the speaker model here, who said what, heard
-        // in the same pass (Speakers)
-        let diarizer = Speakers.shared.on ? Speakers.shared.file : nil
+        // with the switch on (or, again, as the transcript had them) and the
+        // speaker model here, who said what, heard in the same pass (Speakers)
+        let diarizer = (again != nil ? spoken : Speakers.shared.on) ? Speakers.shared.file : nil
         UIApplication.shared.isIdleTimerDisabled = true
         Continued.begin(id: id)
         trace("transcribe: \(name)")
@@ -325,7 +442,12 @@ final class Transcriber {
                     step = .loading
                     Continued.update()
                 }
-                let engine = try await model()
+                let engine: Engine
+                if let again {
+                    engine = try await self.engine(named: again)
+                } else {
+                    engine = try await model()
+                }
                 step = .reading
                 Continued.update()
                 let progress = Engine.Progress()
@@ -354,24 +476,27 @@ final class Transcriber {
                         Continued.update()
                     }
                 }
-                let (t, moved) = try await Task.detached(priority: .userInitiated) {
-                    () throws -> (Transcript, URL?) in
+                let (t, moved, opened) = try await Task.detached(priority: .userInitiated) {
+                    () throws -> (Transcript, URL?, RecentTranscript?) in
                     let scoped = url.startAccessingSecurityScopedResource()
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     let v = try? url.resourceValues(forKeys: [
                         .fileSizeKey, .contentModificationDateKey,
                     ])
-                    // a copy sent to pktito is kept itself (Recents.keep)
+                    // a copy sent to Piquito is kept itself (Recents.keep)
                     let bookmark = Recents.held(url) ? nil : try? url.bookmarkData()
                     var t =
                         try diarizer.map { file in
                             try Speakers.with(file) {
-                                try engine.transcribe(url, name: name, diar: $0, progress: progress)
+                                try engine.transcribe(
+                                    url, name: name, diar: $0, language: told, progress: progress)
                             }
-                        } ?? engine.transcribe(url, name: name, diar: nil, progress: progress)
+                        }
+                        ?? engine.transcribe(
+                            url, name: name, diar: nil, language: told, progress: progress)
                     if t.complete {
                         let item = RecentItem(
-                            id: id, path: url.path, name: name, duration: t.duration,
+                            id: id, path: path, name: name, duration: t.duration,
                             finished: UInt64(Date().timeIntervalSince1970),
                             took: Date().timeIntervalSince(began),
                             transcribed: box.since(), model: t.model, fps: progress.fps,
@@ -380,7 +505,7 @@ final class Transcriber {
                         )
                         let kept = Recents.keep(
                             item, transcript: t, peaks: progress.peaks, recording: url,
-                            bookmark: bookmark)
+                            bookmark: bookmark, again: again != nil)
                         // the names its speakers were given by hand in the
                         // transcript of this file it takes the place of
                         if let c = kept.carried {
@@ -388,12 +513,20 @@ final class Transcriber {
                             t.names = c.names
                             t.stretches = c.stretches
                         }
-                        return (t, kept.moved)
+                        return (t, kept.moved, kept.opened)
                     }
-                    return (t, nil)
+                    return (t, nil, nil)
                 }.value
                 if let moved { self.url = moved }
                 transcript = t
+                marks = t.marks
+                language = t.language
+                // Transcribe again's: the one it took the place of, now an
+                // earlier version of this one
+                if let opened {
+                    passages = opened.passages
+                    earlier = opened.earlier
+                }
                 // the transcript as it ended, in place of the sentences
                 // shown as it went: made again from the speakers as they
                 // ended, a voice held late "other" (transcribe.rs, run_with;
@@ -428,7 +561,7 @@ final class Transcriber {
 
     /// The transcription running goes on without its speakers, from its next
     /// chunk (Engine.quiet): this run's alone, the start screen's switch as
-    /// it was set (Peter, 2026-11-19).
+    /// it was set.
     func quiet() {
         Engine.quiet()
         diarizing = false
@@ -442,7 +575,7 @@ final class Transcriber {
     /// A transcription finished with the catalog model loaded: the core
     /// hears so (Core.ran), and once the Neural Engine's edition has run from
     /// its own slim file, the whole .pkf goes, 624 MB for English, as on
-    /// every platform (Peter, 2026-11-07). The engine holds the slim file,
+    /// every platform. The engine holds the slim file,
     /// not the whole one.
     private func ran() {
         guard let name = loadedName, let model = loadedModel, let edition,

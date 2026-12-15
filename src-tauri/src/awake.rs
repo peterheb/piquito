@@ -1,4 +1,4 @@
-//! The computer kept awake while pktito transcribes, and only then. Sleep
+//! The computer kept awake while the engine transcribes, and only then. Sleep
 //! when idle doesn't count the work a transcription does as activity, so a
 //! long recording left to transcribe stopped where the computer slept, or
 //! on a Windows laptop that sleeps in Modern Standby went on at a crawl:
@@ -34,6 +34,23 @@ pub fn awake(why: &str) -> Awake {
     }
 }
 
+impl Awake {
+    /// The display kept on too (on), or left to sleep again, until this is
+    /// dropped, for a transcription whose encoder loads and runs on a
+    /// Snapdragon's NPU under Windows. With the
+    /// screen off a Windows laptop goes into Modern Standby, the system
+    /// required or not, and there Qualcomm's NPU driver runs the Hexagon
+    /// about 4 times slower; a call past 2 s trips the watchdog and resets
+    /// the PC (libpiquito's tools/qnn/CLIMB.md, 2026-12-12: the 2B's 468 ms
+    /// chunks on snappy). The display on keeps an idle timeout from taking
+    /// the screen off mid-run; a closed lid or the power button still do.
+    /// NPU runs are short (nano on the X Elite: AliceBench's 2:59 in 38 s),
+    /// so the screen stays on for seconds. Elsewhere, nothing.
+    pub fn display(&self, on: bool) {
+        os::display(on);
+    }
+}
+
 #[cfg(target_os = "windows")]
 mod os {
     use std::ffi::c_void;
@@ -51,6 +68,7 @@ mod os {
     }
     const ES_CONTINUOUS: u32 = 0x8000_0000;
     const ES_SYSTEM_REQUIRED: u32 = 0x0000_0001;
+    const ES_DISPLAY_REQUIRED: u32 = 0x0000_0002;
     const PROCESS_POWER_THROTTLING: i32 = 4; // ProcessPowerThrottling
     const EXECUTION_SPEED: u32 = 0x1; // PROCESS_POWER_THROTTLING_EXECUTION_SPEED
 
@@ -90,6 +108,13 @@ mod os {
         Hold
     }
 
+    /// The display required as well (on) or not, on the thread that holds
+    /// the system; Hold's drop lets both go.
+    pub fn display(on: bool) {
+        let display = if on { ES_DISPLAY_REQUIRED } else { 0 };
+        unsafe { SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | display) };
+    }
+
     impl Drop for Hold {
         fn drop(&mut self) {
             throttling(0);
@@ -100,6 +125,9 @@ mod os {
 
 #[cfg(target_os = "macos")]
 mod os {
+    /// Only Windows's NPU needs the display (Awake::display).
+    pub fn display(_on: bool) {}
+
     use std::ffi::{c_char, c_void, CString};
 
     type CFStringRef = *const c_void;
@@ -158,11 +186,14 @@ mod os {
 
 #[cfg(target_os = "linux")]
 mod os {
+    /// Only Windows's NPU needs the display (Awake::display).
+    pub fn display(_on: bool) {}
+
     use std::process::{Child, Command, Stdio};
 
     /// logind's lock on sleep, held by systemd-inhibit for as long as its
     /// cat reads the pipe from here. The pipe closes when the job ends, or
-    /// when pktito dies, so that a crash can't leave the computer unable to
+    /// when Piquito dies, so that a crash can't leave the computer unable to
     /// sleep. None without systemd.
     pub struct Hold(Option<Child>);
 
@@ -170,7 +201,7 @@ mod os {
         let child = Command::new("systemd-inhibit")
             .args([
                 "--what=sleep",
-                "--who=pktito",
+                "--who=Piquito",
                 &format!("--why={why}"),
                 "--mode=block",
                 "cat",
@@ -195,6 +226,9 @@ mod os {
 
 #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
 mod os {
+    /// Only Windows's NPU needs the display (Awake::display).
+    pub fn display(_on: bool) {}
+
     pub struct Hold;
 
     pub fn hold(_why: &str) -> Hold {

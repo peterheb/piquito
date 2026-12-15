@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ui/notices.js: what pktito is built from besides its own code and the two
+"""ui/notices.js: what Piquito is built from besides its own code and the two
 models About names, and the licenses each is used under, for the list that
 About's "Everything else" opens.
 
@@ -547,7 +547,7 @@ def main():
         sys.exit(check(data))
     out = data["crates"]
     js = (
-        "/* What pktito is built from, besides its own code and the models About\n"
+        "/* What Piquito is built from, besides its own code and the models About\n"
         "   names, and the licenses each is used under: from scripts/notices.py. */\n"
         "const NOTICES = "
         + json.dumps(data, ensure_ascii=False, separators=(",", ":"))

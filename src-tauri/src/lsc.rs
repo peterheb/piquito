@@ -212,7 +212,31 @@ unsafe extern "C" fn get(ctx: *mut c_void, at: u64, buf: *mut c_void, len: usize
 /// over 32768), and its rate; None for a file that is not a whole LSC1 file
 /// or does not decode, every CRC checked.
 pub fn read(f: &File, len: u64) -> Option<(u32, Vec<f32>)> {
-    let ctx = f as *const File as *mut c_void;
+    samples(get, f as *const File as *mut c_void, len)
+}
+
+unsafe extern "C" fn get_held(ctx: *mut c_void, at: u64, buf: *mut c_void, len: usize) -> c_int {
+    let b = unsafe { *(ctx as *const &[u8]) };
+    let out = unsafe { std::slice::from_raw_parts_mut(buf as *mut u8, len) };
+    let from = usize::try_from(at).ok();
+    match from.and_then(|a| b.get(a..a.checked_add(len)?)) {
+        Some(src) => {
+            out.copy_from_slice(src);
+            0
+        }
+        None => 1,
+    }
+}
+
+/// An LSC1 file held in memory, b, read as read() reads one on disk: the
+/// NPU's check clip, built into the app (npucheck.rs).
+pub fn read_held(b: &[u8]) -> Option<(u32, Vec<f32>)> {
+    samples(get_held, &b as *const &[u8] as *mut c_void, b.len() as u64)
+}
+
+/// The samples and rate of an LSC1 file of len bytes that get reads from
+/// ctx.
+fn samples(get: ReadFn, ctx: *mut c_void, len: u64) -> Option<(u32, Vec<f32>)> {
     let mut info = FileInfo::default();
     let mut size = 0usize;
     if unsafe { lsc_file_probe(get, ctx, len, &mut info, &mut size) } != 0 {

@@ -41,7 +41,7 @@ struct Root: View {
                         About()
                     } else if t.step == .none && s.setup {
                         Setup(waiting: s.waiting != nil ? 1 : 0)
-                    } else if sided && (t.step != .none || !Recents.shared.items.isEmpty) {
+                    } else if sided {
                         Side()
                     } else if t.step == .none {
                         Ready()
@@ -92,7 +92,7 @@ struct Root: View {
             if case .success(let url) = r { opened(url) }
         }
         .onChange(of: s.pick) { if let p = s.pick { picked = p } }
-        // a recording sent to pktito from another app
+        // a recording sent to Piquito from another app
         .onOpenURL { s.received($0) }
         .sheet(isPresented: Binding(get: { s.managing }, set: { s.managing = $0 })) {
             Manage().presentationBackground(Pk.ground)
@@ -104,6 +104,14 @@ struct Root: View {
                 get: { s.renaming.map(Renaming.init) }, set: { if $0 == nil { s.renaming = nil } })
         ) {
             SpeakerCard(n: $0.id).presentationBackground(Pk.ground)
+        }
+        // Transcribe again, from a mark or the model's menu under the name,
+        // and the transcript's earlier versions
+        .sheet(item: Binding(get: { s.again }, set: { s.again = $0 })) {
+            AgainSheet(open: $0).presentationBackground(Pk.ground)
+        }
+        .sheet(isPresented: Binding(get: { s.versions }, set: { s.versions = $0 })) {
+            VersionsSheet().presentationBackground(Pk.ground)
         }
         // Saved speakers, from the Speakers menu and the line under the strip
         .sheet(
@@ -191,7 +199,7 @@ struct Root: View {
         /// or manage opens that, and with about, -sheet privacy or notices one
         /// of its sheets;
         /// -download english or multilingual downloads that model (its server
-        /// PKTITO_MODEL_BASE, where the environment gives one), and with it
+        /// PIQUITO_MODEL_BASE, where the environment gives one), and with it
         /// -pauseAfter S pauses it S seconds on, and -resumeAfter S goes on S
         /// seconds after that; -pretend setup, download, checking, paused,
         /// failed, preparing, loading, transcribing, error or toast shows that

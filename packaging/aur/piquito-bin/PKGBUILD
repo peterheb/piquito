@@ -1,0 +1,41 @@
+# Maintainer: Peter Hebert <peter dot hebert at pktito dot net>
+#
+# Piquito's own release, repackaged: the .deb piquito.net serves for every
+# Linux install, built on Ubuntu 22.04 so that it needs glibc 2.34 and no
+# more. The app (`piquito`) and piquito-cli, in one package. pkgver, the
+# sources and their sums are the release's: set them, and .SRCINFO with
+# makepkg --printsrcinfo, when it is published.
+
+pkgname=piquito-bin
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Speech to text on this computer, with open models from Cohere, Moondream and NVIDIA: the app and piquito-cli"
+arch=(x86_64 aarch64)
+url="https://piquito.net"
+license=(MIT OFL-1.1)
+depends=(
+  # what piquito links
+  # (libgcc, not gcc-libs: its libgcc_s alone; gcc-libs is now 13 runtimes)
+  webkit2gtk-4.1 gtk3 libsoup3 glib2 cairo gdk-pixbuf2 dbus libgcc glibc
+  # its icons' theme
+  hicolor-icon-theme
+  # reading audio and video: Linux has no one media library
+  ffmpeg
+  # WebKitGTK's playback of a transcript's audio: without them it can't play
+  gst-plugins-base gst-plugins-good
+)
+optdepends=('xdg-utils: opening links and showing saved files')
+provides=(piquito piquito-cli)
+# pktito, its name before 1.0
+conflicts=(piquito piquito-cli pktito pktito-bin)
+options=(!strip !debug)
+source_x86_64=("https://piquito.net/download/$pkgver/Piquito_${pkgver}_amd64.deb")
+source_aarch64=("https://piquito.net/download/$pkgver/Piquito_${pkgver}_arm64.deb")
+sha256sums_x86_64=('SET_AT_RELEASE')
+sha256sums_aarch64=('SET_AT_RELEASE')
+
+package() {
+  bsdtar -xf data.tar.* -C "$pkgdir"
+  # the licenses where Arch looks, and left where About reads them
+  install -Dm644 -t "$pkgdir/usr/share/licenses/$pkgname" "$pkgdir"/usr/lib/Piquito/licenses/*
+}

@@ -1,6 +1,6 @@
 //! A media file's audio as 16 kHz mono float samples.
 //!
-//! pktito's own reader (vendor/pktito, core/wav.h) reads WAV and AIFF on
+//! The engine's own reader (vendor/piquito, core/wav.h) reads WAV and AIFF on
 //! every platform, so a server, a sandbox or a Windows without Media
 //! Foundation (Server, the N editions) needs nothing more for them, and
 //! Windows, whose Media Foundation has no AIFF reader, reads a Mac's AIFF.
@@ -8,8 +8,8 @@
 //! have (AVFoundation, Media Foundation: native/decode_*.{m,c}), and when
 //! the OS cannot read a file and ffmpeg is on the PATH, ffmpeg tries it;
 //! Linux has no one media library, so there ffmpeg reads everything but
-//! WAV and AIFF. PKTITO_DECODER=ffmpeg
-//! uses ffmpeg alone; PKTITO_DECODER=os the OS alone.
+//! WAV and AIFF. PIQUITO_DECODER=ffmpeg
+//! uses ffmpeg alone; PIQUITO_DECODER=os the OS alone.
 //!
 //! Each decoder hands over its samples at their own rate, and the same mix
 //! (native/mix.h) brings them to one channel and 16 kHz, so a file reads the
@@ -20,7 +20,7 @@
 // Android reads every file through decode_fd, and none of the desktop's decoders
 #![cfg_attr(target_os = "android", allow(dead_code))]
 
-use crate::pktito::Growing;
+use crate::engine::Growing;
 use crate::strings::Problem;
 use std::env;
 use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 pub const RATE: usize = 16000;
-/// The extensions of the files the app offers to open, and pktito-cli bench
+/// The extensions of the files the app offers to open, and piquito-cli bench
 /// takes from a folder.
 pub const MEDIA: &[&str] = &[
     "mp3", "mp4", "m4a", "m4v", "mov", "wav", "aac", "aif", "aiff", "caf", "flac", "ogg", "opus",
@@ -69,7 +69,7 @@ impl DecodeError {
         }
     }
 
-    /// In a line, in English, for pktito-cli.
+    /// In a line, in English, for piquito-cli.
     pub fn message(&self) -> String {
         self.problem().line()
     }
@@ -82,7 +82,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
     if !path.is_file() {
         return Err(DecodeError::Unreadable("decode.not_found", String::new()));
     }
-    let forced = env::var("PKTITO_DECODER")
+    let forced = env::var("PIQUITO_DECODER")
         .unwrap_or_default()
         .to_lowercase();
     if forced != "ffmpeg" && forced != "os" {
@@ -141,7 +141,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
 /// (transcribe::find_growing; ios.rs, pkapp_find_speakers): run on a thread
 /// of its own while another reads `into`. AVFoundation hands them over a
 /// buffer at a time, the track's length as the estimate till the end;
-/// pktito's WAV reader in one push with the true length. The cuts decode
+/// the engine's WAV reader in one push with the true length. The cuts decode
 /// makes of the whole - an MP3's to where its sound starts, a FLAC's to its
 /// STREAMINFO length - are made as the samples pass (Cut), so the two give
 /// the same samples (into_is_whole checks it on the Mac). On success `into`
@@ -165,12 +165,12 @@ pub fn decode_into(path: &Path, into: &Growing) -> Result<(), DecodeError> {
 /// after it has handed some on is that file's error, as decode's would be
 /// (the samples it gave are no use to ffmpeg's). ffmpeg's are pushed once
 /// it has read them all: the formats it is there for are the rare ones.
-/// PKTITO_DECODER as decode has it.
+/// PIQUITO_DECODER as decode has it.
 #[cfg(any(target_os = "ios", target_os = "macos"))]
 fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
     #[cfg(target_os = "macos")]
     {
-        let forced = env::var("PKTITO_DECODER")
+        let forced = env::var("PIQUITO_DECODER")
             .unwrap_or_default()
             .to_lowercase();
         if forced == "ffmpeg" {
@@ -179,7 +179,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
         match fill_os(path, into) {
             // AVFoundation stopped part way, as it does on a file cut short
             // ("Invalid sample cursor"): what it read, as a file cut short
-            // gives what it has by ffmpeg and pktito's WAV reader
+            // gives what it has by ffmpeg and the engine's WAV reader
             Err(DecodeError::Unreadable(_, detail)) if !into.is_empty() => match ffmpeg() {
                 // ffmpeg reads further into such a file (29.6 s of the media
                 // matrix's m4a-cut-short, where AVFoundation gave 16.7): the
@@ -187,7 +187,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
                 Some(_) if forced != "os" => Err(DecodeError::Unreadable(PARTIAL, detail)),
                 _ => {
                     eprintln!(
-                        "pktito: {}: read to where it stopped: {detail}",
+                        "piquito: {}: read to where it stopped: {detail}",
                         path.display()
                     );
                     Ok(())
@@ -206,12 +206,12 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
     }
     // an iPhone has no ffmpeg: a file AVFoundation stops reading part way,
     // as it does one cut short, gives what it read, as a file cut short
-    // does by pktito's WAV reader
+    // does by the engine's WAV reader
     #[cfg(target_os = "ios")]
     match fill_os(path, into) {
         Err(DecodeError::Unreadable(_, detail)) if !into.is_empty() => {
             eprintln!(
-                "pktito: {}: read to where it stopped: {detail}",
+                "piquito: {}: read to where it stopped: {detail}",
                 path.display()
             );
             Ok(())
@@ -405,7 +405,7 @@ impl Cut {
     }
 }
 
-/// pktito's WAV reader's account of a file (core/wav.h).
+/// the engine's WAV reader's account of a file (core/wav.h).
 #[repr(C)]
 struct PkWavInfo {
     rate: u32,
@@ -436,7 +436,7 @@ impl Drop for Close {
     }
 }
 
-/// A WAV or an AIFF, by pktito's reader: every format a recording comes in
+/// A WAV or an AIFF, by the engine's reader: every format a recording comes in
 /// (PCM, float, A-law and mu-law; WAV's extensible and RF64, AIFF-C's
 /// uncompressed kinds), held to the library's
 /// docs/MEMORY_SAFETY.md, and through the same mix as every other decoder's
@@ -445,10 +445,12 @@ impl Drop for Close {
 /// which is the usual one up to two channels; more than two go to the other
 /// reader, which has the file's own, when there is one (`other`). A file
 /// cut short gives what it has, as ffmpeg's does. On Windows the reader's
-/// fopen takes the UTF-8 name through the manifest's code page (build.rs);
-/// before Windows 10 1903, which ignores it, a name past ASCII opens
+/// fopen takes the UTF-8 name through the manifest's code page (build.rs),
+/// and a path past MAX_PATH in its verbatim form (for_reader); before
+/// Windows 10 1903, which ignores the code page, a name past ASCII opens
 /// nothing here and goes to Media Foundation.
 fn decode_wav(path: &Path, other: impl FnOnce() -> bool) -> Option<Result<Vec<f32>, DecodeError>> {
+    let path = for_reader(path);
     let c_path = CString::new(path.as_os_str().as_encoded_bytes()).ok()?;
     let mut info = PkWavInfo {
         rate: 0,
@@ -469,7 +471,7 @@ fn decode_wav(path: &Path, other: impl FnOnce() -> bool) -> Option<Result<Vec<f3
     Some(read_wav(&w, &info))
 }
 
-/// What pktito's reader opened, to its end, through the mix.
+/// What the engine's reader opened, to its end, through the mix.
 fn read_wav(w: &Close, info: &PkWavInfo) -> Result<Vec<f32>, DecodeError> {
     let f = WavFormat {
         rate: info.rate,
@@ -516,7 +518,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
 
 /// The recording open at fd, which Android's document picker hands over
 /// with no name the app may open it by again (android.rs): a WAV or AIFF
-/// by pktito's reader, a FLAC by claxon (flac_fd says why), anything else
+/// by the engine's reader, a FLAC by claxon (flac_fd says why), anything else
 /// by Android's own decoder (native/decode_android.c). Each reads from the
 /// start of a copy of fd, which stays the caller's to close; name says
 /// which file a failure was.
@@ -535,7 +537,7 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
 /// length, as every decoder's is.
 /// read is told how far Android's decoder has got, a fraction, a whole
 /// percent at a time: a 39-minute AAC podcast took it about a minute on a
-/// Galaxy S24 Ultra (decode_android.c, decoder_for). pktito's readers, a
+/// Galaxy S24 Ultra (decode_android.c, decoder_for). the engine's readers, a
 /// hundred times faster, tell it nothing. read's true stops Android's
 /// decoder where it is (DecodeError::Stopped): the app's Stop, which
 /// waited out the whole decode while only the chunks heard it (0.9.8,
@@ -552,10 +554,10 @@ pub fn decode_fd(
 }
 
 /// The same samples into `into` as they are read, for a transcription that
-/// starts on the first of them (pktito.rs, Asr::transcribe_growing): run
+/// starts on the first of them (engine.rs, Asr::transcribe_growing): run
 /// on a thread of its own while others read `into`. Android's decoder
 /// hands them over a buffer at a time, its track's length as the estimate
-/// till the end (native/decode_android.c); pktito's readers, a hundred
+/// till the end (native/decode_android.c); the engine's readers, a hundred
 /// times faster, in one push with the true length. decode_fd is this, the
 /// pushes put together, so the two give the same samples. On success the
 /// end is the length; on an error `into` fails, and on a stop - read's
@@ -616,7 +618,7 @@ fn flac_fd(fd: c_int) -> Option<Result<Vec<f32>, DecodeError>> {
         Err(e) => return Some(Err(e)),
     };
     let s = r.streaminfo();
-    // full scale at 1, as pktito's WAV reader and ffmpeg's float: a
+    // full scale at 1, as the engine's WAV reader and ffmpeg's float: a
     // 16-bit sample over 32768
     let scale = 1.0 / (1u64 << (s.bits_per_sample - 1)) as f32;
     let f = WavFormat {
@@ -666,7 +668,7 @@ pub fn frame_rate_fd(fd: c_int) -> Option<f64> {
 }
 
 /// Starts the binder thread pool Android's decoder answers through, for a
-/// program of its own: pktito-cli, when adb's shell runs it. An app's
+/// program of its own: piquito-cli, when adb's shell runs it. An app's
 /// process has one from the start (native/decode_android.c). False if
 /// Android had none to start.
 #[cfg(target_os = "android")]
@@ -694,7 +696,7 @@ fn copy_of(fd: c_int) -> Result<std::fs::File, DecodeError> {
     Ok(f)
 }
 
-/// The WAV or AIFF open at fd, by pktito's reader; None for a file it does
+/// The WAV or AIFF open at fd, by the engine's reader; None for a file it does
 /// not open, which goes to Android's decoder, as on the desktop to the OS's.
 #[cfg(target_os = "android")]
 fn wav_fd(fd: c_int, name: &str) -> Option<Result<Vec<f32>, DecodeError>> {
@@ -1077,7 +1079,7 @@ fn decode_ffmpeg(ffmpeg: &Path, path: &Path) -> Result<Vec<f32>, DecodeError> {
         // ffmpeg's last line is the one that says why. Of a text file named
         // .mp3, ffmpeg 7 says "Error opening input files: Invalid data found
         // when processing input" (the Mac), and the Windows test's
-        // "C:\pktito-test\fake.mp3: Invalid argument".
+        // "C:\…\fake.mp3: Invalid argument".
         let why = stderr
             .lines()
             .last()
@@ -1214,12 +1216,92 @@ fn rate_ffmpeg(ffmpeg: &Path, path: &Path) -> Option<f64> {
     line[..at].rsplit([' ', ',']).next()?.parse().ok()
 }
 
+/// Win32 holds a path to MAX_PATH, 260 characters with its end, unless the
+/// process is longPathAware (windows/app.manifest) and the system's
+/// LongPathsEnabled is set, which a fresh Windows 11's is not. Rust's std
+/// goes past it on its own, so everything else the app does with a long
+/// path works; the C readers are held to it (ERROR_PATH_NOT_FOUND at 268,
+/// 318 and 418 characters, the 9950X, rc.7).
+#[cfg(target_os = "windows")]
+fn past_max_path(path: &Path) -> bool {
+    use std::os::windows::ffi::OsStrExt;
+    let whole = std::path::absolute(path).unwrap_or_else(|_| path.to_path_buf());
+    whole.as_os_str().encode_wide().count() >= 260
+}
+
+/// The path the engine's reader opens (decode_wav): past MAX_PATH on
+/// Windows its verbatim form, \\?\, which fopen takes at any length.
+fn for_reader(path: &Path) -> std::borrow::Cow<'_, Path> {
+    #[cfg(target_os = "windows")]
+    if past_max_path(path) {
+        if let Ok(p) = std::fs::canonicalize(path) {
+            return std::borrow::Cow::Owned(p);
+        }
+    }
+    std::borrow::Cow::Borrowed(path)
+}
+
+/// The file as Media Foundation opens it. It takes no \\?\ path (0x80070035
+/// for a short one, 0x80070003 for a long one), so past MAX_PATH it reads
+/// a hard link to the file under a short name in the temp folder, free on
+/// the same volume, or where there can be no link a copy; either goes when
+/// this is dropped.
+#[cfg(target_os = "windows")]
+struct OsPath(Option<PathBuf>);
+
+#[cfg(target_os = "windows")]
+impl OsPath {
+    fn of(path: &Path) -> Result<OsPath, DecodeError> {
+        use std::sync::atomic::{AtomicU32, Ordering};
+        static N: AtomicU32 = AtomicU32::new(0);
+        if !past_max_path(path) {
+            return Ok(OsPath(None));
+        }
+        // its extension kept: Media Foundation picks its reader by it
+        let ext = path
+            .extension()
+            .map(|e| format!(".{}", e.to_string_lossy()))
+            .unwrap_or_default();
+        let short = std::env::temp_dir().join(format!(
+            "piquito-{}-{}{ext}",
+            std::process::id(),
+            N.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_file(&short);
+        if std::fs::hard_link(path, &short).is_err() {
+            std::fs::copy(path, &short)
+                .map_err(|e| DecodeError::Unreadable(UNREADABLE, e.to_string()))?;
+        }
+        Ok(OsPath(Some(short)))
+    }
+
+    fn or<'a>(&'a self, path: &'a Path) -> &'a Path {
+        self.0.as_deref().unwrap_or(path)
+    }
+}
+
+#[cfg(target_os = "windows")]
+impl Drop for OsPath {
+    fn drop(&mut self) {
+        if let Some(p) = &self.0 {
+            let _ = std::fs::remove_file(p);
+        }
+    }
+}
+
 #[cfg(any(target_os = "macos", target_os = "ios", target_os = "windows"))]
 fn rate_os(path: &Path) -> f64 {
     use std::ffi::{c_char, CString};
     extern "C" {
         fn pkapp_video_rate_os(path: *const c_char) -> f64;
     }
+    #[cfg(target_os = "windows")]
+    let short = match OsPath::of(path) {
+        Ok(s) => s,
+        Err(_) => return 0.0,
+    };
+    #[cfg(target_os = "windows")]
+    let path = short.or(path);
     match CString::new(path.to_string_lossy().as_bytes()) {
         Ok(c) => unsafe { pkapp_video_rate_os(c.as_ptr()) },
         Err(_) => 0.0,
@@ -1244,6 +1326,10 @@ fn decode_os(path: &Path) -> Result<Vec<f32>, DecodeError> {
             errlen: usize,
         ) -> c_int;
     }
+    #[cfg(target_os = "windows")]
+    let short = OsPath::of(path)?;
+    #[cfg(target_os = "windows")]
+    let path = short.or(path);
     let c = CString::new(path.to_string_lossy().as_bytes())
         .map_err(|_| DecodeError::Unreadable(UNREADABLE, "bad file name".into()))?;
     let mut out: *mut f32 = std::ptr::null_mut();
@@ -1355,12 +1441,12 @@ mod tests {
     }
 
     /// decode_into's samples are decode's, bit for bit, on every file of
-    /// PKTITO_MEDIA (scripts/media-matrix.sh's directory, or any other);
+    /// PIQUITO_MEDIA (scripts/media-matrix.sh's directory, or any other);
     /// passes with nothing to read where it is not set.
     #[cfg(target_os = "macos")]
     #[test]
     fn into_is_whole() {
-        let Ok(dir) = env::var("PKTITO_MEDIA") else {
+        let Ok(dir) = env::var("PIQUITO_MEDIA") else {
             return;
         };
         let mut seen = 0;

@@ -1,8 +1,8 @@
 //! The models: which ones there are, where they live, and their download
-//! from models.pktito.net, checked against the published size and SHA-256
+//! from models.piquito.net, checked against the published size and SHA-256
 //! before it is used. A download that stops (paused, or the connection
 //! lost) keeps what it has, and the next one asks only for the rest.
-//! PKTITO_MODEL_BASE points the download somewhere else (a mirror, or a
+//! PIQUITO_MODEL_BASE points the download somewhere else (a mirror, or a
 //! local server while testing). Which of a model's editions runs here, and
 //! what Manage models offers, is editions.rs's.
 
@@ -22,10 +22,10 @@ use std::time::Duration;
 /// the CPU's speed for v2 on an M4 Pro with 0.9.5's encoder (AliceBench,
 /// 349x to 117x, WER 0.059% apart, 2026-11-02); 0.9.6's, with the position
 /// term folded, takes 16% less time on an M4 (AliceBench v2, 354x to 423x,
-/// 6 words of 27,118 different; pktito's tools/ane/CLIMB.md,
+/// 6 words of 27,118 different; libpiquito's tools/ane/CLIMB.md,
 /// 2026-11-03). The choice itself is editions::choose's; this says where a
 /// user's own copy of a catalog model may borrow its encoder (encoder_of),
-/// and where pktito-cli downloads and loads one.
+/// and where piquito-cli downloads and loads one.
 pub fn neural() -> bool {
     cfg!(target_os = "macos")
         && CATALOG
@@ -34,25 +34,25 @@ pub fn neural() -> bool {
             .any(|ed| editions::fit(ed, Device::this()) > 0)
 }
 
-/// This PC's NPU as QNN describes it (pktito::qnn_chip), on Windows on Arm,
+/// This PC's NPU as QNN describes it (engine::qnn_chip), on Windows on Arm,
 /// asked once: QNN loads the NPU's library to say. None where it finds none
 /// (a Snapdragon 7c, whose Hexagon QNN refuses; an Arm PC that is no
 /// Snapdragon), where the app's folder has no QNN DLLs, and on every other
 /// system (Device::this). Finding none is the ordinary answer and says
 /// nothing: QNN's reason, seven lines of its own errors on an RTX Spark
-/// (pktito-cli models, 2026-11-21), is printed only where PKTITO_QNN_LOG
+/// (piquito-cli models, 2026-11-21), is printed only where PIQUITO_QNN_LOG
 /// asks for QNN's messages.
 pub fn chip() -> Option<&'static str> {
     #[cfg(all(windows, target_arch = "aarch64"))]
     {
         static CHIP: OnceLock<Option<String>> = OnceLock::new();
         CHIP.get_or_init(|| {
-            if std::env::var_os("PKTITO_QNN_LOG").is_some() {
-                return crate::pktito::qnn_chip()
-                    .map_err(|why| eprintln!("pktito: no NPU: {why}"))
+            if std::env::var_os("PIQUITO_QNN_LOG").is_some() {
+                return crate::engine::qnn_chip()
+                    .map_err(|why| eprintln!("piquito: no NPU: {why}"))
                     .ok();
             }
-            hushed(|| crate::pktito::qnn_chip().ok())
+            hushed(|| crate::engine::qnn_chip().ok())
         })
         .as_deref()
     }
@@ -62,10 +62,10 @@ pub fn chip() -> Option<&'static str> {
 
 /// f with the program's standard error sent nowhere, for QNN's libraries,
 /// which print there themselves whatever log level they are given: six
-/// "DSP_INFO UNSUPPORTED_KEY" lines before every pktito-cli answer on a
+/// "DSP_INFO UNSUPPORTED_KEY" lines before every piquito-cli answer on a
 /// Snapdragon X Elite (snappy, 0.9.8's df0037e, 2026-11-22). Both the C
 /// library's descriptor 2 and the process's handle are turned, since a DLL
-/// may hold either, and both are put back (pktito-cli's own errors go
+/// may hold either, and both are put back (piquito-cli's own errors go
 /// there after); NUL stays open, for a DLL that kept the handle it was
 /// loaded under.
 #[cfg(all(windows, target_arch = "aarch64"))]
@@ -113,7 +113,7 @@ fn hushed<T>(f: impl FnOnce() -> T) -> T {
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Entry {
     pub name: &'static str,
-    /// Its name, and what it transcribes in a line, for pktito-cli; the
+    /// Its name, and what it transcribes in a line, for piquito-cli; the
     /// window's are ui/locales' catalog.KEY and catalog.KEY.about (strings.rs).
     pub key: &'static str,
     pub label: &'static str,
@@ -125,6 +125,19 @@ pub struct Entry {
     /// Where its error rate in each language is, for a model of several:
     /// the window links to it under their list; "" for none.
     pub accuracy: &'static str,
+    /// The error rate it was measured at in a language on a public set, a
+    /// fraction (models.json's measured; 0.0192 is 1.92%), and the day or
+    /// month its vendor published it, "" for none written.
+    pub measured: &'static [(&'static str, f64)],
+    pub released: &'static str,
+    /// Its family (models.json's family), which Manage models finds a
+    /// model's other size by, and its vendor (models.json's by).
+    pub family: &'static str,
+    pub by: &'static str,
+    /// Its error rate in a language on an internal set of everyday
+    /// recordings, a fraction (models.json's everyday): what
+    /// editions::recommend and the accuracy dots go by.
+    pub everyday: &'static [(&'static str, f64)],
     /// The ways to run it (editions::Edition): the CPU's, its whole .pkf,
     /// first, and one for each NPU it has an encoder for.
     pub editions: &'static [Edition],
@@ -175,18 +188,18 @@ pub fn diarizer_file(data: &Path) -> Option<PathBuf> {
 
 /// The speaker embedder's model (build.rs's EMBEDDER, models.json's first
 /// embed entry), which recognizes a speaker across recordings (voices.rs):
-/// in the app's models where it has been downloaded. PKTITO_EMBEDDER, a
+/// in the app's models where it has been downloaded. PIQUITO_EMBEDDER, a
 /// .pkf's path, stands for it, for work on the app before the file is
 /// served.
 pub fn embedder_file(data: &Path) -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("PKTITO_EMBEDDER").map(PathBuf::from) {
+    if let Some(p) = std::env::var_os("PIQUITO_EMBEDDER").map(PathBuf::from) {
         return p.is_file().then_some(p);
     }
     let p = data.join("models").join(EMBEDDER?.model.file);
     p.is_file().then_some(p)
 }
 
-/// The speaker models, a set (Peter, 2026-12-04: "they come as a set"):
+/// The speaker models, a set ("they come as a set"):
 /// the diarizer, which says who speaks when, and where the build has one
 /// the embedder, which recognizes a speaker across recordings. Speakers is
 /// on with all of them here and off without: they are asked for together,
@@ -246,7 +259,7 @@ pub fn delete_speakers(dir: &Path, part: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// A file models.pktito.net serves, under the first twelve digits of its
+/// A file models.piquito.net serves, under the first twelve digits of its
 /// SHA-256 (part_url): file is its name with its extension.
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Part {
@@ -255,16 +268,16 @@ pub struct Part {
     pub sha256: &'static str,
 }
 
-// The models and their editions are pktito's models.json's: build.rs's
+// The models and their editions are libpiquito's models.json's: build.rs's
 // catalog writes those the app offers into OUT_DIR/catalog.rs, with each
 // model's languages and DEFAULT_BASE, where the files are. It offers what
-// pktito-c picks unasked: the stable models that transcribe, with their
-// stable editions, that the pktito vendored loads (its PKTITO_VERSION, each
-// one's `needs`). A preview, a diarizer, or a model for a later pktito is
-// pktito-c's to list (`pktito-c models --all`), not the app's. The CPU's
+// piquito-c picks unasked: the stable models that transcribe, with their
+// stable editions, that the libpiquito vendored loads (its PIQUITO_VERSION, each
+// one's `needs`). A preview, a diarizer, or a model for a later libpiquito is
+// piquito-c's to list (`piquito-c models --all`), not the app's. The CPU's
 // edition is the whole .pkf. Every NPU's reads the slim file, the model without its
-// encoder (`pktito-tools slim`), with an encoder built for that NPU from the
-// same checkpoint, whose SHA-256 each names and pktito holds them to.
+// encoder (`piquito-tools slim`), with an encoder built for that NPU from the
+// same checkpoint, whose SHA-256 each names and libpiquito holds them to.
 //
 // - Core ML's: the encoder as a compiled Core ML model, int8, in an Apple
 //   Archive (tools/ane/encoder.py, then `aa archive`). It runs from macOS 15
@@ -274,9 +287,9 @@ pub struct Part {
 //   on macOS 12 to 14, above the app's floor, takes the CPU's. For v2 559 MB
 //   in all where its .pkf is 624, and the same transcript as the .pkf with
 //   that encoder, which runs at 271x on an M1 iPad (AliceBench v2, against
-//   0.9.5's 242x; pktito's tools/ane/CLIMB.md, 2026-11-03).
+//   0.9.5's 242x; libpiquito's tools/ane/CLIMB.md, 2026-11-03).
 // - QNN's: a graph compiled by Qualcomm's QNN on a PC from the whole .pkf,
-//   for one chip (npu/qnn.h, PKTITO_QNN_TARGET), named in QNN's words
+//   for one chip (npu/qnn.h, PIQUITO_QNN_TARGET), named in QNN's words
 //   (pk_qnn_chip): the SoC's number in QNN's table, its Hexagon's version,
 //   its VTCM in MB, and whether it has DLBC and a signed PD. A Snapdragon
 //   X's QNN on Windows names no SoC (2147483647,73,8,1,1 on snappy's X1E,
@@ -287,63 +300,115 @@ pub struct Part {
 //   (SM8750) at 206x, each phone's test.wav to every digit what its own
 //   compile of the graph wrote; with graph 1 the Googlebook (X1E80100)
 //   wrote the slim file's transcript word for word what the whole one wrote
-//   with the same graph (pktito's tools/qnn/CLIMB.md, 2026-11-03). On
+//   with the same graph (libpiquito's tools/qnn/CLIMB.md, 2026-11-03). On
 //   Windows on Arm a graph ran a chapter at 155x to the CPU's 115x on a
 //   Snapdragon X Elite with 1/22 the CPU time (snappy, ch01, 2026-11-05),
 //   and the X2 Elite's ran AliceBench at 221.3x (x2elite, ALICEBENCH.md,
 //   2026-11-08).
 include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 
-/// The models models.pktito.net serves that the window offers:
-/// pktito-tools' conversions of NVIDIA's checkpoints and of Moondream's
+/// The models models.piquito.net serves that the window offers:
+/// piquito-tools' conversions of NVIDIA's checkpoints and of Moondream's
 /// Parakeet Ultra, post-trained from NVIDIA's v3 (CC-BY-4.0), with what the
 /// window says of each; what each one does is from its model card.
-/// Multilingual is Ultra from 0.9.9: on FLEURS's 25 languages its word error
-/// rate is 15.8% below v3's (12.62% to 10.62%, better in 23 of them), and on
-/// long recordings 18% below v3's with the retry on (pktito's PKT-47, Studio,
-/// 2026-11-17). English stays v2, which is ahead of Ultra on LibriSpeech
-/// (1.51% to 1.82%).
+/// Parakeet Ultra is the multilingual model from 0.9.9: on FLEURS's 25
+/// languages its word error rate is 15.8% below v3's (12.62% to 10.62%,
+/// better in 23 of them), and on long recordings 18% below v3's with the
+/// retry on (libpiquito's PKT-47, Studio, 2026-11-17).
+///
+/// Cohere Transcribe 2 from 1.0. Which one a person starts on is
+/// editions::recommend's, libpiquito's ed_best: the smallest that covers their
+/// languages, so nano for English and most of the fourteen, and the 2B
+/// where it makes 1.5 fewer errors in 100 in one of them and runs fast
+/// here (Chinese, Portuguese, Greek, Polish, Arabic). The table is
+/// libpiquito's tests/best.tsv.
+///
+/// The lists of models show them in this order: the recommended first,
+/// v2 last.
 pub const CATALOG: &[Entry] = &[
     Entry {
-        name: "parakeet-tdt-0.6b-v2",
-        key: "english",
-        label: "English",
-        about: "English only",
-        languages: PARAKEET_TDT_0_6B_V2_LANGUAGES,
+        name: "cohere-transcribe-2.0-nano",
+        key: "cohere-nano",
+        label: "Cohere nano",
+        about: "14 languages, Chinese, Japanese, Korean and Arabic among them",
+        languages: COHERE_TRANSCRIBE_2_0_NANO_LANGUAGES,
         accuracy: "",
-        editions: PARAKEET_TDT_0_6B_V2,
+        measured: COHERE_TRANSCRIBE_2_0_NANO_MEASURED,
+        released: COHERE_TRANSCRIBE_2_0_NANO_RELEASED,
+        family: COHERE_TRANSCRIBE_2_0_NANO_FAMILY,
+        by: COHERE_TRANSCRIBE_2_0_NANO_BY,
+        everyday: COHERE_TRANSCRIBE_2_0_NANO_EVERYDAY,
+        editions: COHERE_TRANSCRIBE_2_0_NANO,
+    },
+    Entry {
+        name: "cohere-transcribe-2.0",
+        key: "cohere",
+        label: "Cohere 2B",
+        about: "14 languages, larger and more accurate than nano",
+        languages: COHERE_TRANSCRIBE_2_0_LANGUAGES,
+        accuracy: "",
+        measured: COHERE_TRANSCRIBE_2_0_MEASURED,
+        released: COHERE_TRANSCRIBE_2_0_RELEASED,
+        family: COHERE_TRANSCRIBE_2_0_FAMILY,
+        by: COHERE_TRANSCRIBE_2_0_BY,
+        everyday: COHERE_TRANSCRIBE_2_0_EVERYDAY,
+        editions: COHERE_TRANSCRIBE_2_0,
     },
     Entry {
         name: "parakeet-ultra",
         key: "multilingual",
-        label: "Multilingual",
-        about: "25 European languages",
+        label: "Parakeet Ultra",
+        // Greek is withheld (models.json): Cohere's models are offered there
+        about: "24 European languages",
         languages: PARAKEET_ULTRA_LANGUAGES,
         // the model card's table of each language's word error rate
         accuracy: "https://huggingface.co/moondream/parakeet-ultra#fleurs",
+        measured: PARAKEET_ULTRA_MEASURED,
+        released: PARAKEET_ULTRA_RELEASED,
+        family: PARAKEET_ULTRA_FAMILY,
+        by: PARAKEET_ULTRA_BY,
+        everyday: PARAKEET_ULTRA_EVERYDAY,
         editions: PARAKEET_ULTRA,
+    },
+    Entry {
+        name: "parakeet-tdt-0.6b-v2",
+        key: "english",
+        label: "Parakeet v2",
+        about: "English only",
+        languages: PARAKEET_TDT_0_6B_V2_LANGUAGES,
+        accuracy: "",
+        measured: PARAKEET_TDT_0_6B_V2_MEASURED,
+        released: PARAKEET_TDT_0_6B_V2_RELEASED,
+        family: PARAKEET_TDT_0_6B_V2_FAMILY,
+        by: PARAKEET_TDT_0_6B_V2_BY,
+        everyday: PARAKEET_TDT_0_6B_V2_EVERYDAY,
+        editions: PARAKEET_TDT_0_6B_V2,
     },
 ];
 
 /// A model the window offered once, and the one that took its place: its
 /// files are still read where they are here, a transcription runs on it
 /// until the new one is (usable), and once the new one has downloaded it is
-/// deleted (retire). pktito-cli still downloads it by name.
+/// deleted (retire). piquito-cli still downloads it by name.
 pub struct Retired {
     pub entry: Entry,
     pub by: &'static str,
 }
 
-/// v3, Multilingual until 0.9.9, whose place Parakeet Ultra took (Peter,
-/// 2026-11-23: in its place by itself, with a line to say so).
+/// v3, the multilingual model until 0.9.9, whose place Parakeet Ultra took (in its place by itself, with a line to say so).
 pub const RETIRED: &[Retired] = &[Retired {
     entry: Entry {
         name: "parakeet-tdt-0.6b-v3",
         key: "multilingual",
-        label: "v3",
-        about: "the earlier Multilingual",
+        label: "Parakeet v3",
+        about: "the multilingual model before Parakeet Ultra",
         languages: PARAKEET_TDT_0_6B_V3_LANGUAGES,
         accuracy: "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3#multilingual-asr",
+        measured: PARAKEET_TDT_0_6B_V3_MEASURED,
+        released: PARAKEET_TDT_0_6B_V3_RELEASED,
+        family: PARAKEET_TDT_0_6B_V3_FAMILY,
+        by: PARAKEET_TDT_0_6B_V3_BY,
+        everyday: PARAKEET_TDT_0_6B_V3_EVERYDAY,
         editions: PARAKEET_TDT_0_6B_V3,
     },
     by: "parakeet-ultra",
@@ -379,33 +444,50 @@ pub fn in_use(dir: &Path, name: &str) -> Option<&'static Entry> {
     Some(if have_any(dir, by) { by } else { &r.entry })
 }
 
-/// The successor to offer where the model settings name is a retired one:
-/// the retired model transcribes until the person downloads the successor,
-/// which is never downloaded unasked (Peter, 2026-11-26). A retired model
-/// that is only here, which pktito-cli may have downloaded by name, is left
+/// The retired model in use: the one settings name, or the one a file of
+/// the person's own is a copy of (Settings::model_file_is), which is used
+/// in its place.
+fn retired_in_use(s: &Settings) -> Option<&'static Retired> {
+    match s.model_file {
+        Some(_) => retired(s.model_file_is.as_deref()?),
+        None => retired(s.model.as_deref()?),
+    }
+}
+
+/// The successor to offer where the model in use is a retired one: the
+/// retired model transcribes until the person downloads the successor,
+/// which is never downloaded unasked. A retired model
+/// that is only here, which piquito-cli may have downloaded by name, is left
 /// alone.
 pub fn successor_wanted(data: &Path) -> Option<&'static Entry> {
-    let s = load_settings(data);
-    let by = entry(retired(s.model.as_deref()?)?.by)?;
+    let by = entry(retired_in_use(&load_settings(data))?.by)?;
     (!have_any(&data.join("models"), by)).then_some(by)
 }
 
-/// Once a retired model's successor is here, where settings name the
-/// retired one: they name the successor, the retired model's files go
-/// where nothing maps them (mapped, the caller's: the engine may hold the
-/// file), and it is returned, for the line that says so (Settings::replaced
-/// keeps it until the window has shown it). None otherwise.
+/// Once a retired model's successor is here, where the model in use is the
+/// retired one (retired_in_use): settings name the successor, the retired
+/// model's files go where nothing maps them (mapped, the caller's: the
+/// engine may hold the file), a file of the person's own that was its copy
+/// is let go and left where it is, and it is returned, for the line that
+/// says so (Settings::replaced keeps it until the window has shown it).
+/// None otherwise.
 pub fn retire(data: &Path, mapped: impl Fn(&Path) -> bool) -> Option<&'static Retired> {
     let dir = data.join("models");
     let mut s = load_settings(data);
-    let r = retired(s.model.as_deref()?)?;
+    let r = retired_in_use(&s)?;
     let by = entry(r.by)?;
     if !have_any(&dir, by) {
         return None;
     }
+    let own = s.model_file.take().is_some();
+    s.model_file_is = None;
     s.model = Some(by.name.to_string());
     s.replaced = Some(r.entry.name.to_string());
     save_settings(data, &s).ok()?;
+    // a file of the person's own is theirs, wherever it is: let go, kept
+    if own {
+        return Some(r);
+    }
     for p in editions::parts(&r.entry) {
         if !mapped(&editions::installed(&dir, p)) {
             editions::remove_part(&dir, p);
@@ -419,14 +501,52 @@ pub fn entry(name: &str) -> Option<&'static Entry> {
     CATALOG.iter().find(|e| e.name == name)
 }
 
-/// tauri.conf.json's identifier, which names the app's data folder
-pub const IDENTIFIER: &str = "net.pktito.app";
+/// The app's data folder's name in the system's (dirs::data_dir): the app's
+/// own, as someone looking for its models finds it, and lowercase on Linux,
+/// as a program's folders in ~/.local/share are.
+#[cfg(target_os = "linux")]
+pub const DATA_FOLDER: &str = "piquito";
+#[cfg(not(target_os = "linux"))]
+pub const DATA_FOLDER: &str = "Piquito";
 
-/// The app's data folder, its settings, models and recent list: where Tauri
-/// puts it for the window (app_data_dir: the system's data folder, then the
-/// identifier), for pktito-cli, which has no Tauri to ask.
+/// Its name before 1.0: Tauri's for it, tauri.conf.json's identifier, which
+/// stays the Mac App Store's bundle id, so the folder no longer follows it.
+const DATA_FOLDER_BEFORE: &str = "net.pktito.app";
+
+/// The app's data folder, its settings, models, recent list and voices, for
+/// the window (main.rs) and piquito-cli alike: DATA_FOLDER in the system's
+/// data folder. The first call in a process moves the folder from its name
+/// before 1.0 (moved_in), so each program calls it as it starts.
 pub fn data_dir() -> Option<PathBuf> {
-    dirs::data_dir().map(|d| d.join(IDENTIFIER))
+    static DIR: OnceLock<Option<PathBuf>> = OnceLock::new();
+    DIR.get_or_init(|| dirs::data_dir().map(|d| moved_in(&d)))
+        .clone()
+}
+
+/// The data folder in parent: DATA_FOLDER, renamed from DATA_FOLDER_BEFORE
+/// where that one is there and DATA_FOLDER is not. A rename that fails (on
+/// Windows, a file in it open in another program) leaves the folder as it
+/// was, to be used where it is this time, and says why; the next start
+/// tries again. Where the other program started at the same moment has
+/// moved it, the moved one is used.
+fn moved_in(parent: &Path) -> PathBuf {
+    let new = parent.join(DATA_FOLDER);
+    let old = parent.join(DATA_FOLDER_BEFORE);
+    if fs::symlink_metadata(&new).is_ok() || !old.is_dir() {
+        return new;
+    }
+    match fs::rename(&old, &new) {
+        Ok(()) => new,
+        Err(_) if new.is_dir() => new,
+        Err(e) => {
+            eprintln!(
+                "piquito: the data folder stays {} this time: it could not be renamed {} ({e})",
+                old.display(),
+                new.display()
+            );
+            old
+        }
+    }
 }
 
 /// path, a model file the engine has loaded, the one in use: the catalog
@@ -441,26 +561,39 @@ pub fn choose_file(data: &Path, path: &Path) -> Result<(), String> {
         }
         None => {
             s.model_file = Some(path.to_path_buf());
-            // a copy of a catalog model, downloaded by hand: on a Mac its
-            // Core ML encoder serves it too (encoder_of), and Manage models
-            // offers it (Peter, 2026-11-02)
-            s.model_file_is = if neural() {
-                copy_of(path).map(|e| e.name.to_string())
-            } else {
-                None
-            };
+            // a copy of a catalog or retired model, downloaded by hand: the
+            // window names it as that model (main.rs, status), a retired
+            // one's successor is offered (successor_wanted), and on a Mac
+            // its Core ML encoder serves it too (encoder_of)
+            s.model_file_is = copy_of(path).map(|e| e.name.to_string());
         }
     }
     save_settings(data, &s)
 }
 
-/// The catalog model the file at path is, byte for byte: its size, then its
-/// SHA-256 (a second or two for 624 MB, once, when it is chosen).
+/// The models a file of the person's own may be a copy of: the catalog's,
+/// then the retired ones, which an older download or another app may have
+/// left.
+fn known() -> impl Iterator<Item = &'static Entry> {
+    CATALOG.iter().chain(RETIRED.iter().map(|r| &r.entry))
+}
+
+/// The catalog or retired model whose whole .pkf has this size and SHA-256:
+/// the phones' bridges, which hash a file as they copy it in.
+pub fn known_copy(bytes: u64, sha: &str) -> Option<&'static Entry> {
+    known().find(|e| e.whole().bytes == bytes && e.whole().sha256 == sha)
+}
+
+/// The catalog or retired model the file at path is, byte for byte: its
+/// size, then its SHA-256 (a second or two for 624 MB, once, when it is
+/// chosen).
 pub fn copy_of(path: &Path) -> Option<&'static Entry> {
     let size = fs::metadata(path).ok()?.len();
-    let e = CATALOG.iter().find(|e| e.whole().bytes == size)?;
+    if !known().any(|e| e.whole().bytes == size) {
+        return None;
+    }
     let mut file = File::open(path).ok()?;
-    (sha256(&mut file, &Ctl::default()).ok()? == e.whole().sha256).then_some(e)
+    known_copy(size, &sha256(&mut file, &Ctl::default()).ok()?)
 }
 
 /// What e runs on in dir on this computer (editions::runs).
@@ -482,7 +615,7 @@ pub fn encoder_of(data: &Path, path: &Path) -> Option<PathBuf> {
     }
     let s = load_settings(data);
     let own = s.model_file.as_deref().is_some_and(|f| same_file(f, path));
-    let e = entry(s.model_file_is.as_deref().filter(|_| neural() && own)?)?;
+    let e = any_entry(s.model_file_is.as_deref().filter(|_| neural() && own)?)?;
     have_encoder(&dir, e).then(|| encoder_in(&dir, e))
 }
 
@@ -495,6 +628,22 @@ pub fn ran_on_npu(data: &Path, path: &Path) {
             editions::ran(&dir, e, r.edition, path);
         }
     }
+}
+
+/// The models folder, catalog model and edition whose installed encoder is
+/// at encoder, where one is.
+pub fn npu_edition(encoder: &Path) -> Option<(&Path, &'static Entry, &'static editions::Edition)> {
+    let dir = encoder.parent()?;
+    CATALOG.iter().find_map(|e| {
+        e.editions
+            .iter()
+            .find(|ed| {
+                ed.encoder
+                    .as_ref()
+                    .is_some_and(|p| same_file(&editions::installed(dir, p), encoder))
+            })
+            .map(|ed| (dir, e, ed))
+    })
 }
 
 /// An NPU refused the encoder at encoder, a catalog model's (why):
@@ -794,15 +943,13 @@ pub struct Prefs {
     /// Who said what: a transcription runs the diarizer too, once its model
     /// is here. The ready screen's switch, and only that: a transcript's
     /// own switch shows or hides its speakers and a running file's turns
-    /// them off or on for that file (Peter, 2026-11-19). On to begin with
-    /// on a desktop, one voice showing nothing more than without (Peter,
-    /// 2026-11-15); the phones begin with it off, where it takes about
+    /// them off or on for that file. On to begin with
+    /// on a desktop, one voice showing nothing more than without; the phones begin with it off, where it takes about
     /// twice as long (the S25: 54 to 57 s against 20 to 28 s).
     pub speakers: bool,
     /// The speakers' names in a line over the transcript, each of which
     /// finds where they speak. Off to begin with: they are in the Speakers
-    /// menu, and eight of them were two lines of a 680 px window (Peter,
-    /// 2026-11-21).
+    /// menu, and eight of them were two lines of a 680 px window.
     pub names: bool,
     /// What a recognized name's mark means has been read: the line that
     /// says so under the strip, the first time a name is recognized, was
@@ -812,6 +959,15 @@ pub struct Prefs {
     /// offers: a better model, a faster or newer edition, a speaker model),
     /// by its key: offered there again only when it is something else.
     pub offers_seen: Vec<String>,
+    /// The person's languages, Manage models' chips, the first the one a
+    /// new transcription's model is chosen for; empty until they change
+    /// them, the system's language then (app.js, myLangs).
+    pub languages: Vec<String>,
+    /// The model chosen in Manage models for each of them, by language:
+    /// the first language's is the model in use (choose_model), another's
+    /// what Transcribe again starts on for a transcript in it. A language
+    /// not here has editions::best_for's.
+    pub chosen: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Prefs {
@@ -829,6 +985,8 @@ impl Default for Prefs {
             names: false,
             recognized_seen: false,
             offers_seen: Vec::new(),
+            languages: Vec::new(),
+            chosen: Default::default(),
         }
     }
 }
@@ -941,7 +1099,7 @@ pub fn part_url(p: &Part) -> String {
     format!("{}{}/{}", base(), &p.sha256[..12], p.file)
 }
 
-/// A file to download from models.pktito.net into a folder: one of an
+/// A file to download from models.piquito.net into a folder: one of an
 /// edition's (editions::Edition), a .pkf, a Core ML encoder's archive or a
 /// graph. It gathers in part, and is renamed to dst once its size and
 /// SHA-256 are the published ones: in place, or beside the file it replaces
@@ -1023,7 +1181,7 @@ impl Wanted {
 }
 
 fn base() -> String {
-    let base = std::env::var("PKTITO_MODEL_BASE").unwrap_or_else(|_| DEFAULT_BASE.to_string());
+    let base = std::env::var("PIQUITO_MODEL_BASE").unwrap_or_else(|_| DEFAULT_BASE.to_string());
     if base.ends_with('/') {
         base
     } else {
@@ -1031,8 +1189,8 @@ fn base() -> String {
     }
 }
 
-/// The program user_agent names: the window's "pktito" (Android's too)
-/// unless another of the app's programs says it is the one (pktito-cli).
+/// The program user_agent names: the window's "piquito" (Android's too)
+/// unless another of the app's programs says it is the one (piquito-cli).
 static CLIENT: OnceLock<&'static str> = OnceLock::new();
 
 /// This program's name in its downloads from now on.
@@ -1040,7 +1198,7 @@ pub fn set_client(name: &'static str) {
     let _ = CLIENT.set(name);
 }
 
-/// What a download says it is (User-Agent), "pktito/0.9.4 (Windows; arm64)":
+/// What a download says it is (User-Agent), "piquito/1.0.0 (Windows; arm64)":
 /// the program, its version and the system, for the CDN's logs to count the
 /// app's downloads by, where ureq's own ("ureq/2.12.1") said only that some
 /// client asked. Nothing in it tells one computer or person from another.
@@ -1056,7 +1214,7 @@ pub fn user_agent() -> String {
         "aarch64" => "arm64",
         other => other,
     };
-    let client = CLIENT.get().copied().unwrap_or("pktito");
+    let client = CLIENT.get().copied().unwrap_or("piquito");
     format!("{client}/{} ({os}; {arch})", env!("CARGO_PKG_VERSION"))
 }
 
@@ -1070,7 +1228,7 @@ pub fn host(url: &str) -> &str {
 /// HTTPS_PROXY (HTTP_PROXY for an http address), else ALL_PROXY, in either
 /// case, and none for a host NO_PROXY lists. ureq reads the environment
 /// only when asked, ALL_PROXY first and NO_PROXY never; unasked, a sandbox
-/// whose only way out is its proxy saw every try at models.pktito.net fail
+/// whose only way out is its proxy saw every try at models.piquito.net fail
 /// in TLS at an address that was not the server, while curl got the file
 /// through the proxy (2026-10-24). A SOCKS ALL_PROXY needs ureq's
 /// socks-proxy feature (Cargo.toml).
@@ -1101,9 +1259,9 @@ fn proxy_for(url: &str) -> Option<ureq::Proxy> {
     ureq::Proxy::new(p.trim()).ok()
 }
 
-/// What a model file pktito could not load means to its user, as the
+/// What a model file the engine could not load means to its user, as the
 /// catalog's key (strings.rs), from the engine's reason (core/model.c's
-/// pk_model_load, os.c's pk_map_file): a newer pktito's model, or one for
+/// pk_model_load, os.c's pk_map_file): a newer engine's model, or one for
 /// another architecture, wants a newer app; a file that is not one at all
 /// is said so; one that is, but cut short or damaged, is told apart from
 /// it, as a download that stopped is. The window words it, and the
@@ -1119,7 +1277,7 @@ pub fn trouble(why: &str) -> &'static str {
     } else if has(&["model file version", "the architecture is not"]) {
         "model_file.newer"
     } else if has(&[
-        "not a pktito model file",
+        "not a Piquito model file",
         "shorter than a header",
         "empty file",
         "no model bytes",
@@ -1172,7 +1330,7 @@ pub fn download(
     download_file(&Wanted::model(dir, e), ctl, progress)
 }
 
-/// download() for any file models.pktito.net serves.
+/// download() for any file models.piquito.net serves.
 pub fn download_file(
     w: &Wanted,
     ctl: &Ctl,
@@ -1473,7 +1631,7 @@ mod tests {
     /// A data folder of its own under the system's temporary one
     fn scratch(name: &str) -> PathBuf {
         let d =
-            std::env::temp_dir().join(format!("pktito-model-test-{name}-{}", std::process::id()));
+            std::env::temp_dir().join(format!("piquito-model-test-{name}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).unwrap();
         d
@@ -1489,12 +1647,12 @@ mod tests {
         let body = b"not a model, but the bytes it was published as";
         let sha = format!("{:x}", Sha256::digest(body));
         let w = Wanted {
-            name: CATALOG[0].name.into(),
+            name: entry("parakeet-tdt-0.6b-v2").unwrap().name.into(),
             url: String::new(),
             bytes: body.len() as u64,
             sha256: Box::leak(sha.clone().into_boxed_str()),
             part: dir.join("x.pkf.part"),
-            dst: file_in(&dir, &CATALOG[0]),
+            dst: file_in(&dir, entry("parakeet-tdt-0.6b-v2").unwrap()),
         };
         fs::write(&w.part, body).unwrap();
         // the whole of it is here: no request is made
@@ -1506,7 +1664,7 @@ mod tests {
             fs::read_to_string(marker_of(&w.dst)).unwrap(),
             format!("{sha}\n")
         );
-        delete(&data, &CATALOG[0]).unwrap();
+        delete(&data, entry("parakeet-tdt-0.6b-v2").unwrap()).unwrap();
         assert!(!w.dst.exists() && !marker_of(&w.dst).exists());
         let _ = fs::remove_dir_all(&data);
     }
@@ -1514,7 +1672,7 @@ mod tests {
     #[test]
     fn a_catalog_models_own_file_is_that_model() {
         let data = scratch("catalog");
-        let e = &CATALOG[1];
+        let e = &entry("parakeet-ultra").unwrap();
         choose_file(&data, &file_in(&data.join("models"), e)).unwrap();
         let s = load_settings(&data);
         assert_eq!((s.model.as_deref(), s.model_file), (Some(e.name), None));
@@ -1524,7 +1682,7 @@ mod tests {
     #[test]
     fn a_catalog_models_file_by_another_path_is_that_model() {
         let data = scratch("another-path");
-        let e = &CATALOG[0];
+        let e = &entry("parakeet-tdt-0.6b-v2").unwrap();
         let models = data.join("models");
         fs::create_dir_all(&models).unwrap();
         fs::write(file_in(&models, e), b"its bytes").unwrap();
@@ -1602,7 +1760,7 @@ mod tests {
 
     /// The set's download over the network, as the Speakers switch starts
     /// it after an update of the app that added the embedder: the diarizer
-    /// here, the embedder fetched from models.pktito.net and checked.
+    /// here, the embedder fetched from models.piquito.net and checked.
     /// cargo test --lib the_set_downloads -- --ignored
     #[test]
     #[ignore = "downloads the embedder (8.5 MB)"]
@@ -1657,11 +1815,15 @@ mod tests {
         assert!(!have(&dir, v3));
         assert_eq!(usable(&data, &s), Some(file_in(&dir, ultra)));
         assert!(retire(&data, |_| false).is_none());
-        // v3 downloaded by pktito-cli beside v2 in use
+        // v3 downloaded by piquito-cli beside v2 in use
         downloaded(&data, v3);
-        choose_file(&data, &file_in(&dir, &CATALOG[0])).ok();
+        choose_file(
+            &data,
+            &file_in(&dir, entry("parakeet-tdt-0.6b-v2").unwrap()),
+        )
+        .ok();
         let mut s = load_settings(&data);
-        s.model = Some(CATALOG[0].name.into());
+        s.model = Some(entry("parakeet-tdt-0.6b-v2").unwrap().name.into());
         save_settings(&data, &s).unwrap();
         assert!(successor_wanted(&data).is_none());
         assert!(retire(&data, |_| false).is_none());
@@ -1669,10 +1831,46 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
     }
 
+    /// A file of the person's own that is v3's copy is named and offered as
+    /// v3 is, and gives way to Ultra once it is here: the file let go, kept
+    #[test]
+    fn an_own_copy_of_a_retired_model_gives_way_to_its_successor() {
+        let data = scratch("retire-own");
+        let (v3, ultra) = (&RETIRED[0].entry, entry(RETIRED[0].by).unwrap());
+        assert_eq!(
+            known_copy(v3.whole().bytes, v3.whole().sha256).map(|e| e.name),
+            Some(v3.name)
+        );
+        assert!(known_copy(v3.whole().bytes, ultra.whole().sha256).is_none());
+        let own = data.join("v3-copy.pkf");
+        fs::write(&own, b"stands in for v3's bytes").unwrap();
+        let mut s = load_settings(&data);
+        s.model = Some(entry("parakeet-tdt-0.6b-v2").unwrap().name.into());
+        (s.model_file, s.model_file_is) = (Some(own.clone()), Some(v3.name.into()));
+        save_settings(&data, &s).unwrap();
+        assert_eq!(successor_wanted(&data).map(|e| e.name), Some(ultra.name));
+        assert!(retire(&data, |_| false).is_none());
+        downloaded(&data, ultra);
+        assert_eq!(
+            retire(&data, |_| false).map(|r| r.entry.name),
+            Some(v3.name)
+        );
+        let s = load_settings(&data);
+        assert_eq!(
+            (s.model.as_deref(), s.model_file, s.replaced.as_deref()),
+            (Some(ultra.name), None, Some(v3.name))
+        );
+        assert!(own.is_file());
+        let _ = fs::remove_dir_all(&data);
+    }
+
     #[test]
     fn deleting_the_model_in_use_puts_another_downloaded_one_in_its_place() {
         let data = scratch("delete");
-        let (v2, multi) = (&CATALOG[0], &CATALOG[1]);
+        let (v2, multi) = (
+            &entry("parakeet-tdt-0.6b-v2").unwrap(),
+            &entry("parakeet-ultra").unwrap(),
+        );
         downloaded(&data, v2);
         downloaded(&data, multi);
         choose_file(&data, &file_in(&data.join("models"), v2)).unwrap();
@@ -1689,7 +1887,10 @@ mod tests {
     #[test]
     fn deleting_a_model_not_in_use_leaves_the_one_in_use() {
         let data = scratch("delete-other");
-        let (v2, multi) = (&CATALOG[0], &CATALOG[1]);
+        let (v2, multi) = (
+            &entry("parakeet-tdt-0.6b-v2").unwrap(),
+            &entry("parakeet-ultra").unwrap(),
+        );
         downloaded(&data, v2);
         downloaded(&data, multi);
         choose_file(&data, &file_in(&data.join("models"), v2)).unwrap();
@@ -1706,12 +1907,46 @@ mod tests {
         let _ = fs::remove_dir_all(&data);
     }
 
+    /// The data folder by its name before 1.0 moves to DATA_FOLDER, with
+    /// what is in it, unless there is one by that name already; where the
+    /// rename fails, the old one is used where it is.
+    #[test]
+    fn the_data_folder_moves_to_its_new_name_once() {
+        let parent = scratch("moved-in");
+        let (new, old) = (parent.join(DATA_FOLDER), parent.join(DATA_FOLDER_BEFORE));
+        // neither there: the new name, for the first write to make
+        assert_eq!(moved_in(&parent), new);
+        assert!(!new.exists());
+        // the old one alone: renamed, its settings in it
+        fs::create_dir_all(old.join("models")).unwrap();
+        fs::write(old.join("settings.json"), b"{}").unwrap();
+        assert_eq!(moved_in(&parent), new);
+        assert!(new.join("settings.json").is_file() && new.join("models").is_dir());
+        assert!(!old.exists());
+        // both: the new one, and the old one left alone
+        fs::create_dir_all(&old).unwrap();
+        assert_eq!(moved_in(&parent), new);
+        assert!(old.is_dir());
+        // a rename that fails, in a parent that cannot be written: the old one
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::remove_dir_all(&new).unwrap();
+            fs::set_permissions(&parent, fs::Permissions::from_mode(0o555)).unwrap();
+            let got = moved_in(&parent);
+            fs::set_permissions(&parent, fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(got, old);
+            assert!(old.is_dir() && !new.exists());
+        }
+        let _ = fs::remove_dir_all(&parent);
+    }
+
     #[test]
     fn a_download_says_its_program_version_and_system() {
-        // the shape the CDN's logs are read by: "pktito/0.9.4 (Windows; arm64)"
+        // the shape the CDN's logs are read by: "piquito/1.0.0 (Windows; arm64)"
         let ua = user_agent();
         let (program, system) = ua.split_once(' ').unwrap();
-        assert_eq!(program, format!("pktito/{}", env!("CARGO_PKG_VERSION")));
+        assert_eq!(program, format!("piquito/{}", env!("CARGO_PKG_VERSION")));
         let system = system.strip_prefix('(').and_then(|s| s.strip_suffix(')'));
         let (os, arch) = system.and_then(|s| s.split_once("; ")).unwrap();
         assert!(
@@ -1725,8 +1960,8 @@ mod tests {
     fn a_file_that_is_no_model_is_refused() {
         let data = scratch("junk");
         let junk = data.join("not-a-model.pkf");
-        fs::write(&junk, b"just some bytes, not a pktito model").unwrap();
-        assert!(crate::pktito::Model::load(&junk).is_err());
+        fs::write(&junk, b"just some bytes, not a Piquito model").unwrap();
+        assert!(crate::engine::Model::load(&junk).is_err());
         let _ = fs::remove_dir_all(&data);
     }
 
@@ -1773,7 +2008,7 @@ mod tests {
         fs::create_dir_all(src.join("weights")).unwrap();
         fs::write(src.join("model.mil"), b"program").unwrap();
         fs::write(src.join("weights/weight.bin"), vec![7u8; 1 << 20]).unwrap();
-        // archived as models.pktito.net's are, by aa
+        // archived as models.piquito.net's are, by aa
         let archive = dir.join("e.mlmodelc.aar");
         let made = std::process::Command::new("/usr/bin/aa")
             .args(["archive", "-d"])

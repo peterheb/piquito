@@ -68,7 +68,7 @@ impl Job {
         job
     }
 
-    /// A job for any file models.pktito.net serves (model::Wanted).
+    /// A job for any file models.piquito.net serves (model::Wanted).
     pub fn for_file(w: &Wanted) -> Job {
         Job {
             ctl: Ctl::default(),
@@ -141,7 +141,7 @@ impl Job {
         });
     }
 
-    /// start() for any file models.pktito.net serves.
+    /// start() for any file models.piquito.net serves.
     pub fn start_file(
         self: &std::sync::Arc<Job>,
         w: Wanted,
@@ -261,7 +261,7 @@ impl Job {
         files.last().map(|w| w.dst.clone())
     }
 
-    /// run() for any file models.pktito.net serves.
+    /// run() for any file models.piquito.net serves.
     pub fn run_file(&self, w: &Wanted, tell: &impl Fn(&State)) -> Option<PathBuf> {
         let mut wait = Duration::from_secs(2);
         loop {

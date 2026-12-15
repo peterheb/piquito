@@ -1,4 +1,4 @@
-import PktitoCore
+import PiquitoCore
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -43,8 +43,7 @@ final class AppState {
     /// an edit of the speakers that Undo takes back, and what its toast says
     var undo: (text: String, before: Speakers.Before)?
     /// the last edit undo was, kept past its toast for the Speakers menu
-    /// (People.undo) until the next edit or another transcript (Peter,
-    /// 2026-11-18: a move made by mistake, and no Undo seen; Android's last)
+    /// (People.undo) until the next edit or another transcript (a move made by mistake, and no Undo seen; Android's last)
     var last: (text: String, before: Speakers.Before)?
     /// the speaker Rename is up for
     var renaming: Int?
@@ -62,6 +61,10 @@ final class AppState {
     var findAfter = false
     var about = false
     var managing = false
+    /// Transcribe again's sheet, up for the transcript shown (Again)
+    var again: Again.Open?
+    /// the transcript's earlier versions, its sheet up
+    var versions = false
     /// a file to pick: a recording, a model file, or the recording of the
     /// transcript open found again (Locate…)
     var pick: Pick?
@@ -86,11 +89,15 @@ final class AppState {
             if pretendSetup { return true }
         #endif
         // the speaker model's download is the work screen's (Downloads.speakers)
-        // and a retired model's successor's, which comes while the retired
-        // one transcribes (Models.retire)
+        // but for the one setup's first model brings (Downloads.withSetup),
+        // a retired model's successor's, which comes while the retired one
+        // transcribes (Models.retire), and Transcribe again's, its sheet's
+        // (Downloads.only)
         return !Models.shared.ready
-            || (Downloads.shared.state != nil && !Downloads.shared.speakers
-                && Downloads.shared.state?.name != Models.shared.successor)
+            || (Downloads.shared.state != nil
+                && (!Downloads.shared.speakers || Downloads.shared.withSetup)
+                && Downloads.shared.state?.name != Models.shared.successor
+                && Downloads.shared.only == nil)
             || Models.shared.copying != nil || Transcriber.shared.preparing
     }
 
@@ -123,8 +130,34 @@ final class AppState {
         t.start(url)
     }
 
-    /// A recording sent to pktito from another app: Open in, or the share
-    /// sheet's pktito, which iOS gives as a copy. Held out of the backups
+    /// Transcribe again's whole recording (Again): the transcript shown's
+    /// recording transcribed with the catalog model name, for that run
+    /// alone, the transcript kept as an earlier version of the new one. Its
+    /// recording as the list finds it, where it was opened from there; told
+    /// language unless "".
+    func transcribeAgain(with name: String, language: String = "") {
+        let t = Transcriber.shared
+        guard !t.running else { return }
+        var url = t.url
+        if t.reopened, let item = Recents.shared.items.first(where: { $0.id == t.id }) {
+            let src = Recents.shared.source(item)
+            url = src.url
+            if let why = src.why {
+                say(why, err: true)
+                return
+            }
+        }
+        guard let url else { return }
+        undo = nil
+        last = nil
+        renaming = nil
+        Player.shared.release()
+        finder.clear()
+        t.start(url, again: name, told: language)
+    }
+
+    /// A recording sent to Piquito from another app: Open in, or the share
+    /// sheet's Piquito, which iOS gives as a copy. Held out of the backups
     /// (Recents.hold) and transcribed; not while a transcription runs, when
     /// the copy is let go, as Android lets a share go then (onNewIntent).
     func received(_ url: URL) {
@@ -159,7 +192,7 @@ final class AppState {
         Player.shared.release()
         finder.clear()
         Transcriber.shared.clear()
-        // a recording sent to pktito that no transcript kept
+        // a recording sent to Piquito that no transcript kept
         Recents.shared.letGoHeld(except: [url, waiting])
     }
 
@@ -209,8 +242,8 @@ final class AppState {
         !Transcriber.shared.hidden && !Speakers.present(Transcriber.shared.segments).isEmpty
     }
 
-    /// The start screen's switch, Tell speakers apart (Speakers.on): whether
-    /// a new transcription finds the speakers. On, the first time it asks to
+    /// The start screen's Speakers switch (Speakers.on): whether a new
+    /// transcription finds the speakers. On, the first time it asks to
     /// download the speaker model, and is on once the download is asked for;
     /// while that download has failed, it tries again. It finds none for a
     /// transcript from before: the switch on that transcript does
@@ -242,8 +275,7 @@ final class AppState {
     }
 
     /// The Speakers switch on a finished transcript (app.js, the switch's
-    /// click), that transcript's alone, never the start screen's (Peter,
-    /// 2026-11-19): with none found yet, it finds them, which takes seconds,
+    /// click), that transcript's alone, never the start screen's: with none found yet, it finds them, which takes seconds,
     /// not a transcription again, the first time asking to download the
     /// speaker model; with speakers, it hides them from the screen and the
     /// formats, or shows them again, kept with the transcript
@@ -324,6 +356,16 @@ final class AppState {
             return nil
         }
     }
+}
+
+/// How long a transcription took: "3.42s" under ten seconds, "12.3s" under a
+/// minute, then the clock's (app.js, statsHtml).
+func took(_ secs: Double) -> String {
+    secs < 60
+        ? L(
+            "time_seconds",
+            String(format: secs < 10 ? "%.2f" : "%.1f", locale: Locale.current, secs))
+        : clock(secs)
 }
 
 /// Work's pace, as the desktop's says it (app.js, pace): "12.3× real time",

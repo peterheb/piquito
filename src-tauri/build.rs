@@ -1,18 +1,18 @@
-//! Compiles pktito (vendor/pktito, scripts/vendor-pktito.sh) the way its
+//! Compiles libpiquito (vendor/piquito, scripts/vendor-piquito.sh) the way its
 //! Makefile does: the core, ref and the dispatcher at the family's baseline,
 //! and each SIMD backend of the target's family with its own instruction
 //! set, so one binary runs on every CPU of the family and picks the fastest
-//! backend it can (pktito's backend/kernels.c). Then the platform's decoder
+//! backend it can (libpiquito's backend/kernels.c). Then the platform's decoder
 //! (AVFoundation on macOS and iOS, Media Foundation on Windows) and the mix
 //! that every decoder hands its samples to (native/mix.h). On the Mac and
 //! iOS the encoder can also run on the Neural Engine through Core ML
-//! (pktito's npu/ane.m, as its Makefile's ANE=1 builds it). On Android and
+//! (libpiquito's npu/ane.m, as its Makefile's ANE=1 builds it). On Android and
 //! Windows on Arm it can run on a Snapdragon's NPU through QNN (npu/qnn.c,
 //! QNN=1), in a build with QNN_SDK set. Either reads the slim model file,
-//! whose only encoder is the NPU's; elsewhere, and without QNN_SDK, pktito
+//! whose only encoder is the NPU's; elsewhere, and without QNN_SDK, the engine
 //! runs on the CPU alone.
 //!
-//! It also writes the catalog from pktito's models.json, the models the app
+//! It also writes the catalog from libpiquito's models.json, the models the app
 //! offers with their editions, which model.rs includes (catalog, below).
 //!
 //! Everything goes into one archive, and the system's libraries come after
@@ -42,6 +42,8 @@ const CORE: &[&str] = &[
     "captions.c",
     "language.c",
     "sentences.c",
+    // where the model likely failed: speech with no words, too few, a loop
+    "marks.c",
     // the encoder's passes, which the diarizer's encoder runs too
     "passes.c",
     // who speaks when (Nemotron 3 Diarization), and which speaker said each
@@ -55,10 +57,16 @@ const CORE: &[&str] = &[
     // is (pk_voice_name)
     "embed.c",
     "voices.c",
+    // Cohere Transcribe 2, a recognizer pk_asr hosts beside Parakeet
+    // (core/cohere.h): its encoder, its decoder and its word times
+    "cohere.c",
+    "cohere_encoder.c",
+    "cohere_decoder.c",
+    "cohere_align.c",
 ];
 
 /// A function in the instructions a backend's assembly names for itself,
-/// which its flags say nothing of, as pktito's Makefile probes its compiler
+/// which its flags say nothing of, as libpiquito's Makefile probes its compiler
 /// for them (PROBE_<id>): neon-sve's SVE and I8MM, neon-i8mm's I8MM, and
 /// neon-sme's SMOPA in a function that makes ZA its own in streaming mode,
 /// which a compiler older than SME's keywords cannot take.
@@ -96,24 +104,27 @@ fn assembles(os: &str, root: &Path, name: &str, flags: &[&str], src: &str) -> bo
             .is_ok()
 }
 
-// pktito's versions, which build.rs compares and the app's tests hold to
+// libpiquito's versions, which build.rs compares and the app's tests hold to
 // their cases
 #[path = "src/needs.rs"]
 mod needs;
 
-/// The version of the pktito vendored, core/pktito.h's PKTITO_VERSION, which
+/// The version of the libpiquito vendored, core/piquito.h's PIQUITO_VERSION, which
 /// a model's or an edition's `needs` in models.json is held to
 fn engine_version(root: &Path) -> [u64; 3] {
-    let h = std::fs::read_to_string(root.join("core/pktito.h")).expect("pktito's core/pktito.h");
+    let h =
+        std::fs::read_to_string(root.join("core/piquito.h")).expect("libpiquito's core/piquito.h");
     h.lines()
         .find_map(|l| {
             let mut w = l.split_whitespace();
-            (w.next() == Some("#define") && w.next() == Some("PKTITO_VERSION"))
+            (w.next() == Some("#define") && w.next() == Some("PIQUITO_VERSION"))
                 .then(|| w.next())
                 .flatten()
         })
         .and_then(|v| needs::version(v.trim_matches('"')))
-        .expect("core/pktito.h: PKTITO_VERSION, major.minor.patch")
+        .expect(
+            "core/piquito.h: PIQUITO_VERSION, major.minor.patch, a pre-release's suffix after it",
+        )
 }
 
 /// compiler-rt's builtins for the Mac, libclang_rt.osx.a, from the runtime
@@ -136,7 +147,7 @@ fn link_clang_runtime() {
             println!("cargo:rustc-link-lib=static:-bundle=clang_rt.osx");
         }
         None => println!(
-            "cargo:warning=pktito: no libclang_rt.osx.a in this compiler's runtime folder; a build for macOS under 15 will not link"
+            "cargo:warning=libpiquito: no libclang_rt.osx.a in this compiler's runtime folder; a build for macOS under 15 will not link"
         ),
     }
 }
@@ -160,11 +171,11 @@ fn ident(name: &str) -> String {
 /// ident) and its languages (PARAKEET_TDT_0_6B_V2_LANGUAGES), none for a
 /// catalog that names none. Returns their names.
 ///
-/// It offers what pktito-c picks unasked (core/editions.c's may, unnamed):
+/// It offers what piquito-c picks unasked (core/editions.c's may, unnamed):
 /// a model that transcribes, stable, that this engine loads, and of its
 /// editions the stable ones this engine loads. An edition's status is its
 /// own, absent meaning stable; its needs are its own, else its model's. The
-/// rest, a preview or a diarizer or a model for a later pktito, `pktito-c
+/// rest, a preview or a diarizer or a model for a later libpiquito, `piquito-c
 /// models --all` lists and the app never sees. A runtime this doesn't know
 /// stops the build, since the app would offer an edition it can't run; so
 /// does a model offered without its CPU edition, which every model falls
@@ -247,8 +258,11 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
                         .iter()
                         .map(|x| s(x, "a system"))
                         .collect();
+                    // the SHA-256 another chip of its Hexagon is held to
+                    // before its first run there (npucheck.rs)
+                    let check = r["check"].as_str().map(str::to_string);
                     format!(
-                        "Runtime::Qnn {{ chip: {:?}, systems: &{systems:?} }}",
+                        "Runtime::Qnn {{ chip: {:?}, systems: &{systems:?}, check: {check:?} }}",
                         s(&r["chip"], "a chip")
                     )
                 }
@@ -257,9 +271,12 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
             let encoder = ed
                 .get("encoder")
                 .map_or("None".to_string(), |p| format!("Some({})", part(p)));
+            // the GiB a device must report for editions::recommend to count
+            // the edition fast; 0 for any
+            let fast_memory = ed.get("fast_memory").and_then(Value::as_u64).unwrap_or(0);
             let _ = writeln!(
                 rs,
-                "    // {}\n    Edition {{ id: {id:?}, runtime: {runtime}, model: {}, encoder: {encoder} }},",
+                "    // {}\n    Edition {{ id: {id:?}, runtime: {runtime}, model: {}, encoder: {encoder}, fast_memory: {fast_memory} }},",
                 s(&ed["about"], "an edition's about"),
                 part(&ed["model"]),
             );
@@ -278,27 +295,84 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
                     .collect()
             })
             .unwrap_or_default();
+        // the languages it is offered for: its file's, less those models.json
+        // withholds (each with the measurement that says why, which
+        // libpiquito's tools/catalog.py checks), as libpiquito's core/editions.c
+        // passes over them
+        let withheld = m.get("withheld").and_then(Value::as_object);
+        let languages: Vec<String> = languages
+            .into_iter()
+            .filter(|l| withheld.is_none_or(|w| !w.contains_key(l)))
+            .collect();
+        // its rows, a language's error rate as a fraction on a public set
+        let measured: Vec<String> = m
+            .get("measured")
+            .and_then(Value::as_object)
+            .map(|rows| {
+                rows.iter()
+                    .map(|(lang, row)| {
+                        let rate = row
+                            .get("wer")
+                            .or(row.get("cer"))
+                            .and_then(Value::as_f64)
+                            .unwrap_or_else(|| panic!("{src}: {name}'s rate for {lang}"));
+                        format!("({lang:?}, {rate:?})")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        // and on everyday recordings, a language's error rate as a fraction:
+        // what editions::recommend and its dots go by
+        let everyday: Vec<String> = m
+            .get("everyday")
+            .and_then(Value::as_object)
+            .map(|rates| {
+                rates
+                    .iter()
+                    .map(|(lang, rate)| {
+                        let rate = rate
+                            .as_f64()
+                            .unwrap_or_else(|| panic!("{src}: {name}'s everyday rate for {lang}"));
+                        format!("({lang:?}, {rate:?})")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let released = m
+            .get("released")
+            .map_or(String::new(), |r| s(r, "a release"));
+        // its family, which Manage models finds its other size by, and its
+        // vendor, which the window names beside its release
+        let family = m.get("family").map_or(String::new(), |f| s(f, "a family"));
+        let by = m.get("by").map_or(String::new(), |b| s(b, "a vendor"));
         let _ = writeln!(
             rs,
-            "];\npub const {upper}_LANGUAGES: &[&str] = &{languages:?};\n"
+            "];\npub const {upper}_LANGUAGES: &[&str] = &{languages:?};\n\
+             pub const {upper}_MEASURED: &[(&str, f64)] = &[{}];\n\
+             pub const {upper}_RELEASED: &str = {released:?};\n\
+             pub const {upper}_FAMILY: &str = {family:?};\n\
+             pub const {upper}_BY: &str = {by:?};\n\
+             pub const {upper}_EVERYDAY: &[(&str, f64)] = &[{}];\n",
+            measured.join(", "),
+            everyday.join(", "),
         );
         names.push(name);
     }
     names
 }
 
-/// The catalog's models and editions, from pktito's models.json, which
-/// `pktito-c models` reads too, so the library and the app offer the same
+/// The catalog's models and editions, from libpiquito's models.json, which
+/// `piquito-c models` reads too, so the library and the app offer the same
 /// files: offered's consts, which model.rs's CATALOG gives with what the
 /// window says of each model; MODELS, their names, which a test holds
 /// CATALOG to; and DEFAULT_BASE, where the files are.
 fn catalog(json: &Path, engine: [u64; 3], out: &Path) {
-    let text = std::fs::read_to_string(json).expect("pktito's models.json");
+    let text = std::fs::read_to_string(json).expect("libpiquito's models.json");
     let v: serde_json::Value = serde_json::from_str(&text).expect("models.json isn't JSON");
     let mut rs = String::new();
     let _ = writeln!(
         rs,
-        "// build.rs's, from pktito's models.json: change that, not this\n"
+        "// build.rs's, from libpiquito's models.json: change that, not this\n"
     );
     let _ = writeln!(
         rs,
@@ -316,7 +390,7 @@ fn catalog(json: &Path, engine: [u64; 3], out: &Path) {
         &mut rs,
         "diarize",
         "DIARIZER",
-        "PKTITO_DIARIZER_PREVIEW",
+        "PIQUITO_DIARIZER_PREVIEW",
     );
     // the speaker embedder, fetched with the diarizer, for speakers
     // recognized across recordings (voices.rs)
@@ -327,7 +401,7 @@ fn catalog(json: &Path, engine: [u64; 3], out: &Path) {
         &mut rs,
         "embed",
         "EMBEDDER",
-        "PKTITO_EMBEDDER_PREVIEW",
+        "PIQUITO_EMBEDDER_PREVIEW",
     );
     credits("models.json", &v, &mut rs);
     std::fs::write(out, rs).expect("OUT_DIR/catalog.rs");
@@ -374,11 +448,11 @@ fn credits(src: &str, v: &serde_json::Value, rs: &mut String) {
 /// The diarizer the app offers, as DIARIZER: the first diarize entry of a
 /// catalog in models.json's form that is stable and that this engine loads
 /// (the approved design's default diarizer), with its licence and its CPU
-/// edition's file; None where there is none. With PKTITO_DIARIZER_PREVIEW
+/// edition's file; None where there is none. With PIQUITO_DIARIZER_PREVIEW
 /// set, the first one whatever its status and needs: for building speakers
 /// into the app (PKT-27) before the entry goes stable with the engine that
 /// loads it. A release is built without it. The same for the speaker
-/// embedder, its task "embed", as EMBEDDER, with PKTITO_EMBEDDER_PREVIEW.
+/// embedder, its task "embed", as EMBEDDER, with PIQUITO_EMBEDDER_PREVIEW.
 fn diarizer(
     src: &str,
     v: &serde_json::Value,
@@ -433,23 +507,34 @@ fn diarizer(
     );
 }
 
-/// pktito's made-up catalog for the rules (tests/editions-rules.json),
+/// libpiquito's made-up catalog for the rules (tests/editions-rules.json),
 /// through offered as models.json goes: what the app offers of it, for the
 /// test that holds the app to tests/editions-rules.tsv (editions.rs),
-/// RULES, each model it offers with its editions
+/// RULES, each model it offers with its editions, languages, rows,
+/// release and everyday rates
 fn rules(json: &Path, engine: [u64; 3], out: &Path) {
-    let text = std::fs::read_to_string(json).expect("pktito's tests/editions-rules.json");
+    let text = std::fs::read_to_string(json).expect("libpiquito's tests/editions-rules.json");
     let v: serde_json::Value =
         serde_json::from_str(&text).expect("tests/editions-rules.json isn't JSON");
     let mut rs = String::new();
     let _ = writeln!(
         rs,
-        "// build.rs's, from pktito's tests/editions-rules.json: change that, not this\n"
+        "// build.rs's, from libpiquito's tests/editions-rules.json: change that, not this\n"
     );
     let names = offered("tests/editions-rules.json", &v, engine, &mut rs);
-    let _ = writeln!(rs, "pub const RULES: &[(&str, &[Edition])] = &[");
+    let _ = writeln!(
+        rs,
+        "/// a model: name, editions, languages, rows, release, everyday rates\n\
+         pub type Rule = (\n    &'static str,\n    &'static [Edition],\n    &'static [&'static str],\n    \
+         &'static [(&'static str, f64)],\n    &'static str,\n    &'static [(&'static str, f64)],\n);\n\n\
+         pub const RULES: &[Rule] = &["
+    );
     for n in &names {
-        let _ = writeln!(rs, "    ({n:?}, {}),", ident(n));
+        let u = ident(n);
+        let _ = writeln!(
+            rs,
+            "    ({n:?}, {u}, {u}_LANGUAGES, {u}_MEASURED, {u}_RELEASED, {u}_EVERYDAY),"
+        );
     }
     let _ = writeln!(rs, "];");
     std::fs::write(out, rs).expect("OUT_DIR/rules.rs");
@@ -457,7 +542,7 @@ fn rules(json: &Path, engine: [u64; 3], out: &Path) {
 
 fn base(os: &str, root: &Path) -> cc::Build {
     let mut b = cc::Build::new();
-    // pktito's numbers are the same bits on every backend only without
+    // libpiquito's numbers are the same bits on every backend only without
     // contraction, and it is slow without optimization, debug build or not.
     // Without errno, sqrtf is the CPU's square root instruction (the same
     // correctly rounded bits) and not a call into libm, whose sqrtf alone
@@ -495,12 +580,12 @@ fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
     let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap();
-    let root = manifest.join("../vendor/pktito");
-    println!("cargo:rerun-if-changed=../vendor/pktito");
+    let root = manifest.join("../vendor/piquito");
+    println!("cargo:rerun-if-changed=../vendor/piquito");
     println!("cargo:rerun-if-changed=native");
     println!("cargo:rerun-if-env-changed=QNN_SDK");
-    println!("cargo:rerun-if-env-changed=PKTITO_DIARIZER_PREVIEW");
-    println!("cargo:rerun-if-env-changed=PKTITO_EMBEDDER_PREVIEW");
+    println!("cargo:rerun-if-env-changed=PIQUITO_DIARIZER_PREVIEW");
+    println!("cargo:rerun-if-env-changed=PIQUITO_EMBEDDER_PREVIEW");
     // the catalog's models the app offers, and those of the made-up one
     // that holds it to the rules (catalog, rules)
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
@@ -522,7 +607,7 @@ fn main() {
 
     let family: Vec<(&str, Vec<&str>)> = match arch.as_str() {
         // neon-dp's three variants, each its C with another int8 product,
-        // on its flags as pktito's Makefile builds them (pktito's
+        // on its flags as libpiquito's Makefile builds them (libpiquito's
         // backend/neon-dp/CLIMB.md, by date):
         // - neon-sve, a loop of SVE and I8MM assembly (SMMLA): 15 to 16%
         //   over neon-dp on the GB10's ten X925s, 24% on one (2026-11-02);
@@ -546,17 +631,27 @@ fn main() {
             ("neon-dp", vec!["-march=armv8.2-a+dotprod"]),
             ("neon", vec!["-march=armv8-a"]),
         ],
-        // neon-sme first on the Mac, as pktito's Makefile builds it there
+        // neon-sme first on the Mac, as libpiquito's Makefile builds it there
         // alone: neon-dp with SME2's SMOPA and FMOPA for its int8 and float
         // products, run where the system says SME2 with a 64-byte streaming
         // vector (core/os.c). The M5 Ultra's test.wav went from 0.183 to
         // 0.173 s, the base M4's from 0.58 to 0.376 s, and the M4 Pro's ten
-        // minutes of the diarizer from 2.278 to 1.716 s (pktito's
-        // backend/neon-dp/CLIMB.md, 2026-11-24). Not on iOS yet: the
-        // iPhone 16e is not timed with it.
+        // minutes of the diarizer from 2.278 to 1.716 s (libpiquito's
+        // backend/neon-dp/CLIMB.md, 2026-11-24).
         "aarch64" if os == "macos" => vec![
             ("neon-sme", vec!["-mcpu=apple-m1+sme2"]),
             ("neon-dp", vec!["-mcpu=apple-m1"]),
+            ("neon", vec!["-march=armv8-a"]),
+        ],
+        // The same on iOS: the A18 has SME2 with a 64-byte streaming
+        // vector. On the iPhone 16e, Cohere nano on the Neural Engine took
+        // AliceBench's first chapter (640.5 s) from 2.32 s with neon-dp to
+        // 2.02-2.20 s, and Parakeet v2 from 2.07 to 1.92 s (libpiquito's
+        // backend/neon-dp/CLIMB.md, 2026-12-10). Phones without SME2 keep
+        // neon-dp.
+        "aarch64" if os == "ios" => vec![
+            ("neon-sme", vec!["-mcpu=apple-m1+sme2"]),
+            ("neon-dp", vec!["-march=armv8.2-a+dotprod"]),
             ("neon", vec!["-march=armv8-a"]),
         ],
         "aarch64" => vec![
@@ -586,7 +681,7 @@ fn main() {
         _ => vec![],
     };
 
-    // the backends this compiler can build, as pktito's Makefile asks
+    // the backends this compiler can build, as libpiquito's Makefile asks
     let mut objects = Vec::new();
     let mut built = Vec::new();
     for (name, flags) in &family {
@@ -603,7 +698,7 @@ fn main() {
             objects.extend(b.compile_intermediates());
             built.push(*name);
         } else {
-            println!("cargo:warning=pktito: this compiler cannot build {name}; left out");
+            println!("cargo:warning=libpiquito: this compiler cannot build {name}; left out");
         }
     }
 
@@ -650,18 +745,26 @@ fn main() {
     }
     core.file(root.join("backend/ref/kernels.c"))
         .file(root.join("backend/kernels.c"))
-        // what core/ calls for a GPU: the Vulkan encoders where they are
-        // built, "no GPU" elsewhere
+        // what core/ calls for a GPU: the CUDA and Vulkan encoders where
+        // they are built, "no GPU" elsewhere
         .file(root.join("gpu/gpu.c"));
-    // The encoders on a GPU through Vulkan, where pktito's Makefile builds
-    // them (VULKAN=1): Linux and Windows, not the Mac, iOS or Android. No
-    // Vulkan SDK to build with (gpu/vk_min.h), and none to run: the
-    // system's loader is opened when a model first asks (dlopen of
-    // libvulkan.so.1, LoadLibraryA of vulkan-1.dll), and a machine without
-    // one, or with a GPU its probe finds no faster than the CPU, runs as it
-    // did. Their shaders are compiled in (gpu/shaders_spv.h)
+    // The encoders on a GPU, where libpiquito's Makefile builds them (CUDA=1,
+    // VULKAN=1): Linux and Windows, not the Mac, iOS or Android. gpu.c tries
+    // CUDA first, on an NVIDIA GPU from Ampere on, and Vulkan for any GPU
+    // CUDA does not take. Neither needs an SDK to build with (gpu/cu_min.h,
+    // gpu/vk_min.h) or anything installed to run: the driver's library is
+    // opened when a model first asks (dlopen of libcuda.so.1 and
+    // libvulkan.so.1; on Windows nvcuda.dll and vulkan-1.dll from System32
+    // alone), and a machine without one, or with a GPU its probe finds no
+    // faster than the CPU, runs on the CPU. CUDA's kernels are compiled in
+    // as PTX (gpu/kernels_ptx.h), Vulkan's shaders as SPIR-V
+    // (gpu/shaders_spv.h).
     if os == "linux" || os == "windows" {
-        for f in ["vk_device.c", "vk_parakeet.c", "vk_diar.c"] {
+        for f in ["cu_device.c", "cu_parakeet.c", "cu_diar.c", "cu_cohere.c"] {
+            core.file(root.join("gpu").join(f));
+        }
+        core.define("PK_CUDA", None);
+        for f in ["vk_device.c", "vk_parakeet.c", "vk_diar.c", "vk_cohere.c"] {
             core.file(root.join("gpu").join(f));
         }
         core.define("PK_VULKAN", None);
@@ -677,10 +780,10 @@ fn main() {
     for o in &objects {
         core.object(o);
     }
-    core.compile("pktito");
+    core.compile("piquito");
 
     // lsc, the lossless snippet codec: the audio the app heard, kept in its
-    // LSC1 files (audiocache.rs). C11 and libm, nothing of pktito's; its
+    // LSC1 files (audiocache.rs). C11 and libm, nothing of libpiquito's; its
     // decoder is integer arithmetic, so a file reads the same everywhere.
     // Its fast build (vendor/lsc/fast), which lsc's check-diff holds to its
     // reference's bytes: 4.2x the decode, 4.5x the fast encode on an M4 Pro
@@ -749,7 +852,10 @@ fn main() {
     // 1903 and later): the engine opens the model, and its reader a WAV,
     // with CreateFileA and fopen on the UTF-8 path Rust hands it, which in
     // the old code page names another file, or none, past ASCII - a
-    // %APPDATA% under C:\Users\José. Android and iOS have no Tauri (Cargo.toml)
+    // %APPDATA% under C:\Users\José. And longPathAware, which lets Win32 take
+    // a path past MAX_PATH where the system's LongPathsEnabled is set; where
+    // it is not, decode.rs gets the C readers past it (past_max_path).
+    // Android and iOS have no Tauri (Cargo.toml)
     if os == "android" || os == "ios" {
         return;
     }

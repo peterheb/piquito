@@ -1,4 +1,4 @@
-//! What the window (main.rs) and the command line (bin/pktito-cli.rs)
+//! What the window (main.rs) and the command line (bin/piquito-cli.rs)
 //! share: reading audio and video, the models and their download, the
 //! engine, transcribing, the computer kept awake while it goes, the recent
 //! list's transcripts, the voices recognized across them (voices.rs), the formats a transcript is saved in, and the
@@ -22,10 +22,11 @@ pub mod lsc;
 pub mod model;
 pub mod mp3;
 pub mod mp4;
-// build.rs's comparison of pktito's versions, here for its tests alone
+pub mod npucheck;
+// build.rs's comparison of libpiquito's versions, here for its tests alone
+pub mod engine;
 #[cfg(test)]
 mod needs;
-pub mod pktito;
 pub mod recent;
 pub mod score;
 #[cfg(unix)]

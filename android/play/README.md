@@ -1,6 +1,6 @@
 # Google Play
 
-What Play asks of the Android app before it can be listed, and pktito's
+What Play asks of the Android app before it can be listed, and Piquito's
 answers, for a personal developer account in Peter's name. The answers
 describe the app as it is on the `android` branch; where one waits on
 something still to come, it says so.
@@ -25,10 +25,10 @@ python3 android/notices.py --check                  # the licenses list is the b
 
 ## Store listing
 
-- **Name:** pktito
+- **Name:** Piquito
 - **Icon:** `icon-512.png` (from `android/icon.py`)
 - **Category:** Productivity
-- **Website:** https://pktito.net · **Privacy policy:** https://pktito.net/privacy
+- **Website:** https://piquito.net · **Privacy policy:** https://piquito.net/privacy
 - **Contact email:** peter.hebert@pktito.net, the account's support email, which the
   privacy policy gives too
 - **Still to choose:** the 1024 × 500 feature graphic (three drafts), and 2 to
@@ -38,7 +38,7 @@ python3 android/notices.py --check                  # the licenses list is the b
 
 ## App content
 
-**Privacy policy.** https://pktito.net/privacy, once the site carries its
+**Privacy policy.** https://piquito.net/privacy, once the site carries its
 Android paragraph (fc3d142, not deployed). The app has the same words in
 About, Privacy.
 
@@ -54,7 +54,7 @@ purchases.
 The recordings and transcripts never do: the engine runs on the device, and
 files come and go only through the system's pickers, Open with and Share.
 The one thing that leaves is the model download's request to
-models.pktito.net, from the setup screen or the model menu: the IP address
+models.piquito.net, from the setup screen or the model menu: the IP address
 and user agent the server logs, for security and to count downloads, as the
 policy says. A model file of one's own is copied into the app from the
 system's picker and never leaves the device. Google's form has no
@@ -73,17 +73,17 @@ recommends over dataSync for a transfer the user asks for, and which is not
 a foreground service; on Android 10 to 13, which have no such jobs, it is a
 dataSync foreground service, so dataSync has a second use case:
 
-|             | mediaProcessing                                                                                                                                                                                                                                                                                                                                                                  | dataSync                                     |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Use case    | Media transcoding                                                                                                                                                                                                                                                                                                                                                                | Local processing: Other                      |
-| Description | pktito transcribes an audio or video file the user chose, on the device: it turns its speech into text. An hour of audio takes about 50 seconds on a Snapdragon X Elite laptop (69.8 times real time, AliceBench), and longer on a phone. The user starts it with a tap and sees its progress in a notification, which opens the app, where Stop is. It never starts on its own. | The same transcription, on Android 10 to 14. |
-| If deferred | The user waits for a transcript they asked for. Interrupted, it ends where it got to, and finishing it means transcribing the recording again: the app keeps nothing to resume from.                                                                                                                                                                                             | The same.                                    |
+|             | mediaProcessing                                                                                                                                                                                                                                                                                                                                                                   | dataSync                                     |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Use case    | Media transcoding                                                                                                                                                                                                                                                                                                                                                                 | Local processing: Other                      |
+| Description | Piquito transcribes an audio or video file the user chose, on the device: it turns its speech into text. An hour of audio takes about 50 seconds on a Snapdragon X Elite laptop (69.8 times real time, AliceBench), and longer on a phone. The user starts it with a tap and sees its progress in a notification, which opens the app, where Stop is. It never starts on its own. | The same transcription, on Android 10 to 14. |
+| If deferred | The user waits for a transcript they asked for. Interrupted, it ends where it got to, and finishing it means transcribing the recording again: the app keeps nothing to resume from.                                                                                                                                                                                              | The same.                                    |
 
-|             | dataSync, the model download (Android 10 to 13)                                                                                                                                                                                                                             |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Use case    | Network transfer: Upload or download                                                                                                                                                                                                                                        |
-| Description | pktito downloads the speech model the user chose (624 or 648 MB, once) from models.pktito.net, when they tap Download on the setup screen or choose a model in the model menu. Its progress is in a notification; the app has Pause and Cancel. It never starts on its own. |
-| If deferred | The app cannot transcribe until it has a model. Interrupted, the download keeps what it has and goes on from there.                                                                                                                                                         |
+|             | dataSync, the model download (Android 10 to 13)                                                                                                                                                                                                                               |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Use case    | Network transfer: Upload or download                                                                                                                                                                                                                                          |
+| Description | Piquito downloads the speech model the user chose (624 or 648 MB, once) from models.piquito.net, when they tap Download on the setup screen or choose a model in the model menu. Its progress is in a notification; the app has Pause and Cancel. It never starts on its own. |
+| If deferred | The app cannot transcribe until it has a model. Interrupted, the download keeps what it has and goes on from there.                                                                                                                                                           |
 
 The videos: for the transcription, choose a recording, see the transcription
 start with its notification, switch to another app while the notification
@@ -98,7 +98,7 @@ unlisted.
 **Generative AI.** Play's AI-generated content policy covers apps that make
 new content from prompts: chatbots, image generators, made-up voices or
 videos of people ([AI-generated content](https://support.google.com/googleplay/android-developer/answer/14094294)).
-pktito writes down what a recording says. It takes no prompt and generates
+Piquito writes down what a recording says. It takes no prompt and generates
 nothing, so the policy should not apply. If the Console asks, the answer is
 on-device speech recognition.
 

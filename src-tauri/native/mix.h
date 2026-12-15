@@ -1,6 +1,6 @@
 /* A decoder's audio on its way to the engine: interleaved float frames at
  * the decoder's own rate and in all its channels, mixed to one channel and
- * brought to the engine's rate by pktito's resampler. Every decoder - Media
+ * brought to the engine's rate by its resampler. Every decoder - Media
  * Foundation, AVFoundation, ffmpeg - hands its samples over unconverted, so
  * the same samples make the same signal whichever decoded them, run after
  * run. (AVFoundation's resampler makes a slightly different signal on each

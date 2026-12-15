@@ -21,8 +21,7 @@ func turnsOf(_ rows: [Segment], _ n: Int) -> [Hit] {
 /// Each match of query in rows, the sentences, as the desktop finds them
 /// (app.js, runFind; Android's Find.kt): its words trimmed, without regard
 /// to case, each match at a word's start (startsWord) and after the one
-/// before it; with a speaker found (who), in their sentences alone (Peter,
-/// 2026-11-15: a speaker and a phrase of theirs).
+/// before it; with a speaker found (who), in their sentences alone (a speaker and a phrase of theirs).
 func findIn(_ rows: [Segment], _ query: String, who: Int = 0) -> [Hit] {
     let sought = query.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !sought.isEmpty else { return [] }
@@ -61,8 +60,7 @@ func shownRows(_ rows: [Segment], _ hits: [Hit], _ query: String, who: Int) -> [
 }
 
 /// Whether a match of q at j in text starts a word, as every match must:
-/// "cat" finds "Cat" and "cats", not "concatenate" or "scat" (Peter,
-/// 2026-11-04; app.js, startsWord). At the text's start or after a character
+/// "cat" finds "Cat" and "cats", not "concatenate" or "scat" (app.js, startsWord). At the text's start or after a character
 /// that is no letter, digit or mark, an apostrophe too ("neill" finds
 /// "O'Neill", "homme" "l'homme"); a search that itself begins with no letter
 /// or digit ("'s", "-19") matches anywhere.
@@ -146,8 +144,7 @@ final class Finder {
 
     var searching: Bool { open || !query.isEmpty || who != 0 }
 
-    /// Speaker n found, as a search finds a word (app.js, findWho; Peter,
-    /// 2026-11-15, naming his speakers: "who is this Speaker 4", needing "to
+    /// Speaker n found, as a search finds a word (app.js, findWho; naming his speakers: "who is this Speaker 4", needing "to
     /// hear their words and read the context"): their turns the matches, the
     /// field open with their name in it, without the keyboard, which would
     /// cover the turns; the arrows step from turn to turn with the playhead.
@@ -160,8 +157,7 @@ final class Finder {
     }
 
     /// The speaker found let go and the words kept (FindField: their x,
-    /// which a phone's keyboard needs, having no delete for an empty field;
-    /// Peter, 2026-11-16); with no words, the search ends.
+    /// which a phone's keyboard needs, having no delete for an empty field); with no words, the search ends.
     func dropWho() {
         who = 0
         if query.isEmpty { clear() }
@@ -256,7 +252,7 @@ struct FindField: View {
     var nameOf: (Int) -> String = { _ in "" }
     /// the speaker found shown in the field; a phone's has them on the line
     /// under it (FindLine, WhoBadge), where in the field they left little
-    /// room to type (Peter, 2026-11-18)
+    /// room to type
     var whoInside = true
     @FocusState private var typing: Bool
     /// the field's width: under 360, with words typed, the speaker found is
@@ -318,7 +314,7 @@ struct FindField: View {
                 .disabled(hits.count < 2)
             }
             // and while the keys are in it, empty or not, the way out of it
-            // (Peter, 2026-11-18: a phone's had none until something was typed)
+            // (a phone's had none until something was typed)
             if opened || !finder.query.isEmpty || finder.who != 0 || typing {
                 Button {
                     finder.clear()

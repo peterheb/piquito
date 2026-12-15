@@ -73,9 +73,9 @@ struct Work: View {
         let edge: CGFloat = roomy ? 24 : 16
         // who said what (Speakers): those of the transcript in the order they
         // first speak, their names shown unless the transcript's switch hid
-        // them, whatever the start screen's (Peter, 2026-11-19), one as much as
+        // them, whatever the start screen's, one as much as
         // eight: the model may have heard two voices as one, which New
-        // speaker puts right (Peter, 2026-11-14); the formats name no one
+        // speaker puts right; the formats name no one
         // for one voice (app.js, turnsShown)
         let spk = Speakers.shared
         let present = Speakers.present(rows)
@@ -85,8 +85,7 @@ struct Work: View {
         let known = Voices.shared
         let recd = review && spoken && known.offered ? known.proposed : []
         let saved: (() -> Void)? = known.offered ? { known.showing = true } : nil
-        // with one voice too, which the bar shows where it was heard (Peter,
-        // 2026-11-18; app.js, turnsShown)
+        // with one voice too, which the bar shows where it was heard (app.js, turnsShown)
         let turns = spoken
         // a speaker found, their turns (Finder.findWho), or with words typed
         // the words' in their sentences alone, while their name shows:
@@ -100,7 +99,7 @@ struct Work: View {
         // the strip keeps the bar's place: the turns shown, the speakers being
         // found, or a transcription finding them as it goes (app.js, barShown)
         // and a speaker found, one voice or more, whose own turns it shows
-        // (Peter, 2026-11-18)
+        //
         let place =
             (review && (turns || spk.finding)) || (review && spoken && who != 0)
             || (t.running && t.diarizing)
@@ -226,6 +225,10 @@ struct Work: View {
             Rows(
                 rows: rows, review: review, marks: marks, hits: hits, view: view,
                 stats: stats(review), edge: edge, jump: jumped, scrub: scrubbed,
+                // a finished transcript's, and not with Only matches, whose
+                // rows are the search's
+                unheard: review && view == nil ? t.marks : [],
+                onTry: { s.again = Again.Open(mark: $0) },
                 speakers: Rows.Voices(
                     turns: turns, editable: review && spoken, present: present, names: t.names,
                     recognized: recd, joined: spk.joined,
@@ -343,7 +346,8 @@ struct Work: View {
         let t = Transcriber.shared
         guard review && !t.segments.isEmpty && t.transcribed > 0 else { return nil }
         return L(
-            "stats_transcribed", clock(t.transcribed), pace(t.done * t.duration, t.transcribed))
+            "stats_transcribed", took(t.transcribed), pace(t.done * t.duration, t.transcribed),
+            Models.shared.labelOf(t.transcript?.model ?? ""))
     }
 }
 
@@ -406,11 +410,15 @@ private struct Header: View {
 
     private var name: some View {
         let t = Transcriber.shared
-        return HStack(spacing: 10) {
-            // a file's name: one line, cut in the middle, which keeps its extension
-            Text(t.name).pk(PkType.ui).foregroundStyle(Pk.ink).lineLimit(1).truncationMode(.middle)
-            // until the ring has progress: reading, the model loading, the first chunk
-            if t.running && !(t.step == .transcribing && t.done > 0) { Spinner() }
+        return VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 10) {
+                // a file's name: one line, cut in the middle, which keeps its extension
+                Text(t.name).pk(PkType.ui).foregroundStyle(Pk.ink).lineLimit(1)
+                    .truncationMode(.middle)
+                // until the ring has progress: reading, the model loading, the first chunk
+                if t.running && !(t.step == .transcribing && t.done > 0) { Spinner() }
+            }
+            if t.step == .done, let made = t.transcript?.model, !t.id.isEmpty { Made(model: made) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -426,6 +434,40 @@ private struct Header: View {
             IconButton(icon: .copy, label: L("copy_text")) { s.copy() }
             ShareAs().fixedSize()
         }
+    }
+}
+
+/// Under a finished transcript's name, its language (the mocks' "English"),
+/// a menu: Transcribe again, the whole recording with another model (Again),
+/// and where it has them, its earlier versions (VersionsSheet). The language
+/// stays on screen because a wrong one is the likeliest bad transcript and
+/// the menu mends it; the model is in the stats under the transcript, since
+/// most people never change it. A model of one language
+/// says it; one with no language heard gives its name.
+private struct Made: View {
+    let model: String
+
+    var body: some View {
+        let t = Transcriber.shared
+        let s = AppState.shared
+        let only = Models.shared.offer(model)?.entry.languages
+        let lang = !t.language.isEmpty ? t.language : (only?.count == 1 ? only![0] : "")
+        let words = lang.isEmpty ? Models.shared.labelOf(model) : languageName(lang)
+        Menu {
+            Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
+            if !t.earlier.isEmpty {
+                Button(L("versions_title")) { s.versions = true }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(words).font(PkType.small.font(14)).lineLimit(1)
+                PkIcon.down.frame(width: 14, height: 14)
+            }
+            .foregroundStyle(Pk.inkMuted)
+            .frame(minHeight: 28)
+            .contentShape(Rectangle())
+        }
+        .accessibilityLabel(words)
     }
 }
 
@@ -513,7 +555,7 @@ func share(_ url: URL, from view: UIView?) {
 /// speaker found, and the glass, which opens it so, while there is neither,
 /// as a phone's find in page does (Android's SpeakersLine). At the line's
 /// start, not its far end, where a reader might not see that the transcript
-/// can be searched (Peter, 2026-10-31).
+/// can be searched.
 struct FindLine: View {
     /// The speakers' switch as the line shows it (Work.switchOf).
     struct Switch {
@@ -702,8 +744,17 @@ private struct Rows: View {
     /// the waveform's seeks so far, each a jump to bring into sight (Work)
     let jump: Int
     let scrub: Scrub
+    /// the passages where the model likely failed, each before the first row
+    /// that starts in or after it (app.js, rowsHtml), with Try another model
+    let unheard: [Unheard]
+    let onTry: (Unheard) -> Void
     let speakers: Voices
     let seek: (Double, Bool) -> Void
+
+    /// The marks before row i: those from the start of the row before it on.
+    private func unheard(before i: Int) -> [Unheard] {
+        unheard.filter { $0.start <= rows[i].start && (i == 0 || $0.start > rows[i - 1].start) }
+    }
 
     /// The speakers as the rows show them (Work): the turns, a second voice
     /// heard; whether a sentence's speaker can be changed, the names shown
@@ -711,7 +762,7 @@ private struct Rows: View {
     /// move's sentence made one again, lit a moment. The rows keep the
     /// lines' gutter only where there are lines or will be: a transcript
     /// without speakers has its text at the screen's edge, and wraps anew
-    /// when they are turned on (Peter, 2026-11-20). While they are found
+    /// when they are turned on. While they are found
     /// for a transcript already made, heard: what the diarizer has so far.
     struct Voices {
         let turns: Bool
@@ -739,7 +790,7 @@ private struct Rows: View {
     /// The speakers found so far (Speakers.growing), up to a time: a
     /// sentence wholly heard has the line and name of whoever talks most of
     /// it, so the rows on the screen fill in as the find reaches them, as a
-    /// transcription with speakers draws them (Peter, 2026-11-20). The
+    /// transcription with speakers draws them. The
     /// find's own answer replaces them at its end, a sentence two people
     /// share then split between them.
     struct Heard {
@@ -862,6 +913,11 @@ private struct Rows: View {
                                     last: i == rows.count - 1
                                         || v.heard?.speaker(rows[i + 1]) != n || to)
                             }
+                        ForEach(unheard(before: i), id: \.self) { k in
+                            MarkRow(
+                                mark: k, base: base, inset: SegRow.inset,
+                                seek: { seek(k.start, false) }, onTry: { onTry(k) })
+                        }
                         SegRow(
                             s: s, index: i, now: now,
                             word: now
@@ -888,6 +944,13 @@ private struct Rows: View {
                         .onDisappear {
                             if drawn.frames[i]?.only == (view != nil) { drawn.frames[i] = nil }
                         }
+                    }
+                    // the marks after the last row's start
+                    ForEach(unheard.filter { $0.start > (rows.last?.start ?? -1) }, id: \.self) {
+                        k in
+                        MarkRow(
+                            mark: k, base: base, inset: SegRow.inset,
+                            seek: { seek(k.start, false) }, onTry: { onTry(k) })
                     }
                     // with Only matches and nothing found, where the sentences would be
                     if view?.isEmpty == true {
@@ -954,7 +1017,7 @@ private struct Rows: View {
                 if was < 0 || chasing != nil || seen.contains(was) { bring(now, list) }
             }
             // a finger scrubbing the waveform: the sentence under the playhead,
-            // at once, to read while looking for a place (Peter, 2026-11-18)
+            // at once, to read while looking for a place
             .onChange(of: scrub) {
                 guard !hands, let r = rows.lastIndex(where: { $0.start <= scrub.at + 1e-3 }),
                     view?.contains(r) ?? true
@@ -983,7 +1046,7 @@ private struct Rows: View {
                 if away != 0 {
                     // whole seconds: the strip's hundredths running here as well, at
                     // the screen's top and its foot, drew the eye from the text
-                    // (Peter, 2026-11-20)
+                    //
                     NowButton(up: away < 0, time: hms(position, base.duration)) {
                         chasing = current
                         tries = 0
@@ -1250,7 +1313,7 @@ private struct SegRow: View, Equatable {
                 }
             }
         }
-        // sentences 12 apart (app.css, .pk-seg; Peter, 2026-11-15: at 16, a
+        // sentences 12 apart (app.css, .pk-seg; at 16, a
         // touch loose)
         .padding(.leading, column != nil ? 16 : Self.inset + (gutter ? Self.gutter : 0))
         .padding(.trailing, column != nil ? 16 : Self.inset)
@@ -1289,8 +1352,7 @@ private struct SegRow: View, Equatable {
     /// are: in the font's own, 11 over the text where they have 14 (the
     /// spacing audit, 2026-11-15). The row playing is its ground alone: the
     /// beak's square after its time went, as on the desktop and Android,
-    /// where beside the speakers' marks it read as one of them (Peter,
-    /// 2026-11-14).
+    /// where beside the speakers' marks it read as one of them.
     private var time: some View {
         Text(verbatim: base.at(s.start))
             .pk(PkType.stamp)
@@ -1334,8 +1396,7 @@ private struct Sentence: View {
     /// .pk-speaker.is-other)
     var other = false
     /// the name was recognized: its mark after it, at the speaker's first
-    /// turn alone (at every turn it was 183 marks in one transcript, Peter,
-    /// 2026-12-04)
+    /// turn alone (at every turn it was 183 marks in one transcript)
     var recognized = false
     var menu: WhoMenu? = nil
     var lit: Speakers.Joined? = nil
@@ -1599,7 +1660,7 @@ extension Pk {
 }
 
 /// Back to the row playing, for a reader who has scrolled away from it while
-/// it plays (Peter, 2026-11-18: "I find myself getting lost"): over the foot
+/// it plays ("I find myself getting lost"): over the foot
 /// of the transcript, an arrow the way the row is and the playhead's time,
 /// in the toast's floating box. The time says what the arrow points at,
 /// where no icon says "now".

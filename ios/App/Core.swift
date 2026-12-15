@@ -1,7 +1,7 @@
 import Foundation
-import PktitoCore
+import PiquitoCore
 
-/// What pktito's core says went wrong, in its own words (English), and
+/// What Piquito's core says went wrong, in its own words (English), and
 /// where it has one, its catalog key and what said so, for the app's own
 /// words (Words.swift, words).
 struct CoreError: LocalizedError {
@@ -19,7 +19,7 @@ struct CoreError: LocalizedError {
 /// T, or the core's error. The string is the core's to have been given and
 /// the caller's to free, here.
 private func take<T: Decodable>(_ s: UnsafeMutablePointer<CChar>?, as: T.Type) throws -> T {
-    guard let s else { throw CoreError("pktito's core gave no answer") }
+    guard let s else { throw CoreError("Piquito's core gave no answer") }
     defer { pkapp_free_string(s) }
     let data = Data(bytes: s, count: strlen(s))
     if let failed = try? JSONDecoder().decode(Failed.self, from: data) {
@@ -66,11 +66,32 @@ struct Stretch: Codable, Hashable {
     let speaker: Int
 }
 
+/// A passage where the model likely failed (transcribe.rs, Mark): in
+/// seconds of the recording, the speech in it the model wrote no word for,
+/// and what showed it ("gap", "sparse", "loop"), for the transcript's "No
+/// words for 1:12 of speech" and its Try another model.
+struct Unheard: Codable, Hashable {
+    let start: Double
+    let end: Double
+    let unheard: Double
+    let kinds: [String]
+
+    /// Its line's words, as the desktop's (app.js, passageHtml): a gap by the
+    /// speech unheard, the others by the passage's length.
+    var words: String {
+        if kinds.contains("gap") { return L("mark_gap", clock(unheard)) }
+        return L(kinds.contains("sparse") ? "mark_sparse" : "mark_loop", clock(end - start))
+    }
+}
+
 /// What a transcription gives: the core's Transcript, which format() takes
 /// back as it is. With speakers, the names given in place of Speaker n,
 /// speaker n's at n - 1 ("" keeps Speaker n), each speaker's stretches for
 /// the bar, and the diarizer that found them, each left out of the JSON
 /// without them, as ios.rs's are, and hidden where its own switch hid them.
+/// And the passages where the model likely failed, and the language of its
+/// words, which Transcribe again starts on (ios.rs, Transcript); and what
+/// made it, for its JSON (format.rs, Made), kept as the core wrote it.
 struct Transcript: Codable {
     let duration: Double
     /// false where stop() ended it before the end
@@ -82,11 +103,15 @@ struct Transcript: Codable {
     var diarizer = ""
     /// its speakers hidden by the Speakers switch on it (recent.rs, hidden)
     var hidden = false
+    var marks: [Unheard] = []
+    var language = ""
+    var made: JSONValue? = nil
 }
 
 extension Transcript {
     private enum Keys: String, CodingKey {
-        case duration, complete, model, segments, names, stretches, diarizer, hidden
+        case duration, complete, model, segments, names, stretches, diarizer, hidden, marks,
+            language, made
     }
 
     init(from d: Decoder) throws {
@@ -99,6 +124,9 @@ extension Transcript {
         stretches = try c.decodeIfPresent([Stretch].self, forKey: .stretches) ?? []
         diarizer = try c.decodeIfPresent(String.self, forKey: .diarizer) ?? ""
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+        marks = try c.decodeIfPresent([Unheard].self, forKey: .marks) ?? []
+        language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
+        made = try c.decodeIfPresent(JSONValue.self, forKey: .made)
     }
 
     func encode(to e: Encoder) throws {
@@ -111,6 +139,49 @@ extension Transcript {
         if !stretches.isEmpty { try c.encode(stretches, forKey: .stretches) }
         if !diarizer.isEmpty { try c.encode(diarizer, forKey: .diarizer) }
         if hidden { try c.encode(hidden, forKey: .hidden) }
+        if !marks.isEmpty { try c.encode(marks, forKey: .marks) }
+        if !language.isEmpty { try c.encode(language, forKey: .language) }
+        if let made { try c.encode(made, forKey: .made) }
+    }
+}
+
+/// JSON the core writes and reads back, which Swift keeps as it came and
+/// does not look into (Transcript's made).
+enum JSONValue: Codable, Equatable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([JSONValue])
+    case object([String: JSONValue])
+
+    init(from d: Decoder) throws {
+        let c = try d.singleValueContainer()
+        if c.decodeNil() {
+            self = .null
+        } else if let b = try? c.decode(Bool.self) {
+            self = .bool(b)
+        } else if let n = try? c.decode(Double.self) {
+            self = .number(n)
+        } else if let s = try? c.decode(String.self) {
+            self = .string(s)
+        } else if let a = try? c.decode([JSONValue].self) {
+            self = .array(a)
+        } else {
+            self = .object(try c.decode([String: JSONValue].self))
+        }
+    }
+
+    func encode(to e: Encoder) throws {
+        var c = e.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .number(let n): try c.encode(n)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
     }
 }
 
@@ -122,10 +193,29 @@ enum Core {
         return String(cString: s)
     }
 
-    /// The models models.pktito.net serves, each as the core sees it in the
+    /// The models models.piquito.net serves, each as the core sees it in the
     /// models folder for this device (editions.rs, view): any thread.
     static func catalog() throws -> [ModelView] {
         try take(pkapp_catalog(Store.models.path, Editions.device), as: [ModelView].self)
+    }
+
+    /// The catalog for the person's languages, the first the one they speak
+    /// most, in the order setup, Add a model and Transcribe again list it,
+    /// the recommended model first (editions.rs, ranked): any thread.
+    static func ranked(_ languages: [String]) -> [Ranked] {
+        let json = (try? JSONEncoder().encode(languages)).map {
+            String(decoding: $0, as: UTF8.self)
+        }
+        return
+            (try? take(
+                pkapp_ranked(Store.models.path, Editions.device, json ?? "[]"), as: [Ranked].self))
+            ?? []
+    }
+
+    /// The catalog or retired model a file of the person's own is, byte for
+    /// byte, by its size and SHA-256 (model.rs, known_copy): nil for none.
+    static func copyOf(bytes: Int64, sha: String) -> Known? {
+        (try? take(pkapp_copy_of(UInt64(max(bytes, 0)), sha), as: Known?.self)) ?? nil
     }
 
     /// The credit of each model the app can use, from the catalog (build.rs,
@@ -316,6 +406,12 @@ enum Core {
             ).path)
     }
 
+    /// Transcript id's earlier version n shown in its place, what it showed
+    /// kept where n was (recent.rs, use_version). Off the main thread.
+    static func useVersion(_ id: String, _ n: Int) throws -> RecentTranscript {
+        try take(pkapp_use_version(Recents.data.path, id, UInt32(n)), as: RecentTranscript.self)
+    }
+
     /// What a model file the core refused for why means, as the strings'
     /// key ("model_file.not_model").
     static func trouble(_ why: String) -> String {
@@ -384,19 +480,20 @@ final class Engine: @unchecked Sendable {
         var update: (Double, [Segment]) -> Void = { _, _ in }
     }
 
-    /// The recording at file read and transcribed, as pktito transcribes
+    /// The recording at file read and transcribed, as Piquito transcribes
     /// one on every platform; with diar, who said what too, heard in the
     /// same pass, and their clips kept for Core.hear once the transcript is
-    /// on the recent list.
-    func transcribe(_ file: URL, name: String, diar: Diarizer?, progress: Progress) throws
-        -> Transcript
-    {
+    /// on the recent list. language, unless "", is told to a model that takes
+    /// one (Transcribe again); "" has each chunk heard in its own.
+    func transcribe(
+        _ file: URL, name: String, diar: Diarizer?, language: String = "", progress: Progress
+    ) throws -> Transcript {
         let ctx = Unmanaged.passRetained(progress)
         defer { ctx.release() }
         let answer = file.withUnsafeFileSystemRepresentation { path in
             pkapp_transcribe(
                 handle, diar?.handle ?? 0, path, name, diar == nil ? "" : Recents.data.path,
-                ctx.toOpaque(),
+                language, ctx.toOpaque(),
                 { ctx, seconds, fps, peaks, n in
                     let p = Unmanaged<Progress>.fromOpaque(ctx!).takeUnretainedValue()
                     p.heard(
@@ -413,6 +510,22 @@ final class Engine: @unchecked Sendable {
                 })
         }
         return try take(answer, as: Transcript.self)
+    }
+
+    /// Transcribe again for a passage (recent.rs, hear_again): transcript id
+    /// of the recent list, its words from start to end heard again with
+    /// this model, told language unless "" (a model of several left to hear
+    /// it hears the passage's own), from the recording at file; kept with
+    /// the transcript before as an earlier version, and given as the list
+    /// opens it. A recording that can't be read throws its key, as
+    /// transcribe does.
+    func hearAgain(_ file: URL, id: String, start: Double, end: Double, language: String) throws
+        -> RecentTranscript
+    {
+        let answer = file.withUnsafeFileSystemRepresentation { path in
+            pkapp_hear_again(handle, path, Recents.data.path, id, start, end, language)
+        }
+        return try take(answer, as: RecentTranscript.self)
     }
 
     /// The transcription running ends before its next chunk.
@@ -478,7 +591,7 @@ final class Diarizer: @unchecked Sendable {
 
 /// A model's credit (models.json): its name, what it does (transcribe,
 /// diarize, vad), who it is by, its license's short name and page, its
-/// source's page, what pktito changed of it (int8) and the notice its
+/// source's page, what Piquito changed of it (int8) and the notice its
 /// license asks to be kept, where it has them.
 struct ModelCredit: Decodable, Identifiable {
     let name: String

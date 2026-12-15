@@ -7,21 +7,21 @@ plugins {
 }
 
 // Play's upload key, kept outside the tree: a properties file (storeFile,
-// storePassword, keyAlias, keyPassword) at PKTITO_UPLOAD or
+// storePassword, keyAlias, keyPassword) at PIQUITO_UPLOAD or
 // ~/.pktito-upload/upload.properties. Without one a release builds
 // unsigned. Play signs what it installs with its own key (Play App
 // Signing); this one only proves an upload is ours, and a lost one is
 // replaced through Play's support, not by a new listing
 val upload =
     File(
-            System.getenv("PKTITO_UPLOAD")
+            System.getenv("PIQUITO_UPLOAD")
                 ?: "${System.getProperty("user.home")}/.pktito-upload/upload.properties"
         )
         .takeIf { it.isFile }
         ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
 android {
-    namespace = "net.pktito.app"
+    namespace = "net.piquito.app"
     compileSdk = 37
     // the NDK native.sh builds with, whose llvm-strip strips the native
     // libraries Gradle packages (the bundle keeps them whole as its debug
@@ -47,12 +47,12 @@ android {
         // untrusted_app_34, which its SELinux policy leaves out, and so
         // reaches no NPU there (2026-11-03)
         targetSdk = 37
-        versionCode = 14
-        versionName = "0.9.9"
+        versionCode = 22
+        versionName = "1.0.0"
         // the two native.sh builds the library for: without this AndroidX's
         // graphics-path library (Compose's) brought armeabi-v7a and x86 too,
         // and a 32-bit phone that Play offered the app to would have had
-        // no libpktito_app.so for it
+        // no libpiquito_app.so for it
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
@@ -67,7 +67,7 @@ android {
     }
 
     buildTypes {
-        // an app of its own beside Play's (net.pktito.app.dev, "pktito dev"
+        // an app of its own beside Play's (net.pktito.app.dev, "Piquito dev"
         // in src/debug), so a prerelease installs over adb without
         // replacing what Play keeps updated: the two are signed by different
         // keys, and a package name takes one signer
@@ -97,7 +97,7 @@ android {
     buildFeatures {
         compose = true
     }
-    // Qualcomm's QNN libraries beside libpktito_app.so, where a QNN build
+    // Qualcomm's QNN libraries beside libpiquito_app.so, where a QNN build
     // put them (the encoder on a Snapdragon's NPU): extracted on install, as
     // when the NPU's skels were among them (they are in the assets now,
     // android/native.sh; packaged in place is untried), and packaged as

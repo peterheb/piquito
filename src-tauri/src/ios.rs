@@ -1,5 +1,5 @@
 //! The iOS app's way in (ios/, in Swift): what android.rs is to the Kotlin
-//! app, as C functions over JSON strings, which ios/Core/pktito_app.h
+//! app, as C functions over JSON strings, which ios/Core/piquito_app.h
 //! declares. Swift owns the screen, the files (each a path it has access
 //! to) and the transfers of the downloads (URLSession, which goes on while
 //! the app is in the background); this owns what the desktop's Rust owns,
@@ -13,7 +13,7 @@
 //! to free with pkapp_free_string. A panic is caught and comes back as an
 //! error; it never unwinds into Swift.
 
-use crate::{audio, decode, editions, format, model, pktito, recent, transcribe, voices};
+use crate::{audio, decode, editions, engine, format, model, recent, transcribe, voices};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -26,8 +26,8 @@ use std::sync::Mutex;
 /// transcription at a time.
 struct Loaded {
     // declared first, so dropped first: it reads the model
-    asr: pktito::Asr,
-    model: pktito::Model,
+    asr: engine::Asr,
+    model: engine::Model,
 }
 
 /// A transcript as Swift gets it, and gives back to pkapp_format:
@@ -53,6 +53,16 @@ struct Transcript {
     /// Its speakers hidden by its own switch (recent.rs, Transcript).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hidden: bool,
+    /// The passages where the model likely failed, and the language of its
+    /// words, as android.rs's Transcript keeps them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    marks: Vec<transcribe::Mark>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    language: String,
+    /// What made it, for the JSON, as android.rs's Transcript keeps it;
+    /// Swift keeps it as it comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    made: Option<format::Made>,
 }
 
 impl Transcript {
@@ -70,6 +80,8 @@ impl Transcript {
             names: speakers.then_some(&self.names[..]),
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
+            made: self.made.as_ref(),
+            marks: &self.marks,
         }
     }
 }
@@ -79,8 +91,8 @@ impl Transcript {
 /// Speakers loads it for each and lets it go after, one at a time.
 struct DiarLoaded {
     // declared first, so dropped first: it reads the model
-    diar: pktito::Diar,
-    model: pktito::Model,
+    diar: engine::Diar,
+    model: engine::Model,
     /// Where its race's count is kept, for what, and the threads it was
     /// given (transcribe::diar_threads, diar_ran).
     dir: PathBuf,
@@ -93,11 +105,11 @@ impl DiarLoaded {
     /// race kept before on this device (transcribe::diar_threads), from the
     /// device's JSON (Device::here).
     fn load(path: &Path, device: &str) -> Result<DiarLoaded, String> {
-        let model = pktito::Model::load(path)?;
+        let model = engine::Model::load(path)?;
         let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let here = self::device(device)?.here;
         let given = transcribe::diar_threads(&dir, &here);
-        let diar = pktito::Diar::new(&model, given)?;
+        let diar = engine::Diar::new(&model, given)?;
         Ok(DiarLoaded {
             diar,
             model,
@@ -161,7 +173,7 @@ fn answer(f: impl FnOnce() -> Result<serde_json::Value, String>) -> *mut c_char 
     let v = match catch_unwind(AssertUnwindSafe(f)) {
         Ok(Ok(v)) => v,
         Ok(Err(why)) => json!({ "error": why }),
-        Err(_) => json!({ "error": "pktito stopped on an internal error" }),
+        Err(_) => json!({ "error": "Piquito stopped on an internal error" }),
     };
     give(v.to_string())
 }
@@ -180,7 +192,7 @@ pub unsafe extern "C" fn pkapp_free_string(s: *mut c_char) {
 /// int8, fp32)"), for About's version line.
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_backend() -> *mut c_char {
-    give(pktito::backend())
+    give(engine::backend())
 }
 
 /// The iPhone or iPad as Swift describes it (Editions.device): editions.rs's
@@ -202,7 +214,49 @@ fn edition(e: &'static model::Entry, id: &str) -> Result<&'static editions::Edit
         .ok_or_else(|| format!("{}: no edition {id}", e.name))
 }
 
-/// The models models.pktito.net serves, each as the core's view of it in
+/// The catalog or retired model a model file copied in is, byte for byte,
+/// by its size and SHA-256 (model::known_copy): {"name", "key", "file"},
+/// file its whole .pkf's name in the models folder, or null. Models.open
+/// puts such a copy where that model's download goes.
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_copy_of(bytes: u64, sha: *const c_char) -> *mut c_char {
+    let sha = arg(sha);
+    answer(|| {
+        Ok(model::known_copy(bytes, &sha).map_or(
+            serde_json::Value::Null,
+            |e| json!({"name": e.name, "key": e.key, "file": e.whole().file}),
+        ))
+    })
+}
+
+/// The catalog for the languages someone speaks (languages, a JSON array
+/// of codes, the first the one spoken most), in the order the screens list
+/// it, each model with whether it is the recommended one and the language
+/// that took it larger, its dots in each language, its download here and
+/// whether it would be slow here (editions::ranked).
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_ranked(
+    dir: *const c_char,
+    device: *const c_char,
+    languages: *const c_char,
+) -> *mut c_char {
+    let (dir, device, languages) = (PathBuf::from(arg(dir)), arg(device), arg(languages));
+    answer(|| {
+        let d = self::device(&device)?;
+        let languages: Vec<String> =
+            serde_json::from_str(&languages).map_err(|e| format!("languages: {e}"))?;
+        let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+        let list = editions::ranked(
+            model::CATALOG,
+            &languages,
+            &d,
+            &editions::Refusals::read(&dir),
+        );
+        Ok(json!(list))
+    })
+}
+
+/// The models models.piquito.net serves, each as the core's view of it in
 /// dir, the app's models folder, for device (editions::view;
 /// docs/EDITIONS.md): the edition chosen, what runs, why the Neural Engine
 /// refused the one that fits best, and the offer, whose files come with
@@ -220,8 +274,8 @@ pub extern "C" fn pkapp_catalog(dir: *const c_char, device: *const c_char) -> *m
             .iter()
             .map(|e| (e, None))
             .chain(retired)
-            .map(|(e, by)| {
-                let view = editions::view(&dir, e, &d);
+            .map(|(e, by)| (e, by, editions::view(&dir, e, &d)))
+            .map(|(e, by, view)| {
                 let mut v = serde_json::to_value(&view).unwrap_or_default();
                 if let Some(o) = &view.offer {
                     let parts: Vec<serde_json::Value> = editions::parts(e)
@@ -387,8 +441,8 @@ pub extern "C" fn pkapp_delete(dir: *const c_char, name: *const c_char) {
 pub extern "C" fn pkapp_load(path: *const c_char) -> *mut c_char {
     let path = arg(path);
     answer(|| {
-        let model = pktito::Model::load(Path::new(&path))?;
-        let asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
+        let model = engine::Model::load(Path::new(&path))?;
+        let asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
         let about = json!({
             "name": model.name(),
             "encoder": model.has_encoder(),
@@ -445,6 +499,7 @@ pub extern "C" fn pkapp_transcribe(
     path: *const c_char,
     name: *const c_char,
     voices: *const c_char,
+    language: *const c_char,
     ctx: *mut c_void,
     audio_fn: extern "C" fn(*mut c_void, f64, f64, *const u8, usize),
     update_fn: extern "C" fn(*mut c_void, f64, *const c_char),
@@ -452,11 +507,23 @@ pub extern "C" fn pkapp_transcribe(
     let path = PathBuf::from(arg(path));
     let name = arg(name);
     let voices = arg(voices);
+    let language = arg(language);
     answer(|| {
         let l = unsafe { &mut *(handle as usize as *mut Loaded) };
+        // Transcribe again's language, told to a model that takes one; "" for
+        // each chunk's own, set every run so that a language told once is
+        // not the next run's
+        l.asr.set_language(
+            &l.model,
+            (!language.is_empty()).then_some(language.as_str()),
+        );
         let mut d = (diar != 0).then(|| unsafe { &mut *(diar as usize as *mut DiarLoaded) });
         // the diarizer's model's name, which the JSON names
         let heard_by = d.as_ref().map(|d| d.model.name()).unwrap_or_default();
+        // what makes the transcript, which the JSON names: the engine, the
+        // models and what they are asked
+        let made = format::Made::of(&l.model, &l.asr);
+        let made_by = d.as_ref().map(|d| format::Named::of(&d.model));
         let mut speakers = d.as_mut().map(|d| {
             transcribe::Speakers::new(&d.model, &mut d.diar)
                 .off_when(|| QUIET.load(Ordering::Relaxed))
@@ -464,7 +531,7 @@ pub extern "C" fn pkapp_transcribe(
         STOP.store(false, Ordering::Relaxed);
         QUIET.store(false, Ordering::Relaxed);
         let fps = decode::frame_rate(&path).unwrap_or(0.0);
-        let x = pktito::Growing::new();
+        let x = engine::Growing::new();
         let (run, decoded) = std::thread::scope(|sc| {
             let decoder = sc.spawn(|| decode::decode_into(&path, &x));
             // the waveform as the reader passes it, over the length the
@@ -539,12 +606,13 @@ pub extern "C" fn pkapp_transcribe(
             }
         };
         audio_fn(ctx, duration, fps, peaks.as_ptr(), peaks.len());
-        let (segments, complete) = run?;
+        let (segments, marks, complete) = run?;
+        let language = transcribe::language_of(&l.model.name(), &segments).unwrap_or_default();
         // the diarizer, where it heard the whole recording: not where the
         // switch went off before the end
-        let diarizer = match speakers.as_ref().is_some_and(|s| s.heard) {
-            true => heard_by,
-            false => String::new(),
+        let (diarizer, made_by) = match speakers.as_ref().is_some_and(|s| s.heard) {
+            true => (heard_by, made_by),
+            false => (String::new(), None),
         };
         let t = Transcript {
             duration,
@@ -555,6 +623,12 @@ pub extern "C" fn pkapp_transcribe(
             stretches: speakers.map(|s| s.stretches).unwrap_or_default(),
             diarizer,
             hidden: false,
+            language,
+            marks,
+            made: Some(format::Made {
+                diarizer: made_by,
+                ..made
+            }),
         };
         // its speakers' clips, while the audio is here: heard once the
         // transcript is kept and shown (pkapp_keep, pkapp_hear)
@@ -739,6 +813,7 @@ pub extern "C" fn pkapp_find_speakers(
     answer(|| {
         let d = unsafe { &mut *(diar as usize as *mut DiarLoaded) };
         let heard_by = d.model.name();
+        let named = format::Named::of(&d.model);
         let mut t = parse(transcript)?;
         // the recording as AVFoundation reads it, the diarizer hearing it
         // as it fills (transcribe::find_growing), as Android's: the meter
@@ -746,7 +821,7 @@ pub extern "C" fn pkapp_find_speakers(
         // 10:40 video's speakers are found in 9.4 to 9.8 s for 10.4 to
         // 10.8 (an iPhone 16e, two runs each, 2026-11-20; the same
         // speakers and stretches)
-        let x = pktito::Growing::new();
+        let x = engine::Growing::new();
         let segments = std::mem::take(&mut t.segments);
         let (mut shown, mut sent) = (0, transcribe::Sent::default());
         let tell = |done: f64, bar: &transcribe::SoFar| {
@@ -805,6 +880,9 @@ pub extern "C" fn pkapp_find_speakers(
             .unwrap_or_default();
         // named though it found no one: the JSON's "speakers": []
         t.diarizer = heard_by;
+        if let Some(m) = t.made.as_mut() {
+            m.diarizer = Some(named.clone());
+        }
         t.segments = segments;
         t.stretches = stretches;
         t.names = names;
@@ -815,6 +893,9 @@ pub extern "C" fn pkapp_find_speakers(
             k.names = t.names.clone();
             k.stretches = t.stretches.clone();
             k.diarizer = t.diarizer.clone();
+            if let Some(m) = k.made.as_mut() {
+                m.diarizer = Some(named);
+            }
             k.hidden = false;
             recent::replace(Path::new(&data), &k).map_err(|p| p.line())?;
             stash(if whole { &data } else { "" }, &id, &x, &t.stretches);
@@ -856,8 +937,13 @@ pub extern "C" fn pkapp_keep_speakers(
     })
 }
 
+/// unreadable where the list can't be read (recent::read): the screen
+/// shows none and lets go of nothing for not being on it (Recents.prune).
 fn listed(data: &Path) -> serde_json::Value {
-    json!({ "items": recent::list(data) })
+    match recent::read(data) {
+        Ok(items) => json!({ "items": items }),
+        Err(_) => json!({ "items": [], "unreadable": true }),
+    }
 }
 
 /// The recent list (recent.rs), newest first: {"items"}. data is the app's
@@ -875,7 +961,10 @@ pub extern "C" fn pkapp_recent(data: *const c_char) -> *mut c_char {
 /// the file's speakers were given by hand in the transcript this one takes
 /// the place of are this one's (voices::carry, as the window's job). The
 /// list after, {"items"}, and where names were carried, the transcript's
-/// speakers with them: {"carried": {segments, names, stretches}}.
+/// speakers with them: {"carried": {segments, names, stretches}}. With
+/// again (Transcribe again), the transcript it takes the place of is kept
+/// in it as its newest earlier version, where the file has not changed
+/// since, and {"opened": the transcript as pkapp_open_recent gives it}.
 ///
 /// # Safety
 ///
@@ -887,6 +976,7 @@ pub unsafe extern "C" fn pkapp_keep(
     transcript: *const c_char,
     peaks: *const u8,
     n: usize,
+    again: bool,
 ) -> *mut c_char {
     let (data, item) = (PathBuf::from(arg(data)), arg(item));
     let peaks = if peaks.is_null() {
@@ -915,21 +1005,39 @@ pub unsafe extern "C" fn pkapp_keep(
                 *of = item.id.clone();
             }
         }
-        recent::add(
-            &data,
-            &recent::Transcript {
-                item,
-                peaks,
-                segments,
-                names,
-                stretches,
-                diarizer: t.diarizer,
-                hidden: t.hidden,
-            },
-        )?;
+        let old = again
+            .then(|| {
+                recent::list(&data)
+                    .into_iter()
+                    .find(|i| i.path == item.path && i.id != item.id)
+            })
+            .flatten()
+            .and_then(|i| recent::load(&data, &i.id).ok())
+            .filter(|o| !o.item.changed(item.size, item.modified));
+        let mut t = recent::Transcript {
+            item,
+            peaks,
+            segments,
+            names,
+            stretches,
+            diarizer: t.diarizer,
+            hidden: t.hidden,
+            marks: t.marks,
+            language: t.language,
+            made: t.made,
+            versions: Vec::new(),
+            passages: Vec::new(),
+        };
+        if let Some(old) = &old {
+            t.keep(old);
+        }
+        recent::add(&data, &t)?;
         let mut out = listed(&data);
         if let Some(c) = carried {
             out["carried"] = c;
+        }
+        if again {
+            out["opened"] = recent::opened(t);
         }
         Ok(out)
     })
@@ -942,7 +1050,60 @@ pub extern "C" fn pkapp_open_recent(data: *const c_char, id: *const c_char) -> *
     let (data, id) = (PathBuf::from(arg(data)), arg(id));
     answer(|| {
         let t = recent::load(&data, &id).map_err(|p| p.line())?;
-        serde_json::to_value(&t).map_err(|e| e.to_string())
+        Ok(recent::opened(t))
+    })
+}
+
+/// A transcript's earlier version n shown in its place, what it showed kept
+/// where n was (recent::use_version): the transcript as pkapp_open_recent
+/// gives it.
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_use_version(data: *const c_char, id: *const c_char, n: u32) -> *mut c_char {
+    let (data, id) = (PathBuf::from(arg(data)), arg(id));
+    answer(|| {
+        let t = recent::use_version(&data, &id, n as usize).map_err(|p| p.line())?;
+        Ok(recent::opened(t))
+    })
+}
+
+/// Transcribe again for a passage (recent::hear_again): the transcript id
+/// of the recent list in data, its words from start to end heard again by
+/// the model loaded at handle, told language where it is not "", from the
+/// recording at path; kept with the one before as an earlier version, and
+/// given as pkapp_open_recent gives it. A recording that can't be read is
+/// {"error", "key", "detail"}, as pkapp_transcribe says it.
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_hear_again(
+    handle: u64,
+    path: *const c_char,
+    data: *const c_char,
+    id: *const c_char,
+    start: f64,
+    end: f64,
+    language: *const c_char,
+) -> *mut c_char {
+    let (path, data, id, language) = (
+        PathBuf::from(arg(path)),
+        PathBuf::from(arg(data)),
+        arg(id),
+        arg(language),
+    );
+    answer(|| {
+        let l = unsafe { &mut *(handle as usize as *mut Loaded) };
+        let mut t = recent::load(&data, &id).map_err(|p| p.line())?;
+        let g = engine::Growing::new();
+        if let Err(e) = decode::decode_into(&path, &g) {
+            let p = e.problem();
+            return Ok(json!({ "error": p.line(), "key": p.key, "detail": p.detail }));
+        }
+        let x = g.into_vec();
+        l.asr.set_language(
+            &l.model,
+            (!language.is_empty()).then_some(language.as_str()),
+        );
+        recent::hear_again(&l.model, &mut l.asr, &x, &mut t, start, end)?;
+        recent::put(&data, &t).map_err(|p| p.line())?;
+        Ok(recent::opened(t))
     })
 }
 
@@ -1024,11 +1185,11 @@ pub extern "C" fn pkapp_hear(
         if !path.is_file() {
             return Ok(json!({}));
         }
-        let model = pktito::Model::load(&path)?;
+        let model = engine::Model::load(&path)?;
         // the library's threads (pk_embed_new: a phone's prime and big
         // cores, eight at most): a Galaxy S24's six take 106 ms a clip of
         // 4 s where two take 194, and a recording has 24 clips at most
-        let mut embed = pktito::Embed::new(&model, 0)?;
+        let mut embed = engine::Embed::new(&model, 0)?;
         let r = voices::hear(&data, &id, cut, &mut embed)?;
         voices::prune(&data);
         Ok(match r {

@@ -118,6 +118,16 @@ final class Models {
 
     func offer(_ name: String) -> Offer? { offers.first { $0.name == name } }
 
+    /// A model's name as the screen gives it, the catalog's for one of its
+    /// own or retired, else its file's without .pkf (app.js, nameOfModel):
+    /// a file of the person's own by its name, whatever it holds.
+    func labelOf(_ name: String) -> String {
+        if let o = offer(name) ?? retired.first(where: { $0.name == name }) { return label(o.key) }
+        let file = (name as NSString).lastPathComponent
+        return (file as NSString).deletingPathExtension.isEmpty
+            ? file : (file as NSString).deletingPathExtension
+    }
+
     /// Once a launch, off the main thread: the core's records given to files
     /// from before 0.9.6 and swaps cut short finished (Core.adopt), 0.9.6's
     /// refusals forgotten (Editions.forgetOld); then the screen's state anew.
@@ -164,12 +174,11 @@ final class Models {
     }
 
     /// A retired model in use (old): it transcribes until its successor is
-    /// here, which is offered and never downloaded unasked (Peter,
-    /// 2026-11-26: "it began downloading the multilingual model immediately
+    /// here, which is offered and never downloaded unasked ("it began downloading the multilingual model immediately
     /// without asking -- rude!"; until then it came by itself on a network
     /// that isn't metered); then, while nothing transcribes, the successor
     /// is in use, the retired model's files go (Core.delete), and one line
-    /// says so (Peter, 2026-11-23), as the desktop's and Android's do
+    /// says so, as the desktop's and Android's do
     /// (model.rs, retire; Models.kt).
     private func retire(_ old: Offer) {
         guard let byName = old.entry.retired_by, let by = offer(byName) else { return }
@@ -248,7 +257,7 @@ final class Models {
     }
 
     /// What this build has for this device that is not here, each never
-    /// downloaded unasked and all told the same way (Peter, 2026-12-04: one
+    /// downloaded unasked and all told the same way (one
     /// policy where each had its own), as the desktop's (app.js, offers) and
     /// Android's (Models.notices): a retired model's successor, the Neural
     /// Engine's edition of a model that runs on the processor, the catalog's
@@ -262,7 +271,7 @@ final class Models {
         for o in offers {
             let name = label(o.key)
             if o.name == successor, !o.have, o.partial == 0 {
-                out.append(("better:\(o.name)", L("offers_better", name)))
+                out.append(("better:\(o.name)", L("offers_better")))
             }
             if o.faster > 0 {
                 out.append(
@@ -321,7 +330,8 @@ final class Models {
     /// A model file the person chose, copied in and checked by the engine,
     /// off the main thread: then in use, and told says so (true), or says
     /// what is wrong with it (false), and it is gone again. A copy that is
-    /// a catalog model's .pkf, byte for byte, is that model's CPU edition.
+    /// a catalog or retired model's .pkf, byte for byte, is that model's CPU
+    /// edition.
     func open(_ url: URL, told: @escaping (String, Bool) -> Void) {
         let name =
             url.lastPathComponent.hasPrefix(".") || url.lastPathComponent.isEmpty
@@ -329,10 +339,9 @@ final class Models {
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
         stopCopy.set(false)
         copying = Copy(name: name, got: 0, total: size)
-        let catalog = offers.map { (name: $0.name, key: $0.key, whole: $0.entry.whole) }
         let stop = stopCopy
         Task.detached(priority: .userInitiated) {
-            let said = Models.copyIn(url, name: name, size: size, catalog: catalog, stop: stop)
+            let said = Models.copyIn(url, name: name, size: size, stop: stop)
             await MainActor.run {
                 self.copying = nil
                 self.refresh()
@@ -344,8 +353,7 @@ final class Models {
     func stopCopying() { stopCopy.set(true) }
 
     nonisolated private static func copyIn(
-        _ url: URL, name: String, size: Int64,
-        catalog: [(name: String, key: String, whole: Part)], stop: Flag
+        _ url: URL, name: String, size: Int64, stop: Flag
     ) -> (String, Bool)? {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -375,11 +383,11 @@ final class Models {
             }
             let bytes =
                 (try? part.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
-            // the catalog's whole .pkf, byte for byte: that model's CPU
-            // edition, with the record the core reads it by
-            if let same = catalog.first(where: { $0.whole.sha256 == sha && $0.whole.bytes == bytes }
-            ) {
-                let dst = Store.file(same.whole.file)
+            // a catalog or retired model's whole .pkf, byte for byte (v3's,
+            // which the catalog retired for Ultra): that model's CPU edition,
+            // where its download goes, with the record the core reads it by
+            if let same = Core.copyOf(bytes: bytes, sha: sha) {
+                let dst = Store.file(same.file)
                 try? fm.removeItem(at: dst)
                 try fm.moveItem(at: part, to: dst)
                 try? (sha + "\n").write(to: Store.marker(dst), atomically: true, encoding: .utf8)

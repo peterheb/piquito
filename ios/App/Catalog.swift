@@ -1,6 +1,6 @@
 import Foundation
 
-/// A file models.pktito.net serves for a model (model.rs, Part), and where
+/// A file models.piquito.net serves for a model (model.rs, Part), and where
 /// an offer names it, its address.
 struct Part: Decodable, Hashable {
     let file: String
@@ -53,6 +53,10 @@ struct ModelView: Decodable, Identifiable {
     let languages: [String]
     /// where its error rate in each language is, for a model of several; "" for none
     let accuracy: String
+    /// who made it, as the catalog names its maker: "Cohere", "NVIDIA"
+    let by: String
+    /// when it came out, "2026-12-07" (or a month alone), "" where not known
+    let released: String
     let editions: [EditionInfo]
     /// the edition chosen for this device: "coreml", or "cpu" where the
     /// Neural Engine refused it here
@@ -67,7 +71,7 @@ struct ModelView: Decodable, Identifiable {
     /// the chosen edition's, which its Download fetches
     let bytes: Int64
     /// for a model the catalog no longer offers that is here (model.rs,
-    /// RETIRED), the one that took its place: v3, Multilingual until 0.9.9,
+    /// RETIRED), the one that took its place: v3, the multilingual model until 0.9.9,
     /// and Parakeet Ultra; nil for the catalog's own
     let retired_by: String?
 
@@ -92,6 +96,46 @@ struct ModelView: Decodable, Identifiable {
         }
         return out
     }
+}
+
+/// A model in the list the screens show for the person's languages, in
+/// the core's order (editions.rs, Ranked): whether it is the recommended
+/// one, and the language that took the recommendation to a larger model;
+/// its dots in each language, nil for one it lacks, 0 for one it has no
+/// rate in; its download here; and whether this device runs it well under
+/// the recommended model's speed.
+struct Ranked: Decodable, Identifiable {
+    struct Dots: Decodable {
+        let language: String
+        let n: Int?
+
+        init(from d: Decoder) throws {
+            var c = try d.unkeyedContainer()
+            language = try c.decode(String.self)
+            n = try c.decodeIfPresent(Int.self)
+        }
+    }
+
+    let name: String
+    let recommended: Bool
+    let larger_for: String?
+    let dots: [Dots]
+    let bytes: Int64
+    let slow: Bool
+
+    var id: String { name }
+
+    /// the person's languages it doesn't transcribe
+    var lacks: [String] { dots.filter { $0.n == nil }.map(\.language) }
+}
+
+/// The catalog or retired model a file copied in is (Core.copyOf): its
+/// name, its key for its words, and the name of its whole .pkf in the
+/// models folder, where a copy of it goes.
+struct Known: Decodable {
+    let name: String
+    let key: String
+    let file: String
 }
 
 /// Where the app keeps its models, which the core keeps by its rule

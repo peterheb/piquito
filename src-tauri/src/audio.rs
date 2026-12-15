@@ -1,5 +1,5 @@
 //! The audio as the window draws and plays it: the outline of its loudness
-//! for the waveform, and a 16-bit WAV of exactly the samples pktito heard,
+//! for the waveform, and a 16-bit WAV of exactly the samples the engine heard,
 //! so that a transcript plays back in step with its timestamps whatever the
 //! original's format, and whether or not the webview can play it. The
 //! desktop keeps each transcript's audio as LSC1 (audiocache.rs, main.rs's
@@ -131,7 +131,7 @@ pub fn save(dir: &Path, id: &str, x: &[f32], rate: u32) -> io::Result<PathBuf> {
         buf.clear();
         for &v in chunk {
             // a 16-bit sample over 32768, as every reader here takes it
-            // (pktito's WAV reader, lsc.rs), so that kept audio comes back
+            // (the engine's WAV reader, lsc.rs), so that kept audio comes back
             // to the same samples
             let k = (v * 32768.0).round().clamp(-32768.0, 32767.0) as i16;
             buf.extend_from_slice(&k.to_le_bytes());
@@ -155,8 +155,10 @@ pub fn load(p: &Path) -> Option<Vec<f32>> {
     }
     Some(
         b[44..]
-            .chunks_exact(2)
-            .map(|c| i16::from_le_bytes([c[0], c[1]]) as f32 / 32768.0)
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|c| i16::from_le_bytes(*c) as f32 / 32768.0)
             .collect(),
     )
 }

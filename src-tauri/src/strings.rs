@@ -4,7 +4,7 @@
 //! bar, the Windows system menu, the file dialogs' filters, macOS's password
 //! prompt. English is the only catalog so far: a translation would be
 //! another file of the same keys, chosen here by the system's language,
-//! with English under it for any key it lacks. pktito-cli and the engine
+//! with English under it for any key it lacks. piquito-cli and the engine
 //! stay English.
 //!
 //! What went wrong travels as a Problem, a key and its values, and the
@@ -19,7 +19,7 @@ use std::sync::OnceLock;
 const EN: &str = include_str!("../../ui/locales/en.json");
 
 /// The words in scripts/pseudo.py's pseudo-language, which a debug build
-/// run with PKTITO_PSEUDO=1 takes for English: longer, accented and
+/// run with PIQUITO_PSEUDO=1 takes for English: longer, accented and
 /// bracketed, to show whether the window holds a language less compact
 /// than English, a string cut short, and one hard-coded or put together
 /// from pieces. Not in a release build.
@@ -28,7 +28,7 @@ const PSEUDO: &str = include_str!("../../ui/locales/en-XA.json");
 
 fn source() -> &'static str {
     #[cfg(debug_assertions)]
-    if std::env::var_os("PKTITO_PSEUDO").is_some() {
+    if std::env::var_os("PIQUITO_PSEUDO").is_some() {
         return PSEUDO;
     }
     EN
@@ -91,13 +91,13 @@ impl Problem {
         self
     }
 
-    /// Its words, in English, for pktito-cli.
+    /// Its words, in English, for piquito-cli.
     pub fn words(&self) -> String {
         let args: Vec<(&str, &str)> = self.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
         tf(self.key, &args)
     }
 
-    /// Its words and its particulars, in a line, for pktito-cli.
+    /// Its words and its particulars, in a line, for piquito-cli.
     pub fn line(&self) -> String {
         match self.detail.as_str() {
             "" => self.words(),
@@ -129,7 +129,7 @@ mod tests {
     /// Keys put together at run time, which no file names whole: each catalog
     /// model's name and languages (model.rs, Entry::key; app.js, labelOf),
     /// what a credited model does, by its task (app.js, the Models sheet),
-    /// and a GPU's arithmetic, by pktito's tier (app.js, About's tooltip).
+    /// and a GPU's arithmetic, by the engine's tier (app.js, About's tooltip).
     const MADE: &[&str] = &["catalog.", "credits.task_", "about.gpu_tier"];
 
     /// How a key is named, up to its opening quote: the page's data-t

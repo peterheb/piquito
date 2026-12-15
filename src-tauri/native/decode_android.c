@@ -139,7 +139,7 @@ static int format(AMediaCodec *c, pkapp_mix *mix, int32_t *ch, int32_t *enc) {
     return pkapp_mix_format_wave(mix, (unsigned)rate, (unsigned)*ch, (unsigned)mask >> 2);
 }
 
-/* For a program of its own, as pktito-cli is when adb's shell runs it:
+/* For a program of its own, as piquito-cli is when adb's shell runs it:
  * starts the process's binder thread pool, which an app's runtime starts
  * before any of the app runs. The decoder answers through it: without one,
  * a decode waited for its first output for good, and with one the same file
@@ -270,7 +270,7 @@ int pkapp_decode_fd(int fd, unsigned rate, char *err, size_t errlen, void *ctx,
         ssize_t ob = AMediaCodec_dequeueOutputBuffer(c, &info, 10000);
         if (ob == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
             if (format(c, mix, &ch, &enc)) {
-                rc = fail(err, errlen, "Android's decoder gives samples of a kind pktito does not take (%d)", enc);
+                rc = fail(err, errlen, "Android's decoder gives samples of a kind Piquito does not take (%d)", enc);
                 goto done;
             }
             have_format = 1;
@@ -282,7 +282,7 @@ int pkapp_decode_fd(int fd, unsigned rate, char *err, size_t errlen, void *ctx,
                 if (!have_format) {
                     if (format(c, mix, &ch, &enc)) {
                         AMediaCodec_releaseOutputBuffer(c, (size_t)ob, false);
-                        rc = fail(err, errlen, "Android's decoder gives samples of a kind pktito does not take (%d)", enc);
+                        rc = fail(err, errlen, "Android's decoder gives samples of a kind Piquito does not take (%d)", enc);
                         goto done;
                     }
                     have_format = 1;
@@ -291,7 +291,7 @@ int pkapp_decode_fd(int fd, unsigned rate, char *err, size_t errlen, void *ctx,
                 size_t frames = (size_t)info.size / (enc == PCM_FLOAT ? 4 : 2) / (size_t)ch;
                 const float *y = (const float *)p;
                 if (enc == PCM_16) {
-                    /* torchaudio's int16 / 32768, as pktito's own reader */
+                    /* torchaudio's int16 / 32768, as the engine's own reader */
                     size_t k = frames * (size_t)ch;
                     if (k > xcap) {
                         float *bigger = realloc(x, k * sizeof *x);

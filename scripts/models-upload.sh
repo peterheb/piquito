@@ -1,5 +1,5 @@
 #!/bin/bash
-# Uploads .pkf files to the bunny.net storage zone behind models.pktito.net,
+# Uploads .pkf files to the bunny.net storage zone behind models.piquito.net,
 # each under the first twelve digits of its SHA-256, as models-tree.sh lays
 # them out and the app asks for them (src-tauri/src/model.rs, download_url):
 #

@@ -2,7 +2,7 @@
 <!-- The desktop's words where the screen is the desktop's (ui/locales/en.json,
      by the key in each comment); Android's own where it differs. -->
 <resources>
-    <string name="app_name">pktito</string>
+    <string name="app_name">Piquito</string>
     <!-- a phone has nothing to drop: ready.drop's place says what the zone is for -->
     <string name="ready_lead">Transcribe audio or video</string>
     <string name="choose">Choose a file…</string>
@@ -64,16 +64,19 @@
     <string name="status_done">Done</string><!-- status.done -->
     <string name="status_failed">Couldn\'t transcribe</string><!-- transcribe.failed -->
     <string name="no_speech">No speech in this file</string>
+    <!-- a time under a minute, "3.42s"; %1$s the number, its decimal the locale's -->
+    <string name="time_seconds">%1$ss</string><!-- time.seconds -->
     <string name="real_time">%1$s× real time</string><!-- time.real_time -->
-    <string name="stats_transcribed">Transcribed in %1$s, %2$s</string><!-- stats.transcribed -->
+    <!-- under a finished transcript: %3$s the model, "Cohere nano"; %1$s the time; %2$s the pace, "85× real time" -->
+    <string name="stats_transcribed">Transcribed by %3$s in %1$s, %2$s</string><!-- stats.transcribed -->
     <!-- The recent list (recent.*, ask.*, date.*) and its audio (play.*) -->
     <string name="recent_title">Recent</string>
     <string name="recent_clear">Clear</string>
     <string name="recent_clear_label">Clear the recent list</string>
     <string name="recent_remove">Delete the transcript of %1$s</string>
     <!-- recent.remove_tip, as a long press's menu has it: the saved
-         transcript goes for good, and pktito's copy of a shared recording
-         with it, but never the original (Peter, 2026-10-31) -->
+         transcript goes for good, and Piquito's copy of a shared recording
+         with it, but never the original -->
     <string name="recent_remove_item">Delete transcript</string>
     <string name="recent_remove_note">Your original file isn\'t deleted</string>
     <string name="recent_unreadable">Can\'t read this transcript</string>
@@ -90,32 +93,32 @@
     <string name="play_moved">Original not found</string>
     <string name="play_changed">Original changed since transcribing</string>
     <!-- Android's own: a share's or Open with's access ends with its task,
-         where the transcript is from before pktito kept a copy of a share -->
+         where the transcript is from before Piquito kept a copy of a share -->
     <string name="play_no_access">Shared file, no longer available</string>
     <string name="play_locate">Locate…</string>
     <string name="play_not_it">That\'s not the file transcribed: its size is different</string>
     <!-- About (about.*); the strings in CDATA are HTML, as the desktop's
          *_html are, for AnnotatedString.fromHtml -->
-    <string name="about_open">About pktito</string>
-    <string name="about_mascot">pktito\'s mascot, a budgie beside a speech bubble and a transcript</string>
+    <string name="about_open">About Piquito</string>
+    <string name="about_mascot">Piquito\'s mascot, a budgie beside a speech bubble and a transcript</string>
     <!-- the name's sound in one piece, a word joiner (&#8288;) after each of
          its hyphens: the desktop's broke "pick-a-" from "tito" at one width
          (the layout audit, 2026-11-01). Its space can still break: at twice
          the text size the whole of it is 310 dp (Archivo's advances, 15 sp
          at 27 dp), and a folded phone's cover has 305 for the words -->
-    <string name="about_tagline"><![CDATA[A compact Parakeet implementation <i>(pronounced “pick-&#8288;a-&#8288;tito”)</i><br>Speech to text on this device.]]></string>
+    <string name="about_tagline">Speech to text on this device, with open models.</string>
     <string name="about_version">Version %1$s&#160;· %2$s</string>
-    <string name="about_copyright"><![CDATA[Copyright (c) 2026 Peter Hebert, under the <a href="https://github.com/peterheb/pktito/blob/main/LICENSE">MIT license</a>]]></string>
+    <string name="about_copyright"><![CDATA[Copyright (c) 2026 Peter Hebert, under the <a href="https://github.com/peterheb/piquito/blob/main/LICENSE">MIT license</a>]]></string>
     <string name="about_docs">Documentation</string>
     <string name="about_privacy">Privacy</string>
     <!-- About's credit for the models, and the sheet it opens: every model
          the app can use, from the catalog (models.json: by, license,
          source, changes, notice), under what it does -->
     <string name="about_models_name">Models</string>
-    <string name="about_models_text">pktito runs models made by others, each under its own license.</string>
+    <string name="about_models_text">Piquito runs models made by others, each under its own license.</string>
     <string name="about_models_open">Model credits</string>
     <string name="models_title">Models</string>
-    <string name="models_intro">pktito uses these models. Each is provided as is, without warranties. pktito is not affiliated with or endorsed by their makers.</string>
+    <string name="models_intro">Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers.</string>
     <string name="models_task_transcribe">Speech to text</string>
     <string name="models_task_diarize">Speakers</string>
     <string name="models_task_vad">Voice detection</string>
@@ -123,7 +126,7 @@
     <!-- who a model is by (NVIDIA) and its license's short name (CC-BY-4.0), which is a link -->
     <string name="models_by">By %1$s, under %2$s</string>
     <!-- changes: int8 -->
-    <string name="models_changes_int8">Modified by pktito: partly quantized to int8.</string>
+    <string name="models_changes_int8">Modified by Piquito: partly quantized to int8.</string>
     <string name="about_else">Everything else</string>
     <!-- about.else_list: no Tauri on Android -->
     <string name="about_else_list">Jetpack Compose, Rust crates, typefaces, icons, etc.</string>
@@ -132,24 +135,27 @@
     <!-- Privacy (privacy.*), as Android has it: a device, the system's
          pickers, the app's data deleted from it with the app, and nothing
          promised about Android's own backup, which takes the settings and
-         the recent list (AndroidManifest.xml); pktito-site's policy
-         (pktito.net/privacy) says the same -->
+         the recent list (AndroidManifest.xml); the site's policy
+         (piquito.net/privacy) says the same -->
     <string name="privacy_title">Privacy</string>
-    <string name="privacy_intro">pktito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and pktito has no accounts, ads or tracking.</string>
+    <string name="privacy_intro">Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking.</string>
     <string name="privacy_internet">What reaches the internet</string>
-    <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> pktito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
-    <string name="privacy_links"><![CDATA[<b>Links.</b> Links in pktito open in your browser, and each site\'s own privacy policy applies there.]]></string>
+    <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
+    <!-- the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours -->
+    <string name="privacy_stores"><![CDATA[<b>App stores.</b> If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string><!-- privacy.stores_html -->
+    <string name="privacy_links"><![CDATA[<b>Links.</b> Links in Piquito open in your browser, and each site\'s own privacy policy applies there.]]></string>
     <string name="privacy_files">Your files</string>
-    <string name="privacy_files_text">pktito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick.</string>
+    <string name="privacy_files_text">Piquito can\'t look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose.</string>
     <string name="privacy_choices">Your choices</string>
     <string name="privacy_choice_file">To skip the download, use a model file you already have: choose “Open a model file…”.</string>
-    <string name="privacy_choice_uninstall">Uninstalling pktito deletes its settings, its models and its recent transcripts from this device.</string>
+    <string name="privacy_choice_speakers">To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers.</string><!-- privacy.choice_speakers -->
+    <string name="privacy_choice_uninstall">Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <string name="privacy_questions">Questions</string>
-    <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:peter.hebert@pktito.net">peter.hebert@pktito.net</a>, or on <a href="https://github.com/peterheb/pktito/issues">GitHub</a>. The full policy is at <a href="https://pktito.net/privacy">pktito.net/privacy</a>.]]></string>
-    <string name="privacy_updated">Last updated November 1, 2026</string>
+    <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:privacy@piquito.net">privacy@piquito.net</a>, or on <a href="https://github.com/peterheb/piquito/issues">GitHub</a>. The full policy is at <a href="https://piquito.net/privacy">piquito.net/privacy</a>.]]></string>
+    <string name="privacy_updated">Last updated December 14, 2026</string>
     <!-- the licenses (notices.*), from assets/notices.json (android/notices.py) -->
     <string name="notices_title">Licenses</string>
-    <string name="notices_intro">This build of pktito includes the following software and libraries:</string>
+    <string name="notices_intro">This build of Piquito includes the following software and libraries:</string>
     <string name="notices_type">Typefaces and icons</string>
     <string name="notices_libraries">Libraries (Android)</string>
     <string name="notices_texts">License texts</string>
@@ -160,42 +166,98 @@
     <!-- The models: the catalog's words (catalog.*), the model menu
          (models.*), the setup screen (setup.*), a download (download.*), a
          model file of one's own (model_file.*) -->
-    <string name="catalog_english">English</string>
+    <string name="catalog_english">Parakeet v2</string>
     <string name="catalog_english_about">English only</string>
-    <string name="catalog_multilingual">Multilingual</string>
-    <string name="catalog_multilingual_about">25 European languages</string>
-    <string name="models_named">%1$s model</string>
+    <string name="catalog_multilingual">Parakeet Ultra</string>
+    <string name="catalog_multilingual_about">24 European languages</string>
+    <string name="catalog_cohere_nano">Cohere nano</string>
+    <string name="catalog_cohere_nano_about">14 languages, including Chinese and Japanese</string>
+    <string name="catalog_cohere">Cohere 2B</string>
+    <string name="catalog_cohere_about">14 languages, more accurate than nano</string>
+    <!-- Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12 -->
+    <string name="mark_gap">No words for %1$s of speech</string><!-- mark.gap -->
+    <string name="mark_sparse">Few words for %1$s of speech</string><!-- mark.sparse -->
+    <string name="mark_loop">Repeated words for %1$s</string><!-- mark.loop -->
+    <!-- under a mark's line: opens the Transcribe again sheet for that passage; no ellipsis on a phone -->
+    <string name="mark_try">Try another model</string><!-- mark.try -->
+    <!-- the transcript's menu item, and the sheet's title -->
+    <string name="redo_title">Transcribe again</string><!-- redo.title -->
+    <string name="redo_language">Language</string><!-- redo.language -->
+    <string name="redo_models">Model</string><!-- redo.models -->
+    <string name="redo_scope">What to transcribe</string><!-- redo.scope -->
+    <!-- the sheet's two-way switch, from a mark: the passage alone, or all of it -->
+    <string name="redo_passage">This passage</string>
+    <string name="redo_whole">Whole recording</string><!-- redo.whole -->
+    <!-- a model's second line: the size of a model not downloaded, 647 MB -->
+    <!-- the dots beside a model, read aloud -->
+    <string name="redo_accuracy">Accuracy %1$d of 5</string><!-- redo.accuracy -->
+    <string name="redo_more">Show %1$d more</string><!-- redo.more -->
+    <string name="redo_none">No other model here transcribes %1$s.</string><!-- redo.none -->
+    <!-- the sheet's note: the model that made the transcript, then what happens to it -->
+    <!-- Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version -->
+    <string name="redo_kept_now">The current version, from %1$s, is kept in Earlier versions.</string>
+    <string name="redo_kept_now_passage">Only this passage changes. The current version, from %1$s, is kept in Earlier versions.</string>
+    <string name="redo_go">Transcribe</string><!-- redo.go -->
+    <string name="redo_download_go">Download and transcribe</string><!-- redo.download_go -->
+    <string name="redo_hearing">Transcribing the passage…</string><!-- redo.hearing -->
+    <!-- the transcript's menu item and its sheet: the transcripts a Transcribe again replaced -->
+    <string name="versions_title">Earlier versions</string>
+    <string name="versions_now">Shown now</string><!-- versions.now -->
+    <!-- a version's line for a passage transcribed again: the model, then 3:24 to 4:36 -->
+    <string name="versions_passage">%1$s for %2$s</string><!-- versions.passage -->
+    <string name="versions_range">%1$s to %2$s</string>
     <string name="models_downloaded">Downloaded</string>
     <string name="models_open_file">Open a model file…</string>
     <string name="models_using">Using the %1$s model</string>
     <string name="models_using_file">Using %1$s</string>
     <string name="models_ready">%1$s model ready</string>
-    <!-- once Parakeet Ultra has taken v3's place; %1$s is the model's name in the menu, "Multilingual" (models.replaced) -->
-    <string name="models_replaced">%1$s is now Parakeet Ultra</string>
+    <!-- once Parakeet Ultra has taken v3's place; %1$s is its name in the menu, "Parakeet Ultra" (models.replaced) -->
+    <string name="models_replaced">%1$s replaces Parakeet v3</string>
     <string name="models_manage">Manage models…</string>
     <!-- Manage models (manage.*), which the desktop's Store edition has
          where the others show the folder; the Android-only ones say so -->
     <string name="manage_title">Manage models</string>
-    <string name="manage_size">%1$s&#160;MB</string>
-    <string name="manage_in_use">In use</string>
+    <!-- Manage models' language chips: the one that opens the list of every language to add or remove -->
+    <string name="models_langs_title">Your languages</string>
+    <!-- %2$s is a language's name -->
+    <!-- under a model whose family has another size; %1$s is the other's name, "Cohere 2B" -->
+    <string name="models_kept_phone">On this phone</string><!-- models.kept -->
+    <string name="models_kept_tablet">On this tablet</string><!-- models.kept -->
+    <string name="models_kept_computer">On this computer</string><!-- models.kept -->
+    <!-- Manage models, over the models on the device, as choices: the one chosen is the one a new transcription uses -->
+    <string name="manage_here_phone">On this phone&#160;· new transcriptions use the selected model</string>
+    <string name="manage_here_tablet">On this tablet&#160;· new transcriptions use the selected model</string>
+    <string name="manage_here_computer">On this computer&#160;· new transcriptions use the selected model</string>
+    <!-- Manage models, under the models on the device: the list of every model, ranked for the person's languages, to download one more -->
+    <string name="manage_add">Add a model…</string>
+    <string name="add_title">Add a model</string>
+    <!-- Add a model, over its list; %1$s is a list of the person's language names -->
+    <string name="add_ranked">Ranked for %1$s</string>
+    <!-- a model row's menu in Manage models: what it is, and its delete, which asks first -->
+    <string name="manage_delete_ask">Delete…</string>
+    <!-- the spoken name of a model row's menu button; %1$s is the model's name -->
+    <string name="manage_row_more">More for %1$s</string>
+    <!-- Manage models, the heading over the speaker models -->
+    <string name="manage_speakers_heading">Speakers</string>
+    <!-- Manage models, under the speaker models; %1$s is a size with its unit, "109 MB" -->
+    <string name="manage_downloaded_size">Downloaded&#160;· %1$s</string>
     <string name="manage_delete">Delete</string>
-    <string name="manage_paused">Paused download&#160;· %1$s of %2$s&#160;MB</string>
-    <string name="manage_used_mb">%1$s&#160;MB&#160;used</string>
-    <string name="manage_used_gb">%1$s&#160;GB&#160;used</string>
+    <string name="manage_paused">Paused download&#160;· %1$s of %2$s</string>
+    <string name="manage_used">%1$s&#160;used</string>
     <string name="manage_none">No models downloaded</string>
     <string name="manage_ask_title">Delete the %1$s model?</string>
-    <string name="manage_ask_text">Frees %1$s&#160;MB.</string>
-    <string name="manage_ask_text_switch">Frees %1$s&#160;MB. pktito will use the %2$s model.</string>
-    <string name="manage_ask_text_last">Frees %1$s&#160;MB. It\'s your only model.</string>
+    <string name="manage_ask_text">Frees %1$s.</string>
+    <string name="manage_ask_text_switch">Frees %1$s. Piquito will use the %2$s model.</string>
+    <string name="manage_ask_text_last">Frees %1$s. It\'s your only model.</string>
     <string name="manage_ask_part_title">Delete the paused download?</string>
-    <string name="manage_ask_part_text">Frees %1$s&#160;MB. The download starts over.</string>
+    <string name="manage_ask_part_text">Frees %1$s. The download starts over.</string>
     <string name="manage_cant_delete">Couldn\'t delete the model</string>
     <string name="manage_speakers">Speaker models</string>
     <string name="manage_ask_speakers_title">Delete the speaker models?</string>
-    <string name="manage_ask_speakers_text">Frees %1$s&#160;MB. Transcripts keep their speakers.</string>
-    <string name="manage_ask_speakers_part_text">Frees %1$s&#160;MB. The download starts over.</string>
+    <string name="manage_ask_speakers_text">Frees %1$s. Transcripts keep their speakers.</string>
+    <string name="manage_ask_speakers_part_text">Frees %1$s. The download starts over.</string>
     <!-- Manage models, under Speaker models where an update of the app needs more of them than are here; its button is manage_update_get -->
-    <string name="manage_speakers_more">Update required&#160;· %1$s&#160;MB</string>
+    <string name="manage_speakers_more">Update required&#160;· %1$s</string>
     <string name="manage_speakers_busy">The speaker models are in use.</string>
     <!-- the NPU's edition offered for a model downloaded for the processor
          (manage.faster, manage.faster_text, manage.get), the device by its
@@ -206,17 +268,17 @@
     <string name="manage_faster_phone">Faster on this phone</string>
     <string name="manage_faster_tablet">Faster on this tablet</string>
     <string name="manage_faster_computer">Faster on this computer</string>
-    <string name="manage_faster_text">%1$s on the NPU&#160;· %2$s&#160;MB</string>
+    <string name="manage_faster_text">%1$s on the NPU&#160;· %2$s</string>
     <string name="manage_get">Download</string>
     <string name="manage_update">Update</string>
-    <string name="manage_update_text">%1$s model&#160;· %2$s&#160;MB</string>
+    <string name="manage_update_text">%1$s model&#160;· %2$s</string>
     <string name="manage_update_get">Update</string>
     <!-- Manage models, the row that offers the model that took a retired one's place while the retired one is in use; its button is manage_get (manage.better) -->
     <string name="manage_better">Parakeet Ultra</string>
-    <!-- under it; %1$s is the model's name in the menu, "Multilingual", %2$s its megabytes (manage.better_text) -->
-    <string name="manage_better_text">More accurate %1$s model&#160;· %2$s&#160;MB</string>
-    <!-- the start screen's line for it alone; %1$s is the model's name in the menu (offers.better) -->
-    <string name="offers_better">Parakeet Ultra, a more accurate %1$s model, is available.</string>
+    <!-- under it; %1$s is its megabytes (manage.better_text) -->
+    <string name="manage_better_text">More accurate than Parakeet v3&#160;· %1$s</string>
+    <!-- the start screen's line for it alone (offers.better) -->
+    <string name="offers_better">Parakeet Ultra, more accurate than Parakeet v3, is available.</string>
     <!-- the start screen's line for what this version offers that is not downloaded, beside models_manage: it is not said again until something else is offered (upgrade.not_now) -->
     <string name="upgrade_not_now">Not now</string>
     <!-- the start screen's line where one thing is offered; %1$s is the model's name in the menu (offers.*) -->
@@ -239,24 +301,63 @@
     <string name="npu_cpu_get_tablet">This tablet\'s NPU can\'t run this model. The processor version is a %1$s&#160;MB download.</string>
     <string name="npu_cpu_get_computer">This computer\'s NPU can\'t run this model. The processor version is a %1$s&#160;MB download.</string>
     <!-- Android's own: the room left, a download under way, the copy of a model file opened -->
-    <string name="manage_free_mb">%1$s&#160;MB&#160;free</string>
-    <string name="manage_free_gb">%1$s&#160;GB&#160;free</string>
-    <string name="manage_downloading">Downloading&#160;· %1$s of %2$s&#160;MB</string>
+    <string name="manage_free">%1$s&#160;free</string>
+    <string name="manage_downloading">Downloading&#160;· %1$s of %2$s</string>
     <string name="manage_ask_own_title">Delete the copy of %1$s?</string>
-    <string name="manage_ask_own_switch">Frees %1$s&#160;MB. pktito will use the %2$s model. Your original file stays.</string>
-    <string name="manage_ask_own_last">Frees %1$s&#160;MB. It\'s your only model. Your original file stays.</string>
-    <string name="setup_title">Choose a speech model</string>
+    <string name="manage_ask_own_switch">Frees %1$s. Piquito will use the %2$s model. Your original file stays.</string>
+    <string name="manage_ask_own_last">Frees %1$s. It\'s your only model. Your original file stays.</string>
+    <string name="setup_title">Set up transcription</string><!-- setup.title -->
     <string name="setup_legend">Speech model</string>
     <string name="setup_size">%1$s&#160;MB</string>
-    <string name="setup_accuracy">Accuracy varies by language.</string>
+    <string name="setup_size_gb">%1$s&#160;GB</string>
+    <!-- %1$s is a list of language names, "English and Spanish" -->
+    <string name="setup_your_langs">Your languages: %1$s</string><!-- setup.your_langs -->
+    <string name="setup_change">Change</string><!-- setup.change -->
+    <!-- under the recommended model; %1$s is a list of language names -->
+    <string name="setup_covers">Covers %1$s.</string><!-- setup.covers -->
+    <string name="setup_show_recommended">Recommended</string><!-- setup.show_recommended -->
+    <string name="setup_show_all">All models</string><!-- setup.show_all -->
+    <!-- the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers -->
+    <plurals name="setup_covers_more">
+        <item quantity="one">Covers %1$s and %2$d more language.</item>
+        <item quantity="other">Covers %1$s and %2$d more languages.</item>
+    </plurals>
+    <!-- after setup_covers, where no model covers every language of the person's; %1$s is a list of the language names it lacks -->
+    <string name="setup_lacks">Lacks %1$s.</string>
+    <!-- a model's card, under its name; %1$s is its maker, "Cohere" or "NVIDIA", %2$s its id, "cohere-transcribe-2.0-nano" -->
+    <string name="setup_by">by %1$s, %2$s</string>
+    <!-- under the recommended model, why: %1$s is a list of the person's language names it covers -->
+    <string name="setup_why_balance">Recommended for its balance of speed and accuracy in %1$s.</string>
+    <!-- under the recommended model where a larger one is recommended for a language: %1$s is that language's name -->
+    <string name="setup_why_larger">This larger model is recommended for %1$s, where it makes fewer errors.</string>
+    <!-- under the recommended model where no model covers every language of the person's -->
+    <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them.</string>
+    <!-- a model card's link that opens what it is: its languages, release, license and page -->
     <string name="setup_details">Details</string>
+    <!-- the tag on the recommended model in a list of models -->
+    <string name="models_recommended">Recommended</string>
+    <!-- in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names -->
+    <string name="models_lacks">Lacks %1$s</string>
+    <!-- in a model's row, where this device runs it well under the recommended model's speed -->
+    <string name="models_slow_phone">Slow on this phone</string>
+    <string name="models_slow_tablet">Slow on this tablet</string>
+    <string name="models_slow_computer">Slow on this computer</string>
+    <!-- the dots' spoken words: %1$s is a language's name, %2$d how many of five -->
+    <string name="models_accuracy_in">Accuracy in %1$s: %2$d of 5</string>
+    <!-- a model's details, the labels beside each line -->
+    <string name="details_languages">Languages</string>
+    <string name="details_released">Released</string>
+    <string name="details_license">License</string>
+    <!-- a model's details, the link to its page on Hugging Face -->
+    <string name="details_source">Model page</string>
     <plurals name="setup_waiting">
         <item quantity="one">%d file waiting</item>
         <item quantity="other">%d files waiting</item>
     </plurals>
     <string name="setup_use">Use %1$s</string>
-    <string name="setup_download">Download&#160;· %1$s&#160;MB</string>
-    <string name="setup_download_rest">Resume&#160;· %1$s&#160;MB&#160;left</string>
+    <!-- %1$s is a size with its unit, "502 MB" or "2.2 GB" -->
+    <string name="setup_download">Download&#160;· %1$s</string><!-- setup.download -->
+    <string name="setup_download_rest">Resume&#160;· %1$s&#160;left</string><!-- setup.download_rest -->
     <string name="setup_then_speakers">+ speaker models, %1$s&#160;MB</string>
     <string name="download_title">Downloading the %1$s model</string>
     <!-- the speaker models' download notification (Speakers) -->
@@ -271,6 +372,8 @@
     <string name="download_progress_paused">%1$s of %2$s&#160;MB&#160;· paused</string>
     <string name="download_progress_speed">%1$s of %2$s&#160;MB&#160;· %3$s&#160;MB/s&#160;· %4$s</string>
     <string name="download_checking">Checking</string>
+    <!-- the phones' own: a download the phone holds until it has a network, in place of its progress -->
+    <string name="download_waiting">Waiting for a connection</string>
     <string name="download_stopped_at">Stopped at %1$s of %2$s&#160;MB</string>
     <string name="download_nothing_yet">Nothing downloaded yet</string>
     <string name="download_details">Details</string>
@@ -289,8 +392,8 @@
     <!-- Android's own: a document is copied in, then checked, where the
          desktop uses a file where it is -->
     <string name="copy_title">Opening the model file</string>
-    <string name="model_file_newer">Needs a newer version of pktito</string>
-    <string name="model_file_not_model">Not a pktito model</string>
+    <string name="model_file_newer">Needs a newer version of Piquito</string>
+    <string name="model_file_not_model">Not a Piquito model</string>
     <string name="model_file_cant_open">Can\'t open the model file</string>
     <string name="model_file_damaged">Model file incomplete or damaged</string>
     <!-- a recording that can't be read, the desktop's decode.* (the core's
@@ -307,7 +410,7 @@
     <string name="time_left_minutes">about&#160;%1$d&#160;min&#160;left</string>
     <!-- Speakers (PKT-27), the desktop's speakers.*: who said what, named Speaker 1 to 8 by first word -->
     <string name="speakers_switch">Speakers</string>
-    <string name="speakers_tell_apart">Tell speakers apart</string>
+    <!-- under the start screen's Speakers switch, what turning it on costs: the desktop says it in the switch's tip (ready.speakers_tip), which a phone has no pointer to show -->
     <string name="speakers_tell_apart_note">Transcribing takes longer</string>
     <string name="speakers_show">Show who said what</string>
     <string name="speakers_hide">Hide speakers</string>
@@ -341,11 +444,11 @@
     <string name="speakers_same_here">in this transcript</string>
     <!-- in the card, where the field was emptied: %1$s is "Speaker 2" -->
     <string name="speakers_unnames">Goes back to %1$s</string>
-    <!-- Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever pktito hears the same voice -->
+    <!-- Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever Piquito hears the same voice -->
     <string name="voices_open">Saved speakers…</string>
     <string name="voices_title">Saved speakers</string>
-    <string name="voices_intro">Voices pktito recognizes in new transcripts. Play a clip to check who it is.</string>
-    <string name="voices_none">No saved speakers yet. Name a speaker in a transcript, and pktito gives them that name wherever it hears the same voice.</string>
+    <string name="voices_intro">Voices Piquito recognizes in new transcripts. Play a clip to check who it is.</string>
+    <string name="voices_none">No saved speakers yet. Name a speaker in a transcript, and Piquito gives them that name wherever it hears the same voice.</string>
     <string name="voices_search">Search</string>
     <plurals name="voices_in">
         <item quantity="one">In %d transcript</item>
@@ -361,13 +464,13 @@
     <!-- under the name's field, where the name typed is another saved person's -->
     <string name="voices_merges">Same person as %1$s. Their voices will be combined.</string>
     <string name="voices_delete_title">Forget %1$s?</string>
-    <string name="voices_delete_text">pktito will forget their voice and stop recognizing them. The name stays in your transcripts.</string>
+    <string name="voices_delete_text">Piquito will forget their voice and stop recognizing them. The name stays in your transcripts.</string>
     <string name="voices_delete_all">Forget all</string>
     <string name="voices_delete_all_title">Forget all saved speakers?</string>
-    <string name="voices_delete_all_text">pktito will forget every saved voice and its clips. The names stay in your transcripts.</string>
+    <string name="voices_delete_all_text">Piquito will forget every saved voice and its clips. The names stay in your transcripts.</string>
     <string name="voices_toggle">Recognize speakers in new transcripts</string>
     <string name="voices_back">All saved speakers</string>
-    <string name="voices_of_about">pktito recognizes %1$s by these voices. If one is someone else, remove it.</string>
+    <string name="voices_of_about">Piquito recognizes %1$s by these voices. If one is someone else, remove it.</string>
     <!-- a voice of a person's: %1$s is the file it was saved from -->
     <string name="voices_from">From %1$s</string>
     <string name="voices_from_gone">From a transcript no longer in your list</string>
@@ -395,6 +498,6 @@
     <string name="voices_updating">Updating saved speakers…</string>
     <!-- the (i) after the names with all of the model's speakers in use; %1$d is 8 -->
     <string name="speakers_limit">Up to %1$d speakers</string>
-    <string name="speakers_limit_about">pktito can tell up to %1$d speakers apart. With more voices than that, some get mixed up.</string>
+    <string name="speakers_limit_about">Piquito can tell up to %1$d speakers apart. With more voices than that, some get mixed up.</string>
     <string name="speakers_no_model">The speaker models aren’t downloaded</string>
 </resources>

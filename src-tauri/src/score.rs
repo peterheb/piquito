@@ -1,5 +1,5 @@
 //! How far a transcript is from a reference transcript of the same
-//! recording, as pktito-cli's bench says it (AliceBench): the same, or by
+//! recording, as piquito-cli's bench says it (AliceBench): the same, or by
 //! two numbers. The word error rate, as published figures count it: the
 //! words that would have to be changed, added or removed, over the
 //! reference's words, with case and punctuation set aside. And the
@@ -7,7 +7,7 @@
 //! comma is one, "tonight" for "to night" one (a word error rate counts it
 //! as two words), a word in other case one, a word heard wrong several. Both read the text alone,
 //! not how it is split into sentences or lines, so a change to the
-//! sentences moves neither (Peter, 2026-11-02: an engine that differs from
+//! sentences moves neither (an engine that differs from
 //! the reference by a comma here and there costs a comma's worth).
 
 /// A transcript against its reference.

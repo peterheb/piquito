@@ -1,0 +1,57 @@
+import Foundation
+
+/// The person's languages (the desktop's myLangs, ui/app.js; Android's the
+/// same), the first the one they speak most, kept in the defaults as
+/// "languages": what the core recommends a model for and ranks the models
+/// by (editions.rs, recommend and ranked).
+extension Models {
+    /// Every language a catalog model here or offered transcribes.
+    var offered: Set<String> { Set(offers.flatMap(\.entry.languages)) }
+
+    /// The person's languages, the catalog's alone: the ones they set, else
+    /// the system's preferred languages it has, else English.
+    var languages: [String] {
+        let have = offered
+        let set = (UserDefaults.standard.stringArray(forKey: "languages") ?? []).filter {
+            have.contains($0)
+        }
+        if !set.isEmpty { return set }
+        var out: [String] = []
+        for id in Locale.preferredLanguages {
+            if let c = Locale(identifier: id).language.languageCode?.identifier,
+                have.contains(c), !out.contains(c)
+            {
+                out.append(c)
+            }
+        }
+        return out.isEmpty ? ["en"] : out
+    }
+
+    func setLanguages(_ l: [String]) {
+        guard !l.isEmpty else { return }
+        UserDefaults.standard.set(l, forKey: "languages")
+        refresh()
+    }
+
+    /// The catalog ranked for langs, the person's languages by default
+    /// (Core.ranked): the recommended model first.
+    func ranked(_ langs: [String]? = nil) -> [Ranked] { Core.ranked(langs ?? languages) }
+
+    /// The model the core recommends for the person's languages.
+    var recommended: Ranked? { ranked().first { $0.recommended } }
+}
+
+/// A size as the cards give it: MB, or GB to one place from a gigabyte.
+func sizeText(_ bytes: Int64) -> String {
+    if bytes >= 1_000_000_000 {
+        return L(
+            "setup_size_gb",
+            (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1))))
+    }
+    return L("setup_size", mb(bytes))
+}
+
+/// Language names as a list in the screen's words: "English and Spanish".
+func languageList(_ codes: [String]) -> String {
+    ListFormatter.localizedString(byJoining: codes.map(languageName))
+}

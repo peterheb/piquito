@@ -1,4 +1,4 @@
-# pktito in the Microsoft Store
+# Piquito in the Microsoft Store
 
 The Store edition is the setup program's exes, unchanged, in an MSIX
 package: `AppxManifest.xml` here, packed by `scripts/msix.ps1` from a
@@ -9,24 +9,24 @@ in main.rs, by `GetCurrentPackageFullName`) and where their data is
 
 ## What packaging changes
 
-|                          | Setup program                           | Store package                                                                                            |
-| ------------------------ | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Installed to             | `%LOCALAPPDATA%\pktito`                 | `C:\Program Files\WindowsApps\…`, read-only                                                              |
-| Settings, models, recent | `%APPDATA%\net.pktito.app`              | the package's own copy of that folder, under its `LocalCache`, unless the folder was there first (below) |
-| Uninstalling             | leaves the data folder                  | deletes the package's own copy, models with it                                                           |
-| `.pkf` as "pktito model" | registry, hooks.nsh                     | `windows.fileTypeAssociation`                                                                            |
-| `pktito-cli` on the PATH | path.ps1 edits the user's PATH          | an execution alias, in a folder on every user's PATH (below)                                             |
-| Updates                  | a new setup program                     | the Store                                                                                                |
-| Signing                  | our certificate: the exes and the setup | the same signed exes; the Store signs the package                                                        |
+|                           | Setup program                           | Store package                                                                                            |
+| ------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Installed to              | `%LOCALAPPDATA%\Piquito`                | `C:\Program Files\WindowsApps\…`, read-only                                                              |
+| Settings, models, recent  | `%APPDATA%\Piquito`                     | the package's own copy of that folder, under its `LocalCache`, unless the folder was there first (below) |
+| Uninstalling              | leaves the data folder                  | deletes the package's own copy, models with it                                                           |
+| `.pkf` as "Piquito model" | registry, hooks.nsh                     | `windows.fileTypeAssociation`                                                                            |
+| `piquito-cli` on the PATH | path.ps1 edits the user's PATH          | an execution alias, in a folder on every user's PATH (below)                                             |
+| Updates                   | a new setup program                     | the Store                                                                                                |
+| Signing                   | our certificate: the exes and the setup | the same signed exes; the Store signs the package                                                        |
 
 ### Where the data is
 
 Windows redirects only a folder the package makes. Where the setup
-program's copy made `%APPDATA%\net.pktito.app` first, the Store's copy
+program's copy made `%APPDATA%\Piquito` first, the Store's copy
 reads and writes that real folder: the same models, settings and recent
 list as the other copy, and uninstalling it leaves them. (The signed test
 package on the 9950X, 2026-10-26: its recent transcript went into the real
-folder, and its `LocalCache` held nothing of pktito's.) So the app asks
+folder, and its `LocalCache` held nothing of the app's.) So the app asks
 where its data is, not only where it came from:
 
 - `data_in_package`: the package's own copy is there, or no folder is there
@@ -52,14 +52,14 @@ often refuses it, and nothing here needs it.
 
 ### The command line
 
-`pktito-cli` is an app execution alias: Windows puts it in
+`piquito-cli` is an app execution alias: Windows puts it in
 `%LOCALAPPDATA%\Microsoft\WindowsApps`, which is on every user's PATH, and
 runs it inside the package, where it sees the window's models and
 settings. Through it, a transcript of test.wav came out byte for byte the
 setup program's CLI's (2026-10-26).
 
 - The alias belongs to the package's one Application, and names
-  pktito-cli.exe and a console subsystem. The Certification Kit fails a
+  piquito-cli.exe and a console subsystem. The Certification Kit fails a
   package of two Applications (below). makeappx refuses a console alias
   unless its Application allows many instances. With the window open, two
   transcripts at once came out the setup program's CLI's, and the window
@@ -86,7 +86,7 @@ Windows 10 updated through Edge. The manifest's minimum is Windows 10 1809.
      app.
    - The Store doesn't update it, so each release is a new submission. The
      app doesn't update itself.
-   - Behavior is identical to the download from pktito.net.
+   - Behavior is identical to the download from piquito.net.
 
 The MSIX is the better fit: updates come through the Store, which the setup
 program can't offer. Partner Center can't turn one kind of product into
@@ -98,18 +98,18 @@ the app is in winget's `msstore` source too
 
 ```powershell
 # a release: the signed setup programs, a package of each, then the bundle
-scripts\msix.ps1 -Setup pktito_0.9.2_x64-setup.exe -Identity store
-scripts\msix.ps1 -Setup pktito_0.9.2_arm64-setup.exe -Identity store
-scripts\msix.ps1 -Bundle pktito_0.9.2.0_x64.msix,pktito_0.9.2.0_arm64.msix
+scripts\msix.ps1 -Setup Piquito_1.0.0_x64-setup.exe -Identity store
+scripts\msix.ps1 -Setup Piquito_1.0.0_arm64-setup.exe -Identity store
+scripts\msix.ps1 -Bundle piquito_1.0.0.0_x64.msix,piquito_1.0.0.0_arm64.msix
 
-# a test, from a build (cargo tauri build --no-bundle, and pktito-cli)
+# a test, from a build (cargo tauri build --no-bundle, and piquito-cli)
 scripts\msix.ps1
 scripts\msix.ps1 -Exes src-tauri\target\aarch64-pc-windows-gnullvm\release
 ```
 
 The Store and sideload identities take only signed exes. A test package
 installs from an administrator's PowerShell:
-`Add-AppxPackage -AllowUnsigned pktito_0.9.2.0_x64-test.msix`. A sideload
+`Add-AppxPackage -AllowUnsigned piquito_1.0.0.0_x64-test.msix`. A sideload
 package, signed with the certificate that signs the setup program, installs
 with no prompt. Either has its own identity, so it sits beside the setup
 program's copy and beside a Store install. Installed again, a test package
@@ -117,18 +117,20 @@ needs a higher `-Version`, or Windows keeps the last one's icons.
 
 ## In the Store
 
-pktito is live in the Microsoft Store, Store ID 9MW58B2T1ZVW: an "MSIX or
+Piquito is live in the Microsoft Store, Store ID 9MW58B2T1ZVW: an "MSIX or
 PWA app" product whose identity is msix.ps1's store identity (copied from
-Product identity, 2026-11-05) and whose Display is the reserved name,
-Pktito, exactly. The listing and runFullTrust were accepted; submission 2
-was 0.9.7 (2026-11-10).
+Product identity, 2026-11-05), which keeps pktito, the name it was reserved
+under. The package's Display has to be one of the product's reserved names,
+exactly: 0.9 said Pktito, and 1.0 says Piquito, so Piquito is to be
+reserved under Manage app names before 1.0 is submitted. The listing and
+runFullTrust were accepted; submission 2 was 0.9.7 (2026-11-10).
 
 A release is a new submission (Start update on the product's overview):
 
 - Packages: the release's msixbundle. Partner Center removes the older
   bundle on Save, as a higher version that reaches the same customers.
 - Store listings: What's new in this version is the release's notes, as
-  pktito-site's src/lib/releases.ts has them.
+  piquito-site's src/lib/releases.ts has them.
 - Version: Cargo.toml's, with a fourth part of 0, which the Store keeps for
   itself.
 

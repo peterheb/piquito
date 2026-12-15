@@ -1,5 +1,5 @@
 #!/bin/bash
-# Lays out .pkf files as models.pktito.net serves them, each under the first
+# Lays out .pkf files as models.piquito.net serves them, each under the first
 # twelve digits of its SHA-256 (src-tauri/src/model.rs, download_url):
 #
 #     scripts/models-tree.sh DIR/*.pkf OUT
@@ -7,7 +7,7 @@
 # OUT is then what to upload, or to serve while testing:
 #
 #     (cd OUT && python3 -m http.server 8765) &
-#     PKTITO_MODEL_BASE=http://127.0.0.1:8765/ cargo tauri dev
+#     PIQUITO_MODEL_BASE=http://127.0.0.1:8765/ cargo tauri dev
 #
 # Every file is named by its contents, so the server can tell a CDN to keep
 # each one forever (Cache-Control: public, max-age=31536000, immutable).

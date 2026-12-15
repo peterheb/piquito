@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copyright (c) 2026 Peter Hebert, under the [MIT license](https://github.com/peterheb/pktito/blob/main/LICENSE)"
+            "value": "Copyright (c) 2026 Peter Hebert, under the [MIT license](https://github.com/peterheb/piquito/blob/main/LICENSE)"
           }
         }
       }
@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito's mascot, a budgie beside a speech bubble and a transcript"
+            "value": "Piquito's mascot, a budgie beside a speech bubble and a transcript"
           }
         }
       }
@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito runs models made by others, each under its own license."
+            "value": "Piquito runs models made by others, each under its own license."
           }
         }
       }
@@ -121,7 +121,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "About pktito"
+            "value": "About Piquito"
           }
         }
       }
@@ -144,7 +144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A compact Parakeet implementation *(pronounced “pick-⁠a-⁠tito”)*\nSpeech to text on this device."
+            "value": "Speech to text on this device, with open models."
           }
         }
       }
@@ -160,13 +160,36 @@
         }
       }
     },
+    "add_ranked": {
+      "extractionState": "manual",
+      "comment": "Add a model, over its list; %1$s is a list of the person's language names",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ranked for %1$@"
+          }
+        }
+      }
+    },
+    "add_title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a model"
+          }
+        }
+      }
+    },
     "app_name": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito"
+            "value": "Piquito"
           }
         }
       }
@@ -227,6 +250,50 @@
         }
       }
     },
+    "catalog_cohere": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere 2B"
+          }
+        }
+      }
+    },
+    "catalog_cohere_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 languages, more accurate than nano"
+          }
+        }
+      }
+    },
+    "catalog_cohere_nano": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere nano"
+          }
+        }
+      }
+    },
+    "catalog_cohere_nano_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14 languages, including Chinese and Japanese"
+          }
+        }
+      }
+    },
     "catalog_english": {
       "extractionState": "manual",
       "comment": "The models: the catalog's words (catalog.*), the model menu (models.*), the setup screen (setup.*), a download (download.*), a model file of one's own (model_file.*)",
@@ -234,7 +301,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "English"
+            "value": "Parakeet v2"
           }
         }
       }
@@ -256,7 +323,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Multilingual"
+            "value": "Parakeet Ultra"
           }
         }
       }
@@ -267,7 +334,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "25 European languages"
+            "value": "24 European languages"
           }
         }
       }
@@ -417,6 +484,52 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't read this file"
+          }
+        }
+      }
+    },
+    "details_languages": {
+      "extractionState": "manual",
+      "comment": "a model's details, the labels beside each line",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Languages"
+          }
+        }
+      }
+    },
+    "details_license": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "License"
+          }
+        }
+      }
+    },
+    "details_released": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Released"
+          }
+        }
+      }
+    },
+    "details_source": {
+      "extractionState": "manual",
+      "comment": "a model's details, the link to its page on Hugging Face",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model page"
           }
         }
       }
@@ -720,6 +833,18 @@
         }
       }
     },
+    "download_waiting": {
+      "extractionState": "manual",
+      "comment": "the phones' own: a download the phone holds until it has a network, in place of its progress",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for a connection"
+          }
+        }
+      }
+    },
     "find_close": {
       "extractionState": "manual",
       "localizations": {
@@ -949,13 +1074,25 @@
         }
       }
     },
+    "manage_add": {
+      "extractionState": "manual",
+      "comment": "Manage models, under the models on the device: the list of every model, ranked for the person's languages, to download one more",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a model…"
+          }
+        }
+      }
+    },
     "manage_ask_own_last": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. It's your only model. Your original file stays."
+            "value": "Frees %1$@. It's your only model. Your original file stays."
           }
         }
       }
@@ -966,7 +1103,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. pktito will use the %2$@ model. Your original file stays."
+            "value": "Frees %1$@. Piquito will use the %2$@ model. Your original file stays."
           }
         }
       }
@@ -988,7 +1125,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. The download starts over."
+            "value": "Frees %1$@. The download starts over."
           }
         }
       }
@@ -1010,7 +1147,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. The download starts over."
+            "value": "Frees %1$@. The download starts over."
           }
         }
       }
@@ -1021,7 +1158,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. Transcripts keep their speakers."
+            "value": "Frees %1$@. Transcripts keep their speakers."
           }
         }
       }
@@ -1043,7 +1180,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB."
+            "value": "Frees %1$@."
           }
         }
       }
@@ -1054,7 +1191,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. It's your only model."
+            "value": "Frees %1$@. It's your only model."
           }
         }
       }
@@ -1065,7 +1202,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Frees %1$@ MB. pktito will use the %2$@ model."
+            "value": "Frees %1$@. Piquito will use the %2$@ model."
           }
         }
       }
@@ -1095,12 +1232,12 @@
     },
     "manage_better_text": {
       "extractionState": "manual",
-      "comment": "under it; %1$s is the model's name in the menu, \"Multilingual\", %2$s its megabytes (manage.better_text)",
+      "comment": "under it; %1$s is its megabytes (manage.better_text)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More accurate %1$@ model · %2$@ MB"
+            "value": "More accurate than Parakeet v3 · %1$@"
           }
         }
       }
@@ -1127,13 +1264,37 @@
         }
       }
     },
+    "manage_delete_ask": {
+      "extractionState": "manual",
+      "comment": "a model row's menu in Manage models: what it is, and its delete, which asks first",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete…"
+          }
+        }
+      }
+    },
+    "manage_downloaded_size": {
+      "extractionState": "manual",
+      "comment": "Manage models, under the speaker models; %1$s is a size with its unit, \"109 MB\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloaded · %1$@"
+          }
+        }
+      }
+    },
     "manage_downloading": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Downloading · %1$@ of %2$@ MB"
+            "value": "Downloading · %1$@ of %2$@"
           }
         }
       }
@@ -1190,7 +1351,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ on the NPU · %2$@ MB"
+            "value": "%1$@ on the NPU · %2$@"
           }
         }
       }
@@ -1201,30 +1362,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ on the Neural Engine · %2$@ MB"
+            "value": "%1$@ on the Neural Engine · %2$@"
           }
         }
       }
     },
-    "manage_free_gb": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ GB free"
-          }
-        }
-      }
-    },
-    "manage_free_mb": {
+    "manage_free": {
       "extractionState": "manual",
       "comment": "Android's own: the room left, a download under way, the copy of a model file opened",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ MB free"
+            "value": "%1$@ free"
           }
         }
       }
@@ -1240,13 +1390,48 @@
         }
       }
     },
-    "manage_in_use": {
+    "manage_here_computer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In use"
+            "value": "On this computer · new transcriptions use the selected model"
+          }
+        }
+      }
+    },
+    "manage_here_ios": {
+      "extractionState": "manual",
+      "comment": "Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this %1$@ · new transcriptions use the selected model"
+          }
+        }
+      }
+    },
+    "manage_here_phone": {
+      "extractionState": "manual",
+      "comment": "Manage models, over the models on the device, as choices: the one chosen is the one a new transcription uses",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this phone · new transcriptions use the selected model"
+          }
+        }
+      }
+    },
+    "manage_here_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this tablet · new transcriptions use the selected model"
           }
         }
       }
@@ -1268,18 +1453,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paused download · %1$@ of %2$@ MB"
+            "value": "Paused download · %1$@ of %2$@"
           }
         }
       }
     },
-    "manage_size": {
+    "manage_row_more": {
       "extractionState": "manual",
+      "comment": "the spoken name of a model row's menu button; %1$s is the model's name",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ MB"
+            "value": "More for %1$@"
           }
         }
       }
@@ -1306,6 +1492,18 @@
         }
       }
     },
+    "manage_speakers_heading": {
+      "extractionState": "manual",
+      "comment": "Manage models, the heading over the speaker models",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speakers"
+          }
+        }
+      }
+    },
     "manage_speakers_more": {
       "extractionState": "manual",
       "comment": "Manage models, under Speaker models where an update of the app needs more of them than are here; its button is manage_update_get",
@@ -1313,7 +1511,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update required · %1$@ MB"
+            "value": "Update required · %1$@"
           }
         }
       }
@@ -1358,29 +1556,66 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ model · %2$@ MB"
+            "value": "%1$@ model · %2$@"
           }
         }
       }
     },
-    "manage_used_gb": {
+    "manage_used": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ GB used"
+            "value": "%1$@ used"
           }
         }
       }
     },
-    "manage_used_mb": {
+    "mark_gap": {
       "extractionState": "manual",
+      "comment": "Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12; the desktop's mark.gap",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ MB used"
+            "value": "No words for %1$@ of speech"
+          }
+        }
+      }
+    },
+    "mark_loop": {
+      "extractionState": "manual",
+      "comment": "the desktop's mark.loop",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Repeated words for %1$@"
+          }
+        }
+      }
+    },
+    "mark_sparse": {
+      "extractionState": "manual",
+      "comment": "the desktop's mark.sparse",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Few words for %1$@ of speech"
+          }
+        }
+      }
+    },
+    "mark_try": {
+      "extractionState": "manual",
+      "comment": "under a mark's line: opens the Transcribe again sheet for that passage; no ellipsis on a phone; the desktop's mark.try",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try another model"
           }
         }
       }
@@ -1413,7 +1648,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Needs a newer version of pktito"
+            "value": "Needs a newer version of Piquito"
           }
         }
       }
@@ -1424,7 +1659,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not a pktito model"
+            "value": "Not a Piquito model"
+          }
+        }
+      }
+    },
+    "models_accuracy_in": {
+      "extractionState": "manual",
+      "comment": "the dots' spoken words: %1$s is a language's name, %2$d how many of five",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accuracy in %1$@: %2$lld of 5"
           }
         }
       }
@@ -1448,7 +1695,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Modified by pktito: partly quantized to int8."
+            "value": "Modified by Piquito: partly quantized to int8."
           }
         }
       }
@@ -1464,13 +1711,85 @@
         }
       }
     },
+    "models_here_ios": {
+      "extractionState": "manual",
+      "comment": "in place of a model's size, where it is on the device; %1$s is \"iPhone\" or \"iPad\" (Android's models_kept_phone)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this %1$@"
+          }
+        }
+      }
+    },
     "models_intro": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito uses these models. Each is provided as is, without warranties. pktito is not affiliated with or endorsed by their makers."
+            "value": "Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers."
+          }
+        }
+      }
+    },
+    "models_kept_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.kept",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this computer"
+          }
+        }
+      }
+    },
+    "models_kept_phone": {
+      "extractionState": "manual",
+      "comment": "under a model whose family has another size; %1$s is the other's name, \"Cohere 2B\"; the desktop's models.kept",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this phone"
+          }
+        }
+      }
+    },
+    "models_kept_tablet": {
+      "extractionState": "manual",
+      "comment": "the desktop's models.kept",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On this tablet"
+          }
+        }
+      }
+    },
+    "models_lacks": {
+      "extractionState": "manual",
+      "comment": "in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lacks %1$@"
+          }
+        }
+      }
+    },
+    "models_langs_title": {
+      "extractionState": "manual",
+      "comment": "Manage models' language chips: the one that opens the list of every language to add or remove",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your languages"
           }
         }
       }
@@ -1482,17 +1801,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage models…"
-          }
-        }
-      }
-    },
-    "models_named": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ model"
           }
         }
       }
@@ -1519,14 +1827,72 @@
         }
       }
     },
-    "models_replaced": {
+    "models_recommended": {
       "extractionState": "manual",
-      "comment": "once Parakeet Ultra has taken v3's place; %1$s is the model's name in the menu, \"Multilingual\" (models.replaced)",
+      "comment": "the tag on the recommended model in a list of models",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ is now Parakeet Ultra"
+            "value": "Recommended"
+          }
+        }
+      }
+    },
+    "models_replaced": {
+      "extractionState": "manual",
+      "comment": "once Parakeet Ultra has taken v3's place; %1$s is its name in the menu, \"Parakeet Ultra\" (models.replaced)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ replaces Parakeet v3"
+          }
+        }
+      }
+    },
+    "models_slow_computer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this computer"
+          }
+        }
+      }
+    },
+    "models_slow_ios": {
+      "extractionState": "manual",
+      "comment": "a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this %1$@"
+          }
+        }
+      }
+    },
+    "models_slow_phone": {
+      "extractionState": "manual",
+      "comment": "in a model's row, where this device runs it well under the recommended model's speed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this phone"
+          }
+        }
+      }
+    },
+    "models_slow_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow on this tablet"
           }
         }
       }
@@ -1636,7 +2002,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This build of pktito includes the following software and libraries:"
+            "value": "This build of Piquito includes the following software and libraries:"
           }
         }
       }
@@ -1768,12 +2134,12 @@
     },
     "offers_better": {
       "extractionState": "manual",
-      "comment": "the start screen's line for it alone; %1$s is the model's name in the menu (offers.better)",
+      "comment": "the start screen's line for it alone (offers.better)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parakeet Ultra, a more accurate %1$@ model, is available."
+            "value": "Parakeet Ultra, more accurate than Parakeet v3, is available."
           }
         }
       }
@@ -1963,7 +2329,7 @@
     },
     "play_no_access": {
       "extractionState": "manual",
-      "comment": "Android's own: a share's or Open with's access ends with its task, where the transcript is from before pktito kept a copy of a share",
+      "comment": "Android's own: a share's or Open with's access ends with its task, where the transcript is from before Piquito kept a copy of a share",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2027,7 +2393,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparing pktito for this %1$@…"
+            "value": "Preparing Piquito for this %1$@…"
           }
         }
       }
@@ -2049,7 +2415,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ask by email, at [peter.hebert@pktito.net](mailto:peter.hebert@pktito.net), or on [GitHub](https://github.com/peterheb/pktito/issues). The full policy is at [pktito.net/privacy](https://pktito.net/privacy)."
+            "value": "Ask by email, at [privacy@piquito.net](mailto:privacy@piquito.net), or on [GitHub](https://github.com/peterheb/piquito/issues). The full policy is at [piquito.net/privacy](https://piquito.net/privacy)."
           }
         }
       }
@@ -2065,13 +2431,25 @@
         }
       }
     },
+    "privacy_choice_speakers": {
+      "extractionState": "manual",
+      "comment": "the desktop's privacy.choice_speakers",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers."
+          }
+        }
+      }
+    },
     "privacy_choice_uninstall": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uninstalling pktito deletes its settings, its models and its recent transcripts from this device."
+            "value": "Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device."
           }
         }
       }
@@ -2083,7 +2461,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deleting pktito deletes its settings, its models and its recent transcripts from this device."
+            "value": "Deleting Piquito deletes its settings, its models and its recent transcripts from this device."
           }
         }
       }
@@ -2105,7 +2483,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Downloading a model.** pktito downloads AI models from models.pktito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
+            "value": "**Downloading a model.** Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
           }
         }
       }
@@ -2127,7 +2505,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito opens only the recordings you choose, open with it or share to it, and saves only where you choose. It asks for no access to your storage. A transcript you share goes to the app you pick."
+            "value": "Piquito can't look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose."
           }
         }
       }
@@ -2149,7 +2527,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and pktito has no accounts, ads or tracking."
+            "value": "Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking."
           }
         }
       }
@@ -2160,7 +2538,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Links.** Links in pktito open in your browser, and each site's own privacy policy applies there."
+            "value": "**Links.** Links in Piquito open in your browser, and each site's own privacy policy applies there."
           }
         }
       }
@@ -2176,9 +2554,33 @@
         }
       }
     },
+    "privacy_stores": {
+      "extractionState": "manual",
+      "comment": "the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours; the desktop's privacy.stores_html",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**App stores.** If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none."
+          }
+        }
+      }
+    },
+    "privacy_stores_ios": {
+      "extractionState": "manual",
+      "comment": "Privacy, What reaches the internet (Android's privacy_stores names Google Play): the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**App stores.** If you got Piquito from the App Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none."
+          }
+        }
+      }
+    },
     "privacy_title": {
       "extractionState": "manual",
-      "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); pktito-site's policy (pktito.net/privacy) says the same",
+      "comment": "Privacy (privacy.*), as Android has it: a device, the system's pickers, the app's data deleted from it with the app, and nothing promised about Android's own backup, which takes the settings and the recent list (AndroidManifest.xml); the site's policy (piquito.net/privacy) says the same",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2194,7 +2596,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last updated November 1, 2026"
+            "value": "Last updated December 14, 2026"
           }
         }
       }
@@ -2280,7 +2682,7 @@
     },
     "recent_remove_item": {
       "extractionState": "manual",
-      "comment": "recent.remove_tip, as a long press's menu has it: the saved transcript goes for good, and pktito's copy of a shared recording with it, but never the original (Peter, 2026-10-31)",
+      "comment": "recent.remove_tip, as a long press's menu has it: the saved transcript goes for good, and Piquito's copy of a shared recording with it, but never the original",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2320,6 +2722,173 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't read this transcript"
+          }
+        }
+      }
+    },
+    "redo_accuracy": {
+      "extractionState": "manual",
+      "comment": "the dots beside a model, read aloud; the desktop's redo.accuracy",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Accuracy %1$lld of 5"
+          }
+        }
+      }
+    },
+    "redo_download_go": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.download_go",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Download and transcribe"
+          }
+        }
+      }
+    },
+    "redo_go": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.go",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe"
+          }
+        }
+      }
+    },
+    "redo_hearing": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.hearing",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing the passage…"
+          }
+        }
+      }
+    },
+    "redo_kept_now": {
+      "extractionState": "manual",
+      "comment": "Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current version, from %1$@, is kept in Earlier versions."
+          }
+        }
+      }
+    },
+    "redo_kept_now_passage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only this passage changes. The current version, from %1$@, is kept in Earlier versions."
+          }
+        }
+      }
+    },
+    "redo_language": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.language",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        }
+      }
+    },
+    "redo_models": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.models",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model"
+          }
+        }
+      }
+    },
+    "redo_more": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.more",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %1$lld more"
+          }
+        }
+      }
+    },
+    "redo_none": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.none",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No other model here transcribes %1$@."
+          }
+        }
+      }
+    },
+    "redo_passage": {
+      "extractionState": "manual",
+      "comment": "the sheet's two-way switch, from a mark: the passage alone, or all of it",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This passage"
+          }
+        }
+      }
+    },
+    "redo_scope": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.scope",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to transcribe"
+          }
+        }
+      }
+    },
+    "redo_title": {
+      "extractionState": "manual",
+      "comment": "the transcript's menu item, and the sheet's title; the desktop's redo.title",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribe again"
+          }
+        }
+      }
+    },
+    "redo_whole": {
+      "extractionState": "manual",
+      "comment": "the desktop's redo.whole",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole recording"
           }
         }
       }
@@ -2372,19 +2941,69 @@
         }
       }
     },
-    "setup_accuracy": {
+    "setup_by": {
       "extractionState": "manual",
+      "comment": "a model's card, under its name; %1$s is its maker, \"Cohere\" or \"NVIDIA\", %2$s its id, \"cohere-transcribe-2.0-nano\"",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accuracy varies by language."
+            "value": "by %1$@, %2$@"
+          }
+        }
+      }
+    },
+    "setup_change": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.change",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        }
+      }
+    },
+    "setup_covers": {
+      "extractionState": "manual",
+      "comment": "under the recommended model; %1$s is a list of language names; the desktop's setup.covers",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Covers %1$@."
+          }
+        }
+      }
+    },
+    "setup_covers_more": {
+      "extractionState": "manual",
+      "comment": "the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Covers %1$@ and %2$lld more language."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Covers %1$@ and %2$lld more languages."
+                }
+              }
+            }
           }
         }
       }
     },
     "setup_details": {
       "extractionState": "manual",
+      "comment": "a model card's link that opens what it is: its languages, release, license and page",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2396,22 +3015,36 @@
     },
     "setup_download": {
       "extractionState": "manual",
+      "comment": "%1$s is a size with its unit, \"502 MB\" or \"2.2 GB\"; the desktop's setup.download",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Download · %1$@ MB"
+            "value": "Download · %1$@"
           }
         }
       }
     },
     "setup_download_rest": {
       "extractionState": "manual",
+      "comment": "the desktop's setup.download_rest",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resume · %1$@ MB left"
+            "value": "Resume · %1$@ left"
+          }
+        }
+      }
+    },
+    "setup_lacks": {
+      "extractionState": "manual",
+      "comment": "after setup_covers, where no model covers every language of the person's; %1$s is a list of the language names it lacks",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lacks %1$@."
           }
         }
       }
@@ -2427,6 +3060,30 @@
         }
       }
     },
+    "setup_show_all": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.show_all",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All models"
+          }
+        }
+      }
+    },
+    "setup_show_recommended": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.show_recommended",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended"
+          }
+        }
+      }
+    },
     "setup_size": {
       "extractionState": "manual",
       "localizations": {
@@ -2434,6 +3091,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ MB"
+          }
+        }
+      }
+    },
+    "setup_size_gb": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ GB"
           }
         }
       }
@@ -2451,11 +3119,12 @@
     },
     "setup_title": {
       "extractionState": "manual",
+      "comment": "the desktop's setup.title",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a speech model"
+            "value": "Set up transcription"
           }
         }
       }
@@ -2490,6 +3159,54 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "setup_why_balance": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: %1$s is a list of the person's language names it covers",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recommended for its balance of speed and accuracy in %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_larger": {
+      "extractionState": "manual",
+      "comment": "under the recommended model where a larger one is recommended for a language: %1$s is that language's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This larger model is recommended for %1$@, where it makes fewer errors."
+          }
+        }
+      }
+    },
+    "setup_why_most": {
+      "extractionState": "manual",
+      "comment": "under the recommended model where no model covers every language of the person's",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No model covers all of your languages, and this one covers the most of them."
+          }
+        }
+      }
+    },
+    "setup_your_langs": {
+      "extractionState": "manual",
+      "comment": "%1$s is a list of language names, \"English and Spanish\"; the desktop's setup.your_langs",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your languages: %1$@"
           }
         }
       }
@@ -2715,7 +3432,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito can tell up to %1$lld speakers apart. With more voices than that, some get mixed up."
+            "value": "Piquito can tell up to %1$lld speakers apart. With more voices than that, some get mixed up."
           }
         }
       }
@@ -2878,19 +3595,9 @@
         }
       }
     },
-    "speakers_tell_apart": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tell speakers apart"
-          }
-        }
-      }
-    },
     "speakers_tell_apart_note": {
       "extractionState": "manual",
+      "comment": "under the start screen's Speakers switch, what turning it on costs: the desktop says it in the switch's tip (ready.speakers_tip), which a phone has no pointer to show",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3006,12 +3713,12 @@
     },
     "stats_transcribed": {
       "extractionState": "manual",
-      "comment": "the desktop's stats.transcribed",
+      "comment": "under a finished transcript: %3$s the model, \"Cohere nano\"; %1$s the time; %2$s the pace, \"85× real time\"; the desktop's stats.transcribed",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transcribed in %1$@, %2$@"
+            "value": "Transcribed by %3$@ in %1$@, %2$@"
           }
         }
       }
@@ -3129,6 +3836,18 @@
         }
       }
     },
+    "time_seconds": {
+      "extractionState": "manual",
+      "comment": "a time under a minute, \"3.42s\"; %1$s the number, its decimal the locale's; the desktop's time.seconds",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@s"
+          }
+        }
+      }
+    },
     "times_frames": {
       "extractionState": "manual",
       "comment": "the desktop's times.frames",
@@ -3225,6 +3944,53 @@
         }
       }
     },
+    "versions_now": {
+      "extractionState": "manual",
+      "comment": "the desktop's versions.now",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown now"
+          }
+        }
+      }
+    },
+    "versions_passage": {
+      "extractionState": "manual",
+      "comment": "a version's line for a passage transcribed again: the model, then 3:24 to 4:36; the desktop's versions.passage",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ for %2$@"
+          }
+        }
+      }
+    },
+    "versions_range": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "versions_title": {
+      "extractionState": "manual",
+      "comment": "the transcript's menu item and its sheet: the transcripts a Transcribe again replaced",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earlier versions"
+          }
+        }
+      }
+    },
     "voices_back": {
       "extractionState": "manual",
       "localizations": {
@@ -3253,7 +4019,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito will forget every saved voice and its clips. The names stay in your transcripts."
+            "value": "Piquito will forget every saved voice and its clips. The names stay in your transcripts."
           }
         }
       }
@@ -3275,7 +4041,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito will forget their voice and stop recognizing them. The name stays in your transcripts."
+            "value": "Piquito will forget their voice and stop recognizing them. The name stays in your transcripts."
           }
         }
       }
@@ -3365,7 +4131,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Voices pktito recognizes in new transcripts. Play a clip to check who it is."
+            "value": "Voices Piquito recognizes in new transcripts. Play a clip to check who it is."
           }
         }
       }
@@ -3399,7 +4165,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No saved speakers yet. Name a speaker in a transcript, and pktito gives them that name wherever it hears the same voice."
+            "value": "No saved speakers yet. Name a speaker in a transcript, and Piquito gives them that name wherever it hears the same voice."
           }
         }
       }
@@ -3410,14 +4176,14 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "pktito recognizes %1$@ by these voices. If one is someone else, remove it."
+            "value": "Piquito recognizes %1$@ by these voices. If one is someone else, remove it."
           }
         }
       }
     },
     "voices_open": {
       "extractionState": "manual",
-      "comment": "Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever pktito hears the same voice",
+      "comment": "Speakers recognized in other recordings (voices.* in the desktop's words): a speaker named in one transcript has that name wherever Piquito hears the same voice",
       "localizations": {
         "en": {
           "stringUnit": {

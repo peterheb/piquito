@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>pktito</title>
+    <title>Piquito</title>
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="app.css" />
     <script src="app.js" defer></script>
@@ -35,7 +35,7 @@
               data-t-aria-label="about.open"
               data-t-title="about.open"
             >
-              pktito
+              Piquito
             </button>
             <!-- how a file is transcribed: with its speakers told apart
                  or not (app.js, updateReadySpk), and by which model -->
@@ -94,6 +94,51 @@
             </div>
             <ul id="recent-list"></ul>
           </section>
+          <!-- the budgie in flight, in the recent list's place while the
+           list is empty (design/README.md, Imagery): the site's drawing,
+           piquito.net's components/Flight.astro, "loop" -->
+          <svg
+            class="pk-empty-bird"
+            viewBox="0 0 520 200"
+            fill="none"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <path
+              class="trail"
+              d="M4 168 C70 172 130 160 175 132 C215 107 236 62 210 46 C186 32 152 54 166 86 C180 116 232 124 282 113 C306.4 112.5 336.3 109.5 362.1 98.5"
+            ></path>
+            <g transform="translate(356 24) scale(1.35)">
+              <path
+                class="body"
+                d="M39 40 L12 50.5 C12.5 53 14.5 54.5 17 54 L40 45 Z"
+              ></path>
+              <path class="fine" d="M38.5 42.8 L15 52.2"></path>
+              <path
+                class="body"
+                d="M76 27 C76 20.5 71.5 16 66 16 C60.5 16 56.5 19.5 56 24.5 C50 27 43 32 37.5 38 C36 41 37 44 40 45.5 C48 50.5 62 50.5 69 43.5 C74 39 76 33.5 76 27 Z"
+              ></path>
+              <path
+                class="wing"
+                d="M61.5 25 C58.5 16 51 8.5 40.5 4.5 Q40 9.5 44 11.5 Q44 16.5 48 18 Q48.5 22.5 52 24 Q52.5 27.5 55 29.5"
+              ></path>
+              <path class="fine" d="M46 9 C50 11.5 54 15 56.5 19"></path>
+              <path
+                class="beak"
+                d="M76 26 C80 26 81.6 29 80.2 32.6 C79.2 31.6 77.6 31 76.2 31.4"
+              ></path>
+              <path class="feet" d="M55.5 49 L53.5 52.6 M60 49.4 L59 53"></path>
+              <circle class="eye" cx="69.8" cy="24.6" r="1.75"></circle>
+              <circle class="glint" cx="70.3" cy="24" r=".5"></circle>
+              <ellipse
+                class="cheek"
+                cx="72.6"
+                cy="33.4"
+                rx="1.7"
+                ry="1.4"
+              ></ellipse>
+            </g>
+          </svg>
           <div
             class="pk-side-edge"
             id="side-edge"
@@ -130,6 +175,17 @@
             data-t-aria-label="nav.back"
           ></button>
           <h1 class="pk-ui pk-cut" id="title"></h1>
+          <!-- the model that made the transcript shown, where Transcribe
+               again kept an earlier one: its menu switches between them
+               (app.js, versionsMenu) -->
+          <button
+            class="pk-made"
+            id="made"
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded="false"
+            hidden
+          ></button>
           <span class="pk-spin" id="spin" hidden aria-hidden="true"></span>
           <span class="pk-grow"></span>
           <!-- Find, and Only matches while something is found (app.js,
@@ -195,6 +251,13 @@
             hidden
           ></button>
           <button class="pk-btn pk-btn-ico" id="copy" type="button"></button>
+          <button
+            class="pk-btn"
+            id="redo-open"
+            type="button"
+            data-t="redo.open"
+            hidden
+          ></button>
           <!-- Start again before Save as: the primary at the right end, as on every screen -->
           <button
             class="pk-btn"
@@ -364,13 +427,13 @@
       </div>
       <div class="pk-about-text">
         <div class="pk-about-in">
-          <h1 class="pk-wm pk-wm-lg">pktito</h1>
+          <h1 class="pk-wm pk-wm-lg">Piquito</h1>
           <p class="pk-text" data-t-html="about.tagline_html"></p>
           <p class="pk-small">
             <span id="about-version"></span><br />
             <span data-t-html="about.copyright_html"></span><br />
             <span class="pk-about-links">
-              <a href="https://pktito.net/docs" data-t="about.docs"></a>
+              <a href="https://piquito.net/guide" data-t="about.docs"></a>
               <button
                 class="pk-linkbtn pk-linkbtn-sm"
                 id="privacy-open"
@@ -378,7 +441,7 @@
                 aria-haspopup="dialog"
                 data-t="about.privacy"
               ></button>
-              <a href="https://github.com/peterheb/pktito">GitHub</a>
+              <a href="https://github.com/peterheb/piquito">GitHub</a>
             </span>
           </p>
           <dl class="pk-credits">
@@ -433,6 +496,7 @@
             <p data-t="privacy.intro"></p>
             <h3 data-t="privacy.internet"></h3>
             <p data-t-html="privacy.download_html"></p>
+            <p data-t-html="privacy.stores_html"></p>
             <p data-t-html="privacy.links_html"></p>
             <h3 data-t="privacy.choices"></h3>
             <ul>
@@ -473,7 +537,7 @@
           ></div>
         </div>
       </div>
-      <!-- Licenses: what pktito is built from, over About; app.js
+      <!-- Licenses: what Piquito is built from, over About; app.js
        fills it from notices.js, which scripts/notices.py makes -->
       <div class="pk-notices" id="notices" hidden>
         <div
@@ -501,9 +565,9 @@
       </div>
     </section>
 
-    <!-- Manage models, where the file manager can't show their folder: the
-     models on this computer and what a stopped download kept, each with a
-     Delete; app.js fills it (openManage) -->
+    <!-- Manage models: the models on this computer, one list of choices,
+     and Add a model…, which shows setup's ranked list in the same dialog,
+     with a back arrow before its title; app.js fills it (openManage) -->
     <div class="pk-notices" id="manage" hidden>
       <div
         class="pk-notices-box pk-manage-box"
@@ -512,6 +576,13 @@
         aria-labelledby="manage-title"
       >
         <div class="pk-notices-head">
+          <button
+            class="pk-btn pk-btn-ghost pk-btn-ico"
+            id="manage-back"
+            type="button"
+            data-t-aria-label="manage.back"
+            hidden
+          ></button>
           <h2 class="pk-ui" id="manage-title" data-t="manage.title"></h2>
           <button
             class="pk-btn pk-btn-ghost pk-btn-ico"
@@ -523,6 +594,29 @@
         <div class="pk-notices-body" id="manage-body"></div>
         <!-- under the list: what the models come to, and where they are -->
         <div class="pk-sheet-foot" id="manage-foot" hidden></div>
+      </div>
+    </div>
+
+    <!-- Transcribe again: the whole recording again with another model, the
+     transcript now kept as an earlier version; app.js fills it (openRedo) -->
+    <div class="pk-notices" id="redo" hidden>
+      <div
+        class="pk-notices-box pk-redo-box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="redo-title"
+      >
+        <div class="pk-notices-head">
+          <h2 class="pk-ui" id="redo-title" data-t="redo.title"></h2>
+          <button
+            class="pk-btn pk-btn-ghost pk-btn-ico"
+            id="redo-close"
+            type="button"
+            data-t-aria-label="sheet.close"
+          ></button>
+        </div>
+        <div class="pk-notices-body pk-redo-body" id="redo-body"></div>
+        <div class="pk-redo-foot" id="redo-foot"></div>
       </div>
     </div>
 

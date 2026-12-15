@@ -1,7 +1,7 @@
 //! A model's editions: the files one kind of hardware runs it from, which
 //! of them this device runs, whether the ones here are the catalog's, and
 //! what Manage models offers. One rule for every platform (docs/EDITIONS.md):
-//! the desktop's window, pktito-cli, and through ios.rs and android.rs the
+//! the desktop's window, piquito-cli, and through ios.rs and android.rs the
 //! iOS and Android apps, which tell it the hardware they have (Device) and
 //! download and run what it names.
 
@@ -19,11 +19,14 @@ pub struct Edition {
     pub id: &'static str,
     pub runtime: Runtime,
     /// The model file it loads: the whole .pkf for the CPU's, else the
-    /// slim one (`pktito-tools slim`), the model without its encoder.
+    /// slim one (`piquito-tools slim`), the model without its encoder.
     pub model: Part,
     /// The NPU's encoder: a compiled Core ML model in an Apple Archive, or a
     /// QNN graph; None for the CPU's.
     pub encoder: Option<Part>,
+    /// The memory, in GiB as the device reports it, below which recommend
+    /// does not count it fast (it runs there when asked); 0 for any.
+    pub fast_memory: u32,
 }
 
 impl Edition {
@@ -36,7 +39,7 @@ impl Edition {
 #[derive(Clone, Copy, Debug, Serialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Runtime {
-    /// pktito's own encoder, on any CPU.
+    /// the engine's own encoder, on any CPU.
     Cpu,
     /// Apple's Neural Engine, from these systems on (models.json's; model.rs
     /// says why macOS 15 and iOS 18), on
@@ -49,6 +52,10 @@ pub enum Runtime {
     Qnn {
         chip: &'static str,
         systems: &'static [&'static str],
+        /// The SHA-256 of check.wav's transcript with its graph on that
+        /// chip, which another chip of its Hexagon is held to before its
+        /// first run there (npucheck.rs); None where models.json has none.
+        check: Option<&'static str>,
     },
 }
 
@@ -69,26 +76,56 @@ pub struct Device {
     /// core only compares it.
     #[serde(default)]
     pub here: String,
+    /// Logical CPUs, 0 for not known: a computer under SMALL_CORES with no
+    /// GPU is not fast for a larger model on its CPU (recommend).
+    #[serde(default)]
+    pub cores: u32,
+    /// A transcriber left to choose runs on the GPU (pk_gpu_info.asr).
+    #[serde(default)]
+    pub gpu: bool,
+    /// The memory the device reports, in GiB rounded down, 0 for not known:
+    /// an edition's fast_memory is held to it. An 8 GB iPhone or iPad
+    /// reports a little under 8.
+    #[serde(default)]
+    pub memory: u32,
 }
 
+/// libpiquito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
+/// no GPU a transcriber runs on is not fast for a larger model on its CPU
+/// (core/editions.h says why).
+pub const SMALL_CORES: u32 = 8;
+
 impl Device {
-    /// This computer, for the window and pktito-cli: asked once.
+    /// This computer, for the window and piquito-cli: asked once.
     pub fn this() -> &'static Device {
         static THIS: OnceLock<Device> = OnceLock::new();
         THIS.get_or_init(|| {
             let system = std::env::consts::OS.to_string();
             let os = os_version();
+            let cores = std::thread::available_parallelism().map_or(0, |n| n.get() as u32);
+            // the system's version where it is read (macOS), not a 0.0 that
+            // reads as one: "windows 1.0.0-rc.1 build 28000.3784 npu ..."
+            let version = match os {
+                (0, 0) => String::new(),
+                (major, minor) => format!(" {major}.{minor}"),
+            };
             Device {
                 here: format!(
-                    "{system} {}.{} {}{}",
-                    os.0,
-                    os.1,
+                    "{system}{version} {}{}",
                     env!("CARGO_PKG_VERSION"),
                     npu_here()
                 ),
                 system,
                 os,
                 qnn: model::chip().map(str::to_string),
+                cores,
+                // the engine's GPU probe (0.35-0.39 s on a GB10) only where the
+                // answer can change a pick
+                gpu: cores > 0 && cores < SMALL_CORES && crate::engine::gpu().asr,
+                // not read: only a Core ML edition asks for memory
+                // (fast_memory), and every Mac with a Neural Engine has 8 GB
+                // or more; 0, not known, the rule takes as enough
+                memory: 0,
             }
         })
     }
@@ -288,7 +325,7 @@ pub fn fit(edition: &Edition, d: &Device) -> u8 {
             "ios" if d.os >= ios => 3,
             _ => 0,
         },
-        Runtime::Qnn { chip, systems } => {
+        Runtime::Qnn { chip, systems, .. } => {
             let Some(mine) = d.qnn.as_deref() else {
                 return 0;
             };
@@ -332,6 +369,285 @@ fn best(e: &Entry, d: &Device, allowed: impl Fn(&Edition) -> bool) -> &'static E
         }
     }
     top.map(|(ed, _)| ed).unwrap_or(e.cpu())
+}
+
+/// libpiquito's ED_SAME_SIZE: downloads closer than this, as a fraction of the
+/// smaller, are one size to recommend (core/editions.h says why).
+pub const SAME_SIZE: f64 = 0.01;
+
+/// libpiquito's ED_STEP_UP: how many fewer errors in 100 words a larger
+/// download must make, in one of the languages, for recommend to take it
+/// over a smaller one (core/editions.h has the figures it keeps).
+pub const STEP_UP: f64 = 0.015;
+
+/// Whether a model released at a came after one released at b: 1, -1 for
+/// before, 0 where they cannot be told apart. A model with no date ("") is
+/// before any with one; a month and a day in it ("2025-08", "2025-08-14")
+/// are not told apart.
+fn newer(a: &str, b: &str) -> i8 {
+    if a.is_empty() || b.is_empty() {
+        return i8::from(!a.is_empty()) - i8::from(!b.is_empty());
+    }
+    let n = a.len().min(b.len());
+    match a.as_bytes()[..n].cmp(&b.as_bytes()[..n]) {
+        std::cmp::Ordering::Greater => 1,
+        std::cmp::Ordering::Less => -1,
+        std::cmp::Ordering::Equal => 0,
+    }
+}
+
+/// What recommend gives: the model, the language whose errors took it to a
+/// larger model than the smallest that covers the languages (None: the
+/// smallest), and the languages it is not offered for. libpiquito's ed_pick.
+#[derive(Clone, Debug)]
+pub struct Recommended<'a, 'l> {
+    pub entry: &'a Entry,
+    pub larger_for: Option<&'l str>,
+    pub lacks: Vec<&'l str>,
+}
+
+/// The files a model's edition for d takes.
+fn download(e: &Entry, d: &Device, r: &Refusals) -> u64 {
+    let ed = choose(e, d, r);
+    ed.model.bytes + ed.encoder.as_ref().map_or(0, |p| p.bytes)
+}
+
+/// Whether ed runs fast enough on d for recommend to take its model over a
+/// smaller one: an NPU's edition with the memory it asks, or the CPU's on
+/// a computer that is not small (SMALL_CORES). libpiquito's fast.
+fn fast(ed: &Edition, d: &Device) -> bool {
+    if ed.npu() {
+        return ed.fast_memory == 0 || d.memory == 0 || d.memory >= ed.fast_memory;
+    }
+    if matches!(d.system.as_str(), "android" | "ios") {
+        return false;
+    }
+    d.gpu || d.cores == 0 || d.cores >= SMALL_CORES
+}
+
+/// A model's everyday error rate in a language, where it has one.
+pub fn everyday(e: &Entry, language: &str) -> Option<f64> {
+    e.everyday
+        .iter()
+        .find(|(l, _)| *l == language)
+        .map(|&(_, rate)| rate)
+}
+
+/// The languages of languages e is offered for, as bits read from the
+/// first (the first language the highest bit): libpiquito's has
+fn covers(e: &Entry, languages: &[&str]) -> u32 {
+    languages
+        .iter()
+        .enumerate()
+        .filter(|(_, l)| e.languages.contains(l))
+        .fold(0, |has, (k, _)| has | 1 << (31 - k))
+}
+
+/// Whether two downloads are one size to recommend (SAME_SIZE)
+fn same_size(a: u64, b: u64) -> bool {
+    let (lo, hi) = (a.min(b), a.max(b));
+    (hi - lo) as f64 <= SAME_SIZE * lo as f64
+}
+
+/// a's mean everyday rate against b's over the languages both have one
+/// for: Less where a's is lower, Equal where they are equal or share none
+fn fewer(a: &Entry, b: &Entry, languages: &[&str]) -> std::cmp::Ordering {
+    let (mut sa, mut sb) = (0.0, 0.0);
+    for l in languages {
+        if let (Some(ra), Some(rb)) = (everyday(a, l), everyday(b, l)) {
+            sa += ra;
+            sb += rb;
+        }
+    }
+    sa.partial_cmp(&sb).unwrap_or(std::cmp::Ordering::Equal)
+}
+
+/// Whether c, of bytes, comes before best of best_bytes by recommend's
+/// order of one size: the smaller, within SAME_SIZE the fewer errors,
+/// then the later released
+fn before(c: &Entry, bytes: u64, best: &Entry, best_bytes: u64, languages: &[&str]) -> bool {
+    if !same_size(bytes, best_bytes) {
+        return bytes < best_bytes;
+    }
+    match fewer(c, best, languages) {
+        std::cmp::Ordering::Equal => newer(c.released, best.released) > 0,
+        o => o.is_lt(),
+    }
+}
+
+/// The language of languages in which big makes STEP_UP fewer errors than
+/// small, the most fewer where several do: its index
+fn step_up(small: &Entry, big: &Entry, languages: &[&str]) -> Option<usize> {
+    let mut at = None;
+    let mut most = 0.0;
+    for (i, l) in languages.iter().enumerate() {
+        if let (Some(rs), Some(rb)) = (everyday(small, l), everyday(big, l)) {
+            // the rates are written to four places: exactly 1.5 in 100 is
+            // STEP_UP to within rounding, and counts
+            if rs - rb >= STEP_UP - 1e-9 && rs - rb > most {
+                most = rs - rb;
+                at = Some(i);
+            }
+        }
+    }
+    at
+}
+
+/// The transcriber to start on for the languages someone speaks, the first
+/// the one they speak most, of a catalog on this device: libpiquito's ed_best
+/// (core/editions.c), which the tests hold this to by libpiquito's own tables.
+/// Of the models offered for the most of the languages (the first language
+/// breaking a tie), the smallest download, within SAME_SIZE the fewer
+/// everyday errors, then the later released; then a larger one where it
+/// makes STEP_UP fewer errors in one of the languages and runs fast here
+/// (fast), the smallest such, and again from there. None where no model is
+/// offered for any of them.
+pub fn recommend<'a, 'l>(
+    catalog: &'a [Entry],
+    languages: &[&'l str],
+    d: &Device,
+    r: &Refusals,
+) -> Option<Recommended<'a, 'l>> {
+    if languages.is_empty() || languages.len() > 32 {
+        return None;
+    }
+    // the highest count, then the highest bits, is the set each candidate covers
+    let want = catalog
+        .iter()
+        .map(|e| covers(e, languages))
+        .max_by_key(|&has| (has.count_ones(), has))
+        .filter(|&has| has != 0)?;
+    let candidates: Vec<(&Entry, u64)> = catalog
+        .iter()
+        .filter(|e| covers(e, languages) == want)
+        .map(|e| (e, download(e, d, r)))
+        .collect();
+    let mut best = candidates[0];
+    for &(e, bytes) in &candidates[1..] {
+        if before(e, bytes, best.0, best.1, languages) {
+            best = (e, bytes);
+        }
+    }
+    // then a larger one that makes enough fewer errors and runs fast here,
+    // the smallest such, again from there until none does
+    let mut larger_for = None;
+    loop {
+        let mut next: Option<((&Entry, u64), usize)> = None;
+        for &(e, bytes) in &candidates {
+            if std::ptr::eq(e, best.0)
+                || bytes <= best.1
+                || same_size(bytes, best.1)
+                || !fast(choose(e, d, r), d)
+            {
+                continue;
+            }
+            let Some(at) = step_up(best.0, e, languages) else {
+                continue;
+            };
+            if next.is_none_or(|((n, nb), _)| before(e, bytes, n, nb, languages)) {
+                next = Some(((e, bytes), at));
+            }
+        }
+        let Some((n, at)) = next else { break };
+        best = n;
+        larger_for = Some(languages[at]);
+    }
+    Some(Recommended {
+        entry: best.0,
+        larger_for,
+        lacks: languages
+            .iter()
+            .copied()
+            .filter(|l| !best.0.languages.contains(l))
+            .collect(),
+    })
+}
+
+/// A model's accuracy in a language as five dots, by how many more words in
+/// a hundred it gets wrong on everyday recordings than the catalog's most
+/// accurate model there: five within one, then 2.5, 5 and 10. By the
+/// difference and not the ratio, because they're all fairly good in
+/// English and a ratio made a word in four hundred a dot. None where the
+/// model is not offered for the language, 0 where it is but has no rate.
+pub fn dots(catalog: &[Entry], e: &Entry, language: &str) -> Option<u8> {
+    if !e.languages.contains(&language) {
+        return None;
+    }
+    let least = catalog
+        .iter()
+        .filter(|c| c.languages.contains(&language))
+        .filter_map(|c| everyday(c, language))
+        .fold(f64::INFINITY, f64::min);
+    let Some(rate) = everyday(e, language) else {
+        return Some(0);
+    };
+    let more = (rate - least) * 100.0;
+    Some(5 - [1.0, 2.5, 5.0, 10.0].iter().filter(|&&b| more > b).count() as u8)
+}
+
+/// A model in the list the screens show for some languages: setup's, Add a
+/// model's and Transcribe again's.
+#[derive(Clone, Debug, Serialize)]
+pub struct Ranked {
+    pub name: &'static str,
+    /// recommend's model, and the language that took it larger
+    pub recommended: bool,
+    pub larger_for: Option<String>,
+    /// Its dots in each language, None where it is not offered for it (the
+    /// screens say "Lacks ..."), 0 where it has no rate
+    pub dots: Vec<(String, Option<u8>)>,
+    /// Its download here, the files of the edition this device runs
+    pub bytes: u64,
+    /// It would run here, but well under the recommended model's speed: a
+    /// model more than twice its size that recommend does not count fast
+    /// ("Slow on this phone")
+    pub slow: bool,
+}
+
+/// The catalog for languages, in the order the screens list it: the
+/// recommended model first, then those offered for more of the languages
+/// (the first language breaking a tie), then the more dots over them, then
+/// the smaller download, then the catalog's order.
+pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> Vec<Ranked> {
+    let rec = recommend(catalog, languages, d, r);
+    let rec_bytes = rec.as_ref().map_or(0, |p| download(p.entry, d, r));
+    let mut list: Vec<(u32, u32, Ranked)> = catalog
+        .iter()
+        .map(|e| {
+            let dots: Vec<(String, Option<u8>)> = languages
+                .iter()
+                .map(|&l| (l.to_string(), self::dots(catalog, e, l)))
+                .collect();
+            let total = dots.iter().map(|(_, n)| u32::from(n.unwrap_or(0))).sum();
+            let recommended = rec.as_ref().is_some_and(|p| std::ptr::eq(p.entry, e));
+            let bytes = download(e, d, r);
+            let ranked = Ranked {
+                name: e.name,
+                recommended,
+                larger_for: rec
+                    .as_ref()
+                    .filter(|_| recommended)
+                    .and_then(|p| p.larger_for)
+                    .map(str::to_string),
+                dots,
+                bytes,
+                slow: rec.is_some()
+                    && !recommended
+                    && !fast(choose(e, d, r), d)
+                    && bytes > 2 * rec_bytes,
+            };
+            (covers(e, languages), total, ranked)
+        })
+        .collect();
+    // a stable sort keeps the catalog's order last
+    list.sort_by(|a, b| {
+        b.2.recommended
+            .cmp(&a.2.recommended)
+            .then((b.0.count_ones(), b.0).cmp(&(a.0.count_ones(), a.0)))
+            .then(b.1.cmp(&a.1))
+            .then(a.2.bytes.cmp(&b.2.bytes))
+    });
+    list.into_iter().map(|(_, _, r)| r).collect()
 }
 
 /// How a file of the catalog's stands in the models folder.
@@ -631,6 +947,7 @@ pub fn refuse(dir: &Path, e: &Entry, ed: &Edition, d: &Device, why: &str) {
     let Some(enc) = ed.encoder.as_ref() else {
         return;
     };
+    crate::npucheck::clear(dir, e.name, Some(ed.id));
     if have(dir, enc) == Have::Current {
         let mut r = Refusals::read(dir);
         r.0.retain(|x| !(x.model == e.name && x.edition == ed.id));
@@ -654,10 +971,10 @@ pub fn refuse(dir: &Path, e: &Entry, ed: &Edition, d: &Device, why: &str) {
     remove_part(dir, enc);
 }
 
-/// Whether the test-only switch PKTITO_REFUSE_NPU=1 is set: every NPU then
+/// Whether the test-only switch PIQUITO_REFUSE_NPU=1 is set: every NPU then
 /// refuses, so that a refusal's path can be walked on any device.
 pub fn refusing_for_test() -> bool {
-    std::env::var("PKTITO_REFUSE_NPU").is_ok_and(|v| v == "1")
+    std::env::var("PIQUITO_REFUSE_NPU").is_ok_and(|v| v == "1")
 }
 
 /// What runs: an edition, the model file it loads and its encoder.
@@ -724,7 +1041,7 @@ pub struct Offer {
 }
 
 /// What Manage models offers for e, if anything. Only ever started by its
-/// user: nothing downloads by itself (Peter, 2026-11-05).
+/// user: nothing downloads by itself.
 pub fn offer(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Offer> {
     let chosen = choose(e, d, r);
     let own = |ed: &'static Edition| -> Vec<&'static Part> {
@@ -768,7 +1085,7 @@ pub fn offer(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Offer> {
 
 /// A transcription ran on ed with the model file at model: once an NPU's
 /// edition has run with its own slim file, the CPU's whole .pkf goes, on
-/// every platform (Peter, 2026-11-07): v2 then takes 727 MB, where the
+/// every platform: v2 then takes 727 MB, where the
 /// whole file beside it takes 1,339. One that ran from the whole file keeps
 /// it. Whether the whole file went.
 pub fn ran(dir: &Path, e: &Entry, ed: &Edition, model: &Path) -> bool {
@@ -822,6 +1139,7 @@ pub fn remove_part(dir: &Path, p: &Part) {
 
 /// e's refusals forgotten, as when it is deleted.
 pub fn forget(dir: &Path, e: &Entry) {
+    crate::npucheck::clear(dir, e.name, None);
     let mut r = Refusals::read(dir);
     let n = r.0.len();
     r.0.retain(|x| x.model != e.name);
@@ -912,7 +1230,7 @@ mod tests {
 
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!(
-            "pktito-editions-test-{name}-{}",
+            "piquito-editions-test-{name}-{}",
             std::process::id()
         ));
         let _ = fs::remove_dir_all(&d);
@@ -926,20 +1244,29 @@ mod tests {
             os,
             qnn: qnn.map(str::to_string),
             here: format!("{system} test"),
+            cores: 0,
+            gpu: false,
+            memory: 0,
         }
     }
 
     /// Every device we know of, as its platform describes it, and the
-    /// edition of each model it runs, by the model's name: pktito's
-    /// tests/editions.tsv, which pktito's editioncheck holds its own reading
+    /// edition of each model it runs, by the model's name: libpiquito's
+    /// tests/editions.tsv, which libpiquito's editioncheck holds its own reading
     /// of models.json to (core/editions.c), so the library and the app pick
     /// the same edition on every device. "-" is a model nothing runs unasked:
     /// one the app leaves out (build.rs, offered).
-    const TABLE: &str = include_str!("../../vendor/pktito/tests/editions.tsv");
+    const TABLE: &str = include_str!("../../vendor/piquito/tests/editions.tsv");
 
-    /// The same devices and what they run of pktito's made-up catalog for
+    /// The same devices and what they run of libpiquito's made-up catalog for
     /// the rules, tests/editions-rules.json
-    const RULES_TABLE: &str = include_str!("../../vendor/pktito/tests/editions-rules.tsv");
+    const RULES_TABLE: &str = include_str!("../../vendor/piquito/tests/editions-rules.tsv");
+
+    /// The model libpiquito's ed_best gives for a language on a device, of the
+    /// catalog and of the made-up one: libpiquito's tests/best.tsv and
+    /// tests/best-rules.tsv
+    const BEST_TABLE: &str = include_str!("../../vendor/piquito/tests/best.tsv");
+    const BEST_RULES_TABLE: &str = include_str!("../../vendor/piquito/tests/best-rules.tsv");
 
     /// What build.rs makes of the made-up catalog, by the rules that make
     /// the app's of models.json: RULES, the models it offers, with their
@@ -1049,7 +1376,7 @@ mod tests {
         holds_to(TABLE, CATALOG);
         // a Mac below the floor, an iPhone below iOS 18; no phone's graph on
         // Windows, nor one where the Hexagon has less VTCM than it was built for
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         for d in [
             device("macos", (11, 0), None),
             device("ios", (17, 0), None),
@@ -1062,25 +1389,148 @@ mod tests {
         }
     }
 
-    /// What the app leaves out of a catalog, on pktito's made-up one, as
+    /// What the app leaves out of a catalog, on libpiquito's made-up one, as
     /// tests/editions-rules.tsv has it: a preview edition, and one that needs
-    /// a later pktito, so the S24 runs the CPU's where the S25 still gets
+    /// a later libpiquito, so the S24 runs the CPU's where the S25 still gets
     /// its graph; and a preview model, whole
     #[test]
     fn held_back_editions_are_never_chosen() {
-        let catalog: Vec<Entry> = rules::RULES
+        holds_to(RULES_TABLE, &rules_catalog());
+    }
+
+    /// The made-up catalog as the app's entries
+    fn rules_catalog() -> Vec<Entry> {
+        rules::RULES
             .iter()
-            .map(|&(name, editions)| Entry {
-                name,
-                key: name,
-                label: name,
-                about: "",
-                languages: &[],
-                accuracy: "",
-                editions,
-            })
-            .collect();
-        holds_to(RULES_TABLE, &catalog);
+            .map(
+                |&(name, editions, languages, measured, released, everyday)| Entry {
+                    name,
+                    key: name,
+                    label: name,
+                    about: "",
+                    languages,
+                    accuracy: "",
+                    measured,
+                    released,
+                    family: "",
+                    by: "",
+                    everyday,
+                    editions,
+                },
+            )
+            .collect()
+    }
+
+    /// The model for some languages, on the device of each row of a table of
+    /// libpiquito's that its editioncheck holds ed_best to: the languages
+    /// (comma-separated, the first the one spoken most), system, os, qnn,
+    /// cores ("-" not known), gpu ("gpu" or "-"), memory in GiB ("-" not
+    /// known), then the model, the language that took it to a larger one
+    /// and those it lacks, "-" for none of each
+    fn best_holds_to(tsv: &str, catalog: &[Entry]) {
+        let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
+        assert_eq!(
+            rows.next().expect("a best table's header"),
+            "languages\tsystem\tos\tqnn\tcores\tgpu\tmemory\tmodel\tlarger_for\tlacks"
+        );
+        let mut n = 0;
+        for l in rows {
+            let f: Vec<&str> = l.split('\t').collect();
+            assert_eq!(f.len(), 10, "{l}");
+            let (major, minor) = f[2].split_once('.').expect("an os, major.minor");
+            let d = Device {
+                cores: f[4].parse().unwrap_or(0),
+                gpu: f[5] == "gpu",
+                memory: f[6].parse().unwrap_or(0),
+                ..device(
+                    f[1],
+                    (major.parse().unwrap(), minor.parse().unwrap()),
+                    (f[3] != "-").then_some(f[3]),
+                )
+            };
+            let languages: Vec<&str> = f[0].split(',').collect();
+            let got = recommend(catalog, &languages, &d, &Refusals::default());
+            let lacks = got.as_ref().map(|p| p.lacks.join(",")).unwrap_or_default();
+            let got = (
+                got.as_ref().map_or("-", |p| p.entry.name),
+                got.as_ref().and_then(|p| p.larger_for).unwrap_or("-"),
+                if lacks.is_empty() {
+                    "-"
+                } else {
+                    lacks.as_str()
+                },
+            );
+            assert_eq!(got, (f[7], f[8], f[9]), "{l}");
+            n += 1;
+        }
+        assert!(n > 0);
+    }
+
+    /// The app recommends the model for some languages that libpiquito does: on
+    /// the catalog (tests/best.tsv) and on the made-up one, whose rows hold
+    /// each clause of the rule (tests/best-rules.tsv)
+    #[test]
+    fn the_recommended_model_is_libpiquitos() {
+        best_holds_to(BEST_TABLE, CATALOG);
+        best_holds_to(BEST_RULES_TABLE, &rules_catalog());
+    }
+
+    /// Dots by the more words in a hundred wrong than the best on everyday
+    /// recordings: nano five in English (0.82 more than the 2B), two in
+    /// Chinese (6.06 more); none drawn for Ultra in Chinese, which it is not
+    /// offered for
+    #[test]
+    fn dots_count_the_errors_more_than_the_best() {
+        let nano = model::entry("cohere-transcribe-2.0-nano").unwrap();
+        let ultra = model::entry("parakeet-ultra").unwrap();
+        assert_eq!(dots(CATALOG, nano, "en"), Some(5));
+        assert_eq!(dots(CATALOG, nano, "zh"), Some(2));
+        assert_eq!(dots(CATALOG, ultra, "zh"), None);
+    }
+
+    /// The screens' list for English and Chinese on a Mac: the 2B first
+    /// (recommended, for Chinese), then nano, which covers both, then the
+    /// Parakeets that lack Chinese, the more accurate first
+    #[test]
+    fn the_list_puts_the_recommended_first_then_coverage_then_dots() {
+        let d = Device {
+            memory: 16,
+            ..device("macos", (26, 0), None)
+        };
+        let list = ranked(CATALOG, &["en", "zh"], &d, &Refusals::default());
+        let names: Vec<&str> = list.iter().map(|r| r.name).collect();
+        assert_eq!(
+            names,
+            [
+                "cohere-transcribe-2.0",
+                "cohere-transcribe-2.0-nano",
+                "parakeet-ultra",
+                "parakeet-tdt-0.6b-v2"
+            ]
+        );
+        assert_eq!(list[0].larger_for.as_deref(), Some("zh"));
+        assert!(list.iter().all(|r| !r.slow));
+        // on an iPhone of 6 GB nano, and the 2B, past twice its size on a
+        // Neural Engine that is not fast for it, slow
+        let small = Device {
+            memory: 5,
+            ..device("ios", (26, 0), None)
+        };
+        let list = ranked(CATALOG, &["en", "zh"], &small, &Refusals::default());
+        assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow);
+    }
+
+    /// A release with no date is before any; a month and a day in it are
+    /// not told apart
+    #[test]
+    fn a_later_release_is_told_by_its_date() {
+        assert_eq!(newer("2026-09-23", "2025-08-14"), 1);
+        assert_eq!(newer("2025-08-14", "2026-09"), -1);
+        assert_eq!(newer("2025-08", "2025-08-14"), 0);
+        assert_eq!(newer("2025-08", ""), 1);
+        assert_eq!(newer("", "2025-08"), -1);
+        assert_eq!(newer("", ""), 0);
     }
 
     /// A refusal holds for its device's here and its encoder: another app,
@@ -1088,7 +1538,7 @@ mod tests {
     #[test]
     fn a_refusal_is_of_one_here_and_encoder() {
         let dir = scratch("refusal");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s24 = device("android", (36, 0), Some("57,75,8,1,0"));
         let g = choose(v2, &s24, &Refusals::default());
         let graph = g.encoder.as_ref().unwrap();
@@ -1121,7 +1571,7 @@ mod tests {
     #[test]
     fn a_refusal_with_nothing_else_here_leaves_nothing() {
         let dir = scratch("refusal-alone");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s24 = device("android", (36, 0), Some("57,75,8,1,0"));
         let g = choose(v2, &s24, &Refusals::default());
         let (slim, graph) = (&g.model, g.encoder.as_ref().unwrap());
@@ -1161,7 +1611,7 @@ mod tests {
     #[test]
     fn an_older_encoder_refused_blocks_nothing() {
         let dir = scratch("older-refused");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s24 = device("android", (36, 0), Some("57,75,8,1,0"));
         let g = choose(v2, &s24, &Refusals::default());
         let (slim, graph) = (&g.model, g.encoder.as_ref().unwrap());
@@ -1199,7 +1649,7 @@ mod tests {
     #[test]
     fn a_files_record_says_whether_it_is_the_catalogs() {
         let dir = scratch("states");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let (whole, mac) = (v2.whole(), device("macos", (15, 0), None));
         let coreml = choose(v2, &mac, &Refusals::default());
         let enc = coreml.encoder.as_ref().unwrap();
@@ -1224,7 +1674,7 @@ mod tests {
     #[test]
     fn adopt_reads_a_file_with_no_record_once() {
         let dir = scratch("adopt");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let slim = &v2.editions[1].model;
         put(&dir, slim, None);
         assert_eq!(have(&dir, slim), Have::Current);
@@ -1244,7 +1694,7 @@ mod tests {
     #[test]
     fn offers_download_faster_and_update() {
         let dir = scratch("offers");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let s25 = device("android", (36, 0), Some("69,79,8,1,0"));
         let r = Refusals::default();
         let npu = choose(v2, &s25, &r);
@@ -1299,7 +1749,7 @@ mod tests {
     #[test]
     fn an_encoder_beside_the_whole_file_is_updated_and_kept() {
         let dir = scratch("mac-whole");
-        let v2 = &CATALOG[0];
+        let v2 = crate::model::entry("parakeet-tdt-0.6b-v2").unwrap();
         let mac = device("macos", (15, 0), None);
         let r = Refusals::default();
         let coreml = choose(v2, &mac, &r);
@@ -1326,7 +1776,12 @@ mod tests {
     #[test]
     fn a_file_swap_cut_short_gets_its_record() {
         let dir = scratch("recover-file");
-        let graph = CATALOG[0].editions[2].encoder.as_ref().unwrap();
+        let graph = crate::model::entry("parakeet-tdt-0.6b-v2")
+            .unwrap()
+            .editions[2]
+            .encoder
+            .as_ref()
+            .unwrap();
         put(&dir, graph, Some(&"0".repeat(64)));
         let next = next_of(&dir.join(graph.file));
         fs::write(marker_of(&next), format!("{}\n", graph.sha256)).unwrap();
@@ -1344,7 +1799,12 @@ mod tests {
     #[test]
     fn a_swap_cut_short_is_put_right() {
         let dir = scratch("recover");
-        let enc = CATALOG[0].editions[1].encoder.as_ref().unwrap();
+        let enc = crate::model::entry("parakeet-tdt-0.6b-v2")
+            .unwrap()
+            .editions[1]
+            .encoder
+            .as_ref()
+            .unwrap();
         let at = installed(&dir, enc);
         let old = with_suffix(&at, ".old");
         fs::create_dir_all(&old).unwrap();

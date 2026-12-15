@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The apps' words in a pseudo-language, to see whether their screens hold a
-language less compact than English, up to a limit (Peter, 2026-10-31):
+language less compact than English, up to a limit:
 each string as long as its English length makes it, x2 to 10 characters,
 x1.6 to 20, x1.4 to 50, x1.3 past (German's "Copy" is "Kopieren"; its
 long sentences run about a third longer than English); its letters the
@@ -11,7 +11,7 @@ Placeholders, markup and plural forms stay as they are. For debug builds
 only:
 
 - ui/locales/en-XA.json, which a debug build's window takes for English
-  when run with PKTITO_PSEUDO=1 (src-tauri/src/strings.rs)
+  when run with PIQUITO_PSEUDO=1 (src-tauri/src/strings.rs)
 - android/app/src/debug/res/values-en-rXA/strings.xml, the Android app's
   words in the en-XA locale, which only a debug build has
 
@@ -54,7 +54,7 @@ def padding(n):
 def pseudo(s):
     """s accented, bracketed, and as long as its length's factor makes it;
     the app's name as it is, which a translation keeps"""
-    if s == "pktito":
+    if s == "Piquito":
         return s
     parts = PROTECT.split(s)
     text = sum(len(p) for p in parts[::2])

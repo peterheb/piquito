@@ -71,6 +71,8 @@ func label(_ key: String) -> String {
     switch key {
     case "english": return L("catalog_english")
     case "multilingual": return L("catalog_multilingual")
+    case "cohere-nano": return L("catalog_cohere_nano")
+    case "cohere": return L("catalog_cohere")
     default: return key
     }
 }
@@ -79,6 +81,8 @@ func about(_ key: String) -> String {
     switch key {
     case "english": return L("catalog_english_about")
     case "multilingual": return L("catalog_multilingual_about")
+    case "cohere-nano": return L("catalog_cohere_nano_about")
+    case "cohere": return L("catalog_cohere_about")
     default: return ""
     }
 }

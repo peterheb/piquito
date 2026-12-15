@@ -1,4 +1,4 @@
-/* pktito's site components: buttons, links, the wordmark and the stage.
+/* Piquito's site components: buttons, links, the wordmark and the stage.
    Every value comes from tokens.css; classes are pk-*. The site is square;
    a [data-ui] fragment of the app on it takes the app's sizes and corners.
    The app has its own stylesheet (ui/app.css) on the same tokens. */

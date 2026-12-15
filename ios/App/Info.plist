@@ -20,7 +20,7 @@
 	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
-		<string>net.pktito.app.transcribe.*</string>
+		<string>$(PRODUCT_BUNDLE_IDENTIFIER).transcribe.*</string>
 	</array>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<false/>

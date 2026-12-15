@@ -121,14 +121,14 @@ struct IconButton: View {
     }
 }
 
-/// pktito in Archivo 700, and the beak's square after it on the line: a
+/// Piquito in Archivo 700, and the beak's square after it on the line: a
 /// mark, its size its own, not the person's text size.
 struct Wordmark: View {
     var size: CGFloat = 20
 
     var body: some View {
         HStack(alignment: .lastTextBaseline, spacing: size * 0.08) {
-            Text(verbatim: "pktito")
+            Text(verbatim: "Piquito")
                 .font(.custom(PkType.figure.face, fixedSize: size))
                 .tracking(-0.03 * size)
                 .foregroundStyle(Pk.ink)
@@ -137,7 +137,7 @@ struct Wordmark: View {
                 .frame(width: size * 0.5, height: size * 0.5)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: "pktito"))
+        .accessibilityLabel(Text(verbatim: "Piquito"))
     }
 }
 
@@ -209,7 +209,7 @@ struct Toast: View {
         .frame(minHeight: 40)
         .background(Pk.term, in: RoundedRectangle(cornerRadius: Radius.radiusUi))
         // and in dark its 1 pt edge (toast-edge), term one step above the
-        // ground leaving it all but unseen (Peter, 2026-11-01)
+        // ground leaving it all but unseen
         .overlay(
             RoundedRectangle(cornerRadius: Radius.radiusUi).strokeBorder(Pk.toastEdge, lineWidth: 1)
         )
@@ -236,6 +236,20 @@ func L(_ key: String, count n: Int) -> String {
     }
     return String.localizedStringWithFormat(
         Bundle.main.localizedString(forKey: key, value: nil, table: nil), n)
+}
+
+/// The same, for a plural with words beside its number: the catalog's form
+/// for n, with s its first argument and n its second (setup_covers_more:
+/// "Covers %1$@ and %2$lld more languages."), as Android's
+/// getQuantityString has them.
+func L(_ key: String, count n: Int, _ s: String) -> String {
+    if let forms = Pseudo.forms(key) {
+        return String(
+            format: forms[n == 1 ? "one" : "other"] ?? forms["other"] ?? key,
+            locale: Locale.current, s, n)
+    }
+    return String.localizedStringWithFormat(
+        Bundle.main.localizedString(forKey: key, value: nil, table: nil), s, n)
 }
 
 /// The words in scripts/pseudo.py's pseudo-language, longer, accented and

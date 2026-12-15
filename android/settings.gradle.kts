@@ -14,6 +14,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "pktito"
+rootProject.name = "piquito"
 
 include(":app")

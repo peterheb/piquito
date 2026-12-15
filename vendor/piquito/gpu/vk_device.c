@@ -1,0 +1,1923 @@
+/* Vulkan lazy loader, multi-GPU enumerator, ~5 ms CPU-vs-GPU startup probe,
+ * and shared buffer / pipeline helpers.
+ *
+ * Zero build-time Vulkan SDK dependencies (uses gpu/vk_min.h) and zero runtime
+ * hard dependencies (loads libvulkan.so.1 via dlopen, or System32's
+ * vulkan-1.dll via LoadLibraryExW, and quietly falls back to CPU if absent, broken, or slower than
+ * CPU by less than 1.35x).
+ */
+#if !defined(_WIN32) && !defined(_POSIX_C_SOURCE)
+#define _POSIX_C_SOURCE 200809L
+#endif
+#include "vk_internal.h"
+#include "env.h"
+#include "kernels.h"
+#include "os.h"
+#include "pool.h"
+#include "shaders_spv.h"
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+
+#ifndef PK_NO_THREADS
+#include <pthread.h>
+static pthread_mutex_t g_vk_mu = PTHREAD_MUTEX_INITIALIZER;
+static void vk_lock(void) { pthread_mutex_lock(&g_vk_mu); }
+static void vk_unlock(void) { pthread_mutex_unlock(&g_vk_mu); }
+#else
+static void vk_lock(void) {}
+static void vk_unlock(void) {}
+#endif
+
+#define PK_VK_MIN_VRAM            (256ull * 1024ull * 1024ull)
+
+/* FP32 <-> IEEE-754 binary16 helpers (round-to-nearest-even) */
+uint16_t pk_f32_to_f16(float f) {
+    uint32_t x;
+    memcpy(&x, &f, 4);
+    uint32_t sign = (x >> 16) & 0x8000u;
+    int32_t  exp  = (int32_t)((x >> 23) & 0xffu) - 127 + 15;
+    uint32_t mant = x & 0x007fffffu;
+    if (exp <= 0) {
+        if (exp < -10) return (uint16_t)sign;
+        mant |= 0x00800000u;
+        uint32_t shift = (uint32_t)(14 - exp);
+        uint32_t round = (mant >> (shift - 1)) & 1u;
+        return (uint16_t)(sign | ((mant >> shift) + round));
+    }
+    if (exp >= 31)
+        return (uint16_t)(sign | 0x7c00u);
+    uint32_t r = mant + 0x00000fffu + ((mant >> 13) & 1u);
+    if (r & 0x00800000u) {
+        r = 0;
+        exp++;
+        if (exp >= 31) return (uint16_t)(sign | 0x7c00u);
+    }
+    return (uint16_t)(sign | ((uint32_t)exp << 10) | (r >> 13));
+}
+
+float pk_f16_to_f32(uint16_t h) {
+    uint32_t sign = ((uint32_t)h & 0x8000u) << 16;
+    uint32_t exp  = (h >> 10) & 0x1fu;
+    uint32_t mant = h & 0x03ffu;
+    uint32_t u;
+    if (exp == 0) {
+        if (mant == 0) u = sign;
+        else {
+            exp = 127 - 14;
+            while ((mant & 0x0400u) == 0) { mant <<= 1; exp--; }
+            mant &= 0x03ffu;
+            u = sign | (exp << 23) | (mant << 13);
+        }
+    } else if (exp == 31) {
+        u = sign | 0x7f800000u | (mant << 13);
+    } else {
+        u = sign | ((exp + 127 - 15) << 23) | (mant << 13);
+    }
+    float f;
+    memcpy(&f, &u, 4);
+    return f;
+}
+
+static void *dl_open_vulkan(void) {
+#ifdef _WIN32
+    /* System32 alone, where every GPU driver and the Vulkan runtime install
+     * the loader. The default search reaches the current folder and PATH on
+     * a PC with no Vulkan driver, so a vulkan-1.dll left in a folder of
+     * downloads would run in the program that transcribes them. */
+    return (void *)LoadLibraryExW(L"vulkan-1.dll", NULL, LOAD_LIBRARY_SEARCH_SYSTEM32);
+#else
+    void *h = dlopen("libvulkan.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (!h)
+        h = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    return h;
+#endif
+}
+
+static void *dl_sym(void *lib, const char *name) {
+#ifdef _WIN32
+    FARPROC p = GetProcAddress((HMODULE)lib, name);
+    void *r;
+    memcpy(&r, &p, sizeof r);
+    return r;
+#else
+    return dlsym(lib, name);
+#endif
+}
+
+static void dl_close(void *lib) {
+    if (!lib) return;
+#ifdef _WIN32
+    FreeLibrary((HMODULE)lib);
+#else
+    dlclose(lib);
+#endif
+}
+
+#define LOAD_INST(c, fn) do { \
+    PFN_vkVoidFunction _p = (c)->vkGetInstanceProcAddr((c)->inst, #fn); \
+    memcpy(&(c)->fn, &_p, sizeof _p); \
+} while (0)
+
+#define LOAD_DEV(c, fn) do { \
+    PFN_vkVoidFunction _p = (c)->vkGetDeviceProcAddr((c)->dev, #fn); \
+    memcpy(&(c)->fn, &_p, sizeof _p); \
+} while (0)
+
+static int load_instance_procs(pk_vk_ctx *c) {
+    LOAD_INST(c, vkDestroyInstance);
+    LOAD_INST(c, vkEnumeratePhysicalDevices);
+    LOAD_INST(c, vkGetPhysicalDeviceProperties);
+    LOAD_INST(c, vkGetPhysicalDeviceProperties2);
+    LOAD_INST(c, vkGetPhysicalDeviceFeatures2);
+    LOAD_INST(c, vkGetPhysicalDeviceQueueFamilyProperties);
+    LOAD_INST(c, vkGetPhysicalDeviceMemoryProperties);
+    LOAD_INST(c, vkGetPhysicalDeviceMemoryProperties2);
+    LOAD_INST(c, vkEnumerateDeviceExtensionProperties);
+    LOAD_INST(c, vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR);
+    LOAD_INST(c, vkCreateDevice);
+    LOAD_INST(c, vkDestroyDevice);
+    LOAD_INST(c, vkGetDeviceProcAddr);
+    return c->vkEnumeratePhysicalDevices && c->vkGetPhysicalDeviceProperties
+        && c->vkGetPhysicalDeviceProperties2 && c->vkGetPhysicalDeviceFeatures2
+        && c->vkGetPhysicalDeviceQueueFamilyProperties && c->vkGetPhysicalDeviceMemoryProperties
+        && c->vkCreateDevice && c->vkDestroyDevice && c->vkGetDeviceProcAddr ? 0 : -1;
+}
+
+static int load_device_procs(pk_vk_ctx *c) {
+    LOAD_DEV(c, vkGetDeviceQueue);
+    LOAD_DEV(c, vkQueueSubmit);
+    LOAD_DEV(c, vkQueueWaitIdle);
+    LOAD_DEV(c, vkDeviceWaitIdle);
+    LOAD_DEV(c, vkCreateFence);
+    LOAD_DEV(c, vkDestroyFence);
+    LOAD_DEV(c, vkResetFences);
+    LOAD_DEV(c, vkWaitForFences);
+    LOAD_DEV(c, vkCreateBuffer);
+    LOAD_DEV(c, vkDestroyBuffer);
+    LOAD_DEV(c, vkGetBufferMemoryRequirements);
+    LOAD_DEV(c, vkAllocateMemory);
+    LOAD_DEV(c, vkFreeMemory);
+    LOAD_DEV(c, vkBindBufferMemory);
+    LOAD_DEV(c, vkMapMemory);
+    LOAD_DEV(c, vkUnmapMemory);
+    LOAD_DEV(c, vkFlushMappedMemoryRanges);
+    LOAD_DEV(c, vkInvalidateMappedMemoryRanges);
+    LOAD_DEV(c, vkCreateShaderModule);
+    LOAD_DEV(c, vkDestroyShaderModule);
+    LOAD_DEV(c, vkCreateDescriptorSetLayout);
+    LOAD_DEV(c, vkDestroyDescriptorSetLayout);
+    LOAD_DEV(c, vkCreatePipelineLayout);
+    LOAD_DEV(c, vkDestroyPipelineLayout);
+    LOAD_DEV(c, vkCreateComputePipelines);
+    LOAD_DEV(c, vkDestroyPipeline);
+    LOAD_DEV(c, vkCreateDescriptorPool);
+    LOAD_DEV(c, vkDestroyDescriptorPool);
+    LOAD_DEV(c, vkResetDescriptorPool);
+    LOAD_DEV(c, vkAllocateDescriptorSets);
+    LOAD_DEV(c, vkUpdateDescriptorSets);
+    LOAD_DEV(c, vkCreateCommandPool);
+    LOAD_DEV(c, vkDestroyCommandPool);
+    LOAD_DEV(c, vkAllocateCommandBuffers);
+    LOAD_DEV(c, vkFreeCommandBuffers);
+    LOAD_DEV(c, vkResetCommandBuffer);
+    LOAD_DEV(c, vkBeginCommandBuffer);
+    LOAD_DEV(c, vkEndCommandBuffer);
+    LOAD_DEV(c, vkCmdBindPipeline);
+    LOAD_DEV(c, vkCmdBindDescriptorSets);
+    LOAD_DEV(c, vkCmdPushConstants);
+    LOAD_DEV(c, vkCmdDispatch);
+    LOAD_DEV(c, vkCmdCopyBuffer);
+    LOAD_DEV(c, vkCmdPipelineBarrier);
+    return c->vkGetDeviceQueue && c->vkQueueSubmit && c->vkCreateBuffer
+        && c->vkAllocateMemory && c->vkCreateComputePipelines && c->vkCmdDispatch ? 0 : -1;
+}
+
+/* ----------------------------------------------------- buffer & pipeline --- */
+
+static uint32_t find_mem_type(const VkPhysicalDeviceMemoryProperties *mp, uint32_t bits,
+                              VkFlags req, VkFlags forbid) {
+    for (uint32_t i = 0; i < mp->memoryTypeCount; i++) {
+        if (!(bits & (1u << i))) continue;
+        VkFlags fl = mp->memoryTypes[i].propertyFlags;
+        if ((fl & req) == req && (fl & forbid) == 0)
+            return i;
+    }
+    return UINT32_MAX;
+}
+
+int pk_vk_buf_alloc(pk_vk_ctx *c, pk_vk_buf *b, VkDeviceSize size, VkFlags usage, int host_visible) {
+    memset(b, 0, sizeof *b);
+    if (c->lost) return -1;
+    if (size == 0) size = 16;
+    b->size = size;
+
+    VkBufferCreateInfo bci = {0};
+    bci.sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO;
+    bci.size  = size;
+    bci.usage = usage | VK_BUFFER_USAGE_TRANSFER_SRC_BIT | VK_BUFFER_USAGE_TRANSFER_DST_BIT;
+    bci.sharingMode = VK_SHARING_MODE_EXCLUSIVE;
+    if (c->vkCreateBuffer(c->dev, &bci, NULL, &b->buf) != VK_SUCCESS)
+        return -1;
+
+    VkMemoryRequirements mr = {0};
+    c->vkGetBufferMemoryRequirements(c->dev, b->buf, &mr);
+
+    uint32_t mtype;
+    VkFlags  mflags;
+    if (host_visible || c->is_unified) {
+        mtype  = c->is_unified ? c->dev_mem_type  : c->host_mem_type;
+        mflags = c->is_unified ? c->dev_mem_flags : c->host_mem_flags;
+        if (!(mr.memoryTypeBits & (1u << mtype))) {
+            VkPhysicalDeviceMemoryProperties mp;
+            c->vkGetPhysicalDeviceMemoryProperties(c->phys, &mp);
+            mtype = find_mem_type(&mp, mr.memoryTypeBits,
+                                  VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
+            if (mtype == UINT32_MAX) {
+                c->vkDestroyBuffer(c->dev, b->buf, NULL);
+                b->buf = 0;
+                return -1;
+            }
+            mflags = mp.memoryTypes[mtype].propertyFlags;
+        }
+        b->device_only = 0;
+    } else {
+        mtype  = c->dev_mem_type;
+        mflags = c->dev_mem_flags;
+        if (!(mr.memoryTypeBits & (1u << mtype))) {
+            VkPhysicalDeviceMemoryProperties mp;
+            c->vkGetPhysicalDeviceMemoryProperties(c->phys, &mp);
+            mtype = find_mem_type(&mp, mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT, 0);
+            if (mtype == UINT32_MAX) {
+                c->vkDestroyBuffer(c->dev, b->buf, NULL);
+                b->buf = 0;
+                return -1;
+            }
+            mflags = mp.memoryTypes[mtype].propertyFlags;
+        }
+        b->device_only = !(mflags & VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+    }
+
+    VkMemoryAllocateInfo mai = {0};
+    mai.sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO;
+    mai.allocationSize = mr.size;
+    mai.memoryTypeIndex = mtype;
+    if (c->vkAllocateMemory(c->dev, &mai, NULL, &b->mem) != VK_SUCCESS) {
+        c->vkDestroyBuffer(c->dev, b->buf, NULL);
+        b->buf = 0;
+        return -1;
+    }
+    if (c->vkBindBufferMemory(c->dev, b->buf, b->mem, 0) != VK_SUCCESS) {
+        pk_vk_buf_free(c, b);
+        return -1;
+    }
+    b->coherent = (mflags & VK_MEMORY_PROPERTY_HOST_COHERENT_BIT) != 0;
+    if (!b->device_only) {
+        if (c->vkMapMemory(c->dev, b->mem, 0, VK_WHOLE_SIZE, 0, &b->mapped) != VK_SUCCESS) {
+            pk_vk_buf_free(c, b);
+            return -1;
+        }
+    }
+    return 0;
+}
+
+void pk_vk_buf_free(pk_vk_ctx *c, pk_vk_buf *b) {
+    if (!b) return;
+    if (c->lost) {                  /* a lost device's objects are left alone */
+        memset(b, 0, sizeof *b);
+        return;
+    }
+    if (b->mapped && b->mem) c->vkUnmapMemory(c->dev, b->mem);
+    if (b->buf) c->vkDestroyBuffer(c->dev, b->buf, NULL);
+    if (b->mem) c->vkFreeMemory(c->dev, b->mem, NULL);
+    memset(b, 0, sizeof *b);
+}
+
+static int vk_copy_sync(pk_vk_ctx *c, VkBuffer src, VkDeviceSize src_off,
+                        VkBuffer dst, VkDeviceSize dst_off, VkDeviceSize size, int to_host) {
+    pk_lock_take(c->q_lock);
+    if (c->lost) {                  /* the last copy may still be pending */
+        pk_lock_give(c->q_lock);
+        return -1;
+    }
+    c->vkResetCommandBuffer(c->xfer_cmd, 0);
+    VkCommandBufferBeginInfo bi = {0};
+    bi.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO;
+    bi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
+    c->vkBeginCommandBuffer(c->xfer_cmd, &bi);
+    VkBufferCopy reg = { src_off, dst_off, size };
+    c->vkCmdCopyBuffer(c->xfer_cmd, src, dst, 1, &reg);
+    if (to_host)
+        pk_vk_barrier_xfer_to_host(c, c->xfer_cmd);
+    c->vkEndCommandBuffer(c->xfer_cmd);
+    VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
+    pk_lock_give(c->q_lock);
+    return vr == VK_SUCCESS ? 0 : -1;
+}
+
+/* Model weights have already been unpacked into a staging buffer.
+ * Take the same lock and check for a timed-out transfer before reusing
+ * the shared command buffer, as for any other upload. */
+int pk_vk_copy_weights(pk_vk_ctx *c, VkBuffer src, VkBuffer dst, VkDeviceSize size) {
+    return vk_copy_sync(c, src, 0, dst, 0, size, 0);
+}
+
+int pk_vk_buf_upload(pk_vk_ctx *c, pk_vk_buf *dst, const void *src, VkDeviceSize size, VkDeviceSize dst_off) {
+    if (c->lost) return -1;
+    if (size == 0) return 0;
+    if (dst->mapped) {
+        memcpy((unsigned char *)dst->mapped + dst_off, src, (size_t)size);
+        if (!dst->coherent && c->vkFlushMappedMemoryRanges) {
+            VkMappedMemoryRange r = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, dst->mem, 0, VK_WHOLE_SIZE };
+            c->vkFlushMappedMemoryRanges(c->dev, 1, &r);
+        }
+        return 0;
+    }
+    pk_vk_buf stg;
+    if (pk_vk_buf_alloc(c, &stg, size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1) != 0)
+        return -1;
+    memcpy(stg.mapped, src, (size_t)size);
+    if (!stg.coherent && c->vkFlushMappedMemoryRanges) {
+        VkMappedMemoryRange r = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, stg.mem, 0, VK_WHOLE_SIZE };
+        c->vkFlushMappedMemoryRanges(c->dev, 1, &r);
+    }
+    int rc = vk_copy_sync(c, stg.buf, 0, dst->buf, dst_off, size, 0);
+    pk_vk_buf_free(c, &stg);
+    return rc;
+}
+
+int pk_vk_buf_download(pk_vk_ctx *c, void *dst, pk_vk_buf *src, VkDeviceSize size, VkDeviceSize src_off) {
+    if (c->lost) return -1;
+    if (size == 0) return 0;
+    if (src->mapped) {
+        if (!src->coherent && c->vkInvalidateMappedMemoryRanges) {
+            VkMappedMemoryRange r = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, src->mem, 0, VK_WHOLE_SIZE };
+            c->vkInvalidateMappedMemoryRanges(c->dev, 1, &r);
+        }
+        memcpy(dst, (const unsigned char *)src->mapped + src_off, (size_t)size);
+        return 0;
+    }
+    pk_vk_buf stg;
+    if (pk_vk_buf_alloc(c, &stg, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 1) != 0)
+        return -1;
+    int rc = vk_copy_sync(c, src->buf, src_off, stg.buf, 0, size, 1);
+    if (rc == 0) {
+        if (!stg.coherent && c->vkInvalidateMappedMemoryRanges) {
+            VkMappedMemoryRange r = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, stg.mem, 0, VK_WHOLE_SIZE };
+            c->vkInvalidateMappedMemoryRanges(c->dev, 1, &r);
+        }
+        memcpy(dst, stg.mapped, (size_t)size);
+    }
+    pk_vk_buf_free(c, &stg);
+    return rc;
+}
+
+/* The two Iris Xe drivers want different shapes. The 2 x 8 tile on
+ * Windows can lose to the ordinary shader (gpu/CLIMB.md, 2026-12-11).
+ * Use it only on the device and OS where it won. */
+static pk_vk_tile xe_tile(const pk_vk_ctx *c) {
+    if (c->is_unified && c->vendor_id == 0x8086u) {
+#ifdef _WIN32
+        if (c->device_id == 0x9a49u) /* Tiger Lake */
+            return (pk_vk_tile){ 1, 10 };
+#elif defined(__linux__)
+        if (c->device_id == 0x46a6u) /* Alder Lake */
+            return (pk_vk_tile){ 2, 8 };
+#endif
+    }
+    return (pk_vk_tile){ 0, 0 };
+}
+
+int pk_vk_pipe_create(pk_vk_ctx *c, pk_vk_pipe *p, const uint32_t *spv, size_t spv_bytes,
+                      uint32_t n_bindings, uint32_t pc_size, uint32_t req_subg) {
+    memset(p, 0, sizeof *p);
+    p->n_bindings = n_bindings;
+    p->pc_size = pc_size;
+
+    /* The probe and the encoder both build Tier 2 here. The shader's
+     * loop bounds and its dispatch grid come from the same tile. */
+    const VkSpecializationMapEntry entries[] = {
+        { 0, offsetof(pk_vk_tile, rows),   sizeof(uint32_t) },
+        { 1, offsetof(pk_vk_tile, frames), sizeof(uint32_t) }
+    };
+    const VkSpecializationInfo spec = { 2, entries, sizeof p->xe, &p->xe };
+    if (spv == pk_spv_gemm_q8_t2) {
+        p->xe = xe_tile(c);
+        if (p->xe.rows) {
+            spv = pk_spv_gemm_q8_t2_xe;
+            spv_bytes = sizeof pk_spv_gemm_q8_t2_xe;
+        }
+    }
+
+    VkShaderModuleCreateInfo smci = {0};
+    smci.sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO;
+    smci.codeSize = spv_bytes;
+    smci.pCode = spv;
+    VkShaderModule sm = 0;
+    if (c->vkCreateShaderModule(c->dev, &smci, NULL, &sm) != VK_SUCCESS)
+        return -1;
+
+    VkDescriptorSetLayoutBinding binds[16];
+    if (n_bindings > 16) { c->vkDestroyShaderModule(c->dev, sm, NULL); return -1; }
+    for (uint32_t i = 0; i < n_bindings; i++) {
+        memset(&binds[i], 0, sizeof binds[i]);
+        binds[i].binding = i;
+        binds[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        binds[i].descriptorCount = 1;
+        binds[i].stageFlags = VK_SHADER_STAGE_COMPUTE_BIT;
+    }
+    VkDescriptorSetLayoutCreateInfo dslci = {0};
+    dslci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
+    dslci.bindingCount = n_bindings;
+    dslci.pBindings = binds;
+    if (c->vkCreateDescriptorSetLayout(c->dev, &dslci, NULL, &p->dsl) != VK_SUCCESS) {
+        c->vkDestroyShaderModule(c->dev, sm, NULL);
+        return -1;
+    }
+
+    VkPushConstantRange pcr = { VK_SHADER_STAGE_COMPUTE_BIT, 0, pc_size };
+    VkPipelineLayoutCreateInfo plci = {0};
+    plci.sType = VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO;
+    plci.setLayoutCount = 1;
+    plci.pSetLayouts = &p->dsl;
+    plci.pushConstantRangeCount = pc_size ? 1u : 0u;
+    plci.pPushConstantRanges = pc_size ? &pcr : NULL;
+    if (c->vkCreatePipelineLayout(c->dev, &plci, NULL, &p->pl) != VK_SUCCESS) {
+        c->vkDestroyDescriptorSetLayout(c->dev, p->dsl, NULL);
+        c->vkDestroyShaderModule(c->dev, sm, NULL);
+        memset(p, 0, sizeof *p);
+        return -1;
+    }
+
+    VkPipelineShaderStageRequiredSubgroupSizeCreateInfo rss = {0};
+    rss.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_REQUIRED_SUBGROUP_SIZE_CREATE_INFO;
+    rss.requiredSubgroupSize = req_subg;
+
+    VkComputePipelineCreateInfo cpci = {0};
+    cpci.sType = VK_STRUCTURE_TYPE_COMPUTE_PIPELINE_CREATE_INFO;
+    cpci.stage.sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
+    cpci.stage.stage = VK_SHADER_STAGE_COMPUTE_BIT;
+    cpci.stage.module = sm;
+    cpci.stage.pName = "main";
+    if (p->xe.rows)
+        cpci.stage.pSpecializationInfo = &spec;
+    if (req_subg && c->has_subg_ctrl) {
+        cpci.stage.pNext = &rss;
+        cpci.stage.flags = VK_PIPELINE_SHADER_STAGE_CREATE_REQUIRE_FULL_SUBGROUPS_BIT;
+    }
+    cpci.layout = p->pl;
+
+    VkResult vr = c->vkCreateComputePipelines(c->dev, 0, 1, &cpci, NULL, &p->pipe);
+    c->vkDestroyShaderModule(c->dev, sm, NULL);
+    if (vr != VK_SUCCESS) {
+        pk_vk_pipe_free(c, p);
+        return -1;
+    }
+    return 0;
+}
+
+void pk_vk_pipe_free(pk_vk_ctx *c, pk_vk_pipe *p) {
+    if (!p) return;
+    if (c->lost) {                  /* a lost device's objects are left alone */
+        memset(p, 0, sizeof *p);
+        return;
+    }
+    if (p->pipe) c->vkDestroyPipeline(c->dev, p->pipe, NULL);
+    if (p->pl)   c->vkDestroyPipelineLayout(c->dev, p->pl, NULL);
+    if (p->dsl)  c->vkDestroyDescriptorSetLayout(c->dev, p->dsl, NULL);
+    memset(p, 0, sizeof *p);
+}
+
+void pk_vk_write_ds(pk_vk_ctx *c, VkDescriptorSet ds, uint32_t n, const VkBuffer *bufs) {
+    VkDescriptorBufferInfo dbi[16];
+    VkWriteDescriptorSet   wds[16];
+    if (n > 16) return;
+    for (uint32_t i = 0; i < n; i++) {
+        dbi[i] = (VkDescriptorBufferInfo){ bufs[i], 0, VK_WHOLE_SIZE };
+        memset(&wds[i], 0, sizeof wds[i]);
+        wds[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+        wds[i].dstSet = ds;
+        wds[i].dstBinding = i;
+        wds[i].descriptorCount = 1;
+        wds[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+        wds[i].pBufferInfo = &dbi[i];
+    }
+    c->vkUpdateDescriptorSets(c->dev, n, wds, 0, NULL);
+}
+
+/* A device that is lost. Windows resets a GPU it finds not answering (a
+ * TDR), and the Vulkan device on it is gone. On an RTX Spark N1X (Windows
+ * 11 on Arm, Vulkan 1.4.351) that happened to Cohere 2B five times in about
+ * 120 passes over a three-hour book, each with nvlddmkm's event 153 and a
+ * LiveKernelEvent 141 in Windows's logs, and with the validation layer
+ * finding nothing in what this program asked of the device. The batch
+ * failed, the encoder was freed so the CPU could finish, and
+ * vkDestroyCommandPool never came back: the calling thread inside the
+ * driver for as long as it was left (8,331 s once), the GPU idle
+ * (gpu/CLIMB.md, 2026-12-12).
+ *
+ * So a device one submission failed on is not touched again. c->lost stops
+ * every later submission and every destroy; the encoder's caller falls back
+ * to the CPU as for any failed encode; the next model to open gets a new
+ * device (reopen_locked); and what the lost one held is left to the
+ * process's end. Vulkan allows destroying
+ * a lost device's objects. That driver does not survive it, and the memory
+ * is not worth finding out which others do. The pass that lost its GPU
+ * with this in place ended in 82 s for the GPU's 50, its transcript whole.
+ *
+ * The wait is bounded for the same reason: a submission that never finishes
+ * may not hold a transcript for ever. 120 s is far past the longest a
+ * working device was seen to take over one (3.1 s, the N1X, same entry;
+ * an encode is cut into submissions of PK_VK_PART_S, 0.1 s), and as many
+ * times longer as the device measured slower than the CPU, for one forced
+ * with --gpu. PIQUITO_GPU_STALL=n gives up on the process's nth wait at once, for
+ * the check (tests/check-c.sh), which is the same path as a lost device. */
+#define PK_VK_WAIT_S 120.0
+static uint64_t wait_ns(const pk_vk_ctx *c) {
+    static int n_waits;
+    const int stall = pk_env_int("PIQUITO_GPU_STALL", 0);
+    if (stall && ++n_waits == stall)
+        return 0;
+    double s = PK_VK_WAIT_S;
+    if (c->info.gpu_gmac > 0.0 && c->info.cpu_gmac > c->info.gpu_gmac)
+        s *= c->info.cpu_gmac / c->info.gpu_gmac;
+    return (uint64_t)(s * 1e9);
+}
+
+/* cmd submitted and waited for, the queue's lock held by the caller.
+ * Anything but VK_SUCCESS loses the device (above). */
+VkResult pk_vk_submit_locked(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
+    if (c->lost)
+        return VK_ERROR_DEVICE_LOST;
+    VkResult vr = c->vkResetFences(c->dev, 1, &fen);
+    VkSubmitInfo si = {0};
+    si.sType = VK_STRUCTURE_TYPE_SUBMIT_INFO;
+    si.commandBufferCount = 1;
+    si.pCommandBuffers = &cmd;
+    if (vr == VK_SUCCESS)
+        vr = c->vkQueueSubmit(c->queue, 1, &si, fen);
+    if (vr == VK_SUCCESS)
+        vr = c->vkWaitForFences(c->dev, 1, &fen, VK_TRUE, wait_ns(c));
+    if (vr != VK_SUCCESS)
+        c->lost = 1;
+    return vr;
+}
+
+int pk_vk_submit_sync(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
+    pk_lock_take(c->q_lock);
+    VkResult vr = pk_vk_submit_locked(c, cmd, fen);
+    pk_lock_give(c->q_lock);
+    return vr == VK_SUCCESS ? 0 : -1;
+}
+
+/* A submission that says it finished may not have. An Adreno X2-85's driver
+ * (Vulkan 1.4.295, Windows 11 on Arm) stops a submission that has run 2.5 s
+ * and reports it done: vkQueueSubmit, vkWaitForFences and vkDeviceWaitIdle
+ * all VK_SUCCESS, its buffers as far as it got, and the device lost to the
+ * submissions after it. 7 of 20 transcriptions of test.wav there held a
+ * chunk of that (gpu/CLIMB.md, 2026-12-03). Vulkan allows the fence's
+ * VK_SUCCESS for a lost device, so the results say nothing. What does: the
+ * last command of the submission copies four bytes the host chose
+ * (pk_vk_cmd_done), and pk_vk_submit_done reads them back. A submission cut
+ * off never reaches the copy. */
+static void flush_done(pk_vk_ctx *c, pk_vk_buf *b, int to_host) {
+    if (b->coherent)
+        return;
+    VkMappedMemoryRange r = { VK_STRUCTURE_TYPE_MAPPED_MEMORY_RANGE, NULL, b->mem, 0, VK_WHOLE_SIZE };
+    if (to_host && c->vkInvalidateMappedMemoryRanges)
+        c->vkInvalidateMappedMemoryRanges(c->dev, 1, &r);
+    else if (!to_host && c->vkFlushMappedMemoryRanges)
+        c->vkFlushMappedMemoryRanges(c->dev, 1, &r);
+}
+
+/* The copy that ends a submission pk_vk_submit_done is to run: recorded
+ * after everything else, and before vkEndCommandBuffer. -1 where the two
+ * buffers cannot be had. */
+int pk_vk_cmd_done(pk_vk_ctx *c, VkCommandBuffer cmd) {
+    pk_lock_take(c->q_lock);
+    if (c->lost) {
+        pk_lock_give(c->q_lock);
+        return -1;
+    }
+    int ok = c->done_src.mapped && c->done_dst.mapped;
+    if (!ok) {
+        pk_vk_buf_free(c, &c->done_src);
+        pk_vk_buf_free(c, &c->done_dst);
+        ok = pk_vk_buf_alloc(c, &c->done_src, 16, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, 1) == 0
+             && pk_vk_buf_alloc(c, &c->done_dst, 16, VK_BUFFER_USAGE_TRANSFER_DST_BIT, 1) == 0
+             && c->done_src.mapped && c->done_dst.mapped;
+    }
+    pk_lock_give(c->q_lock);
+    if (!ok)
+        return -1;
+    /* Vulkan orders two commands only where a barrier says so, and no
+     * barrier recorded before this point makes a copy wait: the layers' are
+     * compute to compute, a submission's last is compute or transfer to the
+     * host. This one names no memory and says that alone: every dispatch and
+     * copy recorded so far has finished before the copy below starts. No
+     * driver measured runs the four bytes ahead of the dispatches, but
+     * without this one may, and the proof would then prove nothing. */
+    c->vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT | VK_PIPELINE_STAGE_TRANSFER_BIT,
+                            VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 0, NULL, 0, NULL, 0, NULL);
+    VkBufferCopy reg = { 0, 0, 4 };
+    c->vkCmdCopyBuffer(cmd, c->done_src.buf, c->done_dst.buf, 1, &reg);
+    pk_vk_barrier_xfer_to_host(c, cmd);
+    return 0;
+}
+
+/* pk_vk_submit_sync for a submission that ends in pk_vk_cmd_done: 0 where
+ * it ran to that end, -1 where Vulkan says it failed or the copy was never
+ * made */
+int pk_vk_submit_done(pk_vk_ctx *c, VkCommandBuffer cmd, VkFence fen) {
+    pk_lock_take(c->q_lock);
+    /* A different encoder may have timed out since this one recorded its
+     * copy. The pending submission still owns both buffers in that case. */
+    if (c->lost || !c->done_src.mapped || !c->done_dst.mapped) {
+        pk_lock_give(c->q_lock);
+        return -1;
+    }
+    uint32_t want = ++c->done_seq, got = 0;
+    if (!want)
+        want = ++c->done_seq;       /* 0 is what the host leaves in done_dst */
+    memcpy(c->done_src.mapped, &want, sizeof want);
+    memcpy(c->done_dst.mapped, &got, sizeof got);
+    flush_done(c, &c->done_src, 0);
+    flush_done(c, &c->done_dst, 0);
+    if (pk_vk_submit_locked(c, cmd, fen) != VK_SUCCESS) {
+        pk_lock_give(c->q_lock);
+        return -1;                  /* no fence yet, so no host read */
+    }
+    flush_done(c, &c->done_dst, 1);
+    memcpy(&got, c->done_dst.mapped, sizeof got);
+    if (got != want)
+        c->lost = 1;                /* cut off: the submissions after it would be too */
+    pk_lock_give(c->q_lock);
+    return got == want ? 0 : -1;
+}
+
+void pk_vk_cmd_gemm(pk_vk_ctx *c, VkCommandBuffer cmd, const pk_vk_pipe *gp,
+                    VkDescriptorSet ds, const pk_vk_pc_gemm *pc) {
+    const pk_vk_grid grid = pk_vk_gemm_grid(gp, pc->R, pc->T);
+    c->vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gp->pipe);
+    c->vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_COMPUTE, gp->pl, 0, 1, &ds, 0, NULL);
+    c->vkCmdPushConstants(cmd, gp->pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof *pc, pc);
+    c->vkCmdDispatch(cmd, grid.x, grid.y, 1u);
+}
+
+void pk_vk_barrier_compute(pk_vk_ctx *c, VkCommandBuffer cmd) {
+    VkMemoryBarrier mb = {
+        VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL,
+        VK_ACCESS_SHADER_WRITE_BIT,
+        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT
+    };
+    c->vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+}
+
+void pk_vk_barrier_xfer_to_compute(pk_vk_ctx *c, VkCommandBuffer cmd) {
+    VkMemoryBarrier mb = {
+        VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL,
+        VK_ACCESS_TRANSFER_WRITE_BIT,
+        VK_ACCESS_SHADER_READ_BIT | VK_ACCESS_SHADER_WRITE_BIT
+    };
+    c->vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                            VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+}
+
+void pk_vk_barrier_compute_to_xfer(pk_vk_ctx *c, VkCommandBuffer cmd) {
+    VkMemoryBarrier mb = {
+        VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL,
+        VK_ACCESS_SHADER_WRITE_BIT,
+        VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT
+    };
+    c->vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                            VK_PIPELINE_STAGE_TRANSFER_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+}
+
+void pk_vk_barrier_compute_to_host(pk_vk_ctx *c, VkCommandBuffer cmd) {
+    VkMemoryBarrier mb = {
+        VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL,
+        VK_ACCESS_SHADER_WRITE_BIT,
+        VK_ACCESS_HOST_READ_BIT
+    };
+    c->vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT,
+                            VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+}
+
+void pk_vk_barrier_xfer_to_host(pk_vk_ctx *c, VkCommandBuffer cmd) {
+    VkMemoryBarrier mb = {
+        VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL,
+        VK_ACCESS_TRANSFER_WRITE_BIT,
+        VK_ACCESS_HOST_READ_BIT
+    };
+    c->vkCmdPipelineBarrier(cmd, VK_PIPELINE_STAGE_TRANSFER_BIT,
+                            VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &mb, 0, NULL, 0, NULL);
+}
+
+static void free_pipes_locked(pk_vk_ctx *c) {
+    pk_vk_pipe_free(c, &c->pipes.gemm_t1);
+    pk_vk_pipe_free(c, &c->pipes.gemm_t2);
+    pk_vk_pipe_free(c, &c->pipes.gemm_t3);
+    pk_vk_pipe_free(c, &c->pipes.layernorm);
+    pk_vk_pipe_free(c, &c->pipes.quant_cast);
+    pk_vk_pipe_free(c, &c->pipes.conv3x3s2);
+    pk_vk_pipe_free(c, &c->pipes.conv_glu_dw);
+    pk_vk_pipe_free(c, &c->pipes.pos_emb);
+    pk_vk_pipe_free(c, &c->pipes.rel_attn);
+    pk_vk_pipe_free(c, &c->pipes.rope_attn);
+    pk_vk_pipe_free(c, &c->pipes.diar_ops);
+    pk_vk_pipe_free(c, &c->pipes.cohere_swiglu);
+    pk_vk_pipe_free(c, &c->pipes.cohere_qknorm_rope);
+    pk_vk_pipe_free(c, &c->pipes.cohere_attn);
+    c->pipes.ready = 0;
+}
+
+int pk_vk_ensure_model_pipes(pk_vk_ctx *c, int which, int tier) {
+    if (!c || !c->dev) return -1;
+    vk_lock();
+    /* A weight upload may have lost this device before the tier 2 retry. */
+    if (c->lost) {
+        vk_unlock();
+        return -1;
+    }
+    int ok = 1;
+    int all_gemm = (which == PK_VK_PIPES_ALL);
+    if ((all_gemm || tier == PK_VK_TIER_1_W8A16) && c->has_coop_f16 && c->has_fp16 && !c->pipes.gemm_t1.pipe) {
+        if (pk_vk_pipe_create(c, &c->pipes.gemm_t1, pk_spv_gemm_w8a16_t1, sizeof pk_spv_gemm_w8a16_t1,
+                              4, sizeof(pk_vk_pc_gemm), 32u) != 0)
+            ok = 0;
+    }
+    if ((all_gemm || tier == PK_VK_TIER_2_Q8_DOT4X8) && c->has_dot4x8 && !c->pipes.gemm_t2.pipe) {
+        if (pk_vk_pipe_create(c, &c->pipes.gemm_t2, pk_spv_gemm_q8_t2, sizeof pk_spv_gemm_q8_t2,
+                              5, sizeof(pk_vk_pc_gemm), 0) != 0)
+            ok = 0;
+    }
+    if ((all_gemm || tier == PK_VK_TIER_3_W8A16) && c->has_fp16 && !c->pipes.gemm_t3.pipe) {
+        if (pk_vk_pipe_create(c, &c->pipes.gemm_t3, pk_spv_gemm_w8a16_t3, sizeof pk_spv_gemm_w8a16_t3,
+                              4, sizeof(pk_vk_pc_gemm), 0) != 0)
+            ok = 0;
+    }
+    if (ok && !c->pipes.layernorm.pipe
+        && pk_vk_pipe_create(c, &c->pipes.layernorm, pk_spv_layernorm, sizeof pk_spv_layernorm,
+                             5, sizeof(pk_vk_pc_ln), 0) != 0) ok = 0;
+    if (ok && !c->pipes.quant_cast.pipe
+        && pk_vk_pipe_create(c, &c->pipes.quant_cast, pk_spv_quant_cast, sizeof pk_spv_quant_cast,
+                             3, sizeof(pk_vk_pc_qcast), 0) != 0) ok = 0;
+    if (which & (PK_VK_PIPES_ASR | PK_VK_PIPES_COHERE)) {
+        if (ok && !c->pipes.conv3x3s2.pipe
+            && pk_vk_pipe_create(c, &c->pipes.conv3x3s2, pk_spv_conv3x3s2, sizeof pk_spv_conv3x3s2,
+                                 3, sizeof(pk_vk_pc_conv2d), 0) != 0) ok = 0;
+        if (ok && !c->pipes.conv_glu_dw.pipe
+            && pk_vk_pipe_create(c, &c->pipes.conv_glu_dw, pk_spv_conv_glu_dw, sizeof pk_spv_conv_glu_dw,
+                                 5, sizeof(pk_vk_pc_gludw), 0) != 0) ok = 0;
+    }
+    if (which & PK_VK_PIPES_ASR) {
+        if (ok && !c->pipes.pos_emb.pipe
+            && pk_vk_pipe_create(c, &c->pipes.pos_emb, pk_spv_pos_emb, sizeof pk_spv_pos_emb,
+                                 2, sizeof(pk_vk_pc_pos), 0) != 0) ok = 0;
+        if (ok && !c->pipes.rel_attn.pipe
+            && pk_vk_pipe_create(c, &c->pipes.rel_attn, pk_spv_rel_attn, sizeof pk_spv_rel_attn,
+                                 6, sizeof(pk_vk_pc_relattn), 0) != 0) ok = 0;
+    }
+    if (which & PK_VK_PIPES_DIAR) {
+        if (ok && !c->pipes.rope_attn.pipe
+            && pk_vk_pipe_create(c, &c->pipes.rope_attn, pk_spv_rope_attn, sizeof pk_spv_rope_attn,
+                                 6, sizeof(pk_vk_pc_ropeattn), 0) != 0) ok = 0;
+        if (ok && !c->pipes.diar_ops.pipe
+            && pk_vk_pipe_create(c, &c->pipes.diar_ops, pk_spv_diar_ops, sizeof pk_spv_diar_ops,
+                                 2, sizeof(pk_vk_pc_diarop), 0) != 0) ok = 0;
+    }
+    if (which & PK_VK_PIPES_COHERE) {
+        if (ok && !c->pipes.cohere_swiglu.pipe
+            && pk_vk_pipe_create(c, &c->pipes.cohere_swiglu, pk_spv_cohere_swiglu, sizeof pk_spv_cohere_swiglu,
+                                 5, sizeof(pk_vk_pc_swiglu), 0) != 0) ok = 0;
+        if (ok && !c->pipes.cohere_qknorm_rope.pipe
+            && pk_vk_pipe_create(c, &c->pipes.cohere_qknorm_rope, pk_spv_cohere_qknorm_rope, sizeof pk_spv_cohere_qknorm_rope,
+                                 5, sizeof(pk_vk_pc_co_qk), 0) != 0) ok = 0;
+        if (ok && !c->pipes.cohere_attn.pipe
+            && pk_vk_pipe_create(c, &c->pipes.cohere_attn, pk_spv_cohere_attn, sizeof pk_spv_cohere_attn,
+                                 4, sizeof(pk_vk_pc_co_attn), 0) != 0) ok = 0;
+    }
+    if (ok && which == PK_VK_PIPES_ALL) c->pipes.ready = 1;
+    vk_unlock();
+    return ok ? 0 : -1;
+}
+
+int pk_vk_ensure_pipes(pk_vk_ctx *c) {
+    return pk_vk_ensure_model_pipes(c, PK_VK_PIPES_ALL, 0);
+}
+
+/* ------------------------------------------------ per-device open & probe --- */
+
+static int has_device_ext(pk_vk_ctx *c, VkPhysicalDevice phys, const char *want) {
+    if (!c->vkEnumerateDeviceExtensionProperties) return 0;
+    uint32_t n = 0;
+    if (c->vkEnumerateDeviceExtensionProperties(phys, NULL, &n, NULL) != VK_SUCCESS || n == 0)
+        return 0;
+    VkExtensionProperties *exts = malloc(n * sizeof *exts);
+    if (!exts) return 0;
+    int found = 0;
+    if (c->vkEnumerateDeviceExtensionProperties(phys, NULL, &n, exts) == VK_SUCCESS) {
+        for (uint32_t i = 0; i < n; i++) {
+            if (!strcmp(exts[i].extensionName, want)) { found = 1; break; }
+        }
+    }
+    free(exts);
+    return found;
+}
+
+static void destroy_device_only(pk_vk_ctx *c) {
+    if (!c->dev || c->lost) return;
+    if (c->vkDeviceWaitIdle) c->vkDeviceWaitIdle(c->dev);
+    free_pipes_locked(c);
+    pk_vk_buf_free(c, &c->done_src);
+    pk_vk_buf_free(c, &c->done_dst);
+    if (c->xfer_fen)  { c->vkDestroyFence(c->dev, c->xfer_fen, NULL); c->xfer_fen = 0; }
+    if (c->xfer_pool) { c->vkDestroyCommandPool(c->dev, c->xfer_pool, NULL); c->xfer_pool = 0; c->xfer_cmd = NULL; }
+    c->vkDestroyDevice(c->dev, NULL);
+    c->dev = NULL;
+    c->queue = NULL;
+    if (c->q_lock) { pk_lock_free(c->q_lock); c->q_lock = NULL; }
+}
+
+/* The memory types a device's buffers take: *dev_mt for what its shaders
+ * read, *host_mt for what the CPU maps (UINT32_MAX where it has none).
+ * Returns 1 for a GPU that shares the CPU's memory, where one type serves
+ * both, and 0 for one with memory of its own. */
+static int mem_types(const VkPhysicalDeviceMemoryProperties *mp, uint32_t device_type,
+                     uint32_t *dev_mt_out, uint32_t *host_mt_out) {
+    uint32_t dev_mt = UINT32_MAX, host_mt = UINT32_MAX;
+    int is_unified = 0;
+    if (device_type == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU) {
+        dev_mt = find_mem_type(mp, ~0u,
+            VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+            | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
+        if (dev_mt == UINT32_MAX)
+            dev_mt = find_mem_type(mp, ~0u,
+                VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT | VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT
+                | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
+        if (dev_mt != UINT32_MAX) {
+            host_mt = dev_mt;
+            is_unified = 1;
+        }
+    }
+    if (!is_unified) {
+        dev_mt = find_mem_type(mp, ~0u, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT,
+                               VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
+        host_mt = find_mem_type(mp, ~0u,
+            VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT
+            | VK_MEMORY_PROPERTY_HOST_CACHED_BIT, 0);
+        if (host_mt == UINT32_MAX)
+            host_mt = find_mem_type(mp, ~0u,
+                VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT, 0);
+        if (dev_mt == UINT32_MAX) {
+            dev_mt = host_mt;
+            is_unified = 1;
+        }
+    }
+    *dev_mt_out = dev_mt;
+    *host_mt_out = host_mt;
+    return is_unified;
+}
+
+static int open_physical_device(pk_vk_ctx *c, VkPhysicalDevice phys) {
+    VkPhysicalDeviceProperties p10;
+    memset(&p10, 0, sizeof p10);
+    c->vkGetPhysicalDeviceProperties(phys, &p10);
+    if (p10.deviceType == VK_PHYSICAL_DEVICE_TYPE_CPU)
+        return -1;
+
+    uint32_t api_maj = VK_API_VERSION_MAJOR(p10.apiVersion);
+    uint32_t api_min = VK_API_VERSION_MINOR(p10.apiVersion);
+    if (api_maj == 1 && api_min < 2)
+        return -1;
+
+    /* Find a compute queue family */
+    uint32_t nq = 0;
+    c->vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, NULL);
+    if (nq == 0 || nq > 64) return -1;
+    VkQueueFamilyProperties qps[64];
+    c->vkGetPhysicalDeviceQueueFamilyProperties(phys, &nq, qps);
+    uint32_t qfam = UINT32_MAX;
+    for (uint32_t i = 0; i < nq; i++) {
+        if (qps[i].queueFlags & VK_QUEUE_COMPUTE_BIT) { qfam = i; break; }
+    }
+    if (qfam == UINT32_MAX) return -1;
+
+    /* Memory heaps & types */
+    VkPhysicalDeviceMemoryProperties mp;
+    memset(&mp, 0, sizeof mp);
+    c->vkGetPhysicalDeviceMemoryProperties(phys, &mp);
+    uint64_t vram = 0;
+    for (uint32_t i = 0; i < mp.memoryHeapCount; i++) {
+        if ((mp.memoryHeaps[i].flags & VK_MEMORY_HEAP_DEVICE_LOCAL_BIT) && mp.memoryHeaps[i].size > vram)
+            vram = mp.memoryHeaps[i].size;
+    }
+    if (vram < PK_VK_MIN_VRAM) return -1;
+
+    uint32_t dev_mt, host_mt;
+    int is_unified = mem_types(&mp, p10.deviceType, &dev_mt, &host_mt);
+    if (dev_mt == UINT32_MAX || host_mt == UINT32_MAX) return -1;
+
+    /* What Vulkan 1.3 adds may be used only where the device and the
+     * instance both have it: an instance the loader would create at 1.2
+     * only (below, at vkCreateInstance) makes a 1.3 device a 1.2 one for
+     * this program, and a 1.3 struct in a chain is then one the driver was
+     * never told to expect. */
+    int has_13 = ((api_maj > 1) || (api_min >= 3)) && c->inst_api >= VK_API_VERSION_1_3;
+    int has_coop_ext = has_13 && has_device_ext(c, phys, "VK_KHR_cooperative_matrix");
+    int has_mem_budget = has_device_ext(c, phys, "VK_EXT_memory_budget");
+
+    VkPhysicalDeviceVulkan13Properties p13 = {0};
+    p13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_PROPERTIES;
+    VkPhysicalDeviceVulkan11Properties p11 = {0};
+    p11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_PROPERTIES;
+    p11.pNext = has_13 ? (void *)&p13 : NULL;
+    VkPhysicalDeviceProperties2 p2 = {0};
+    p2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2;
+    p2.pNext = &p11;
+    c->vkGetPhysicalDeviceProperties2(phys, &p2);
+
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR fcm = {0};
+    fcm.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR;
+    VkPhysicalDeviceVulkan13Features f13 = {0};
+    f13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    f13.pNext = has_coop_ext ? (void *)&fcm : NULL;
+    VkPhysicalDeviceVulkan12Features f12 = {0};
+    f12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    f12.pNext = has_13 ? (void *)&f13 : NULL;
+    VkPhysicalDeviceVulkan11Features f11 = {0};
+    f11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
+    f11.pNext = &f12;
+    VkPhysicalDeviceFeatures2 f2 = {0};
+    f2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2;
+    f2.pNext = &f11;
+    c->vkGetPhysicalDeviceFeatures2(phys, &f2);
+
+    int has_fp16 = f12.shaderFloat16 && f11.storageBuffer16BitAccess;
+    int has_dot  = has_13 && f13.shaderIntegerDotProduct && p13.integerDotProduct4x8BitPackedSignedAccelerated;
+    int has_subg_ctrl = has_13 && f13.subgroupSizeControl && f13.computeFullSubgroups
+                     && (p13.requiredSubgroupSizeStages & VK_SHADER_STAGE_COMPUTE_BIT)
+                     && p13.minSubgroupSize <= 32u && p13.maxSubgroupSize >= 32u;
+    int has_coop_f16 = 0;
+    /* gemm_w8a16_t1 is the one shader in the Vulkan memory model (GLSL's
+     * cooperative matrices compile to it), so tier 1 needs that feature too */
+    if (has_coop_ext && fcm.cooperativeMatrix && f12.vulkanMemoryModel
+        && c->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR) {
+        uint32_t nc = 0;
+        if (c->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(phys, &nc, NULL) == VK_SUCCESS && nc > 0 && nc <= 256) {
+            VkCooperativeMatrixPropertiesKHR *cm = calloc(nc, sizeof *cm);
+            if (cm) {
+                for (uint32_t k = 0; k < nc; k++)
+                    cm[k].sType = VK_STRUCTURE_TYPE_COOPERATIVE_MATRIX_PROPERTIES_KHR;
+                if (c->vkGetPhysicalDeviceCooperativeMatrixPropertiesKHR(phys, &nc, cm) == VK_SUCCESS) {
+                    for (uint32_t k = 0; k < nc; k++) {
+                        if (cm[k].scope == VK_SCOPE_SUBGROUP_KHR && cm[k].saturatingAccumulation == 0
+                            && cm[k].MSize == 16 && cm[k].NSize == 16 && cm[k].KSize == 16
+                            && cm[k].AType == VK_COMPONENT_TYPE_FLOAT16_KHR
+                            && cm[k].BType == VK_COMPONENT_TYPE_FLOAT16_KHR
+                            && cm[k].CType == VK_COMPONENT_TYPE_FLOAT32_KHR
+                            && cm[k].ResultType == VK_COMPONENT_TYPE_FLOAT32_KHR) {
+                            /* Requires subgroup size 32 (native or via subgroupSizeControl) */
+                            if (p11.subgroupSize == 32u || has_subg_ctrl)
+                                has_coop_f16 = 1;
+                        }
+                    }
+                }
+                free(cm);
+            }
+        }
+    }
+
+    if (!has_dot && !has_fp16)
+        return -1;
+
+    /* The device is created with the features the shaders use and no
+     * others: 16-bit storage and float16 (gemm_w8a16_t1, _t3), the 4x8
+     * integer dot product (gemm_q8_t2), the subgroup size the cooperative
+     * matrices need, the matrices themselves and the memory model their
+     * shader is compiled to. That list is the capabilities the modules in
+     * shaders_spv.h declare, and the validation layer holds it to them: it
+     * reports a module whose capability has no feature enabled
+     * (gpu/CLIMB.md, 2026-12-12). The structs the driver filled above name
+     * everything it has, and handing those back turned all of it on (ray
+     * queries, descriptor indexing, the rest): legal, and a larger surface
+     * than this program has any use for. */
+    VkPhysicalDeviceCooperativeMatrixFeaturesKHR ecm = {0};
+    ecm.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR;
+    ecm.cooperativeMatrix = has_coop_f16 ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan13Features e13 = {0};
+    e13.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES;
+    e13.pNext = has_coop_f16 ? (void *)&ecm : NULL;
+    e13.shaderIntegerDotProduct = has_dot ? VK_TRUE : VK_FALSE;
+    e13.subgroupSizeControl = has_subg_ctrl ? VK_TRUE : VK_FALSE;
+    e13.computeFullSubgroups = has_subg_ctrl ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan12Features e12 = {0};
+    e12.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES;
+    e12.pNext = has_13 ? (void *)&e13 : NULL;
+    e12.shaderFloat16 = has_fp16 ? VK_TRUE : VK_FALSE;
+    e12.vulkanMemoryModel = has_coop_f16 ? VK_TRUE : VK_FALSE;
+    VkPhysicalDeviceVulkan11Features e11 = {0};
+    e11.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES;
+    e11.pNext = &e12;
+    e11.storageBuffer16BitAccess = has_fp16 ? VK_TRUE : VK_FALSE;
+
+    float prio = 1.0f;
+    VkDeviceQueueCreateInfo qci = {0};
+    qci.sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO;
+    qci.queueFamilyIndex = qfam;
+    qci.queueCount = 1;
+    qci.pQueuePriorities = &prio;
+
+    const char *exts[1] = { "VK_KHR_cooperative_matrix" };
+    VkDeviceCreateInfo dci = {0};
+    dci.sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO;
+    dci.pNext = &e11;
+    dci.queueCreateInfoCount = 1;
+    dci.pQueueCreateInfos = &qci;
+    if (has_coop_f16) {
+        dci.enabledExtensionCount = 1;
+        dci.ppEnabledExtensionNames = exts;
+    }
+
+    c->phys = phys;
+    if (c->vkCreateDevice(phys, &dci, NULL, &c->dev) != VK_SUCCESS) {
+        c->dev = NULL;
+        return -1;
+    }
+    if (load_device_procs(c) != 0) {
+        c->vkDestroyDevice(c->dev, NULL);
+        c->dev = NULL;
+        return -1;
+    }
+
+    c->vkGetDeviceQueue(c->dev, qfam, 0, &c->queue);
+    c->q_lock = pk_lock_new();
+    if (!c->q_lock) {
+        destroy_device_only(c);
+        return -1;
+    }
+    c->qfam = qfam;
+    c->api_version = p10.apiVersion;
+    c->dev_type = p10.deviceType;
+    c->device_id = p10.deviceID;
+    c->vendor_id = p10.vendorID;
+    c->subg_size = p11.subgroupSize ? p11.subgroupSize : 32u;
+    c->max_ssbo_range = p10.maxStorageBufferRange;
+    c->vram_bytes = vram;
+    c->dev_heap_idx = mp.memoryTypes[dev_mt].heapIndex;
+    c->is_unified = is_unified;
+    c->has_mem_budget = has_mem_budget;
+    c->dev_mem_type = dev_mt;
+    c->dev_mem_flags = mp.memoryTypes[dev_mt].propertyFlags;
+    c->host_mem_type = host_mt;
+    c->host_mem_flags = mp.memoryTypes[host_mt].propertyFlags;
+    c->has_dot4x8 = has_dot;
+    c->has_fp16 = has_fp16;
+    c->has_coop_f16 = has_coop_f16;
+    c->has_subg_ctrl = has_subg_ctrl;
+
+    VkCommandPoolCreateInfo cpci = {0};
+    cpci.sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO;
+    cpci.flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT;
+    cpci.queueFamilyIndex = qfam;
+    if (c->vkCreateCommandPool(c->dev, &cpci, NULL, &c->xfer_pool) != VK_SUCCESS) {
+        destroy_device_only(c);
+        return -1;
+    }
+    VkCommandBufferAllocateInfo cbai = {0};
+    cbai.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO;
+    cbai.commandPool = c->xfer_pool;
+    cbai.level = VK_COMMAND_BUFFER_LEVEL_PRIMARY;
+    cbai.commandBufferCount = 1;
+    VkFenceCreateInfo fci = {0};
+    fci.sType = VK_STRUCTURE_TYPE_FENCE_CREATE_INFO;
+    if (c->vkAllocateCommandBuffers(c->dev, &cbai, &c->xfer_cmd) != VK_SUCCESS
+        || c->vkCreateFence(c->dev, &fci, NULL, &c->xfer_fen) != VK_SUCCESS) {
+        destroy_device_only(c);
+        return -1;
+    }
+    return 0;
+}
+
+uint64_t pk_vk_avail_bytes(pk_vk_ctx *c) {
+    if (!c || !c->phys) return 0;
+    uint64_t avail = c->vram_bytes;
+    if (c->has_mem_budget && c->vkGetPhysicalDeviceMemoryProperties2
+        && c->dev_heap_idx < VK_MAX_MEMORY_HEAPS) {
+        VkPhysicalDeviceMemoryBudgetPropertiesEXT mb = {0};
+        mb.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_BUDGET_PROPERTIES_EXT;
+        VkPhysicalDeviceMemoryProperties2 mp2 = {0};
+        mp2.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MEMORY_PROPERTIES_2;
+        mp2.pNext = &mb;
+        c->vkGetPhysicalDeviceMemoryProperties2(c->phys, &mp2);
+        uint64_t bud = mb.heapBudget[c->dev_heap_idx];
+        uint64_t use = mb.heapUsage[c->dev_heap_idx];
+        if (bud > 0) {
+            uint64_t rem = bud > use ? bud - use : 0;
+            if (rem < avail) avail = rem;
+        }
+    }
+    /* On unified memory, also clamp to actual OS available RAM (e.g. a sibling
+     * CUDA/vLLM worker holding host RAM that Vulkan's heap budget does not count). */
+    if (c->is_unified) {
+#ifdef _WIN32
+        MEMORYSTATUSEX ms;
+        ms.dwLength = sizeof ms;
+        if (GlobalMemoryStatusEx(&ms) && ms.ullAvailPhys > 0 && ms.ullAvailPhys < avail)
+            avail = ms.ullAvailPhys;
+#elif defined(__linux__)
+        FILE *f = fopen("/proc/meminfo", "r");
+        if (f) {
+            char line[128];
+            while (fgets(line, sizeof line, f)) {
+                unsigned long long kb = 0;
+                if (sscanf(line, "MemAvailable: %llu kB", &kb) == 1) {
+                    uint64_t os_avail = (uint64_t)kb * 1024ull;
+                    if (os_avail < avail) avail = os_avail;
+                    break;
+                }
+            }
+            fclose(f);
+        }
+#endif
+    }
+    return avail;
+}
+
+/* Probe a single tier on open device `c`: runs a 64x64x64 sanity/exactness check,
+ * then (unless `sanity_only` is set for a table-verified unified GPU) times
+ * 4096x1024 T=256. Returns measured GMAC/s (or 1.0 when `sanity_only` passes),
+ * or 0.0 on failure. */
+static double probe_tier(pk_vk_ctx *c, int tier, int *exact_out, int sanity_only) {
+    if (exact_out) *exact_out = 0;
+    if (c->lost) return 0.0;        /* an earlier tier failed */
+
+    const uint32_t *spv = NULL;
+    size_t spv_sz = 0;
+    uint32_t nb = 0, req_subg = 0;
+    if (tier == PK_VK_TIER_1_W8A16) {
+        if (!c->has_coop_f16 || !c->has_fp16) return 0.0;
+        spv = pk_spv_gemm_w8a16_t1; spv_sz = sizeof pk_spv_gemm_w8a16_t1;
+        nb = 4; req_subg = 32u;
+    } else if (tier == PK_VK_TIER_2_Q8_DOT4X8) {
+        if (!c->has_dot4x8) return 0.0;
+        spv = pk_spv_gemm_q8_t2; spv_sz = sizeof pk_spv_gemm_q8_t2;
+        nb = 5; req_subg = 0;
+    } else if (tier == PK_VK_TIER_3_W8A16) {
+        if (!c->has_fp16) return 0.0;
+        spv = pk_spv_gemm_w8a16_t3; spv_sz = sizeof pk_spv_gemm_w8a16_t3;
+        nb = 4; req_subg = 0;
+    } else {
+        return 0.0;
+    }
+
+    pk_vk_pipe pipe;
+    if (pk_vk_pipe_create(c, &pipe, spv, spv_sz, nb, sizeof(pk_vk_pc_gemm), req_subg) != 0)
+        return 0.0;
+
+    const uint32_t R = sanity_only ? 64u : 4096u;
+    const uint32_t K = sanity_only ? 64u : 1024u;
+    const uint32_t T = sanity_only ? 64u : 256u;
+    int is_fp16 = (tier != PK_VK_TIER_2_Q8_DOT4X8);
+    pk_vk_buf bw = {0}, bf = {0}, ba = {0}, bad = {0}, bo = {0};
+    int ok = 0;
+    if (pk_vk_buf_alloc(c, &bw,  (VkDeviceSize)R * K * (is_fp16 ? 2u : 1u), VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0) == 0
+        && pk_vk_buf_alloc(c, &bf,  (VkDeviceSize)R * 4u, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0) == 0
+        && pk_vk_buf_alloc(c, &ba,  (VkDeviceSize)T * K * (is_fp16 ? 2u : 1u),
+                           VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0) == 0
+        && pk_vk_buf_alloc(c, &bo,  (VkDeviceSize)T * R * 4u, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0) == 0
+        && (is_fp16
+            || pk_vk_buf_alloc(c, &bad, (VkDeviceSize)T * (K / 32u) * 4u,
+                               VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, 0) == 0))
+        ok = 1;
+
+    VkDescriptorPool dp = 0;
+    VkDescriptorSet  ds = 0;
+    if (ok) {
+        VkDescriptorPoolSize dps = { VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, nb };
+        VkDescriptorPoolCreateInfo dpci = {0};
+        dpci.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO;
+        dpci.maxSets = 1; dpci.poolSizeCount = 1; dpci.pPoolSizes = &dps;
+        VkDescriptorSetAllocateInfo dsai = {0};
+        dsai.sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO;
+        dsai.descriptorSetCount = 1; dsai.pSetLayouts = &pipe.dsl;
+        if (c->vkCreateDescriptorPool(c->dev, &dpci, NULL, &dp) != VK_SUCCESS) ok = 0;
+        else {
+            dsai.descriptorPool = dp;
+            if (c->vkAllocateDescriptorSets(c->dev, &dsai, &ds) != VK_SUCCESS) ok = 0;
+        }
+    }
+
+    double gmac = 0.0;
+    if (ok) {
+        VkDescriptorBufferInfo dbi[5];
+        VkWriteDescriptorSet   wds[5];
+        VkBuffer bufs[5];
+        if (tier == PK_VK_TIER_2_Q8_DOT4X8) {
+            bufs[0] = bw.buf; bufs[1] = bf.buf; bufs[2] = ba.buf; bufs[3] = bad.buf; bufs[4] = bo.buf;
+        } else {
+            bufs[0] = bw.buf; bufs[1] = bf.buf; bufs[2] = ba.buf; bufs[3] = bo.buf;
+        }
+        for (uint32_t i = 0; i < nb; i++) {
+            dbi[i] = (VkDescriptorBufferInfo){ bufs[i], 0, VK_WHOLE_SIZE };
+            memset(&wds[i], 0, sizeof wds[i]);
+            wds[i].sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
+            wds[i].dstSet = ds; wds[i].dstBinding = i; wds[i].descriptorCount = 1;
+            wds[i].descriptorType = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER;
+            wds[i].pBufferInfo = &dbi[i];
+        }
+        c->vkUpdateDescriptorSets(c->dev, nb, wds, 0, NULL);
+
+        /* 64x64x64 correctness sanity check (also verifies Tier 2 bit-exactness!) */
+        const uint32_t sR = 64u, sK = 64u, sT = 64u;
+        int8_t   hw[64 * 64];
+        uint16_t hw16[64 * 64];
+        float    hws[64];
+        int8_t   haq[64 * 64];
+        float    had[64 * 2];
+        uint16_t ha16[64 * 64];
+        float    hout[64 * 64];
+        uint32_t st = 0x12345678u;
+        for (uint32_t i = 0; i < sR * sK; i++) { st = st * 1664525u + 1013904223u; hw[i] = (int8_t)((int)(st >> 24) - 128); }
+        for (uint32_t i = 0; i < sR; i++) { st = st * 1664525u + 1013904223u; hws[i] = ((st & 0xffffu) / 65535.0f - 0.5f) * 0.02f; }
+        for (uint32_t r = 0; r < sR; r++) {
+            uint32_t p = r / 16u, l = r % 16u, sK4 = sK / 4u;
+            for (uint32_t k = 0; k < sK; k++) {
+                int8_t qv = hw[(p * sK4 + k / 4u) * 64u + l * 4u + (k % 4u)];
+                uint16_t fv = pk_f32_to_f16((float)qv * hws[r]);
+                if (tier == PK_VK_TIER_3_W8A16)
+                    hw16[k * sR + r] = fv;   /* Tier 3 uses transposed [K][R] */
+                else
+                    hw16[r * sK + k] = fv;   /* Tier 1 uses row-major [R][K] */
+            }
+        }
+        for (uint32_t i = 0; i < sT * sK; i++) {
+            st = st * 1664525u + 1013904223u;
+            haq[i] = (int8_t)((int)(st >> 24) - 128);
+            ha16[i] = pk_f32_to_f16((float)haq[i] * 0.01f);
+        }
+        for (uint32_t i = 0; i < sT * 2u; i++) { st = st * 1664525u + 1013904223u; had[i] = ((st & 0xffffu) / 65535.0f) * 0.05f; }
+
+        int up;
+        if (!is_fp16) {
+            up = pk_vk_buf_upload(c, &bw, hw, sizeof hw, 0) == 0
+              && pk_vk_buf_upload(c, &bf, hws, sizeof hws, 0) == 0
+              && pk_vk_buf_upload(c, &ba, haq, sizeof haq, 0) == 0
+              && pk_vk_buf_upload(c, &bad, had, sizeof had, 0) == 0;
+        } else {
+            up = pk_vk_buf_upload(c, &bw, hw16, sizeof hw16, 0) == 0
+              && pk_vk_buf_upload(c, &bf, hws, sizeof hws, 0) == 0
+              && pk_vk_buf_upload(c, &ba, ha16, sizeof ha16, 0) == 0;
+        }
+
+        int sane = 0;
+        if (up) {
+            pk_vk_pc_gemm pc = { sR, sK, sT, sR, 0, 0, 0, 0 };
+            pk_lock_take(c->q_lock);
+            c->vkResetCommandBuffer(c->xfer_cmd, 0);
+            VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                            VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+            c->vkBeginCommandBuffer(c->xfer_cmd, &bi);
+            pk_vk_cmd_gemm(c, c->xfer_cmd, &pipe, ds, &pc);
+            pk_vk_barrier_compute_to_host(c, c->xfer_cmd);
+            c->vkEndCommandBuffer(c->xfer_cmd);
+            VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
+            pk_lock_give(c->q_lock);
+
+            if (vr == VK_SUCCESS && pk_vk_buf_download(c, hout, &bo, sizeof hout, 0) == 0) {
+                int bit_diffs = 0, bad_num = 0;
+                float max_err = 0.0f, max_ref = 1e-6f;
+                uint32_t sK4 = sK / 4u;
+                for (uint32_t t = 0; t < sT; t++) {
+                    for (uint32_t r = 0; r < sR; r++) {
+                        uint32_t p = r / 16u, l = r % 16u;
+                        float refv = 0.0f;
+                        if (tier == PK_VK_TIER_2_Q8_DOT4X8) {
+                            float acc = 0.0f;
+                            for (uint32_t b = 0; b < 2u; b++) {
+                                int32_t s = 0;
+                                for (uint32_t k = b * 32u; k < (b + 1u) * 32u; k++)
+                                    s += (int32_t)hw[(p * sK4 + k / 4u) * 64u + l * 4u + (k % 4u)]
+                                       * (int32_t)haq[t * sK + k];
+                                acc = fmaf((float)s, had[t * 2u + b], acc);
+                            }
+                            refv = acc * hws[r];
+                        } else {
+                            float acc = 0.0f;
+                            for (uint32_t k = 0; k < sK; k++) {
+                                uint16_t wv = (tier == PK_VK_TIER_3_W8A16) ? hw16[k * sR + r] : hw16[r * sK + k];
+                                acc += pk_f16_to_f32(wv) * pk_f16_to_f32(ha16[t * sK + k]);
+                            }
+                            refv = acc;
+                        }
+                        float got = hout[t * sR + r];
+                        if (!isfinite(got)) bad_num++;
+                        uint32_t u0, u1;
+                        memcpy(&u0, &refv, 4); memcpy(&u1, &got, 4);
+                        if (u0 != u1) bit_diffs++;
+                        float d = fabsf(refv - got);
+                        if (d > max_err) max_err = d;
+                        if (fabsf(refv) > max_ref) max_ref = fabsf(refv);
+                    }
+                }
+                if (bad_num == 0 && (max_err / max_ref) < 2e-2f) {
+                    sane = 1;
+                    if (exact_out && tier == PK_VK_TIER_2_Q8_DOT4X8)
+                        *exact_out = (bit_diffs == 0);
+                }
+            }
+        }
+
+        /* Timed 4096x1024 T=256 benchmark (skipped when `sanity_only` is set) */
+        if (sane && sanity_only) {
+            gmac = 1.0;
+        } else if (sane) {
+            size_t wsz = (size_t)R * K * (is_fp16 ? 2u : 1u);
+            void *zeros = calloc(1, wsz);
+            /* On a discrete device an upload uses the same command buffer
+             * as the timing loop. A failed wait can leave it in flight. */
+            up = zeros
+              && pk_vk_buf_upload(c, &ba, zeros, (VkDeviceSize)T * K * (is_fp16 ? 2u : 1u), 0) == 0
+              && pk_vk_buf_upload(c, &bw, zeros, (VkDeviceSize)wsz, 0) == 0
+              && pk_vk_buf_upload(c, &bf, zeros, (VkDeviceSize)R * 4u, 0) == 0
+              && (is_fp16 || pk_vk_buf_upload(c, &bad, zeros, (VkDeviceSize)T * (K / 32u) * 4u, 0) == 0);
+            free(zeros);
+
+            pk_vk_pc_gemm pc = { R, K, T, R, 0, 0, 0, 0 };
+            const pk_vk_grid grid = pk_vk_gemm_grid(&pipe, R, T);
+            double best = 1e30;
+            int reps = 1;
+            double p_start = pk_os_now();
+            /* Run >= 6 rounds and >= 45 ms so cold-clocked GPUs (GB10, Iris Xe GuC,
+             * AMD RDNA GFXOFF/P-states) reach steady boost clocks; very slow GPUs
+             * (>50 ms) exit early. */
+            for (int r = 0; up && r < 24; r++) {
+                pk_lock_take(c->q_lock);
+                c->vkResetCommandBuffer(c->xfer_cmd, 0);
+                VkCommandBufferBeginInfo bi = { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                                VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT, NULL };
+                c->vkBeginCommandBuffer(c->xfer_cmd, &bi);
+                c->vkCmdBindPipeline(c->xfer_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pipe);
+                c->vkCmdBindDescriptorSets(c->xfer_cmd, VK_PIPELINE_BIND_POINT_COMPUTE, pipe.pl, 0, 1, &ds, 0, NULL);
+                c->vkCmdPushConstants(c->xfer_cmd, pipe.pl, VK_SHADER_STAGE_COMPUTE_BIT, 0, sizeof pc, &pc);
+                for (int k = 0; k < reps; k++)
+                    c->vkCmdDispatch(c->xfer_cmd, grid.x, grid.y, 1);
+                c->vkEndCommandBuffer(c->xfer_cmd);
+                double t0 = pk_os_now();
+                VkResult vr = pk_vk_submit_locked(c, c->xfer_cmd, c->xfer_fen);
+                double dt = (pk_os_now() - t0) / (double)reps;
+                pk_lock_give(c->q_lock);
+                if (vr != VK_SUCCESS) { best = 1e30; break; }
+                if (r == 0) {
+                    if (dt < 0.0005) reps = 24;
+                    else if (dt < 0.002) reps = 10;
+                    else if (dt < 0.008) reps = 4;
+                    else if (dt < 0.020) reps = 2;
+                    else reps = 1;
+                } else {
+                    if (dt < best) best = dt;
+                    if (r >= 2 && dt > 0.050) break;
+                    if (r >= 6 && (pk_os_now() - p_start) >= 0.045) break;
+                }
+            }
+            if (best < 1e20 && best > 1e-9)
+                gmac = ((double)R * K * T * 1e-9) / best;
+        }
+    }
+
+    if (dp && !c->lost) c->vkDestroyDescriptorPool(c->dev, dp, NULL);
+    pk_vk_buf_free(c, &bw);
+    pk_vk_buf_free(c, &bf);
+    pk_vk_buf_free(c, &ba);
+    pk_vk_buf_free(c, &bad);
+    pk_vk_buf_free(c, &bo);
+    pk_vk_pipe_free(c, &pipe);
+    return gmac;
+}
+
+static const char *tier_label(int tier, int exact_t2) {
+    if (tier == PK_VK_TIER_1_W8A16) return "tier1-w8a16 (coop_matrix)";
+    if (tier == PK_VK_TIER_2_Q8_DOT4X8)
+        return exact_t2 ? "tier2-q8 (dot4x8, exact)" : "tier2-q8 (dot4x8)";
+    if (tier == PK_VK_TIER_3_W8A16) return "tier3-w8a16 (fp16)";
+    return "";
+}
+
+/* ------------------------------------------- singleton probe & lifecycle --- */
+
+static int              g_probed = 0;
+static int              g_listed = 0;   /* list_devices_locked has run */
+static VkPhysicalDevice g_pds[16];      /* the GPUs it found, software renderers left out */
+static uint32_t         g_nd = 0;
+/* The context models open on: the first, or the one a lost device's
+ * successor was opened in (reopen_locked). A lost context is never freed
+ * or written again, since the encoders opened on it still point at it. */
+static pk_vk_ctx        g_ctx0;
+static pk_vk_ctx       *g_cur = &g_ctx0;
+#define g_ctx (*g_cur)
+static int              g_attempts = 0, g_reopens = 0;
+static int              g_probe_lost = 0;   /* the probe itself lost the device: its answer stands */
+static VkPhysicalDevice g_best_phys = NULL;
+static int              g_best_tier = PK_VK_TIER_NONE;
+static int              g_best_exact = 0;
+
+/* PIQUITO_GPU_TIER=1|2|3 and PIQUITO_GPU_DEV=N pin the tier and the device
+ * for a measurement (core/env.c holds what each takes) */
+static int env_want_tier(void) {
+    switch (pk_env_int("PIQUITO_GPU_TIER", 0)) {
+    case 1: return PK_VK_TIER_1_W8A16;
+    case 2: return PK_VK_TIER_2_Q8_DOT4X8;
+    case 3: return PK_VK_TIER_3_W8A16;
+    }
+    return 0;
+}
+
+static int env_want_dev(void) { return pk_env_int("PIQUITO_GPU_DEV", -1); }
+
+/* Unified-memory GPUs measured offline and verified against their host CPU in
+ * gpu/CLIMB.md. On unified memory, package TDP sharing and overlapping GEMM
+ * ratios make a runtime ratio threshold unreliable across runs (Strix Halo
+ * 1.6-2.7x wins diarizer at 1.39x and loses Parakeet at 0.87x; under 200% CPU
+ * load its iGPU throttles to ~1.05x). Verified devices run only the 64x64x64
+ * mathematical correctness sanity check on their verified tier (~2 ms, skipping
+ * both secondary tier probes and the CPU race) so the same machine always picks
+ * the same tier, batch size, and backend regardless of transient load. Unlisted
+ * unified GPUs auto-adopt the diarizer at >= 1.50x and keep Parakeet on CPU
+ * (pk_asr_set_gpu(a, 2), piquito-c's --gpu, to put it there). */
+typedef struct {
+    uint32_t    vendor_id;
+    const char *name_sub;
+    int         flags;
+    int         pref_tier;
+    double      ref_gmac;
+    const char *climb_ref;
+} pk_vk_unified_dev;
+
+static const pk_vk_unified_dev k_unified_devs[] = {
+    { 0x10deu, "GB10",    PK_VK_U_DIAR | PK_VK_U_ASR, PK_VK_TIER_1_W8A16,    14000.0,
+      "gpu/CLIMB.md: DGX Spark GB10 (T1; diar 2.35x; ASR 1.12x 1m, 2.81x 87m)" },
+    { 0x10deu, "N1X",     PK_VK_U_DIAR | PK_VK_U_ASR, PK_VK_TIER_1_W8A16,    14800.0,
+      "gpu/CLIMB.md: RTX Spark N1X (T1; diar 2.87x; ASR 3.23x 1m)" },
+    { 0x1002u, "GFX1151", PK_VK_U_DIAR,               PK_VK_TIER_2_Q8_DOT4X8, 10500.0,
+      "gpu/CLIMB.md: Strix Halo GFX1151 (T2; diar 1.39x; ASR CPU)" },
+    { 0x1002u, "RENOIR",  PK_VK_U_DIAR,               PK_VK_TIER_3_W8A16,      840.0,
+      "gpu/CLIMB.md: Vega 8 RENOIR (T3; diar 1.29x; ASR CPU)" },
+    /* Listed to stay on the CPU. Its timing sits either side of the 1.50x an
+     * unlisted GPU needs (0.67 to 1.5x in 20 probes on a 12900HK, 1.3 to 2.4x
+     * in 12 on an 1185G7), so the same laptop's diarizer ran on the GPU in
+     * some runs and the CPU in others, for 1.06 to 1.08x when it did. --gpu
+     * still takes it, on this tier. */
+    { 0x8086u, "Xe Graphics", 0,                      PK_VK_TIER_2_Q8_DOT4X8, 1500.0,
+      "gpu/CLIMB.md: Iris Xe (T2; diar 1.06-1.08x and ASR on the CPU, 2026-12-12)" },
+};
+
+static const pk_vk_unified_dev *find_unified_dev(uint32_t vendor_id, const char *device_name) {
+    for (size_t i = 0; i < sizeof k_unified_devs / sizeof k_unified_devs[0]; i++) {
+        if (k_unified_devs[i].vendor_id == vendor_id
+            && strstr(device_name, k_unified_devs[i].name_sub) != NULL)
+            return &k_unified_devs[i];
+    }
+    return NULL;
+}
+
+/* The probe's first half: the loader, an instance and the GPUs it lists,
+ * with nothing timed and no device opened. Where there is none the probe is
+ * over, g_probed with the reason; else g_pds holds them for its second
+ * half (run_probe_locked), or for a question the list alone answers
+ * (pk_vk_asr_never). */
+static void list_devices_locked(void) {
+    if (g_listed) return;
+    g_listed = 1;
+    g_probed = 1;       /* a return below is the probe's answer: no GPU, and why */
+    memset(&g_ctx, 0, sizeof g_ctx);
+
+    pk_gpu_info *info = &g_ctx.info;
+    info->status = PK_GPU_NONE;
+
+    g_ctx.lib = dl_open_vulkan();
+    if (!g_ctx.lib) {
+#ifdef _WIN32
+        snprintf(info->reason, sizeof info->reason, "vulkan-1.dll not found");
+#else
+        snprintf(info->reason, sizeof info->reason, "libvulkan.so.1 not found");
+#endif
+        return;
+    }
+
+    void *sym = dl_sym(g_ctx.lib, "vkGetInstanceProcAddr");
+    if (!sym) {
+        snprintf(info->reason, sizeof info->reason, "vkGetInstanceProcAddr missing");
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        return;
+    }
+    memcpy(&g_ctx.vkGetInstanceProcAddr, &sym, sizeof sym);
+
+    PFN_vkVoidFunction p_ci = g_ctx.vkGetInstanceProcAddr(NULL, "vkCreateInstance");
+    if (!p_ci) {
+        snprintf(info->reason, sizeof info->reason, "vkCreateInstance missing");
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        return;
+    }
+    memcpy(&g_ctx.vkCreateInstance, &p_ci, sizeof p_ci);
+
+    VkApplicationInfo app = {0};
+    app.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app.pApplicationName = "libpiquito";
+    app.apiVersion = VK_API_VERSION_1_3;
+    VkInstanceCreateInfo ici = {0};
+    ici.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    ici.pApplicationInfo = &app;
+
+    VkResult vr = g_ctx.vkCreateInstance(&ici, NULL, &g_ctx.inst);
+    if (vr != VK_SUCCESS) {
+        app.apiVersion = VK_MAKE_API_VERSION(0, 1, 2, 0);
+        vr = g_ctx.vkCreateInstance(&ici, NULL, &g_ctx.inst);
+    }
+    g_ctx.inst_api = app.apiVersion;
+    if (vr != VK_SUCCESS) {
+        snprintf(info->reason, sizeof info->reason, "no Vulkan driver (vkCreateInstance=%d)", (int)vr);
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        return;
+    }
+    if (load_instance_procs(&g_ctx) != 0) {
+        if (g_ctx.vkDestroyInstance) g_ctx.vkDestroyInstance(g_ctx.inst, NULL);
+        g_ctx.inst = NULL;
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        snprintf(info->reason, sizeof info->reason, "incomplete Vulkan 1.2 loader");
+        return;
+    }
+
+    /* Ask for the handles directly. Counting first cost another
+     * 1.1 s on the RTX Spark (gpu/CLIMB.md, 2026-12-12). On
+     * VK_INCOMPLETE, nd still says how many the driver wrote.
+     * As before, ignore devices past the first 16. */
+    uint32_t nd = (uint32_t)(sizeof g_pds / sizeof g_pds[0]);
+    VkPhysicalDevice *pds = g_pds;
+    vr = g_ctx.vkEnumeratePhysicalDevices(g_ctx.inst, &nd, pds);
+    if ((vr != VK_SUCCESS && vr != VK_INCOMPLETE) || nd == 0) {
+        g_ctx.vkDestroyInstance(g_ctx.inst, NULL); g_ctx.inst = NULL;
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        snprintf(info->reason, sizeof info->reason, "no Vulkan physical devices");
+        return;
+    }
+
+    /* Filter out software renderers (e.g. Mesa llvmpipe) up front so single-GPU
+     * Linux systems keep the winning logical device open instead of destroying
+     * and recreating it (~170-220 ms saved on NVIDIA Linux drivers). */
+    uint32_t ngpu = 0;
+    for (uint32_t i = 0; i < nd; i++) {
+        VkPhysicalDeviceProperties p10;
+        memset(&p10, 0, sizeof p10);
+        g_ctx.vkGetPhysicalDeviceProperties(pds[i], &p10);
+        if (p10.deviceType != VK_PHYSICAL_DEVICE_TYPE_CPU)
+            pds[ngpu++] = pds[i];
+    }
+    nd = ngpu;
+    if (nd == 0) {
+        g_ctx.vkDestroyInstance(g_ctx.inst, NULL); g_ctx.inst = NULL;
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        snprintf(info->reason, sizeof info->reason, "no compatible Vulkan compute GPU");
+        return;
+    }
+    g_nd = nd;
+    g_probed = 0;
+}
+
+static void run_probe_locked(void) {
+    if (g_probed) return;
+    list_devices_locked();
+    if (g_probed) return;
+    g_probed = 1;
+
+    pk_gpu_info *info = &g_ctx.info;
+    VkPhysicalDevice *pds = g_pds;
+    const uint32_t nd = g_nd;
+    int want_dev  = env_want_dev();
+    int want_tier = env_want_tier();
+
+    double   cpu_gmac = 0.0;
+    double   best_gmac = 0.0;
+    int      best_idx  = -1;
+    int      best_tier = PK_VK_TIER_NONE;
+    int      best_exact = 0;
+    int      best_unified = 0;
+    int      best_uflags = 0;
+    int      best_verified = 0;
+    char     best_name[128] = "";
+    char     best_drv[64]   = "";
+
+    for (uint32_t i = 0; i < nd; i++) {
+        if (want_dev >= 0 && (int)i != want_dev) continue;
+        if (open_physical_device(&g_ctx, pds[i]) != 0) continue;
+
+        VkPhysicalDeviceProperties p10;
+        g_ctx.vkGetPhysicalDeviceProperties(pds[i], &p10);
+        const pk_vk_unified_dev *ud = g_ctx.is_unified ? find_unified_dev(p10.vendorID, p10.deviceName) : NULL;
+
+        int    pick_t = PK_VK_TIER_NONE;
+        double pick_g = 0.0;
+        int    pick_ex = 0;
+        int    pick_ver = 0;
+
+        /* Fast path for table-verified unified GPUs: run only the 64x64x64
+         * mathematical correctness sanity check (~2 ms) on the verified tier. */
+        if (!want_tier && ud && ud->pref_tier) {
+            int ex = 0;
+            if (probe_tier(&g_ctx, ud->pref_tier, &ex, 1) > 0.0) {
+                pick_t = ud->pref_tier;
+                pick_g = ud->ref_gmac;
+                pick_ex = (ud->pref_tier == PK_VK_TIER_2_Q8_DOT4X8) ? ex : 0;
+                pick_ver = 1;
+            }
+        }
+
+        if (pick_t == PK_VK_TIER_NONE) {
+            if (cpu_gmac <= 0.0)
+                cpu_gmac = pk_gpu_cpu_gmac();
+            double g1 = 0.0, g2 = 0.0, g3 = 0.0;
+            int ex2 = 0;
+            if (!want_tier || want_tier == PK_VK_TIER_1_W8A16)
+                g1 = probe_tier(&g_ctx, PK_VK_TIER_1_W8A16, NULL, 0);
+            if (!want_tier || want_tier == PK_VK_TIER_2_Q8_DOT4X8)
+                g2 = probe_tier(&g_ctx, PK_VK_TIER_2_Q8_DOT4X8, &ex2, 0);
+            if (want_tier == PK_VK_TIER_3_W8A16 || (!want_tier && g1 <= 0.0 && g2 <= 0.0))
+                g3 = probe_tier(&g_ctx, PK_VK_TIER_3_W8A16, NULL, 0);
+
+            /* Pick Tier 1 whenever it is within 85% of Tier 2: NVIDIA Tensor Cores
+             * measure 1.0-2.5x of Tier 2 and run faster end-to-end (B=4), whereas
+             * AMD RDNA 3/3.5 measures ~0.53x of Tier 2. The 0.85x deadband prevents
+             * clock jitter on unified Blackwell (GB10) from flipping tiers between runs. */
+            if (g1 > 0.0 && (g2 <= 0.0 || g1 >= g2 * 0.85)) {
+                pick_t = PK_VK_TIER_1_W8A16; pick_g = g1; pick_ex = 0;
+            } else if (g2 > 0.0) {
+                pick_t = PK_VK_TIER_2_Q8_DOT4X8; pick_g = g2; pick_ex = ex2;
+            } else if (g3 > 0.0) {
+                pick_t = PK_VK_TIER_3_W8A16; pick_g = g3; pick_ex = 0;
+            }
+        }
+
+        if (pick_g > best_gmac) {
+            best_gmac = pick_g;
+            best_idx  = (int)i;
+            best_tier = pick_t;
+            best_exact = pick_ex;
+            best_unified = g_ctx.is_unified;
+            best_uflags = g_ctx.is_unified ? (ud ? ud->flags : 0) : (PK_VK_U_DIAR | PK_VK_U_ASR);
+            best_verified = pick_ver;
+            snprintf(best_name, sizeof best_name, "%.127s", p10.deviceName);
+            snprintf(best_drv, sizeof best_drv, "Vulkan %u.%u.%u (%s)",
+                     VK_API_VERSION_MAJOR(p10.apiVersion),
+                     VK_API_VERSION_MINOR(p10.apiVersion),
+                     VK_API_VERSION_PATCH(p10.apiVersion),
+                     g_ctx.is_unified ? "unified" : "discrete");
+        }
+        if (g_ctx.lost) {
+            /* a timing submission failed (pk_vk_submit_locked): the device is
+             * left as it is and no model is given it, or one opened in its
+             * place, which no timing has chosen */
+            g_probe_lost = 1;
+            info->status = PK_GPU_REJECTED;
+            snprintf(info->device, sizeof info->device, "%.127s", p10.deviceName);
+            snprintf(info->reason, sizeof info->reason, "it did not finish a submission");
+            return;
+        }
+        /* Keep the winning device open on the last iteration to avoid redundant
+         * destroy + recreate on single-GPU machines. */
+        if (i + 1u < nd || (int)i != best_idx)
+            destroy_device_only(&g_ctx);
+    }
+
+    if (best_idx < 0 || best_tier == PK_VK_TIER_NONE) {
+        destroy_device_only(&g_ctx);
+        g_ctx.vkDestroyInstance(g_ctx.inst, NULL); g_ctx.inst = NULL;
+        dl_close(g_ctx.lib); g_ctx.lib = NULL;
+        snprintf(info->reason, sizeof info->reason, "no compatible Vulkan compute GPU");
+        return;
+    }
+
+    g_best_phys     = pds[best_idx];
+    g_best_tier     = best_tier;
+    g_best_exact    = best_exact;
+    g_ctx.pinned_tier = want_tier;
+
+    snprintf(info->api,    sizeof info->api,    "vulkan");
+    snprintf(info->device, sizeof info->device, "%s", best_name);
+    snprintf(info->driver, sizeof info->driver, "%s", best_drv);
+    snprintf(info->tier,   sizeof info->tier,   "%s", tier_label(best_tier, best_exact));
+    info->gpu_gmac = best_gmac;
+    info->cpu_gmac = cpu_gmac;
+    info->exact    = best_exact;
+
+    double ratio = cpu_gmac > 0.0 ? best_gmac / cpu_gmac : 0.0;
+    double adopt_floor = !best_unified ? PK_VK_ADOPT_RATIO_DISCRETE : PK_VK_ADOPT_RATIO_UNIFIED_DIAR;
+    int adopt = (best_verified && best_uflags != 0) || ratio >= adopt_floor || want_tier != 0;
+    if (adopt && (g_ctx.dev || open_physical_device(&g_ctx, pds[best_idx]) == 0)) {
+        g_ctx.tier = best_tier;
+        g_ctx.exact_t2 = best_exact;
+        g_ctx.pinned_tier = want_tier;
+        g_ctx.unified_flags = best_uflags;
+        info->status = PK_GPU_ACTIVE;
+        /* what an auto run puts here: the diarizer always, Parakeet as
+         * pk_vk_asr_open decides it (gpu/vk_parakeet.c) */
+        info->diar = 1;
+        info->asr  = !best_unified || (best_uflags & PK_VK_U_ASR) || want_tier != 0;
+        if (best_verified) {
+            if (best_uflags & PK_VK_U_ASR)
+                snprintf(info->reason, sizeof info->reason, "verified unified GPU");
+            else
+                snprintf(info->reason, sizeof info->reason,
+                         "verified unified GPU; diarizer auto, ASR CPU");
+        } else if (!best_unified || (best_uflags & PK_VK_U_ASR) || want_tier != 0) {
+            snprintf(info->reason, sizeof info->reason,
+                     "GPU %.0f vs CPU %.0f GMAC/s (%.1fx)", best_gmac, cpu_gmac, ratio);
+        } else {
+            snprintf(info->reason, sizeof info->reason,
+                     "GPU %.0f vs CPU %.0f GMAC/s (%.1fx; diarizer auto, ASR CPU)",
+                     best_gmac, cpu_gmac, ratio);
+        }
+    } else {
+        destroy_device_only(&g_ctx);
+        g_ctx.unified_flags = 0;
+        info->status = PK_GPU_REJECTED;
+        if (best_verified)          /* listed for neither the diarizer nor Parakeet: no timing was run */
+            snprintf(info->reason, sizeof info->reason, "measured no faster than the CPU");
+        else
+            snprintf(info->reason, sizeof info->reason,
+                     "GPU %.0f vs CPU %.0f GMAC/s (%.2fx < %.2fx)",
+                     best_gmac, cpu_gmac, ratio, adopt_floor);
+    }
+}
+
+/* Whether the list of GPUs alone says a transcriber left to choose stays
+ * on the CPU: 1, with the reason in *out, where every GPU here shares the
+ * CPU's memory and none is in k_unified_devs for Parakeet. pk_vk_asr_open
+ * keeps Parakeet off such a GPU whatever a timing says, so it asks this
+ * before the probe times anything: the timing was 0.10 s of test.wav's
+ * 0.98 s on an Iris Xe laptop and 0.5 s of a run on an X2 Elite, for an
+ * answer that could not change; the loader and the instance, which this
+ * still opens, are 0.02 s and 0.17 s of those (gpu/CLIMB.md, 2026-12-03).
+ * 0 where the probe has run already, a tier is pinned, or a GPU here
+ * could take it. */
+int pk_vk_asr_never(pk_gpu_info *out) {
+    vk_lock();
+    if (!g_probed) list_devices_locked();
+    int never = 0;
+    if (!g_probed && !env_want_tier()) {
+        const int want_dev = env_want_dev();
+        VkPhysicalDeviceProperties first;
+        memset(&first, 0, sizeof first);
+        int n = 0;
+        never = 1;
+        for (uint32_t i = 0; i < g_nd && never; i++) {
+            if (want_dev >= 0 && (int)i != want_dev) continue;
+            VkPhysicalDeviceProperties p10;
+            VkPhysicalDeviceMemoryProperties mp;
+            memset(&p10, 0, sizeof p10);
+            memset(&mp, 0, sizeof mp);
+            g_ctx.vkGetPhysicalDeviceProperties(g_pds[i], &p10);
+            g_ctx.vkGetPhysicalDeviceMemoryProperties(g_pds[i], &mp);
+            uint32_t dev_mt, host_mt;
+            const pk_vk_unified_dev *ud = find_unified_dev(p10.vendorID, p10.deviceName);
+            if (!mem_types(&mp, p10.deviceType, &dev_mt, &host_mt) || (ud && (ud->flags & PK_VK_U_ASR)))
+                never = 0;
+            else if (!n++)
+                first = p10;
+        }
+        if (!n) never = 0;
+        if (never && out) {
+            memset(out, 0, sizeof *out);
+            out->status = PK_GPU_REJECTED;
+            snprintf(out->api, sizeof out->api, "vulkan");
+            snprintf(out->device, sizeof out->device, "%.127s", first.deviceName);
+            snprintf(out->driver, sizeof out->driver, "Vulkan %u.%u.%u (unified)",
+                     VK_API_VERSION_MAJOR(first.apiVersion), VK_API_VERSION_MINOR(first.apiVersion),
+                     VK_API_VERSION_PATCH(first.apiVersion));
+            snprintf(out->reason, sizeof out->reason, "unified GPU not in verified ASR table");
+        }
+    }
+    vk_unlock();
+    return never;
+}
+
+/* A probe describes the current context. An encoder can still point to
+ * an earlier one. Keep each context's original settings for its successor. */
+int pk_vk_context_info(const pk_vk_ctx *c, const pk_gpu_info *info, pk_gpu_info *out) {
+    const int lost = c->lost;
+    if (out) {
+        *out = *info;
+        if (lost) {
+            out->status = PK_GPU_REJECTED;
+            out->asr = out->diar = 0;
+            snprintf(out->reason, sizeof out->reason, "it did not finish a submission");
+        }
+    }
+    return !lost;
+}
+
+void pk_vk_probe(pk_gpu_info *out) {
+    vk_lock();
+    run_probe_locked();
+    pk_vk_context_info(&g_ctx, &g_ctx.info, out);
+    vk_unlock();
+}
+
+/* A new device where the last was lost, for the next model that opens. A
+ * program that stays up (the app, a server) would otherwise run on the CPU
+ * from one reset by Windows until it was restarted. The lost context
+ * stays as it is, with everything its device held (above, "A device that
+ * is lost"), and a new one takes its place: the same loader, instance and
+ * physical device, and the tier the probe chose, with a device, queue and
+ * pipelines of its own. Weights are uploaded again, since a model's cache
+ * is its context's (vk_cohere.c, get_co_model).
+ *
+ * PK_VK_REOPENS times a process: a GPU that is lost again and again ends
+ * on the CPU, and what each lost device held is not known to be given
+ * back before the process ends. Returns 1 with g_cur the new context. */
+#define PK_VK_REOPENS 3
+static int reopen_locked(void) {
+    pk_vk_ctx *old = g_cur;
+    if (g_probe_lost || g_attempts >= PK_VK_REOPENS || !old->inst || !old->phys)
+        return 0;
+    g_attempts++;
+    pk_vk_ctx *n = malloc(sizeof *n);
+    if (!n)
+        return 0;
+    memcpy(n, old, sizeof *n);
+    n->lost = 0;
+    n->dev = NULL;
+    n->queue = NULL;
+    n->q_lock = NULL;
+    n->xfer_pool = 0;
+    n->xfer_cmd = NULL;
+    n->xfer_fen = 0;
+    n->done_seq = 0;
+    memset(&n->done_src, 0, sizeof n->done_src);
+    memset(&n->done_dst, 0, sizeof n->done_dst);
+    memset(&n->pipes, 0, sizeof n->pipes);
+    if (open_physical_device(n, old->phys) != 0) {
+        free(n);
+        return 0;
+    }
+    g_cur = n;
+    g_reopens++;
+    return 1;
+}
+
+pk_vk_ctx *pk_vk_acquire(int mode, pk_gpu_info *info_out) {
+    vk_lock();
+    run_probe_locked();
+    pk_vk_ctx *ret = NULL;
+    const int wanted = mode == PK_GPU_MODE_FORCE || (mode == PK_GPU_MODE_AUTO && g_ctx.info.status == PK_GPU_ACTIVE);
+    const int lost = g_ctx.lost && (!wanted || !reopen_locked());
+    if (lost) {
+        /* This open has no usable device. */
+    } else if (mode == PK_GPU_MODE_AUTO) {
+        if (g_ctx.info.status == PK_GPU_ACTIVE && g_ctx.dev)
+            ret = &g_ctx;
+    } else if (mode == PK_GPU_MODE_FORCE) {
+        if (g_ctx.dev) {
+            ret = &g_ctx;
+        } else if (g_ctx.inst && g_best_phys
+                   && open_physical_device(&g_ctx, g_best_phys) == 0) {
+            g_ctx.tier = g_best_tier;
+            g_ctx.exact_t2 = g_best_exact;
+            g_ctx.pinned_tier = env_want_tier();
+            ret = &g_ctx;
+        }
+    }
+    if (info_out) {
+        if (!pk_vk_context_info(&g_ctx, &g_ctx.info, info_out))
+            ret = NULL;
+        if (lost && !g_probe_lost) {
+            snprintf(info_out->reason, sizeof info_out->reason, "it stopped answering %d time%s in this run",
+                     g_reopens + 1, g_reopens ? "s" : "");
+        } else if (ret && info_out->status == PK_GPU_REJECTED) {
+            info_out->status = PK_GPU_ACTIVE;
+            if (info_out->cpu_gmac > 0.0)
+                snprintf(info_out->reason, sizeof info_out->reason,
+                         "forced (--gpu): GPU %.0f vs CPU %.0f GMAC/s",
+                         info_out->gpu_gmac, info_out->cpu_gmac);
+            else                    /* a listed GPU: its timing was never run */
+                snprintf(info_out->reason, sizeof info_out->reason, "forced (--gpu)");
+        }
+    }
+    vk_unlock();
+    return ret;
+}
+
+void pk_vk_model_release(const pk_model *m) {
+    pk_vk_parakeet_release(m);
+    pk_vk_diar_release(m);
+    pk_vk_cohere_release(m);
+}

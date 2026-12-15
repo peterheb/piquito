@@ -2,7 +2,7 @@
 <!-- The iOS app's own words, beside Android's (android/app/src/main/res/values/strings.xml), which scripts/strings-ios.py makes the iOS catalog from first: what only iOS says. Each is written as an Android string resource would be. -->
 <resources>
     <!-- the setup screen while Core ML compiles the Neural Engine's encoder, the first time after an install or an update; %1$s is the device's kind, "iPhone" or "iPad" -->
-    <string name="prepare_title">Preparing pktito for this %1$s…</string>
+    <string name="prepare_title">Preparing Piquito for this %1$s…</string>
     <string name="prepare_why">Compiling the speech model for the Neural Engine.</string>
     <!-- a toast, where the Neural Engine couldn't run the model and the whole model file is downloaded instead -->
     <string name="prepare_cpu">This %1$s\'s Neural Engine can\'t run this model. Using the processor.</string>
@@ -12,7 +12,7 @@
     <string name="manage_faster_ios">Faster on this %1$s</string>
     <!-- the start screen's line where the Neural Engine's edition of a model is offered, as Android's offers_faster_phone; %1$s is "iPhone" or "iPad", %2$s the model's name in the menu -->
     <string name="offers_faster_ios">The %2$s model can run faster on this %1$s.</string>
-    <string name="manage_faster_text_ios">%1$s on the Neural Engine&#160;· %2$s&#160;MB</string>
+    <string name="manage_faster_text_ios">%1$s on the Neural Engine&#160;· %2$s</string>
     <!-- the strip, where the recording found doesn't play (Android's play_cant names Android) -->
     <string name="play_cant_ios">iOS can\'t play this file</string>
     <!-- the play button's spoken name while iOS reads through the recording, so that a time sought to is exactly that time (a long FLAC can take a few seconds) -->
@@ -21,6 +21,14 @@
     <string name="about_else_list_ios">SwiftUI, Rust crates, typefaces, icons, etc.</string>
     <!-- the licenses' heading over the libraries (Android's notices_libraries says Android) -->
     <string name="notices_libraries_ios">Libraries</string>
+    <!-- Privacy, What reaches the internet (Android's privacy_stores names Google Play): the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours -->
+    <string name="privacy_stores_ios"><![CDATA[<b>App stores.</b> If you got Piquito from the App Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string>
     <!-- Privacy, Your choices (Android's privacy_choice_uninstall says uninstalling): what deleting the app deletes from the iPhone or iPad; what iOS keeps in its own backups is iOS's to say -->
-    <string name="privacy_choice_uninstall_ios">Deleting pktito deletes its settings, its models and its recent transcripts from this device.</string>
+    <string name="privacy_choice_uninstall_ios">Deleting Piquito deletes its settings, its models and its recent transcripts from this device.</string>
+    <!-- a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is "iPhone" or "iPad" -->
+    <string name="models_slow_ios">Slow on this %1$s</string>
+    <!-- in place of a model's size, where it is on the device; %1$s is "iPhone" or "iPad" (Android's models_kept_phone) -->
+    <string name="models_here_ios">On this %1$s</string>
+    <!-- Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is "iPhone" or "iPad" -->
+    <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the selected model</string>
 </resources>

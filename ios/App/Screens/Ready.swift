@@ -26,13 +26,13 @@ private struct TopRow: View {
     }
 }
 
-/// Tell speakers apart, the switch beside where a file is chosen (Android's
-/// TellApartRow): whether a new transcription finds the speakers
-/// (Speakers.on), and what that costs under it, where a phone has no tip to
-/// say it. In the zone as wide as its words and switch, in the middle as
-/// Choose is; on the side, spread, its switch at the column's edge as the
-/// list under it is laid out. Not there where the build offers no speaker
-/// model; dimmed while that model downloads.
+/// Speakers, the switch beside where a file is chosen (Android's
+/// TellApartRow), named as the desktop's and a transcript's: whether a new
+/// transcription finds the speakers (Speakers.on), and what that costs under
+/// it, where a phone has no tip to say it. In the zone as wide as its words
+/// and switch, in the middle as Choose is; on the side, spread, its switch at
+/// the column's edge as the list under it is laid out. Not there where the
+/// build offers no speaker model; dimmed while that model downloads.
 private struct TellApart: View {
     var spread = false
 
@@ -60,7 +60,7 @@ private struct TellApart: View {
             isOn: Binding(get: { spk.on }, set: { AppState.shared.switchSpeakers($0) })
         ) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("speakers_tell_apart"))
+                Text(L("speakers_switch"))
                     .font(PkType.ui.font)
                     .foregroundStyle(Pk.ink)
                 Text(L("speakers_tell_apart_note"))
@@ -94,7 +94,7 @@ struct Drop: View {
             }
             // apart from Choose, 28 to the 16 between the prompt and Choose: a
             // setting for the files to come, not part of choosing this one; at
-            // 16 it read as crowding the button (Peter, 2026-11-19)
+            // 16 it read as crowding the button
             TellApart().padding(.top, 12)
         }
         .padding(.horizontal, 24)
@@ -109,14 +109,16 @@ struct Drop: View {
 }
 
 /// The start screen (ui/index.html, #ready; Android's Ready): the wordmark
-/// and the model in use on the column's top edge, the zone, and with
-/// transcripts on the recent list the list under it; without, the column
-/// in the middle.
+/// and the model in use on the column's top edge, the zone, and the recent
+/// list under it; while the list is empty the bird has its place
+/// (EmptyBird), so that the zone is where it will be with transcripts: it
+/// had sat in the window's middle with the top row and moved up when the
+/// first transcript came, away from where the thumb had learned it.
 /// Under the zone, what this build has for this device that is not here
 /// (Models.notices; app.js, upgrade): the words, which wrap, then Manage
 /// models…, where it is downloaded and stays offered, and Not now, which
 /// holds until a later build offers something else. Nothing is downloaded
-/// unasked (Peter, 2026-11-26).
+/// unasked.
 private struct OfferLine: View {
     let text: String
 
@@ -164,23 +166,27 @@ struct Ready: View {
                 } action: {
                     zone = $0
                 }
-                if listed { RecentList(scrolls: !short) }
+                if listed {
+                    RecentList(scrolls: !short)
+                } else if !short {
+                    // in the room the list would have, at most 72% of the
+                    // column's width and 400 wide, as the desktop's; none
+                    // where the column scrolls, with no room to give it
+                    EmptyBird(widest: 400, share: 0.72)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
             .frame(maxWidth: 640)
-            // a phone's 16, as every screen's, and with a list its top row on
-            // the line the work's header has, 11 down round its 40 (Header):
-            // at 20 the row moved 9 between the two (the layout audit,
-            // 2026-11-01); alone in the middle, 16 above as below, so that it
-            // is in the middle
+            // a phone's 16, as every screen's, and its top row on the line the
+            // work's header has, 11 down round its 40 (Header): at 20 the row
+            // moved 9 between the two (the layout audit, 2026-11-01)
             .padding(.horizontal, g.size.width < 600 ? 16 : 40)
-            .padding(.top, listed ? 11 : 16)
+            .padding(.top, 11)
             .padding(.bottom, 16)
             if short {
                 ScrollView { column.frame(maxWidth: .infinity) }
-            } else if listed {
-                column.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
-                column.frame(maxWidth: .infinity, maxHeight: .infinity)
+                column.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
     }
@@ -188,7 +194,8 @@ struct Ready: View {
 
 /// A window with room for the work beside it keeps the start screen's top
 /// row and recent list in a column at its left, the side, as the desktop's
-/// does: beside the zone, or beside the transcript open, whose row it marks
+/// does: beside the zone, the bird in the list's place while the list is
+/// empty (EmptyBird), or beside the transcript open, whose row it marks
 /// (Android's Side). While a transcription runs, the rows wait for it, dimmed.
 struct Side: View {
     var body: some View {
@@ -211,7 +218,15 @@ struct Side: View {
                 {
                     RecentList(scrolls: true, open: open ? t.id : nil, side: true)
                 }
-                Spacer(minLength: 0)
+                // the bird in the Spacer's place, the column's height under
+                // the top row its own, so that it is in the middle of it as
+                // Android's and the desktop's are: beside the Spacer it had
+                // half of it
+                if !open && Recents.shared.items.isEmpty {
+                    EmptyBird().frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    Spacer(minLength: 0)
+                }
             }
             .padding(.leading, 20)
             .padding(.trailing, 16)

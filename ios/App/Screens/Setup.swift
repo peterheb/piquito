@@ -1,12 +1,6 @@
 import SwiftUI
 
-/// The system's language, which a model of several may speak.
-private var ownLanguage: String { Locale.current.language.languageCode?.identifier ?? "en" }
-
-/// A language's name in English, the screen's language (app.js, langName).
-private func languageName(_ code: String) -> String {
-    Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code
-}
+/// (languageName: Again.swift's, the screen's language, English.)
 
 /// The setup screen (ui/app.js, renderSetup; Android's Setup.kt): choose a
 /// speech model and download it, or use a model file of one's own; a
@@ -21,7 +15,13 @@ struct Setup: View {
         if let c = m.copying {
             Copying(c: c)
         } else if let d = Downloads.shared.state {
-            if d.step == .failed { Failed(d: d) } else { Downloading(d: d, waiting: waiting) }
+            // a page of its own for each download, the speaker models' after
+            // the model's: its bar starts empty, not drawn back from full
+            if d.step == .failed {
+                Failed(d: d)
+            } else {
+                Downloading(d: d, waiting: waiting).id(d.name)
+            }
         } else if Transcriber.shared.preparing {
             Preparing()
         } else {
@@ -50,10 +50,11 @@ private struct Screen<Top: View, Foot: View>: View {
                 // at the window's bottom, 450 under the words. A phone's box is
                 // the window's height, its foot where a thumb is.
                 AtLeast(height: narrow ? g.size.height : min(g.size.height, 520)) {
+                    // the screen's parts 24 apart (space-4), its foot at
+                    // least that under them, its edges as deep top and bottom
                     VStack(alignment: .leading, spacing: 0) {
-                        // 24, as the start screen's (20 before; the desktop's .pk-screen)
-                        VStack(alignment: .leading, spacing: 24) { top }
-                        Spacer(minLength: 20)
+                        VStack(alignment: .leading, spacing: Space.space4) { top }
+                        Spacer(minLength: Space.space4)
                         VStack(alignment: .leading, spacing: 0) { foot }
                     }
                     .frame(maxWidth: 640, alignment: .leading)
@@ -61,8 +62,7 @@ private struct Screen<Top: View, Foot: View>: View {
                     .windowControls($clear)
                     // a phone's 16, as every screen's (the layout audit, 2026-11-01)
                     .padding(.horizontal, narrow ? 16 : 40)
-                    .padding(.top, 28)
-                    .padding(.bottom, 24)
+                    .padding(.vertical, Space.space4)
                 }
                 .frame(maxWidth: .infinity, minHeight: g.size.height)
             }
@@ -104,6 +104,11 @@ private struct Intro: View {
                 Text(text).font(PkType.body.font(15)).foregroundStyle(Pk.ink)
             }
         }
+        // the title's line over and under its letters outside the 24 the
+        // screen's parts stand apart: 24 ink to ink from the wordmark and to
+        // the languages line
+        .padding(.top, -6)
+        .padding(.bottom, -5)
     }
 }
 
@@ -122,29 +127,77 @@ struct WordmarkButton: View {
     }
 }
 
-/// The choice (app.js, chooseHtml): a card for each model, the one that
-/// speaks the system's language chosen to begin with, else the one in use;
-/// its button says what choosing it does, and under it the way to a model
-/// file of one's own.
+/// The choice (app.js, chooseHtml; Android's Setup): the person's
+/// languages, with Change; one card, the model the core recommends for them
+/// (editions.rs, recommend), with who made it, the languages it covers and
+/// its details a tap away, and under it why it is recommended; its button;
+/// and "Choose a different model", every model in the core's order as a
+/// choice, with its dots in each of the person's languages, the chosen one
+/// open, and under them the way to a model file of one's own. The choice
+/// follows the recommendation when the languages change, unless the person
+/// picked another since.
 private struct Choose: View {
     let waiting: Int
-    @State private var choice = ""
+    @State private var choice: String?
+    @State private var all = false
+    @State private var editing = false
 
     var body: some View {
         let m = Models.shared
-        let chosen =
-            m.offers.first { $0.name == choice } ?? m.offers.first { $0.name == m.model }
-            ?? m.offers.first { $0.entry.languages.contains(ownLanguage) } ?? m.offers.first
+        let langs = m.languages
+        let list = m.ranked(langs)
+        let rec = list.first { $0.recommended } ?? list.first
+        let pick = all ? (list.first { $0.name == choice } ?? rec) : rec
+        let chosen = pick.flatMap { m.offer($0.name) }
         Screen {
             WordmarkButton()
             Intro(title: L("setup_title"))
-            VStack(spacing: 12) {
-                ForEach(m.offers) { o in
-                    Card(o: o, on: o.name == chosen?.name) { choice = o.name }
+            // the languages a part of their own (LanguagesLine's 24), the
+            // switch between the recommendation and every model 16 over
+            // what it shows (space-3), the cards 8 apart (space-2), the
+            // card's note 16 under it
+            VStack(alignment: .leading, spacing: 0) {
+                LanguagesLine(text: L("setup_your_langs", languageList(langs))) {
+                    editing = true
+                }
+                Picker(L("setup_legend"), selection: $all) {
+                    Text(L("setup_show_recommended")).tag(false)
+                    Text(L("setup_show_all")).tag(true)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                // 16 to the card's edge (space-3), past the 1 its border
+                // stands outside it: 15 at 16
+                .padding(.bottom, Space.space3 + 1)
+                if !all, let rec, let o = m.offer(rec.name) {
+                    ModelChoice(o: o, on: true, radio: false, details: true) {
+                        Text(covers(o, rec, langs)).fixedSize(horizontal: false, vertical: true)
+                    }
+                    Text(why(o, rec, langs))
+                        .pk(PkType.small)
+                        .font(PkType.small.font(14))
+                        .foregroundStyle(Pk.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // 16 from the card's edge to its ink (space-3),
+                        // less the 1 its border stands outside it and the
+                        // note's line over its letters: 18 at 14
+                        .padding(.top, 12)
+                        .padding(.horizontal, 2)
+                } else {
+                    VStack(spacing: Space.space2) {
+                        ForEach(list) { r in
+                            if let o = m.offer(r.name) {
+                                let on = r.name == pick?.name
+                                ModelChoice(o: o, on: on, open: on, tap: { choice = r.name }) {
+                                    LanguageDots(r: r)
+                                }
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(L("setup_legend"))
                 }
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel(L("setup_legend"))
         } foot: {
             if let chosen {
                 let name = label(chosen.key)
@@ -152,9 +205,12 @@ private struct Choose: View {
                     chosen.have
                     ? L("setup_use", name)
                     : chosen.partial > 0
-                        ? L("setup_download_rest", mb(chosen.bytes - chosen.partial))
-                        : L("setup_download", mb(chosen.bytes))
-                VStack(alignment: .leading, spacing: 16) {
+                        ? L("setup_download_rest", sizeText(chosen.bytes - chosen.partial))
+                        : L("setup_download", sizeText(chosen.bytes))
+                // the note and the link 16 under the button and each other,
+                // ink to ink: 16 less the line each has over its letters
+                let note = !chosen.have && Speakers.shared.offer.map { !$0.have } == true
+                VStack(alignment: .leading, spacing: 0) {
                     PkButton(
                         text: go, kind: .primary, large: true, stretch: true,
                         leading: chosen.have ? .check : .download
@@ -168,27 +224,67 @@ private struct Choose: View {
                     }
                     // what else the button downloads, said where it does (the
                     // desktop's go-note)
-                    if !chosen.have, let o = Speakers.shared.offer, !o.have {
+                    if note, let o = Speakers.shared.offer {
                         Text(L("setup_then_speakers", mb(o.bytes)))
                             .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                            .padding(.top, 12)
                     }
-                    ViewThatFits(in: .horizontal) {
-                        HStack {
-                            LinkButton(text: L("models_open_file")) {
-                                AppState.shared.pick = .model
+                    if all || waiting > 0 {
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                other
+                                Spacer(minLength: 16)
+                                waitingLine
                             }
-                            Spacer(minLength: 16)
-                            waitingLine
-                        }
-                        VStack(alignment: .leading, spacing: 16) {
-                            LinkButton(text: L("models_open_file")) {
-                                AppState.shared.pick = .model
+                            VStack(alignment: .leading, spacing: Space.space3) {
+                                other
+                                waitingLine
                             }
-                            waitingLine
                         }
+                        .padding(.top, note ? 11 : 13)
                     }
                 }
             }
+        }
+        .sheet(isPresented: $editing) { LanguagesSheet() }
+        // the choice follows the recommendation for the new languages, and
+        // the switch's either way starts from it: the list with the
+        // recommended one chosen, first
+        .onChange(of: langs) { choice = nil }
+        .onChange(of: all) { choice = nil }
+    }
+
+    /// The languages of the person's it covers, then how many more, and
+    /// those it lacks: "Covers English, Chinese and 12 more languages."
+    private func covers(_ o: Offer, _ r: Ranked, _ langs: [String]) -> String {
+        let covered = langs.filter { o.entry.languages.contains($0) }
+        let more = o.entry.languages.count - covered.count
+        // "English, Chinese and 12 more": the person's languages listed with
+        // commas, the sentence's own "and" before the count
+        let line =
+            more > 0
+            ? L("setup_covers_more", count: more, covered.map(languageName).joined(separator: ", "))
+            : L("setup_covers", languageList(covered))
+        return r.lacks.isEmpty ? line : line + " " + L("setup_lacks", languageList(r.lacks))
+    }
+
+    /// Why it is recommended: it covers the most of the person's languages,
+    /// or it is larger for a language where it makes fewer errors, or it is
+    /// the smallest that covers them.
+    private func why(_ o: Offer, _ r: Ranked, _ langs: [String]) -> String {
+        if !r.lacks.isEmpty { return L("setup_why_most") }
+        if let l = r.larger_for { return L("setup_why_larger", languageName(l)) }
+        return L("setup_why_balance", languageList(langs.filter { o.entry.languages.contains($0) }))
+    }
+
+    /// Under every model's list, a model file of one's own: its target's 8
+    /// over and under its words outside the foot, as Android's LinkButton,
+    /// 16 under the button.
+    @ViewBuilder private var other: some View {
+        if all {
+            LinkButton(text: L("models_open_file")) { AppState.shared.pick = .model }
+                .padding(.horizontal, -4)
+                .padding(.vertical, -Space.space2)
         }
     }
 
@@ -196,167 +292,6 @@ private struct Choose: View {
         if waiting > 0 {
             Text(L("setup_waiting", count: waiting)).pk(PkType.small).foregroundStyle(Pk.inkMuted)
         }
-    }
-}
-
-/// A model's card (.pk-choice): its radio, its name, its size or that it is
-/// here; under them its file's name and what it transcribes, a model of
-/// several's count opening their list. The one chosen on the ground in an
-/// ink ring, the others on surface.
-private struct Card: View {
-    let o: Offer
-    let on: Bool
-    let choose: () -> Void
-    @State private var open = false
-
-    /// the languages' words as a link, which opens their list, not a page
-    private static let languages = URL(string: "pktito-ui:languages")!
-
-    var body: some View {
-        let many = o.entry.languages.count > 1
-        let size = Text(o.have ? L("models_downloaded") : L("setup_size", mb(o.bytes)))
-            .font(PkType.stamp.font(13))
-            .foregroundStyle(Pk.inkMuted)
-            .lineLimit(1)
-        VStack(alignment: .leading, spacing: 2) {
-            // the size under the name where there is no room beside it
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    radio
-                    title.fixedSize()
-                    Spacer()
-                    size
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        radio
-                        title
-                    }
-                    size.padding(.leading, 30)
-                }
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                // one paragraph, which wraps as a sentence does
-                Text(line(many))
-                    .pk(PkType.small)
-                    .foregroundStyle(Pk.inkMuted)
-                    .tint(Pk.inkMuted)
-                    .environment(
-                        \.openURL,
-                        OpenURLAction { url in
-                            guard url == Card.languages else { return .systemAction }
-                            open.toggle()
-                            return .handled
-                        })
-                if many && open { Languages(o: o) }
-            }
-            .padding(.leading, 30)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
-        .background(
-            on ? Pk.ground : Pk.surface, in: RoundedRectangle(cornerRadius: Radius.radiusUi)
-        )
-        .overlay {
-            if on { RoundedRectangle(cornerRadius: Radius.radiusUi).stroke(Pk.ink, lineWidth: 2) }
-        }
-        .contentShape(Rectangle())
-        // a tap anywhere but the languages' link chooses it
-        .onTapGesture(perform: choose)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(on ? [.isButton, .isSelected] : [.isButton])
-        .accessibilityAction { choose() }
-    }
-
-    private var radio: some View {
-        Radio(on: on).frame(width: 18).alignmentGuide(.firstTextBaseline) {
-            $0[VerticalAlignment.center] + 5
-        }
-    }
-
-    private var title: some View {
-        Text(label(o.key))
-            .font(PkType.figure.font(16))
-            .tracking(-0.16)
-            .foregroundStyle(Pk.ink)
-    }
-
-    /// Its file's name, what it is for, the languages a link where it has
-    /// several, and the system's own among them.
-    private func line(_ many: Bool) -> AttributedString {
-        var what = AttributedString(about(o.key))
-        if many {
-            what.link = Card.languages
-            what.underlineStyle = .single
-        }
-        return AttributedString(o.name + dot) + what
-    }
-}
-
-/// A radio button in ink, as the desktop's takes the accent color, 16 across.
-private struct Radio: View {
-    let on: Bool
-
-    var body: some View {
-        ZStack {
-            Circle().stroke(on ? Pk.ink : Pk.inkMuted, lineWidth: 1.5)
-            if on { Circle().fill(Pk.ink).frame(width: 8, height: 8) }
-        }
-        .frame(width: 16, height: 16)
-    }
-}
-
-/// A model of several's languages (.pk-langs), by their English names in
-/// three columns, down each, the system's own in ink; and under them that
-/// accuracy varies, and the way to its table.
-private struct Languages: View {
-    let o: Offer
-
-    var body: some View {
-        let names = o.entry.languages.map { ($0, languageName($0)) }.sorted { $0.1 < $1.1 }
-        VStack(alignment: .leading, spacing: 8) {
-            // two columns, then one, before a name breaks
-            ViewThatFits(in: .horizontal) {
-                columns(3, names)
-                columns(2, names)
-                columns(1, names)
-            }
-            if let url = URL(string: o.entry.accuracy), !o.entry.accuracy.isEmpty {
-                Text(accuracy(url))
-                    .pk(PkType.small)
-                    .foregroundStyle(Pk.inkMuted)
-                    .tint(Pk.inkMuted)
-            }
-        }
-        .padding(.top, 8)
-    }
-
-    /// The names in n columns, down each, each whole.
-    private func columns(_ n: Int, _ names: [(String, String)]) -> some View {
-        let rows = (names.count + n - 1) / n
-        return HStack(alignment: .top, spacing: 12) {
-            ForEach(0..<n, id: \.self) { c in
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(names.dropFirst(c * rows).prefix(rows)), id: \.0) { code, name in
-                        Text(name)
-                            .font((code == ownLanguage ? PkType.ui : PkType.small).font(13))
-                            .foregroundStyle(code == ownLanguage ? Pk.ink : Pk.inkMuted)
-                            .lineSpacing(13 * 0.6 - 2)
-                            .fixedSize()
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-    }
-
-    /// That accuracy varies, and the way to its table, as one paragraph.
-    private func accuracy(_ url: URL) -> AttributedString {
-        var details = AttributedString(L("setup_details"))
-        details.link = url
-        details.underlineStyle = .single
-        return AttributedString(L("setup_accuracy") + " ") + details
     }
 }
 
@@ -440,10 +375,14 @@ private struct Downloading: View {
             Intro(
                 title: Downloads.shared.speakers
                     ? L("download_title_speakers") : L("download_title", name),
-                text: L("download_from", d.name, "models.pktito.net"))
+                text: L("download_from", d.name, "models.piquito.net"))
             VStack(spacing: 12) {
                 Spread {
-                    Figure(percent: percent(d.step == .checking ? 1 : done))
+                    // how much has come, while a file is checked as well: an
+                    // edition's first file checked read 100% before the next
+                    // took it back to its share (nano's slim .pkf, 30% of the
+                    // Neural Engine's edition; Android's on Peter's S25, rc.3)
+                    Figure(percent: percent(done))
                 } b: {
                     Text(progressLine(d))
                         .font(PkType.stamp.font(13))
@@ -483,6 +422,9 @@ private struct Downloading: View {
         case .checking: return L("download_checking")
         case .paused: return L("download_progress_paused", got, total)
         default:
+            if d.step == .downloading && !Downloads.shared.online {
+                return L("download_waiting")
+            }
             if d.speed > 0 {
                 return L(
                     "download_progress_speed", got, total,
@@ -505,7 +447,7 @@ private struct Failed: View {
         let done = d.total > 0 ? Double(d.got) / Double(d.total) : 0
         Screen {
             WordmarkButton()
-            Intro(title: words(d.problem?.key, host: "models.pktito.net"))
+            Intro(title: words(d.problem?.key, host: "models.piquito.net"))
             VStack(spacing: 10) {
                 Bar(done: done, stopped: true, label: L("download_bar_stopped"))
                 HStack {
@@ -566,7 +508,10 @@ private struct Failed: View {
             Downloads.shared.retry()
         }
         .disabled(d.trying)
-        PkButton(text: L("models_open_file"), large: true) { AppState.shared.pick = .model }
+        // a model file of one's own is no way on for the speaker models
+        if !Downloads.shared.speakers {
+            PkButton(text: L("models_open_file"), large: true) { AppState.shared.pick = .model }
+        }
         PkButton(text: L("download_cancel"), kind: .ghost, large: true) {
             Downloads.shared.cancel()
         }
@@ -633,8 +578,8 @@ struct ModelMenu: View {
     var body: some View {
         let m = Models.shared
         let title =
-            m.own?.lastPathComponent ?? m.offers.first { $0.name == m.model }.map {
-                L("models_named", label($0.key))
+            m.own.map { m.labelOf($0.path) } ?? m.offers.first { $0.name == m.model }.map {
+                label($0.key)
             } ?? ""
         Menu {
             ForEach(m.offers) { o in
@@ -663,11 +608,11 @@ struct ModelMenu: View {
                     Text(
                         about(o.key) + dot
                             + (o.have || (on && o.name == m.successor)
-                                ? L("models_downloaded") : L("manage_size", mb(o.bytes))))
+                                ? L("models_downloaded") : sizeText(o.bytes)))
                 }
             }
             if let own = m.own {
-                Toggle(own.lastPathComponent, isOn: .constant(true))
+                Toggle(m.labelOf(own.path), isOn: .constant(true))
             }
             Divider()
             Button(L("models_open_file")) { AppState.shared.pick = .model }

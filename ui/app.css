@@ -1,4 +1,4 @@
-/* pktito's window, as the redesign of 2026-10-21 draws it, on the design
+/* Piquito's window, as the redesign of 2026-10-21 draws it, on the design
    system's tokens (tokens.css, from design/tokens.json). The window is the
    app, so its edges are square; inside it, radius-ui, as the OS draws its
    own controls. Areas are told apart by a tone step, never a rule; only
@@ -288,8 +288,7 @@ button.pk-wm:focus-visible {
 }
 /* and a menu's button stays pressed while its menu is open (openMenu), as
    a menu title or a pop-up button does on macOS and Windows: the menu,
-   under its button and over what comes next, is plainly its own (Peter,
-   2026-11-01; the Android app's menus and Recent rows the same) */
+   under its button and over what comes next, is plainly its own (the Android app's menus and Recent rows the same) */
 :where([aria-haspopup="menu"])[aria-expanded="true"]:not([disabled]) {
   background-image: linear-gradient(var(--tint-press), var(--tint-press));
 }
@@ -307,7 +306,7 @@ html[data-chrome="mac"] {
   --lights: 100px;
 }
 /* How far down the window's own controls reach, which nothing laid over
-   the whole window may run under (Peter, 2026-11-05: the licenses' sheet
+   the whole window may run under (the licenses' sheet
    covered the lights in a short window): the lights' bottom, 38 px, and a
    gap, on a Mac; on Windows the caption buttons' 32 px and a gap; none
    where the system draws a title bar of its own, or in full screen */
@@ -330,7 +329,7 @@ html[data-chrome="mac"]:not([data-fullscreen]) .pk-about > .pk-back {
    starts past them, at 744 px wide (640 px centred, 40 px padding), and
    below them where it would not. */
 @media (min-width: 744px) {
-  html[data-chrome="mac"]:not([data-fullscreen]) .has-recent .pk-ready {
+  html[data-chrome="mac"]:not([data-fullscreen]) .pk-ready {
     padding-top: 15px;
   }
 }
@@ -521,7 +520,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
    a transcript's own looks (.pk-spk on its track), and the model's menu.
    With the model because both are the next transcription's, and in the top
    row because the side keeps that row beside an open file; the drop zone
-   says only where a file goes (Peter, 2026-11-19: a checkbox in the zone
+   says only where a file goes (a checkbox in the zone
    read as bolted on). */
 .pk-how {
   display: flex;
@@ -543,9 +542,13 @@ html[data-chrome="win"][data-head-under] .pk-head {
   min-width: 0;
   max-width: 100%;
 }
+/* room inside the clip for the letters' tails, as #pace has: the button's
+   line-height of 1 cut the y and p of a file of the person's own */
 #ready-model > span {
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 3px 0;
+  margin: -3px 0;
 }
 .pk-how .pk-track {
   align-self: center;
@@ -581,7 +584,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 8px; /* the cards of one list, as Add a model's (vertical rhythm) */
   min-width: 0;
 }
 .pk-choices legend {
@@ -602,6 +605,45 @@ html[data-chrome="win"][data-head-under] .pk-head {
   background: var(--surface);
   cursor: pointer;
   box-shadow: inset 0 0 0 2px transparent;
+}
+/* first run's recommendation: one card, no radio, so its name and size
+   take the columns the radio's would start */
+.pk-choice.pk-rec {
+  grid-template-columns: 1fr auto;
+  padding: 18px 18px;
+}
+.pk-choice.pk-rec .pk-desc {
+  grid-column: 1 / -1;
+  font-size: 14px;
+}
+/* The person's languages, as a line with Change or as chips being changed:
+   a part of its own on every screen that has it (setup, Manage models, Add
+   a model), 24 above what follows (design/README.md, Vertical rhythm), set
+   here by what follows and by nothing else. The line's words end 3 px
+   above its box; the chips end at their edges. */
+.pk-langs-line,
+.pk-langchips {
+  margin-bottom: 0;
+}
+:is(#setup-body, #manage-body) > .pk-langs-line + * {
+  margin-top: 21px; /* 24, to a card's, a list's or the switch's edge */
+}
+:is(#setup-body, #manage-body) > .pk-langs-line + .pk-gl {
+  margin-top: 19px; /* 24, to a group label's letters */
+}
+:is(#setup-body, #manage-body) > .pk-langchips + * {
+  margin-top: 24px;
+}
+:is(#setup-body, #manage-body) > .pk-langchips + .pk-gl {
+  margin-top: 22px; /* 24, to a group label's letters */
+}
+.pk-langs-done {
+  margin-left: auto;
+}
+.pk-choice .pk-desc .pk-dots {
+  display: inline-flex;
+  vertical-align: middle;
+  margin-right: 10px;
 }
 .pk-choice.is-on {
   background: var(--ground);
@@ -628,54 +670,182 @@ html[data-chrome="win"][data-head-under] .pk-head {
   font: 400 13px/1.45 var(--font-sans);
   color: var(--ink-muted);
 }
-/* A model of several languages: its count opens them, three columns down
-   and the system's own in ink, and under them that accuracy varies. Their
-   names are English, the window's language: its font has no Greek or
-   Cyrillic for theirs. */
+/* A model as a card (the approved review's), setup's, Add a model's and
+   Transcribe again's: under its name and size, who made it and its
+   catalog name, in the files' mono; its dots in each language, each
+   named, the Recommended tag at the line's end; then Details, and the
+   details under a hairline, names in ink and values muted. */
 .pk-choice .pk-linkbtn {
   color: inherit;
 }
-.pk-langs-box {
-  grid-column: 2 / -1;
-  margin-top: 8px;
-  cursor: auto;
+.pk-card .pk-desc {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.pk-langs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-flow: column;
-  column-gap: 12px;
-  font: 400 13px/1.6 var(--font-sans);
-  color: var(--ink-muted);
-}
-.pk-langs b {
-  font-weight: 500;
-  color: var(--ink);
-}
-.pk-langs-note {
-  margin-top: 8px;
+.pk-by {
   font: 400 13px/1.45 var(--font-sans);
   color: var(--ink-muted);
 }
-.pk-langs-note a {
+.pk-mono {
+  font: 400 12px/1.45 var(--font-mono);
+  white-space: nowrap;
+}
+.pk-l3 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font: 400 14px/1.45 var(--font-sans);
+  color: var(--ink-muted);
+}
+.pk-dlang {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.pk-dlang .pk-dots {
+  color: var(--ink);
+}
+.pk-tag {
+  margin-left: auto;
+  /* no taller than the line's words, so the line it ends stands as far
+     from the one above as a line without it (vertical rhythm, below) */
+  padding: 0 9px;
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--ink);
+  font: 500 13px/1.3 var(--font-sans);
+}
+.pk-slow {
+  margin-left: auto;
+  font: 400 13px/1.45 var(--font-sans);
+}
+.pk-chev {
+  grid-column: 2 / -1;
+  justify-self: end;
+  /* 12 under the dots, as the dots are under the byline (vertical rhythm) */
+  margin-top: 2px;
+  font-size: 13px;
+}
+.pk-det {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--sunk);
+  font: 400 13px/1.45 var(--font-sans);
+  color: var(--ink-muted);
+  cursor: auto;
+}
+.pk-choice.pk-rec .pk-chev,
+.pk-choice.pk-rec .pk-det {
+  grid-column: 1 / -1;
+}
+.pk-det-k {
+  font-weight: 500;
+  color: var(--ink);
+}
+.pk-det a {
   color: inherit;
-  cursor: pointer;
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
   border-radius: 2px;
 }
-.pk-langs-note a:hover {
+.pk-det a:hover {
   text-decoration-thickness: 2px;
 }
-.pk-langs-note a:focus-visible {
+.pk-det a:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-.pk-langs-note .pk-ico {
+.pk-det .pk-ico,
+.pk-det svg {
   display: inline-block;
+  width: 12px;
+  height: 12px;
   vertical-align: -1px;
   margin-left: 3px;
+}
+/* Add a model's models already here: drawn, not to be chosen */
+.pk-choice.is-here {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--sunk);
+  cursor: auto;
+}
+.pk-choice.is-here input {
+  opacity: 0.35;
+}
+/* cards in a group: 8 px apart (24 between groups, .pk-gl) */
+.pk-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* a group's label in a sheet: 24 px above it, 8 under, to the eye (its
+   half-leading taken off; vertical rhythm, below) */
+.pk-notices-body .pk-gl {
+  margin: 22px 0 6px;
+  font: 500 13px/1.3 var(--font-sans);
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-muted);
+}
+/* why setup recommends its model: the card's note, 16 under it (vertical
+   rhythm, below) */
+.pk-why {
+  margin: 0 2px;
+  font-size: 14px;
+}
+
+/* Vertical rhythm (design/README.md, Layout): the bands of white space
+   between stacked parts are steps of the scale to the eye, measured from
+   the words' em box or a box's edge (the UI harness's bands.js measures
+   them). 24 between the parts of a screen or sheet, 16 from a part to the
+   note or links that are its own, 8 from a group's label to the group and
+   between its cards. Each margin below is its step less the half-leading
+   of the words on either side; the figure after it is what the eye gets. */
+#setup-body {
+  gap: 0;
+  min-height: 0;
+}
+#setup-body > * + * {
+  margin-top: 24px;
+}
+#setup-body > .pk-wm + .pk-intro {
+  margin-top: 21px; /* 24 */
+}
+#setup-body > .pk-intro + .pk-langs-line {
+  margin-top: 18px; /* 24 */
+}
+#setup-body > .pk-intro + .pk-langchips {
+  margin-top: 21px; /* 24, to the label's letters */
+}
+#setup-body > .pk-switch + * {
+  margin-top: 16px; /* the list the switch chooses, 16 under it */
+}
+/* no link and no note under the button: no line for them */
+#setup-body .pk-foot-col > .pk-spread:not(:has(button)):has(> #go-note:empty) {
+  display: none;
+}
+#setup-body > .pk-why {
+  margin-top: 13px; /* 16 */
+}
+#setup-body > .pk-why + .pk-foot-col {
+  margin-top: 21px; /* 24 */
+}
+#setup-body .pk-foot-col {
+  gap: 13px; /* 16, the button to the links under it */
+}
+#manage-body {
+  padding: 21px 24px 24px; /* 24 under the head and above the foot */
+}
+#manage-body > .pk-add + .pk-gl {
+  margin-top: 14px; /* 24, past Add a model…'s padding */
 }
 
 /* the download */
@@ -760,26 +930,31 @@ html[data-chrome="win"][data-head-under] .pk-head {
 }
 
 /* ready */
-/* with nothing on the recent list, its top row and zone together in the
-   window's middle, as iOS's start screen: held 600 tall from its top, their
-   middle sat 235 px down an 800 px window (Peter, 2026-11-01) */
+/* the window's height, its top row on the work header's line (15 down
+   round its 32, as the side's), the zone under it and the recent list
+   taking what is left: a tall window shows more of it. Laid out so with an
+   empty list too, the bird in the list's place, so that the zone is where
+   it will be with files: it had sat in the window's middle with the top
+   row while the list was empty, and moved up when the first file came,
+   away from where the hand had learned it */
 .pk-ready {
-  height: auto;
+  height: 100%;
   min-height: 0;
   /* its steps on the scale, 24, and 32 over the recent list (8 more);
      they were 22 and 30 (the layout audit, 2026-11-01) */
   gap: 24px;
-  /* 16 above and below, so that alone in the window's middle it is in its
-     middle (they were 20 and 20) */
-  padding-top: 16px;
+  padding-top: 15px;
   padding-bottom: 16px;
 }
 /* the model's button with its chevron on the strip's right edge, as the
    wordmark is on its left: its padding outside it (Peter's screenshot,
    2026-10-22), and the chevron's own margin in its 16 px box, 3.3 px with
    its stroke's cap, which at -12 left its ink 3.3 px in (the layout audit,
-   2026-11-01) */
-#ready-model {
+   2026-11-01). On its row, not on it: WebKit sized the row to the button
+   less the margin and then fit the button in that, 15 px short, so
+   "Parakeet Ultra" ended in an ellipsis with the side's room to spare
+   (the UI harness, 2026-12-11: 120 px of its 135) */
+.pk-how {
   margin-right: -15px;
 }
 /* its focus ring inside its box: 2 px out, as the other buttons', it ended
@@ -792,7 +967,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
 /* the prompt and its button in a drop zone, dashed as the drop over the
    whole window is: it says where a file goes, and gives the screen the
    contrast the empty strip above it once gave, which only looked like a
-   control (Peter, 2026-10-25). Its border 6.2:1 on the surface inside it and
+   control. Its border 6.2:1 on the surface inside it and
    6.8 on the ground outside (7.2 and 7.7 on the dark theme's), past the 3:1
    a boundary needs (WCAG 1.4.11), though the words say it. */
 .pk-ready-drop {
@@ -800,7 +975,9 @@ html[data-chrome="win"][data-head-under] .pk-head {
   flex-direction: column;
   /* the lead to its button 16, as the phones' zone (it was 22) */
   gap: 16px;
-  padding: 36px 24px;
+  /* 38 to the eye above the lead and below the button: the lead's
+     half-leading off the top (vertical rhythm) */
+  padding: 33px 24px 36px;
   border: 2px dashed var(--ink-muted);
   border-radius: var(--radius-ui);
   background: var(--surface);
@@ -826,13 +1003,70 @@ html[data-chrome="win"][data-head-under] .pk-head {
   gap: 4px;
   min-height: 0;
 }
-/* with a recent list the column is the window's height, the list taking
-   what is left below the button: a tall window shows more of it */
-.has-recent .pk-ready {
-  height: 100%;
-  /* its top row on the work header's line, 15 down round its 32, as the
-     side's */
-  padding-top: 15px;
+/* The budgie in flight, the site's drawing (design/README.md, Imagery), in
+   the recent list's place while the list is empty: under the zone in a
+   narrow window, in the side in a wide one, in the middle of the room the
+   list would have. It never moves, and in a window too short for it, it
+   gives up its height before anything else does: the drawing shrinks in
+   its box, to nothing. Its colours each with a plain one first, for a web
+   view without color-mix. */
+.pk-empty-bird {
+  order: 2;
+  flex: 0 1 154px;
+  min-height: 0;
+  width: min(400px, 72%);
+  margin: auto;
+}
+html[data-side] .pk-empty-bird {
+  flex-basis: auto;
+  width: 100%;
+  height: auto;
+}
+.has-recent .pk-empty-bird,
+html[data-side="open"] .pk-empty-bird {
+  display: none;
+}
+.pk-empty-bird .trail {
+  stroke: var(--ink-muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 5 7;
+  opacity: 0.6;
+}
+.pk-empty-bird g :is(path, ellipse) {
+  stroke: var(--ink);
+  stroke-width: 1.3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pk-empty-bird .body {
+  fill: var(--surface);
+  fill: color-mix(in srgb, var(--plume) 38%, var(--ground));
+}
+.pk-empty-bird .wing {
+  fill: var(--ground);
+  fill: color-mix(in srgb, var(--plume) 12%, var(--ground));
+}
+.pk-empty-bird .fine {
+  stroke-width: 0.9;
+  opacity: 0.55;
+}
+.pk-empty-bird .beak {
+  fill: var(--beak);
+  stroke-width: 1.1;
+}
+.pk-empty-bird .feet {
+  stroke-width: 1.1;
+}
+.pk-empty-bird .eye {
+  fill: var(--ink);
+}
+.pk-empty-bird .glint {
+  fill: var(--ground);
+}
+.pk-empty-bird .cheek {
+  fill: var(--plume-press);
+  stroke: none;
 }
 .has-recent .pk-recent {
   margin-top: 8px;
@@ -843,7 +1077,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
 }
 /* the list's one action, a ghost button as Stop is, small for the header,
    its padding outside it so that its word ends over the dates, in their
-   grey: underlined, it read as a link beside a heading (Peter, 2026-10-22) */
+   grey: underlined, it read as a link beside a heading */
 #clear-recent {
   height: 28px;
   margin: -6px -8px -6px 0;
@@ -889,7 +1123,7 @@ html[data-chrome="win"][data-head-under] .pk-head {
    240, and the work at the 680 the window opens at; the side 300 from 980.
    One column left the transcript's text at its 560 from a window of about
    770, and everything past that empty beside it (436 px at 1160, where the
-   side first came; Peter, 2026-10-27). The work's narrow rules ask its own
+   side first came). The work's narrow rules ask its own
    width (.pk-work, a container), so beside the side it looks as a window
    of its width does. A transcript's row puts its times under its name,
    which has the side's width to itself. */
@@ -1163,7 +1397,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    scrolled down ran up against the line (Peter's screenshot, 2026-10-22).
    With the row's own 8 px over its text that is the gutter's 16 px to the
    text, and the playing row's box 8 px under the line; 16 px here put 24 px over the
-   first row's text, its padding a second gutter (Peter, 2026-11-05). 16 px under
+   first row's text, its padding a second gutter. 16 px under
    the last, outside it too, so that the rows stop short of the window's
    edge as they scroll by. Its rows on the strip's edges, 24 px in, and
    their times on play's, 16 px further: boxed 12 px past the strip, the
@@ -1207,8 +1441,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* Two or more files at once, under the header row a file's screen has (the
    way back, the batch's name, Stop and Save all), so that the arrow and the
    name stay where they are between the two: in the start screen's column,
-   centred, they moved to its edge and under the traffic lights (Peter,
-   2026-10-23). Below it, how far it has got over the files' rows, which
+   centred, they moved to its edge and under the traffic lights. Below it, how far it has got over the files' rows, which
    scroll, left under the header and as wide as a transcript's rows; more to
    add under them. */
 .pk-batch {
@@ -1520,6 +1753,12 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* room inside the clip for the letters' tails and tops, which a line
+     13 px tall (.pk-tstamp's line-height 1) cut: the g of "Loading the
+     model" (the Mac, 2026-12-15). The margins give it back, so that the
+     row stands as it did. */
+  padding: 3px 0;
+  margin: -3px 0;
 }
 .pk-vol:not([hidden]) + #pace {
   margin-left: 20px;
@@ -1556,7 +1795,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 /* While a search has ticks the waveform gives 8 px to the gaps round them,
    4 a side: at 3 the current tick, 3 px longer each way, met the bars above
-   and the times below, and the lane read as crowded (Peter, 2026-10-27).
+   and the times below, and the lane read as crowded.
    The strip keeps its height, so the transcript does not move when a search
    finds something, and play and the progress keep to the waveform's
    middle. */
@@ -1665,7 +1904,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* The strip's text all in term-ink, 14.3:1 on --term (16.3 on the dark
    theme's), past WCAG AA's 4.5:1 for 13 px text by far: which label leads
    is said by where it is, not by a dimmer shade for the rest, which read as
-   chosen at random (Peter, 2026-10-25). A speed changed from 1x is a button
+   chosen at random. A speed changed from 1x is a button
    as play is, its ground and its hover play's, and its text says it too, not
    its colour alone; at 1x it has only the hover. A disabled speed is dimmer,
    as WCAG allows an inactive one. */
@@ -1965,6 +2204,15 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   padding: 10px 12px 10px 24px;
   background: var(--surface);
 }
+/* Add a model's back arrow: the title beside it and the close at the end,
+   as the window's pages with a back arrow; pulled 8 px into the 24 px
+   edge so the glyph in its 32 px target lines up with the body's text */
+.pk-notices-head h2 {
+  flex: 1;
+}
+#manage-back:not([hidden]) {
+  margin-left: -8px;
+}
 .pk-notices-body {
   flex: 1;
   min-height: 0;
@@ -2101,7 +2349,299 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-manage-box {
   height: auto;
   max-height: min(760px, 100%);
-  width: min(480px, 100%);
+  width: min(560px, 100%);
+}
+/* the person's languages, each a chip with its ✕, and Add a language… */
+.pk-langchips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pk-langchips .pk-small {
+  margin-right: 4px;
+}
+.pk-langchip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 6px 0 14px;
+  border-radius: 999px;
+  background: var(--tint);
+  font: 500 14px/1 var(--font-sans);
+}
+.pk-langchip:not(:has(button)) {
+  padding-right: 14px;
+}
+.pk-langchip-x {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.pk-langchip-x:hover {
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.pk-langchip-x svg {
+  width: 12px;
+  height: 12px;
+}
+/* Manage models' list: the models here as one group of rows on the
+   surface, 2 px of ground between them, the chosen one ringed in ink on
+   the ground as setup's chosen card is; each its radio, name, size and ⋯
+   (hung 8 px past the row's edge, as Saved speakers' is), its dots under
+   its name */
+.pk-mlist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.pk-mlist > li:first-child .pk-mrow {
+  border-top-left-radius: var(--radius-ui);
+  border-top-right-radius: var(--radius-ui);
+}
+.pk-mlist > li:last-child .pk-mrow {
+  border-bottom-left-radius: var(--radius-ui);
+  border-bottom-right-radius: var(--radius-ui);
+}
+.pk-mrow {
+  display: grid;
+  grid-template-columns: 16px 1fr auto auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: center;
+  padding: 10px 8px 10px 16px;
+  background: var(--surface);
+  cursor: pointer;
+}
+.pk-mrow.is-on {
+  border-radius: var(--radius-ui);
+  background: var(--ground);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+/* the speaker models' rows: no choice among them, so no radio's column */
+.pk-mrow.is-plain {
+  grid-template-columns: 1fr auto auto;
+}
+.pk-mrow.is-plain .pk-mrow-sub {
+  grid-column: 1 / -1;
+}
+.pk-mrow.is-part {
+  cursor: auto;
+}
+.pk-mrow input {
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--ink);
+}
+.pk-mrow:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.pk-mrow .pk-name {
+  font: 700 15px/1.3 var(--font-sans);
+  min-width: 0;
+}
+.pk-mrow-acts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.pk-mrow-acts .pk-btn-ico {
+  /* its 32 px target hangs past the row's line, so that the name's line,
+     not the button, sets the row's top band */
+  margin-block: -8px;
+}
+.pk-mrow-acts .pk-btn-ico svg {
+  width: 16px;
+  height: 16px;
+}
+.pk-mrow-sub {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  font: 400 14px/1.45 var(--font-sans);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+.pk-mrow-sub .pk-bar {
+  flex-basis: 100%;
+}
+.pk-mrow .pk-det {
+  grid-column: 2 / -1;
+  margin-right: 8px;
+}
+/* what is offered for a model here, under the list */
+.pk-mlist + .pk-kept,
+.pk-small + .pk-kept {
+  margin-top: 8px;
+}
+/* Add a model…, under them */
+.pk-add {
+  gap: 8px;
+  margin: 8px 0 0 -12px;
+}
+.pk-add svg {
+  width: 16px;
+  height: 16px;
+}
+/* Add a model's foot: Open a model file… on the left, Cancel and
+   Download on the right. The foot's 12 px on the right is for a ghost
+   button, whose last letter then sits 24 in (Manage models' Show in
+   Finder); a filled button's edge is what shows, so these keep 24 from
+   the sheet's edge, as Open a model file… does on the left */
+.pk-foot-btns {
+  display: flex;
+  gap: 10px;
+  margin-right: 12px;
+}
+.pk-bar-sm {
+  display: block;
+  height: 4px;
+  margin-top: 4px;
+}
+/* Transcribe again (the 1.0 mocks' Again): a sheet as Manage models is,
+   560 wide; the language, the models as rows of a radio group, the chosen
+   one raised on --surface and ringed in ink, each with its accuracy's dots
+   and its size in a column of their own; Cancel and the primary under it */
+.pk-redo-box {
+  height: auto;
+  max-height: min(760px, 100%);
+  width: min(560px, 100%);
+}
+.pk-redo-body {
+  display: flex;
+  flex-direction: column;
+  padding-top: 24px; /* 24 under the head, as Manage models' (vertical rhythm) */
+  padding-bottom: 0;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* a switch of two halves, the one on raised out of the sunk track
+   (design/README.md, Switch): Transcribe again's passage or whole
+   recording, setup's Recommended or All models */
+.pk-switch {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--sunk);
+}
+.pk-redo-scope {
+  margin-top: 24px; /* the sheet's parts 24 apart (vertical rhythm) */
+}
+.pk-switch button {
+  flex: 1;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: 500 14px/1.3 var(--font-sans);
+  cursor: pointer;
+}
+.pk-switch button[aria-checked="true"] {
+  background: var(--ground);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ink-muted);
+}
+.pk-switch button:disabled {
+  cursor: default;
+}
+.pk-redo-range {
+  font: 400 13px/1 var(--font-mono);
+}
+.pk-redo-lang {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.pk-redo-lang .pk-small {
+  min-width: 72px;
+}
+.pk-redo-chip svg {
+  width: 14px;
+  height: 14px;
+}
+.pk-dots {
+  display: flex;
+  gap: 3px;
+  flex: none;
+}
+.pk-dots span {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink-muted) 40%, var(--ground));
+}
+.pk-dots span.is-on {
+  background: currentColor;
+}
+.pk-redo-more {
+  align-self: flex-start;
+  margin-top: 3px; /* 16 under the cards, the list's own link */
+}
+.pk-redo-kept {
+  margin: 18px 0 0; /* 24 under Show more */
+}
+.pk-cards:not(:has(.pk-redo-more)) + .pk-redo-kept {
+  margin-top: 21px; /* 24 under the last card, with every model shown */
+}
+/* the buttons 24 under the note and 24 above the sheet's edge, as the
+   head's band over the language (vertical rhythm) */
+.pk-redo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 21px 24px 24px;
+}
+.pk-redo-state {
+  margin-right: auto;
+}
+/* the versions' button after the file's name: its model's, quiet */
+.pk-made {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-ui);
+  background: transparent;
+  color: var(--ink-muted);
+  font: 400 13px/1 var(--font-sans);
+  cursor: pointer;
+}
+.pk-made:hover {
+  background: var(--tint);
+  color: var(--ink);
+}
+.pk-made:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.pk-made svg {
+  width: 14px;
+  height: 14px;
+}
+.pk-made[hidden] {
+  display: none;
 }
 .pk-kept li {
   display: flex;
@@ -2222,7 +2762,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* The speakers' names, for one who keeps them here (app.js,
    updateSpeakers), and, where the header hasn't the room for it
    (placeFind), Find: a field that says what it is, not an icon alone at
-   the line's far end, where it went unnoticed (Peter, 2026-10-31); nothing
+   the line's far end, where it went unnoticed; nothing
    at all while none of them shows.
 
    The names are one block, 2 px between their lines; Find with Only
@@ -2450,8 +2990,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    with hours, 11 from 10 hours or with frames counted, 7.8 px each (Commit
    Mono's 0.6 em at 13 px). The gutter is 46 px beside every file's times,
    so that a speaker's line, centred in it, stands as far from the times in
-   each, and the text takes what the times leave of the row (Peter,
-   2026-11-15). With one 112 px column for all, a short file's times ended
+   each, and the text takes what the times leave of the row. With one 112 px column for all, a short file's times ended
    36 px from the line and frame-counted times 12, the line's button 1.7 px
    from them (measured in WebKit, in the UI harness). A row is at most 716
    px, its padding, an hour's times and the gutter, and 560 px of text with
@@ -2470,7 +3009,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 /* 6 px over and under each row: sentences 12 apart, a turn's 16 more
    (.pk-turn). At 8, each sentence stood apart as a paragraph of its own,
-   which read a touch loose (Peter, 2026-11-15) */
+   which read a touch loose */
 .pk-seg {
   display: grid;
   grid-template-columns: var(--times-w) minmax(0, 1fr);
@@ -2526,7 +3065,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 /* the row playing: its time as every other's, the row's ground its mark.
    The beak's square after the time, as after the wordmark, went: beside
-   the speakers' marks it read as one of them (Peter, 2026-11-14). */
+   the speakers' marks it read as one of them. */
 .pk-seg p {
   font: 400 17px/1.6 var(--font-sans);
   color: var(--ink);
@@ -2547,7 +3086,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* A match: a highlighter's band reaching a little past the letters (a
    shadow, which moves no text), the current one in the full colour and the
    others paler, opaque so that a match's pieces meet without a seam. No
-   ring: it crossed the letters (Peter, 2026-10-22). The current one has a
+   ring: it crossed the letters. The current one has a
    bar of ink under its band instead, its own width, in the space between
    the lines: plume against the paler band is 1.4:1 on the light theme,
    under the 3:1 a state's cue needs (WCAG 1.4.11; the tokens' contrast,
@@ -2781,12 +3320,11 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    on the line under the strip. Folded to its icon under 860 px of the work, it was an
    icon alone in the header at the window's default 680 on Windows and
    Linux, where a reader might not see that the transcript can be searched
-   (Peter, 2026-10-31; the layout audit, 2026-11-01) */
+   (the layout audit, 2026-11-01) */
 
 /* ------------------------------------------------------------------ menus -- */
 /* its ring 1 px of menu-edge: sunk in light; in dark, where its shadow is
-   lost on the ground it shares with the window, the toast's edge (Peter,
-   2026-11-15) */
+   lost on the ground it shares with the window, the toast's edge */
 /* Back to the row playing (app.js, nowBtn): over the transcript's foot, in
    the middle, 12 px above its last line; a menu's floating box, 32 tall as
    the header's buttons. Above a toast while one shows, 12 px over its 40. */
@@ -2985,7 +3523,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   background: var(--term);
   color: var(--term-ink);
   /* and in dark its 1 px edge (toast-edge): term one step above the ground
-     left it all but unseen (Peter, 2026-11-01) */
+     left it all but unseen */
   box-shadow:
     var(--shadow-float),
     inset 0 0 0 1px var(--toast-edge);
@@ -3052,7 +3590,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   stroke-width: 2.5;
 }
 /* one width on or off, so that the click that turned speakers on can turn
-   them off again where it was (Peter, 2026-11-15): off, the check keeps its
+   them off again where it was: off, the check keeps its
    place unseen and the word moves half of it over, to the middle */
 .pk-spk[aria-pressed="false"] svg {
   visibility: hidden;
@@ -3132,7 +3670,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 
 /* A speaker's mark beside a name, in the names over the transcript and in
    Who's speaking: a swatch, not the transcript's line, which 3 px wide
-   beside a name read as a divider (Peter, 2026-11-15). A circle for
+   beside a name read as a divider. A circle for
    speakers 1 to 4 and a square a pixel smaller for 5 to 8, the same area. The three
    pairs closest in color cross that line: magenta 4 with purple 6 and
    rose 8, violet 1 with purple 6 (CIEDE2000 18.3 or more between any two
@@ -3140,7 +3678,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    and among the first five for color-blind readers). */
 /* Sized from the text beside it and inline in it, its middle at the middle
    of the lowercase letters (vertical-align: middle), mark-gap before the
-   name: the design's Baseline rules (Peter, 2026-11-17: "make swatch 0.75em
+   name: the design's Baseline rules ("make swatch 0.75em
    centered around x-height"). At 13 px a 9.75 px circle, 7.8 from the name. */
 .pk-mark {
   display: inline-block;
@@ -3189,7 +3727,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    the middle of the gutter, 21.5 px from the times and from the text: 4 px
    from the text, the line and its button sat crowded against it beside the
    times' wide gutter, and in the middle it stands as far from every file's
-   times (Peter, 2026-11-15). With the time above the text, at the row's
+   times. With the time above the text, at the row's
    left edge. */
 .pk-seg[data-spk],
 .pk-seg[data-dot] {
@@ -3280,6 +3818,55 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-seg.pk-turn {
   margin-top: var(--space-3);
 }
+/* a passage where the model likely failed, between the rows (app.js,
+   passageHtml): its time in the times' column and a dashed rule either side
+   of what it says, as the design's "Transcript with a marker" has it */
+.pk-unheard {
+  display: grid;
+  grid-template-columns: var(--times-w) minmax(0, 1fr);
+  column-gap: var(--gutter);
+  align-items: center;
+  padding: 10px 16px;
+  margin: 4px 0;
+  max-width: var(--row);
+  --times-w: calc(var(--time-chars) * 7.8px);
+}
+.pk-unheard p {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: 400 14px/20px var(--font-sans);
+  color: var(--ink-muted);
+}
+.pk-unheard-rule {
+  flex: 1;
+  min-width: 16px;
+  border-top: 1px dashed var(--ink-muted);
+}
+.pk-unheard-try {
+  border: 0;
+  background: none;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: var(--radius-sm);
+  font: 500 14px/20px var(--font-sans);
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.pk-unheard-try:hover {
+  color: var(--ink-muted);
+}
+.pk-unheard-try:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+/* a search's matches stand alone: the marks are no match */
+.pk-transcript.is-only .pk-unheard {
+  display: none;
+}
 /* Only matches (app.js, applyOnly): each run of the rows shown stands
    apart as a turn does, 16 px, its line ending 8 px inside its first and
    last rows, and the first row shown at the top */
@@ -3311,8 +3898,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   color: var(--ink-muted);
 }
 
-/* The strip is one height with the speaker bar or without (Peter,
-   2026-11-15: turning speakers on moved the switch out from under the
+/* The strip is one height with the speaker bar or without (turning speakers on moved the switch out from under the
    pointer that had turned it on): the bar has the lane's top 18 px, and
    without it the waveform reaches up into them, 82 px tall to the bar's 64
    (74 and 56 while a search has ticks). It keeps its place while the
@@ -3372,7 +3958,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   border-radius: 2px;
 }
 /* a click on the bar, or between it and the waveform, puts the playhead
-   there as one on the waveform does (Peter, 2026-11-14): the waveform's
+   there as one on the waveform does: the waveform's
    button keeps the bar's place over the waveform, drawn after the bar, so
    that the bar shows through it */
 #strip .pk-wavebtn {

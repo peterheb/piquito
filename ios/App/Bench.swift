@@ -78,7 +78,7 @@
         func prepare(_ name: String) async {
             reload()
             guard let v = view(name) else { return }
-            line[name] = "Preparing pktito for this \(UIDevice.current.model)…"
+            line[name] = "Preparing Piquito for this \(UIDevice.current.model)…"
             let t0 = Date()
             do {
                 let l = try await Task.detached(priority: .userInitiated) {
@@ -206,7 +206,7 @@
                         }
                     }
                 }
-                .navigationTitle("pktito")
+                .navigationTitle("Piquito")
                 .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie]) { r in
                     if case .success(let url) = r {
                         Task { await s.transcribe(url) }

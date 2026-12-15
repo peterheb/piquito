@@ -1,19 +1,19 @@
-//! A recording's samples to timed segments: pktito's transcription of a
+//! A recording's samples to timed segments: the engine's transcription of a
 //! whole recording (pk_asr_transcribe: chunks of at most 30 s cut at the
 //! silences, the silence left out, and speech the model wrote no word for
-//! heard again), split into sentences timed by pktito's word timestamps,
+//! heard again), split into sentences timed by the engine's word timestamps,
 //! which each segment keeps, word by word, for the window to follow
 //! playback with. The retry was measured here first (2026-10-26) and went
-//! into pktito with its numbers (its core/transcribe.c and README,
+//! into libpiquito with its numbers (its core/transcribe.c and AGENT_NOTES.md,
 //! "Transcribing a recording"); on AliceBench both models' tokens came out
-//! of pktito's the same as of this file's own, every one (2026-10-29).
+//! of libpiquito's the same as of this file's own, every one (2026-10-29).
 
-use crate::pktito::{self, Asr, Diar, Done, Model, Span, Tok};
+use crate::engine::{self, Asr, Diar, Done, Model, Span, TWord};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
-// A line is a sentence (pk_sentences, core/sentences.c; libpktito's
-// README, "Sentences", has its ends measured): at . ? ! or an ellipsis, not
+// A line is a sentence (pk_sentences, core/sentences.c; libpiquito's
+// AGENT_NOTES.md, "Sentences", has its ends measured): at . ? ! or an ellipsis, not
 // before a small letter or after an abbreviation the times say ends
 // nothing; and one past 30 s is broken into parts of 10 to 20 s, after the
 // last , ; : or dash there, else at the longest pause. That break was this
@@ -21,7 +21,7 @@ use std::path::Path;
 // 20 s, as before it, left 16 tails under 5 s on AliceBench's whole book
 // with v2 ("of the mock turtle's heavy sobs."). Over 343 h of other English
 // (lectures, two parliaments, meetings, doctor visits, courts, NASA; v2,
-// simulated on pktito-c's words, 2026-11-04) the break came 2.8 times an
+// simulated on piquito-c's words, 2026-11-04) the break came 2.8 times an
 // hour, every one at a , ; : or dash (52%) or a pause of 0.3 s or more
 // (47%), with 0.17 lines under 5 s beside a break an hour; the 20 s cut
 // broke 11.4 an hour, 79% at neither. Cutting at 20 s / 6-14, at 40 s /
@@ -32,10 +32,10 @@ use std::path::Path;
 // and in Dutch, where 13% and 9% of sentences run past 30 s; 1% at neither
 // mark nor pause, against the 20 s cut's 78% (33.1 an hour).
 
-/// PKTITO_THREADS, for finding out what a machine does on fewer threads (the
-/// engine CLI's -t); unset, 0: one a core, and pktito's choice among them.
+/// PIQUITO_THREADS, for finding out what a machine does on fewer threads (the
+/// engine CLI's -t); unset, 0: one a core, and the engine's choice among them.
 pub fn threads_wanted() -> i32 {
-    std::env::var("PKTITO_THREADS")
+    std::env::var("PIQUITO_THREADS")
         .ok()
         .and_then(|t| t.trim().parse().ok())
         .unwrap_or(0)
@@ -48,9 +48,9 @@ pub fn threads_wanted() -> i32 {
 /// recording, and a diarizer given 0 on a chip of more kinds of core than
 /// one races every core against all but the slowest kind on its first
 /// chunks; on a Galaxy S24 the race kept 6 of 8 and cost about 0.3 s a
-/// recording over 6 given (pktito's backend/neon-dp/CLIMB.md, 2026-11-24).
+/// recording over 6 given (libpiquito's backend/neon-dp/CLIMB.md, 2026-11-24).
 /// Two that agree, since a race another app's load turned may keep the
-/// wrong count; a new system or build races again. PKTITO_THREADS first.
+/// wrong count; a new system or build races again. PIQUITO_THREADS first.
 pub fn diar_threads(dir: &Path, here: &str) -> i32 {
     let wanted = threads_wanted();
     if wanted != 0 {
@@ -106,6 +106,24 @@ pub struct Word {
     pub start: f64,
     pub end: f64,
     pub text: String,
+    /// No space between it and the word before (pk_tword's glued): in
+    /// Japanese and Chinese, which are written so. Left out of the JSON where
+    /// false, so that a transcript of words with spaces is the bytes it was.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub glued: bool,
+}
+
+/// Words' texts as one, a space before each that is not glued: a
+/// segment's text, and a part's of one that two speakers share.
+pub fn text_of(words: &[Word]) -> String {
+    let mut text = String::new();
+    for w in words {
+        if !text.is_empty() && !w.text.is_empty() && !w.glued {
+            text.push(' ');
+        }
+        text.push_str(&w.text);
+    }
+    text
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -120,6 +138,234 @@ pub struct Segment {
     /// them, so that a transcript without speakers is the bytes it was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub speaker: Option<u32>,
+}
+
+/// A passage where the model likely failed (engine::marks, libpiquito's
+/// pk_marks): in seconds of the recording, the speech in it the model wrote
+/// no word for, and what showed it ("gap", "sparse", "loop"), for the
+/// transcript's "No words for 1:12 of speech" and its "Try another model".
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Mark {
+    pub start: f64,
+    pub end: f64,
+    pub unheard: f64,
+    pub kinds: Vec<String>,
+}
+
+/// The marks of a whole run's words, times in ms, each ending where its
+/// segment's word does (word_ends), and Silero's speech, each segment once,
+/// in samples at rate: in the language the model was told (asked), else
+/// the words' own, English for a model of English alone, as piquito-c's
+/// json_marks has them.
+fn marks_of(model: &Model, asked: Option<&str>, words: &[TWord], speech: &[Span]) -> Vec<Mark> {
+    let lang = asked
+        .map(str::to_string)
+        .or_else(|| match crate::model::entry(&model.name()) {
+            Some(e) if e.languages == ["en"] => Some("en".to_string()),
+            _ => engine::language(words),
+        });
+    engine::marks(words, speech, model.rate(), lang.as_deref())
+        .into_iter()
+        .map(|m| Mark {
+            start: m.start as f64 / 1000.0,
+            end: m.end as f64 / 1000.0,
+            unheard: m.unheard as f64 / 1000.0,
+            kinds: [
+                (engine::MARK_GAP, "gap"),
+                (engine::MARK_SPARSE, "sparse"),
+                (engine::MARK_LOOP, "loop"),
+            ]
+            .iter()
+            .filter(|(k, _)| m.kinds & k != 0)
+            .map(|(_, n)| n.to_string())
+            .collect(),
+        })
+        .collect()
+}
+
+/// The language of a transcript's words, as marks_of has it: English for
+/// a model of English alone (model's name), else pk_language_guess's.
+pub fn language_of(model: &str, segments: &[Segment]) -> Option<String> {
+    if crate::model::any_entry(model).is_some_and(|e| e.languages == ["en"]) {
+        return Some("en".into());
+    }
+    let words: Vec<TWord> = segments
+        .iter()
+        .flat_map(|s| {
+            s.words.iter().map(|w| TWord {
+                text: w.text.clone(),
+                glued: w.glued,
+                ..Default::default()
+            })
+        })
+        .collect();
+    engine::language(&words)
+}
+
+/// The stretch of the recording Transcribe again hears again for the
+/// passage start to end (a mark's): from the end of the last word before it
+/// to the start of the first word after, so that no word left in place is
+/// heard twice and none of the speech between them is left out; the
+/// recording's start or end (duration) where there is none.
+pub fn passage_cut(segments: &[Segment], start: f64, end: f64, duration: f64) -> (f64, f64) {
+    let words = segments.iter().flat_map(|s| s.words.iter());
+    let mid = |w: &Word| (w.start + w.end) / 2.0;
+    let a = words
+        .clone()
+        .filter(|w| mid(w) < start)
+        .map(|w| w.end)
+        .fold(0.0, f64::max);
+    let b = words
+        .filter(|w| mid(w) > end)
+        .map(|w| w.start)
+        .fold(duration, f64::min);
+    (a.min(start).max(0.0), b.max(end).min(duration))
+}
+
+/// segments with the words heard between a and b (passage_cut's) in place
+/// of theirs: a segment the cut goes through is cut with it, its words on
+/// either side kept as a segment each, and new's, already in the
+/// recording's time, go between. With stretches, each of new's says whose
+/// it is: the speaker who speaks most over it, or the one before it where
+/// no one is heard.
+pub fn splice(
+    segments: Vec<Segment>,
+    a: f64,
+    b: f64,
+    new: Vec<Segment>,
+    stretches: &[Stretch],
+) -> Vec<Segment> {
+    let part = |words: Vec<Word>, speaker| Segment {
+        start: words[0].start,
+        end: words[words.len() - 1].end,
+        text: text_of(&words),
+        words,
+        speaker,
+    };
+    let (mut before, mut after) = (Vec::new(), Vec::new());
+    for s in segments {
+        if s.words.is_empty() {
+            match (s.start + s.end) / 2.0 {
+                m if m < a => before.push(s),
+                m if m > b => after.push(s),
+                _ => {}
+            }
+            continue;
+        }
+        let mid = |w: &Word| (w.start + w.end) / 2.0;
+        let (mut l, mut r) = (Vec::new(), Vec::new());
+        for w in s.words {
+            if mid(&w) < a {
+                l.push(w)
+            } else if mid(&w) > b {
+                r.push(w)
+            }
+        }
+        if !l.is_empty() {
+            before.push(part(l, s.speaker));
+        }
+        if !r.is_empty() {
+            after.push(part(r, s.speaker));
+        }
+    }
+    let mut last = before.last().and_then(|s| s.speaker);
+    let new = new.into_iter().map(|mut s| {
+        if !stretches.is_empty() {
+            let over = |g: &Stretch| (g.end.min(s.end) - g.start.max(s.start)).max(0.0);
+            let mut by: Vec<(u32, f64)> = Vec::new();
+            for g in stretches {
+                match by.iter_mut().find(|(n, _)| *n == g.speaker) {
+                    Some((_, t)) => *t += over(g),
+                    None => by.push((g.speaker, over(g))),
+                }
+            }
+            let most = by
+                .into_iter()
+                .filter(|(_, t)| *t > 0.0)
+                .max_by(|x, y| x.1.total_cmp(&y.1))
+                .map(|(n, _)| n);
+            s.speaker = most.or(last);
+            last = s.speaker;
+        }
+        s
+    });
+    before.into_iter().chain(new).chain(after).collect()
+}
+
+/// The recording on either side of a passage that Transcribe again hears
+/// with it, in seconds; only the words in the passage are kept (inside).
+/// Two, by measure (spliced minutes of an internal set of everyday
+/// recordings, 2026-12-11): v2 on the three English minutes 30 dB
+/// down missed 12.7% of their words in the whole recording, and 3.9%, 3.6%,
+/// 2.9%, 8.8% and 11.3% heard again with 0, 1, 2, 3 and 5 s about them;
+/// the other models and languages were the same from 0 to 2 and worse past
+/// it. On conv2.wav's 11 s that v2 writes nothing for, it wrote half with
+/// none about it, all of it with 2 s, less with 5 and none with 10.
+pub const PASSAGE_CONTEXT: f64 = 2.0;
+
+/// The words of segments, heard with PASSAGE_CONTEXT about a to b, that
+/// are the passage's: their middle in it, and none in the time of one of
+/// old's words left in place (outside a to b) by more than a frame of the
+/// model's (80 ms), which is that word heard again: one voice says one word
+/// at a time. A word's middle alone kept conv2's "him." twice, its end
+/// stretched by v2 into the pause after it (24.11-24.51 s, again
+/// 24.35-25.23); each segment cut to its words, one with none gone.
+pub fn inside(segments: Vec<Segment>, a: f64, b: f64, old: &[Segment]) -> Vec<Segment> {
+    let mid = |x: f64, y: f64| (x + y) / 2.0;
+    let near = |x: f64, y: f64| x < a + PASSAGE_CONTEXT || y > b - PASSAGE_CONTEXT;
+    let kept: Vec<(f64, f64)> = old
+        .iter()
+        .flat_map(|s| &s.words)
+        .filter(|w| !(a..=b).contains(&mid(w.start, w.end)) && near(w.start, w.end))
+        .map(|w| (w.start, w.end))
+        .collect();
+    let again = |w: &Word| {
+        kept.iter()
+            .any(|&(x, y)| w.end.min(y) - w.start.max(x) > 0.08)
+    };
+    segments
+        .into_iter()
+        .filter_map(|mut s| {
+            if s.words.is_empty() {
+                let m = mid(s.start, s.end);
+                return (a..=b).contains(&m).then_some(s);
+            }
+            s.words
+                .retain(|w| (a..=b).contains(&mid(w.start, w.end)) && !again(w));
+            let (first, last) = (s.words.first()?, s.words.last()?);
+            s.start = first.start;
+            s.end = last.end;
+            s.text = text_of(&s.words);
+            Some(s)
+        })
+        .collect()
+}
+
+/// A run's segments and marks of a stretch that starts at, in the
+/// recording's time.
+pub fn shifted(segments: &mut [Segment], marks: &mut [Mark], at: f64) {
+    for s in segments {
+        s.start += at;
+        s.end += at;
+        for w in &mut s.words {
+            w.start += at;
+            w.end += at;
+        }
+    }
+    for m in marks {
+        m.start += at;
+        m.end += at;
+    }
+}
+
+/// A chunk's speech onto the run's, each segment once: one that meets two
+/// chunks comes with both.
+fn add_speech(all: &mut Vec<Span>, more: &[Span]) {
+    for s in more {
+        if all.last().is_none_or(|l| s.start >= l.end) {
+            all.push(*s);
+        }
+    }
 }
 
 /// A stretch of one speaker's speech, in seconds, its speaker numbered as
@@ -143,7 +389,7 @@ pub struct Speakers<'a> {
     /// Whether a run heard the whole recording: not one stopped, nor one
     /// whose speakers were turned off partway. The transcript names its
     /// diarizer where it did, though no one spoke in it (the JSON's
-    /// "speakers": [], as pktito-c's)
+    /// "speakers": [], as piquito-c's)
     pub heard: bool,
     /// Whether the window's switch has turned speakers off partway (off_when)
     off: Option<Box<dyn Fn() -> bool + 'a>>,
@@ -166,7 +412,7 @@ impl<'a> Speakers<'a> {
 
     /// Told (from, to), in seconds, as a voice is held and the diarizer hears
     /// the recording again from `from` to where it had got, the
-    /// transcription waiting meanwhile (pktito::Hold::notify): for the
+    /// transcription waiting meanwhile (engine::Hold::notify): for the
     /// screen to say so ("Rechecking speakers").
     pub fn on_recheck(mut self, f: impl Fn(f64, f64) + 'a) -> Speakers<'a> {
         self.recheck = Some(Box::new(f));
@@ -182,9 +428,10 @@ impl<'a> Speakers<'a> {
     }
 }
 
-/// Parakeet's encoder frame, 80 ms at 16 kHz, in samples: the words' times
-/// are whole frames (pk_speakers' frame).
-const FRAME: u32 = 1280;
+/// The 80 ms pk_speakers averages the diarizer's rows over, in samples at
+/// 16 kHz (Parakeet's encoder frame, which NeMo's rule was measured with): a
+/// word's speaker needs the rows through the 80 ms its last sample is in.
+const FRAME: i64 = 1280;
 
 /// The speaker bar while find goes (its progress): the stretches of speech
 /// in the diarizer's rows so far, each numbered as find numbers its speaker,
@@ -272,7 +519,7 @@ impl Growing {
         // the words whose rows are all in, numbered as find numbers them:
         // pk_speakers takes a word's frames and the one before, and frame
         // j's rows are those that start in it
-        let (f, have) = (FRAME as i64, n as i64 * self.row);
+        let (f, have) = (FRAME, n as i64 * self.row);
         let heard = words[self.said..]
             .iter()
             .take_while(|w| {
@@ -282,7 +529,7 @@ impl Growing {
             .count();
         let k = self.said + heard;
         if k > self.said {
-            for c in pktito::speakers(model, rows, FRAME, &words[self.said..k]) {
+            for c in engine::speakers(model, rows, &words[self.said..k]) {
                 let m = &mut self.number[c as usize];
                 if *m == 0 {
                     self.count += 1;
@@ -332,7 +579,7 @@ impl Growing {
 /// x, each word given its speaker by NeMo's rule (pk_speakers), numbered
 /// from 1 by first word as a transcription with speakers numbers them, and
 /// a segment that two speakers share cut where the speaker changes, as
-/// pk_sentences cuts one, each part's text its words' with a space between.
+/// pk_sentences cuts one, each part's text its words' (text_of).
 /// The segments, and each speaker's stretches for the bar. The window,
 /// Android and iOS all find them here.
 ///
@@ -361,7 +608,7 @@ pub fn find(
 pub fn find_growing(
     model: &Model,
     diar: &mut Diar,
-    x: &pktito::Growing,
+    x: &engine::Growing,
     segments: Vec<Segment>,
     progress: impl FnMut(f64, &SoFar),
 ) -> Result<(Vec<Segment>, Vec<Stretch>), String> {
@@ -385,10 +632,10 @@ fn find_in(
             end: at(w.end),
         })
         .collect();
-    // the held run (libpktito docs/SHORT_SPEAKERS.md), asked for its rows a
+    // the held run (libpiquito docs/SHORT_SPEAKERS.md), asked for its rows a
     // hundredth of the recording at a time, a second at least, for the bar;
     // a voice held later takes rows given back, and the bar is drawn again
-    let mut hold = pktito::Hold::new(diar, model, x.source())?;
+    let mut hold = engine::Hold::new(diar, model, x.source())?;
     let width = model.speakers();
     let row = (model.frame_seconds() * model.rate() as f64)
         .round()
@@ -420,7 +667,7 @@ fn find_in(
     // stop short of the samples' end by a part of a row)
     progress(1.0, &bar.so_far);
     let rows = held.rows.clone();
-    let mut column = pktito::speakers(model, &rows, FRAME, &spans);
+    let mut column = engine::speakers(model, &rows, &spans);
     held.others(&spans, &mut column);
     let mut number = vec![0u32; model.speakers()];
     let mut count = 0;
@@ -458,18 +705,14 @@ fn find_in(
             out.push(Segment {
                 start: words[0].start,
                 end: words[words.len() - 1].end,
-                text: words
-                    .iter()
-                    .map(|w| w.text.as_str())
-                    .collect::<Vec<_>>()
-                    .join(" "),
+                text: text_of(&words),
                 words,
                 speaker: Some(who[k]),
             });
             k = e;
         }
     }
-    let stretches = pktito::speaker_segments(model, &rows)
+    let stretches = engine::speaker_segments(model, &rows)
         .into_iter()
         .filter_map(|g| {
             let n = *number.get(g.speaker as usize)?;
@@ -492,11 +735,11 @@ fn find_in(
 ///
 /// A sentence a chunk ends in the middle of is carried into the next: a
 /// chunk's last word ends a segment only where a sentence ends or the
-/// recording does, as any other word does. pktito cuts its chunks at the
+/// recording does, as any other word does. The engine cuts its chunks at the
 /// silences, of at most 30 s, so about half of them fall inside a sentence
-/// (long40: 150 of 310 cuts with v2, 133 with v3, libpktito's count), and
+/// (long40: 150 of 310 cuts with v2, 133 with v3, libpiquito's count), and
 /// each became a sentence's end on the screen; with the far side of a cut
-/// heard as context (libpktito's stitch) the model rarely punctuates one
+/// heard as context (libpiquito's stitch) the model rarely punctuates one
 /// (the 26 English test clips: false sentence ends at the cuts, v2 37% to
 /// 1%, v3 19% to 4%), so a chunk that ends with no . ? or ! is almost
 /// always one still in mid-sentence.
@@ -508,20 +751,61 @@ pub fn run(
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
 ) -> Result<(Vec<Segment>, bool), String> {
-    run_windows(model, asr, x, speakers, progress, stop).map(|(segs, _, whole)| (segs, whole))
+    run_windows(model, asr, x, speakers, progress, stop).map(|(segs, _, _, whole)| (segs, whole))
 }
 
-/// A chunk pktito transcribed, for measuring its cuts (pktito-cli's -f
-/// json): the stretch of the recording whose words are its own (pk_chunk_out.at),
-/// in seconds, how many of the transcript's words are its, in order, and
-/// how many stretches of it were heard again (pk_asr_transcribe's retry).
-#[derive(Clone, Copy)]
+/// A chunk the engine transcribed, for measuring its cuts (piquito-cli's
+/// --json): the stretch of the recording whose words are its own (pk_chunk_out.at),
+/// in seconds, how many of the transcript's words are its, in order, how
+/// many stretches of it were heard again (pk_asr_transcribe's retry), and
+/// its tokens.
+#[derive(Clone)]
 pub struct Window {
     pub start: f64,
     pub end: f64,
     pub words: usize,
     pub retried: i32,
+    pub tokens: Vec<Token>,
 }
+
+/// A token of a chunk, as piquito-c's JSON has one: its id, its piece of the
+/// vocabulary (Model::piece), and when the model wrote it, [start, end) in
+/// milliseconds of the recording, a half rounded up, as pk_twords rounds a
+/// word's.
+#[derive(Clone)]
+pub struct Token {
+    pub id: i32,
+    pub piece: Vec<u8>,
+    pub start: i64,
+    pub end: i64,
+}
+
+/// A chunk's window, its tokens' pieces from model.
+fn window(model: &Model, c: &Done, words: usize) -> Window {
+    let rate = model.rate() as i64;
+    let ms = |sample: i64| (sample * 1000 + rate / 2) / rate;
+    Window {
+        start: c.start as f64 / rate as f64,
+        end: c.end as f64 / rate as f64,
+        words,
+        retried: c.retried,
+        tokens: c
+            .heard
+            .toks
+            .iter()
+            .map(|k| Token {
+                id: k.id,
+                piece: model.piece(k.id),
+                start: ms(c.start + k.start as i64),
+                end: ms(c.start + k.end as i64),
+            })
+            .collect(),
+    }
+}
+
+/// A run's sentences, each chunk's window, the passages where the model
+/// likely failed, and whether it went to the end.
+pub type Ran = (Vec<Segment>, Vec<Window>, Vec<Mark>, bool);
 
 /// run(), and each chunk's window.
 pub fn run_windows(
@@ -531,9 +815,10 @@ pub fn run_windows(
     speakers: Option<&mut Speakers>,
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
-) -> Result<(Vec<Segment>, Vec<Window>, bool), String> {
+) -> Result<Ran, String> {
+    let asked = asr.asking(model).language;
     let call = |each: &mut dyn FnMut(&Done) -> bool| asr.transcribe(x, each);
-    run_with(model, &x, call, speakers, progress, stop, || 0)
+    run_with(model, &x, asked, call, speakers, progress, stop, || 0)
 }
 
 /// run() of a recording still being read (LIB-8): its sentences as the
@@ -546,14 +831,17 @@ pub fn run_windows(
 pub fn run_growing(
     model: &Model,
     asr: &mut Asr,
-    x: &pktito::Growing,
+    x: &engine::Growing,
     speakers: Option<&mut Speakers>,
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
-) -> Result<(Vec<Segment>, bool), String> {
+) -> Result<(Vec<Segment>, Vec<Mark>, bool), String> {
+    let asked = asr.asking(model).language;
     let call = |each: &mut dyn FnMut(&Done) -> bool| asr.transcribe_growing(x, each);
-    run_with(model, &x, call, speakers, progress, stop, || x.estimate())
-        .map(|(segs, _, whole)| (segs, whole))
+    run_with(model, &x, asked, call, speakers, progress, stop, || {
+        x.estimate()
+    })
+    .map(|(segs, _, marks, whole)| (segs, marks, whole))
 }
 
 /// A chunk as it came last (Done's own copy), for the transcript made again
@@ -561,33 +849,36 @@ pub fn run_growing(
 struct Kept {
     start: i64,
     end: i64,
-    toks: Vec<Tok>,
+    heard: engine::Heard,
     retried: i32,
-    at_frame: i32,
+    speech: Vec<engine::Span>,
 }
 
 /// The run of a recording, a decoded array's or a growing one's: call runs
 /// the transcription with the chunk callback it is given; estimate, the
-/// recording's samples while pk_chunk_out's total is 0.
+/// recording's samples while pk_chunk_out's total is 0. asked, the language
+/// the model was told, is its sentences' and marks' language from the
+/// first chunk, as piquito-c's --language is.
+#[allow(clippy::too_many_arguments)]
 fn run_with<X: Recording>(
     model: &Model,
     x: &X,
+    asked: Option<String>,
     call: impl FnOnce(&mut dyn FnMut(&Done) -> bool) -> Result<bool, String>,
     speakers: Option<&mut Speakers>,
     mut progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
     estimate: impl Fn() -> usize,
-) -> Result<(Vec<Segment>, Vec<Window>, bool), String> {
-    let rate = model.rate() as f64;
+) -> Result<Ran, String> {
     let mut all = Vec::new();
     let mut windows = Vec::new();
     if stop() {
-        return Ok((all, windows, false));
+        return Ok((all, windows, Vec::new(), false));
     }
     let mut heard = speakers.map(|s| Heard::new(s, x.source())).transpose()?;
     // speakers turned off partway (Speakers::off_when)
     let mut dropped = false;
-    let mut open = Open::default();
+    let mut open = Open::asked(asked.as_deref());
     let mut done = 0.0;
     // the diarizer's trouble, which ends the run as the chunk callback can't
     let mut failed = None;
@@ -602,9 +893,9 @@ fn run_with<X: Recording>(
         kept[c.i] = Some(Kept {
             start: c.start,
             end: c.end,
-            toks: c.toks.to_vec(),
+            heard: c.heard.clone(),
             retried: c.retried,
-            at_frame: c.at_frame,
+            speech: c.speech.clone(),
         });
         // a provisional chunk's second coming: its words go into the
         // transcript made again at the end
@@ -613,42 +904,26 @@ fn run_with<X: Recording>(
             return !c.last && stop();
         }
         let stopping = !c.last && stop();
-        let held = open.words(model);
+        let held = open.words.len();
         // the recording's end, or where it stops: the sentence still open ends
         let end = c.last || stopping;
         if heard.as_ref().is_some_and(|h| h.turned_off()) {
             heard = None;
             dropped = true;
         }
-        let spk = match heard.as_mut().map(|h| h.tokens(model, c)).transpose() {
+        let spk = match heard.as_mut().map(|h| h.words(c)).transpose() {
             Ok(s) => s,
             Err(why) => {
                 failed = Some(why);
                 return true;
             }
         };
-        let segs = sentences(
-            model,
-            c.toks,
-            spk.as_deref(),
-            Place {
-                offset: c.start as f64 / rate,
-                base: c.at_frame,
-                stop: c.end as f64 / rate,
-                done: end,
-            },
-            &mut open,
-        );
+        let segs = sentences(model, c, spk.as_deref(), end, &mut open);
         // its words: those it ended in sentences and those it left open,
         // less the ones open from before it
-        let words = (segs.iter().map(|s| s.words.len()).sum::<usize>() + open.words(model))
+        let words = (segs.iter().map(|s| s.words.len()).sum::<usize>() + open.words.len())
             .saturating_sub(held);
-        windows.push(Window {
-            start: c.start as f64 / rate,
-            end: c.end as f64 / rate,
-            words,
-            retried: c.retried,
-        });
+        windows.push(window(model, c, words));
         done = match c.total {
             0 => (c.end as f64 / estimate().max(1) as f64).min(0.99),
             total => c.done as f64 / total as f64,
@@ -660,6 +935,24 @@ fn run_with<X: Recording>(
     if let Some(why) = failed {
         return Err(why);
     }
+    // the passages where the model likely failed, of a run heard to its
+    // end: from every chunk as it came last
+    let marks = if whole {
+        let (mut tw, mut sp) = (Vec::new(), Vec::new());
+        for k in kept.iter().flatten() {
+            let w = k.heard.twords(k.start, model.rate());
+            let ends = word_ends(k.start, k.end, &k.heard, &w, model.rate() as i64);
+            tw.extend(w.into_iter().zip(ends).map(|(w, e)| TWord {
+                end: e,
+                said: e,
+                ..w
+            }));
+            add_speech(&mut sp, &k.speech);
+        }
+        marks_of(model, asked.as_deref(), &tw, &sp)
+    } else {
+        Vec::new()
+    };
     // a growing recording heard to its end, or one with speakers: the
     // transcript as the decoded array's run makes it, from each chunk's
     // last coming, and its speakers from the held run's rows as they ended
@@ -669,7 +962,7 @@ fn run_with<X: Recording>(
             h.renumber();
         }
         let n = kept.len();
-        let mut open = Open::default();
+        let mut open = Open::asked(asked.as_deref());
         let (mut segs, mut wins) = (Vec::new(), Vec::new());
         for (i, k) in kept.iter().enumerate() {
             let Some(k) = k else {
@@ -680,38 +973,22 @@ fn run_with<X: Recording>(
                 provisional: false,
                 start: k.start,
                 end: k.end,
-                toks: &k.toks,
+                heard: &k.heard,
                 retried: k.retried,
                 last: i + 1 == n,
                 done: 0,
                 total: 0,
-                at_frame: k.at_frame,
+                speech: k.speech.clone(),
             };
-            let held = open.words(model);
-            let spk = heard.as_mut().map(|h| h.tokens(model, &c)).transpose()?;
-            let s = sentences(
-                model,
-                c.toks,
-                spk.as_deref(),
-                Place {
-                    offset: c.start as f64 / rate,
-                    base: c.at_frame,
-                    stop: c.end as f64 / rate,
-                    done: c.last,
-                },
-                &mut open,
-            );
-            let words = (s.iter().map(|s| s.words.len()).sum::<usize>() + open.words(model))
+            let held = open.words.len();
+            let spk = heard.as_mut().map(|h| h.words(&c)).transpose()?;
+            let s = sentences(model, &c, spk.as_deref(), c.last, &mut open);
+            let words = (s.iter().map(|s| s.words.len()).sum::<usize>() + open.words.len())
                 .saturating_sub(held);
-            wins.push(Window {
-                start: c.start as f64 / rate,
-                end: c.end as f64 / rate,
-                words,
-                retried: c.retried,
-            });
+            wins.push(window(model, &c, words));
             segs.extend(s);
         }
-        segs.extend(open.close(model));
+        segs.extend(open.close());
         all = segs;
         windows = wins;
         if dropped {
@@ -722,10 +999,10 @@ fn run_with<X: Recording>(
         if let Some(h) = heard {
             h.stretches()?;
         }
-        return Ok((all, windows, whole));
+        return Ok((all, windows, marks, whole));
     }
-    // a sentence still open where pktito ended with no last chunk to close it
-    let mut rest: Vec<Segment> = open.close(model).into_iter().collect();
+    // a sentence still open where the engine ended with no last chunk to close it
+    let mut rest: Vec<Segment> = open.close().into_iter().collect();
     // none of the speakers found before they were turned off: the
     // transcript is one without them, whose speakers the switch finds
     // again from the recording
@@ -741,7 +1018,7 @@ fn run_with<X: Recording>(
     if let (Some(h), true) = (heard, whole) {
         h.stretches()?;
     }
-    Ok((all, windows, whole))
+    Ok((all, windows, marks, whole))
 }
 
 /// A recording as run_with and find read it beside the transcription, for
@@ -753,8 +1030,8 @@ trait Recording {
     /// Its length in samples: a growing one's the container's word for it
     /// until the decoder ends (Growing::estimate).
     fn length(&self) -> usize;
-    /// As the library reads it, for the held run (pktito::Hold).
-    fn source(&self) -> pktito::Source<'_>;
+    /// As the library reads it, for the held run (engine::Hold).
+    fn source(&self) -> engine::Source<'_>;
 }
 
 impl Recording for &[f32] {
@@ -764,27 +1041,27 @@ impl Recording for &[f32] {
     fn length(&self) -> usize {
         self.len()
     }
-    fn source(&self) -> pktito::Source<'_> {
-        pktito::Source::Floats(self)
+    fn source(&self) -> engine::Source<'_> {
+        engine::Source::Floats(self)
     }
 }
 
-impl Recording for &pktito::Growing {
+impl Recording for &engine::Growing {
     fn growing(&self) -> bool {
         true
     }
     fn length(&self) -> usize {
         self.estimate()
     }
-    fn source(&self) -> pktito::Source<'_> {
-        pktito::Source::Growing(self)
+    fn source(&self) -> engine::Source<'_> {
+        engine::Source::Growing(self)
     }
 }
 
-/// What a run with speakers keeps (Speakers): the held run (pktito::Hold,
-/// libpktito docs/SHORT_SPEAKERS.md), its rows so far, whether it has given
+/// What a run with speakers keeps (Speakers): the held run (engine::Hold,
+/// libpiquito docs/SHORT_SPEAKERS.md), its rows so far, whether it has given
 /// them all, and each diarizer column's speaker, numbered from 1 in the
-/// order its first word comes (0 until it says one), as pktito-c numbers
+/// order its first word comes (0 until it says one), as piquito-c numbers
 /// them (cli.c's chunk_words); the library's columns are numbered by who
 /// speaks first. A voice under a minute that has gone quiet is taken out of
 /// the diarizer's numbers later in the run, and the rows from before its
@@ -794,8 +1071,8 @@ impl Recording for &pktito::Growing {
 /// speaker 0, "other" (pk_held_others).
 struct Heard<'h> {
     model: &'h Model,
-    hold: Option<pktito::Hold<'h>>,
-    held: Option<pktito::Held>,
+    hold: Option<engine::Hold<'h>>,
+    held: Option<engine::Held>,
     stretches: &'h mut Vec<Stretch>,
     heard: &'h mut bool,
     off: Option<&'h (dyn Fn() -> bool + 'h)>,
@@ -806,7 +1083,7 @@ struct Heard<'h> {
 }
 
 impl<'h> Heard<'h> {
-    fn new<'a: 'h>(s: &'h mut Speakers<'a>, x: pktito::Source<'h>) -> Result<Heard<'h>, String> {
+    fn new<'a: 'h>(s: &'h mut Speakers<'a>, x: engine::Source<'h>) -> Result<Heard<'h>, String> {
         let Speakers {
             model,
             diar,
@@ -817,7 +1094,7 @@ impl<'h> Heard<'h> {
         } = s;
         let model: &'h Model = model;
         stretches.clear();
-        let mut hold = pktito::Hold::new(diar, model, x)?;
+        let mut hold = engine::Hold::new(diar, model, x)?;
         if let Some(f) = recheck.as_deref() {
             hold.notify(f);
         }
@@ -839,28 +1116,38 @@ impl<'h> Heard<'h> {
         self.off.is_some_and(|off| off())
     }
 
-    /// The speaker of each of a chunk's tokens, its word's: the held run's
-    /// rows asked for until they cover the encoder frame the chunk's last
-    /// word ends in, or are all there are (pk_hold_to), then each word's by
-    /// NeMo's rule (pk_speakers), its samples those of its frames from the
-    /// chunk's start, as pktito-c's are; once the run has ended, a held
-    /// voice that took no number "other", 0.
-    fn tokens(&mut self, model: &Model, c: &Done) -> Result<Vec<i32>, String> {
-        let frame = (model.frame_seconds() * model.rate() as f64).round() as i64;
+    /// The speaker of each of a chunk's words: the held run's rows asked
+    /// for until they cover the 80 ms the chunk's last word ends in, or are
+    /// all there are (pk_hold_to), then each word's by NeMo's rule
+    /// (pk_speakers), its samples from the recording's start, as piquito-c's
+    /// are; once the run has ended, a held voice that took no number
+    /// "other", 0. A word the model has no time for takes the samples where
+    /// the word before it ended.
+    fn words(&mut self, c: &Done) -> Result<Vec<i32>, String> {
         let row = (self.model.frame_seconds() * self.model.rate() as f64).round() as i64;
         let width = self.model.speakers();
-        let words = model.words(c.toks);
-        let spans: Vec<Span> = words
+        let mut last = 0i64;
+        let spans: Vec<Span> = c
+            .heard
+            .words
             .iter()
-            .map(|w| Span {
-                start: c.start + w.start as i64 * frame,
-                end: c.start + w.end as i64 * frame,
+            .map(|w| {
+                let (start, end) = if w.start < 0 {
+                    (last, last)
+                } else {
+                    (w.start as i64, w.end as i64)
+                };
+                last = end;
+                Span {
+                    start: c.start + start,
+                    end: c.start + end,
+                }
             })
             .collect();
-        // through the end of the frame holding the last word's last sample
+        // through the end of the 80 ms holding the last word's last sample
         let need = spans
             .last()
-            .map_or(0, |w| ((w.end - 1).max(0) / frame + 1) * frame);
+            .map_or(0, |w| ((w.end - 1).max(0) / FRAME + 1) * FRAME);
         let want = ((need + row - 1) / row).max(0) as usize;
         if !self.ended && self.rows.len() / width < want {
             if let Some(hold) = self.hold.as_mut() {
@@ -872,13 +1159,13 @@ impl<'h> Heard<'h> {
                 self.ended = rows.len() / width < want;
             }
         }
-        let mut column = pktito::speakers(self.model, &self.rows, frame as u32, &spans);
+        let mut column = engine::speakers(self.model, &self.rows, &spans);
         if let Some(held) = &self.held {
             held.others(&spans, &mut column);
         }
-        let mut out = vec![-1i32; c.toks.len()];
-        for (w, &col) in words.iter().zip(&column) {
-            let who = match col {
+        Ok(column
+            .iter()
+            .map(|&col| match col {
                 // "other": a held voice that took no number
                 c if c < 0 => 0,
                 c => {
@@ -887,23 +1174,10 @@ impl<'h> Heard<'h> {
                         self.count += 1;
                         *n = self.count;
                     }
-                    *n
+                    *n as i32
                 }
-            };
-            for k in w.tok..w.tok + w.ntok {
-                out[k as usize] = who as i32;
-            }
-        }
-        // every token is in a word (pk_words); one that were not would take
-        // the speaker before it
-        let mut last = out.iter().copied().find(|&s| s >= 0).unwrap_or(1);
-        for s in out.iter_mut() {
-            if *s < 0 {
-                *s = last;
-            }
-            last = *s;
-        }
-        Ok(out)
+            })
+            .collect())
     }
 
     /// The run heard to its end (pk_hold_end): the rows as they ended, the
@@ -932,7 +1206,7 @@ impl<'h> Heard<'h> {
     fn stretches(mut self) -> Result<(), String> {
         self.end()?;
         let rate = self.model.rate() as f64;
-        let mut out: Vec<Stretch> = pktito::speaker_segments(self.model, &self.rows)
+        let mut out: Vec<Stretch> = engine::speaker_segments(self.model, &self.rows)
             .into_iter()
             .filter_map(|g| {
                 let n = *self.number.get(g.speaker as usize)?;
@@ -954,7 +1228,7 @@ impl<'h> Heard<'h> {
 
 /// A held run's voices that took no number, as stretches of "other", 0,
 /// in the order of the rest (start, then speaker).
-fn others(held: &pktito::Held, rate: f64) -> Vec<Stretch> {
+fn others(held: &engine::Held, rate: f64) -> Vec<Stretch> {
     held.held
         .iter()
         .filter(|(_, _, s)| s.is_none())
@@ -966,196 +1240,264 @@ fn others(held: &pktito::Held, rate: f64) -> Vec<Stretch> {
         .collect()
 }
 
-/// The tokens a chunk ended with after its last sentence: the sentence it
-/// ended in the middle of, its frames counted from the recording's start
-/// as pk_sentences counts them; for each token, the seconds its chunk
-/// started at and the frames that added, for the words' times, which stay
-/// each chunk's own, and where its word ends (word_ends); and the words'
-/// language, once pk_language says.
+/// The words a chunk ended with after its last sentence: the sentence it
+/// ended in the middle of, its words in the recording's time as
+/// pk_sentences reads them (pk_twords); where each ends on the screen
+/// (word_ends); each one's speaker, with speakers; and the words' language,
+/// once pk_language_guess says.
 #[derive(Default)]
 struct Open {
-    toks: Vec<Tok>,
-    at: Vec<(f64, i32)>,
-    ends: Vec<f64>,
-    // each token's speaker, with speakers (Heard::tokens)
+    words: Vec<TWord>,
+    ends: Vec<i64>,
+    // each word's speaker, with speakers (Heard::words)
     spk: Vec<i32>,
     lang: Option<String>,
-    // the words so far, until pk_language names their language
-    heard: Vec<String>,
+    // the words so far, until pk_language_guess names their language
+    heard: Vec<TWord>,
 }
 
 impl Open {
+    /// None open yet, in the language the model was told, if it was.
+    fn asked(language: Option<&str>) -> Open {
+        Open {
+            lang: language.map(str::to_string),
+            ..Default::default()
+        }
+    }
+
     /// The open sentence as a segment, if there is one, and none open after.
-    fn close(&mut self, model: &Model) -> Option<Segment> {
-        if self.toks.is_empty() {
+    fn close(&mut self) -> Option<Segment> {
+        if self.words.is_empty() {
             return None;
         }
-        let toks = std::mem::take(&mut self.toks);
-        let at = std::mem::take(&mut self.at);
+        let words = std::mem::take(&mut self.words);
         let ends = std::mem::take(&mut self.ends);
         let spk = std::mem::take(&mut self.spk);
-        Some(segment(
-            model,
-            &toks,
-            &at,
-            &ends,
-            spk.first().map(|&s| s as u32),
-        ))
-    }
-
-    /// How many words the open sentence has so far.
-    fn words(&self, model: &Model) -> usize {
-        model.words(&self.toks).len()
+        Some(segment(&words, &ends, spk.first().map(|&s| s as u32)))
     }
 }
 
-/// Where each of a chunk's words ends, in seconds, for each of its tokens:
-/// at its last token's end, but no later than the chunk's (stop, the end
-/// of the audio it was heard in), nor than the next word's start, and no
-/// earlier than its own, as pktito-c's word_ends has it. A token's length
-/// is the model's guess, and a chunk's last word often runs past the chunk
-/// (in 67 of a 37-minute podcast's 89 chunks, libpktito 3712e60), into the
-/// next chunk's first word. A chunk's words all start inside it.
-fn word_ends(model: &Model, toks: &[Tok], offset: f64, stop: f64) -> Vec<f64> {
-    let frame = model.frame_seconds();
-    let words = model.words(toks);
-    let mut ends = vec![0.0; toks.len()];
-    for (k, w) in words.iter().enumerate() {
-        let s = offset + w.start as f64 * frame;
-        let mut e = (offset + w.end as f64 * frame).min(stop);
-        if let Some(n) = words.get(k + 1) {
-            e = e.min(offset + n.start as f64 * frame);
-        }
-        ends[w.tok as usize..(w.tok + w.ntok) as usize].fill(e.max(s));
-    }
-    ends
-}
-
-/// Tokens as a segment: their text whole, each word timed in seconds (its
-/// end, ends' for its first token), and whose they are, where there are
-/// speakers.
-fn segment(
-    model: &Model,
-    toks: &[Tok],
-    at: &[(f64, i32)],
-    ends: &[f64],
-    speaker: Option<u32>,
-) -> Segment {
-    let frame = model.frame_seconds();
-    let time = |i: usize, f: i32| at[i].0 + (f - at[i].1) as f64 * frame;
-    let words: Vec<Word> = model
-        .words(toks)
-        .iter()
-        .map(|w| {
-            let (first, last) = (w.tok as usize, (w.tok + w.ntok - 1) as usize);
-            Word {
-                start: time(first, w.start),
-                end: ends[first],
-                text: model.text(&toks[first..=last]),
+/// Where each of a chunk's words ends, in ms of the recording: at its last
+/// token's end, but no later than the chunk's (the end of the audio it was
+/// heard in), nor than the next word's start, and no earlier than its own,
+/// as piquito-c's word_ends has it. A token's length is the model's guess,
+/// and a chunk's last word often runs past the chunk (in 67 of a 37-minute
+/// podcast's 89 chunks, libpiquito 3712e60), into the next chunk's first
+/// word. A chunk's words all start inside it. A word the model has no time
+/// for ends where pk_twords put it.
+fn word_ends(start: i64, end: i64, heard: &engine::Heard, tw: &[TWord], rate: i64) -> Vec<i64> {
+    let ms = |sample: i64| (sample * 1000 + rate / 2) / rate;
+    let w = &heard.words;
+    let stop = end - start;
+    (0..w.len())
+        .map(|k| {
+            if w[k].start < 0 {
+                return tw[k].end;
             }
+            let mut e = (w[k].end as i64).min(stop);
+            if let Some(n) = w.get(k + 1).filter(|n| n.start >= 0) {
+                e = e.min(n.start as i64);
+            }
+            ms(start + e.max(w[k].start as i64))
+        })
+        .collect()
+}
+
+/// Words as a segment: their texts joined, a space before each that is not
+/// glued, each word timed in seconds (its end, ends'), and whose they are,
+/// where there are speakers.
+fn segment(tw: &[TWord], ends: &[i64], speaker: Option<u32>) -> Segment {
+    let words: Vec<Word> = tw
+        .iter()
+        .zip(ends)
+        .map(|(w, &e)| Word {
+            start: w.start as f64 / 1000.0,
+            end: e as f64 / 1000.0,
+            text: w.text.clone(),
+            glued: w.glued,
         })
         .collect();
     Segment {
         start: words.first().map_or(0.0, |w| w.start),
         end: words.last().map_or(0.0, |w| w.end),
-        text: model.text(toks),
+        text: text_of(&words),
         words,
         speaker,
     }
 }
 
-/// Where a chunk lies in its recording: starting offset seconds and base
-/// frames into it (pk_chunk_out.at_frame), ending stop seconds into it;
-/// done, whether it is the recording's last.
-struct Place {
-    offset: f64,
-    base: i32,
-    stop: f64,
-    done: bool,
-}
-
-/// A chunk's tokens as sentences, after the tokens open before it
-/// (pk_sentences): spk, each token's speaker, with speakers, a change of
-/// which ends a sentence too; at, where the chunk lies in the recording.
-/// The tokens after the last sentence are left open, for the next chunk.
+/// A chunk's words as sentences, after the words open before it
+/// (pk_sentences): spk, each word's speaker, with speakers, a change of which
+/// ends a sentence too; done, whether the chunk is the recording's last. The
+/// words after the last sentence are left open, for the next chunk.
 fn sentences(
     model: &Model,
-    toks: &[Tok],
+    c: &Done,
     spk: Option<&[i32]>,
-    at: Place,
+    done: bool,
     open: &mut Open,
 ) -> Vec<Segment> {
-    let Place {
-        offset,
-        base,
-        stop,
-        done,
-    } = at;
-    open.ends.extend(word_ends(model, toks, offset, stop));
-    // the chunk's frames from the recording's start, as pk_sentences counts
-    // them: plus its start in whole frames (base, pk_chunk_out.at_frame)
-    for t in toks {
-        open.toks.push(Tok {
-            frame: t.frame + base,
-            ..*t
-        });
-        open.at.push((offset, base));
-    }
+    let rate = model.rate();
+    let tw = c.heard.twords(c.start, rate);
+    open.ends
+        .extend(word_ends(c.start, c.end, c.heard, &tw, rate as i64));
     if let Some(s) = spk {
         open.spk.extend_from_slice(s);
     }
     let with = spk.is_some();
     // the words' language, for pk_sentences's rules of one language's:
-    // English for a model of English alone, else pk_language's once it
-    // names one
+    // English for a model of English alone, else pk_language_guess's once
+    // it names one
     if open.lang.is_none() {
         match crate::model::entry(&model.name()) {
             Some(e) if e.languages == ["en"] => open.lang = Some("en".into()),
             _ => {
-                open.heard.extend(
-                    model
-                        .words(toks)
-                        .iter()
-                        .map(|w| model.text(&toks[w.tok as usize..(w.tok + w.ntok) as usize])),
-                );
-                let heard: Vec<&str> = open.heard.iter().map(|w| w.trim()).collect();
-                open.lang = crate::pktito::language(&heard);
+                open.heard.extend(tw.iter().cloned());
+                open.lang = crate::engine::language(&open.heard);
                 if open.lang.is_some() {
                     open.heard = Vec::new();
                 }
             }
         }
     }
-    let found = model
-        .sentences(
-            &open.toks,
-            with.then_some(open.spk.as_slice()),
-            open.lang.as_deref(),
-            done,
-        )
-        .unwrap_or_default();
+    open.words.extend(tw);
+    let found = engine::sentences(
+        &open.words,
+        with.then_some(open.spk.as_slice()),
+        open.lang.as_deref(),
+        done,
+    )
+    .unwrap_or_default();
     let out: Vec<Segment> = found
         .iter()
         .map(|s| {
             let r = s.first as usize..(s.first + s.n) as usize;
             let speaker = with.then(|| open.spk[s.first as usize] as u32);
-            segment(
-                model,
-                &open.toks[r.clone()],
-                &open.at[r.clone()],
-                &open.ends[r],
-                speaker,
-            )
+            segment(&open.words[r.clone()], &open.ends[r], speaker)
         })
         .collect();
     let used = found.last().map_or(0, |s| (s.first + s.n) as usize);
-    open.toks.drain(..used);
-    open.at.drain(..used);
+    open.words.drain(..used);
     open.ends.drain(..used);
     if with {
         open.spk.drain(..used);
     }
     out
+}
+
+#[cfg(test)]
+mod passage {
+    use super::{passage_cut, splice, Segment, Stretch, Word};
+
+    fn seg(words: &[(f64, f64, &str)], speaker: Option<u32>) -> Segment {
+        let words: Vec<Word> = words
+            .iter()
+            .map(|&(start, end, text)| Word {
+                start,
+                end,
+                text: text.into(),
+                glued: false,
+            })
+            .collect();
+        Segment {
+            start: words[0].start,
+            end: words[words.len() - 1].end,
+            text: super::text_of(&words),
+            words,
+            speaker,
+        }
+    }
+
+    /// A gap of no words (conv2's 24.5 to 35.6 s): heard again from the
+    /// word before's end to the word after's start, the new words between
+    /// the two sentences and nothing of theirs heard twice.
+    #[test]
+    fn a_gap_is_filled() {
+        let old = vec![
+            seg(&[(21.8, 22.5, "Stuff"), (22.6, 24.5, "him.")], None),
+            seg(&[(35.6, 36.0, "Hullo,"), (36.1, 36.5, "Bertie.")], None),
+        ];
+        let (a, b) = passage_cut(&old, 24.513, 35.552, 60.0);
+        assert_eq!((a, b), (24.5, 35.6));
+        let new = vec![seg(&[(25.0, 25.5, "Hoorah"), (25.6, 26.0, "boys.")], None)];
+        let out = splice(old, a, b, new, &[]);
+        let texts: Vec<&str> = out.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(texts, ["Stuff him.", "Hoorah boys.", "Hullo, Bertie."]);
+    }
+
+    /// A loop's words inside the passage go, those of its sentence outside
+    /// it stay, as segments of their own; the new words take the speaker
+    /// heard most over them.
+    #[test]
+    fn a_loop_is_replaced() {
+        let old = vec![seg(
+            &[
+                (10.0, 10.4, "We"),
+                (10.5, 11.0, "said"),
+                (12.0, 12.4, "go"),
+                (12.5, 12.9, "go"),
+                (13.0, 13.4, "go"),
+                (20.0, 20.5, "then."),
+            ],
+            Some(1),
+        )];
+        let (a, b) = passage_cut(&old, 11.5, 19.0, 60.0);
+        assert_eq!((a, b), (11.0, 20.0));
+        let new = vec![seg(&[(12.0, 12.5, "going"), (12.6, 13.0, "home")], None)];
+        let heard = [
+            Stretch {
+                start: 9.0,
+                end: 12.2,
+                speaker: 1,
+            },
+            Stretch {
+                start: 12.2,
+                end: 19.0,
+                speaker: 2,
+            },
+        ];
+        let out = splice(old, a, b, new, &heard);
+        let got: Vec<(&str, Option<u32>)> =
+            out.iter().map(|s| (s.text.as_str(), s.speaker)).collect();
+        assert_eq!(
+            got,
+            [
+                ("We said", Some(1)),
+                ("going home", Some(2)),
+                ("then.", Some(1))
+            ]
+        );
+    }
+
+    /// conv2's edges as v2 heard them with 2 s about the cut: the words
+    /// before and after it heard again, one stretched into the pause, go;
+    /// the passage's own stay.
+    #[test]
+    fn words_heard_twice_go() {
+        let old = vec![
+            seg(
+                &[(23.63, 24.11, "counselled"), (24.11, 24.51, "him.")],
+                None,
+            ),
+            seg(&[(35.55, 35.95, "Hullo,"), (35.95, 36.35, "Bertie")], None),
+        ];
+        let heard = vec![
+            seg(&[(23.63, 24.35, "counseled"), (24.35, 25.23, "him.")], None),
+            seg(&[(25.23, 25.63, "After"), (34.19, 35.15, "Angor.")], None),
+            seg(&[(35.47, 35.87, "Hello,"), (35.87, 36.51, "Bertie.")], None),
+        ];
+        let out = super::inside(heard, 24.51, 35.55, &old);
+        let texts: Vec<&str> = out.iter().map(|s| s.text.as_str()).collect();
+        assert_eq!(texts, ["After Angor."]);
+    }
+
+    /// At the recording's edges the cut runs to them.
+    #[test]
+    fn edges() {
+        let old = vec![seg(&[(30.0, 31.0, "end.")], None)];
+        assert_eq!(passage_cut(&old, 2.0, 20.0, 40.0), (0.0, 30.0));
+        assert_eq!(passage_cut(&old, 32.0, 39.0, 40.0), (31.0, 40.0));
+    }
 }
 
 #[cfg(test)]
@@ -1204,6 +1546,123 @@ mod sent {
 
 #[cfg(test)]
 mod files {
+    /// `PKAPP_MODEL=parakeet-tdt-0.6b-v2.pkf PKAPP_SPEECH=conv2.wav
+    /// PKAPP_JSON=conv2.json [PKAPP_DIARIZER=nemotron-3-diarization.pkf]
+    /// [PKAPP_LANGUAGE=de] cargo test the_apps_json -- --ignored`,
+    /// PKAPP_JSON piquito-c's `--cpu --json` of the recording (with
+    /// --diarizer and --language where PKAPP_DIARIZER and PKAPP_LANGUAGE
+    /// are): the apps' JSON, made as the window makes it (a growing
+    /// recording's run, the language a person chose, what made it, its
+    /// marks, the speakers' default names), is piquito-c's document but for
+    /// its "chunks", which the apps keep none of. Not a lone voice's recording with speakers:
+    /// the apps leave its name out of the captions' lines (format.rs,
+    /// Transcript).
+    #[test]
+    #[ignore]
+    fn the_apps_json_is_piquito_cs() {
+        use crate::engine::{Diar, GpuMode, Growing, Model};
+        let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
+        let model = Model::load(&var("PKAPP_MODEL")).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+        asr.set_gpu(GpuMode::Cpu);
+        if let Ok(code) = std::env::var("PKAPP_LANGUAGE") {
+            asr.set_language(&model, Some(&code));
+        }
+        let heard = std::env::var_os("PKAPP_DIARIZER")
+            .map(|p| Model::load(std::path::Path::new(&p)).unwrap());
+        let mut diar = heard.as_ref().map(|h| {
+            let mut d = Diar::new(h, 0).unwrap();
+            d.set_gpu(GpuMode::Cpu);
+            d
+        });
+        let speech = var("PKAPP_SPEECH");
+        let x = crate::decode::decode(&speech).unwrap();
+        let g = Growing::new();
+        g.set_estimate(x.len());
+        g.push(&x);
+        g.end();
+        let made = crate::format::Made::of(&model, &asr).heard_by(heard.as_ref());
+        let mut speakers = heard
+            .as_ref()
+            .zip(diar.as_mut())
+            .map(|(h, d)| super::Speakers::new(h, d));
+        let (segs, marks, whole) =
+            super::run_growing(&model, &mut asr, &g, speakers.as_mut(), |_, _| {}, || false)
+                .unwrap();
+        assert!(whole && speakers.as_ref().is_none_or(|s| s.heard));
+        let (name, by) = (model.name(), heard.as_ref().map(|h| h.name()));
+        let file = speech.file_name().unwrap().to_string_lossy();
+        let t = crate::format::Transcript {
+            name: &file,
+            duration: x.len() as f64 / crate::decode::RATE as f64,
+            model: Some(&name),
+            segments: &segs,
+            names: heard.as_ref().map(|_| &[][..]),
+            diarizer: by.as_deref(),
+            name_lone: false,
+            made: Some(&made),
+            marks: &marks,
+        };
+        let ours = crate::format::text(&t, "json", false).unwrap();
+        let theirs = std::fs::read_to_string(var("PKAPP_JSON")).unwrap();
+        let theirs = match theirs.find(",\n  \"chunks\": [") {
+            Some(i) => format!("{}\n}}\n", &theirs[..i]),
+            None => theirs,
+        };
+        assert!(ours == theirs, "the apps':\n{ours}");
+    }
+
+    /// `PKAPP_MODEL=cohere-transcribe-2.0-nano.pkf
+    /// PKAPP_OTHER=parakeet-tdt-0.6b-v2.pkf PKAPP_SPEECH=conv2.wav cargo
+    /// test passage_heard_again -- --ignored --nocapture`: a transcript's
+    /// passage (conv2's 24.5 to 35.6 s, where v2 writes nothing) heard
+    /// again by another model, with PASSAGE_CONTEXT about it, and spliced
+    /// in: words in it, and the words on either side of it each once
+    #[test]
+    #[ignore]
+    fn passage_heard_again() {
+        let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
+        let run = |m: &'static str, x: &[f32]| {
+            let model = crate::engine::Model::load(&var(m)).unwrap();
+            let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+            super::run_windows(&model, &mut asr, x, None, |_, _| {}, || false).unwrap()
+        };
+        let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
+        let rate = crate::decode::RATE as f64;
+        let (old, ..) = run("PKAPP_MODEL", &x);
+        let (a, b) = super::passage_cut(&old, 24.513, 35.552, x.len() as f64 / rate);
+        let (pa, pb) = (a - super::PASSAGE_CONTEXT, b + super::PASSAGE_CONTEXT);
+        let (mut new, _, mut marks, _) = run(
+            "PKAPP_OTHER",
+            &x[(pa * rate) as usize..(pb * rate) as usize],
+        );
+        super::shifted(&mut new, &mut marks, pa);
+        let new = super::inside(new, a, b, &old);
+        let text = |s: &[super::Segment]| {
+            s.iter()
+                .map(|s| s.text.clone())
+                .collect::<Vec<_>>()
+                .join(" | ")
+        };
+        println!(
+            "cut {a:.2}-{b:.2}\nold: {}\nnew: {}",
+            text(&old),
+            text(&new)
+        );
+        let out = super::splice(old.clone(), a, b, new.clone(), &[]);
+        println!("out: {}", text(&out));
+        let words = |s: &[super::Segment]| s.iter().map(|s| s.words.len()).sum::<usize>();
+        let kept = |s: &[super::Segment]| {
+            s.iter()
+                .flat_map(|s| &s.words)
+                .filter(|w| (w.start + w.end) / 2.0 < a || (w.start + w.end) / 2.0 > b)
+                .count()
+        };
+        assert!(words(&new) > 0);
+        assert_eq!(words(&out), kept(&old) + words(&new));
+        assert!(out.windows(2).all(|p| p[0].end <= p[1].start + 0.01));
+    }
+
     /// `PKAPP_MODEL=parakeet-tdt-0.6b-v2.pkf
     /// PKAPP_DIARIZER=nemotron-3-diarization.pkf PKAPP_SPEECH=conv2.wav
     /// cargo test speakers_turned_off_partway -- --ignored`: speakers the
@@ -1214,10 +1673,10 @@ mod files {
     fn speakers_turned_off_partway() {
         use std::cell::Cell;
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_MODEL")).unwrap();
-        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
-        let heard = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&heard, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_MODEL")).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+        let heard = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&heard, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let words = |segs: &[super::Segment]| {
             segs.iter()
@@ -1255,14 +1714,52 @@ mod files {
     /// a decoder fills it (LIB-8), in pieces of uneven sizes at an uneven
     /// pace, ends with the transcript of the decoded array, sentences,
     /// words, times and speakers, and the same speakers' bar
+    /// A language a person chose, told to a model that takes one
+    /// (Asr::set_language): the same words as unasked where it is the
+    /// recording's, other words where it is not, and a code the model has
+    /// not, or None again, the model left to hear it. PKAPP_MODEL a Cohere
+    /// .pkf, PKAPP_SPEECH an English recording.
+    #[test]
+    #[ignore]
+    fn language_asked() {
+        let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
+        let model = crate::engine::Model::load(&var("PKAPP_MODEL")).unwrap();
+        assert!(model.caps().takes_language);
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+        let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
+        let mut text = |lang: Option<&str>| {
+            asr.set_language(&model, lang);
+            let (segs, all) = super::run(&model, &mut asr, &x, None, |_, _| {}, || false).unwrap();
+            assert!(all);
+            segs.iter()
+                .map(|s| s.text.as_str())
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let own = text(None);
+        let en = text(Some("en"));
+        let de = text(Some("de"));
+        let xx = text(Some("xx"));
+        let again = text(None);
+        eprintln!("own: {own}\nen:  {en}\nde:  {de}");
+        assert_eq!(xx, own);
+        assert_eq!(again, own);
+        assert_ne!(de, own);
+        let same = |a: &str, b: &str| {
+            let (a, b): (Vec<_>, Vec<_>) = (a.split(' ').collect(), b.split(' ').collect());
+            a.iter().zip(&b).filter(|(x, y)| x == y).count() as f64 / a.len().max(b.len()) as f64
+        };
+        assert!(same(&en, &own) > 0.9, "en {:.2}", same(&en, &own));
+    }
+
     #[test]
     #[ignore]
     fn growing_is_whole() {
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_MODEL")).unwrap();
-        let mut asr = crate::pktito::Asr::new(&model, super::threads_wanted()).unwrap();
-        let heard = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&heard, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_MODEL")).unwrap();
+        let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
+        let heard = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&heard, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let json = |segs: &[super::Segment]| serde_json::to_string(segs).unwrap();
         for speakers in [false, true] {
@@ -1280,10 +1777,10 @@ mod files {
                 assert!(all);
                 (segs, s.stretches)
             };
-            let g = crate::pktito::Growing::new();
+            let g = crate::engine::Growing::new();
             g.set_estimate(x.len());
             let mut s = super::Speakers::new(&heard, &mut diar);
-            let (segs, all) = std::thread::scope(|sc| {
+            let (segs, _, all) = std::thread::scope(|sc| {
                 sc.spawn(|| {
                     // pieces of 0.1 to 9.7 s, a pause now and then
                     let (mut at, mut k) = (0usize, 7u64);
@@ -1330,10 +1827,10 @@ mod files {
     #[ignore]
     fn find_in_pieces_is_whole() {
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&model, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
-        let rows = |pieces: usize, diar: &mut crate::pktito::Diar| {
+        let rows = |pieces: usize, diar: &mut crate::engine::Diar| {
             diar.reset();
             let mut r = Vec::new();
             for p in x.chunks(pieces) {
@@ -1362,8 +1859,8 @@ mod files {
     fn find_growing_is_find() {
         use super::{Segment, Word};
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&model, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let secs = x.len() as f64 / model.rate() as f64;
         let words = (0..(secs / 0.4) as usize)
@@ -1371,6 +1868,7 @@ mod files {
                 start: i as f64 * 0.4,
                 end: i as f64 * 0.4 + 0.3,
                 text: "w".into(),
+                glued: false,
             })
             .collect();
         let segments = vec![Segment {
@@ -1382,7 +1880,7 @@ mod files {
         }];
         let json = |r: (Vec<Segment>, Vec<super::Stretch>)| serde_json::to_string(&r).unwrap();
         let whole = json(super::find(&model, &mut diar, &x, segments.clone(), |_, _| {}).unwrap());
-        let g = crate::pktito::Growing::new();
+        let g = crate::engine::Growing::new();
         let (mut calls, mut last) = (0, 0.0);
         let streamed = std::thread::scope(|sc| {
             sc.spawn(|| {
@@ -1424,8 +1922,8 @@ mod files {
     fn find_as_it_goes_is_found() {
         use super::{Segment, Stretch, Word};
         let var = |k| std::path::PathBuf::from(std::env::var(k).expect(k));
-        let model = crate::pktito::Model::load(&var("PKAPP_DIARIZER")).unwrap();
-        let mut diar = crate::pktito::Diar::new(&model, 0).unwrap();
+        let model = crate::engine::Model::load(&var("PKAPP_DIARIZER")).unwrap();
+        let mut diar = crate::engine::Diar::new(&model, 0).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let secs = x.len() as f64 / model.rate() as f64;
         let words = (0..(secs / 0.4) as usize)
@@ -1433,6 +1931,7 @@ mod files {
                 start: i as f64 * 0.4,
                 end: i as f64 * 0.4 + 0.3,
                 text: "w".into(),
+                glued: false,
             })
             .collect();
         let segments = vec![Segment {

@@ -1,7 +1,7 @@
 //! The Android app's way in (android/, in Kotlin): the models and their
 //! download, the model, a recording's samples, transcribing, the formats
 //! and the recent list, behind the native methods of
-//! net.pktito.app.Engine. Kotlin owns the screen, the files and the service
+//! net.piquito.app.Engine. Kotlin owns the screen, the files and the service
 //! that keeps a transcription running; this owns what the desktop's Rust
 //! owns, the same code, so a recording gives the same transcript here as on
 //! every other platform.
@@ -12,7 +12,7 @@
 //! RuntimeException, never across into Java.
 
 use crate::{
-    audio, audiocache, decode, download, editions, format, model, pktito, recent, transcribe, view,
+    audio, audiocache, decode, download, editions, engine, format, model, recent, transcribe, view,
     voices,
 };
 use jni::errors::ThrowRuntimeExAndDefault;
@@ -31,8 +31,8 @@ use std::sync::{Arc, Mutex};
 /// transcription at a time (Kotlin's service queues them).
 struct Loaded {
     // declared first, so dropped first: it reads the model
-    asr: pktito::Asr,
-    model: pktito::Model,
+    asr: engine::Asr,
+    model: engine::Model,
     /// its encoder on the NPU (Engine.npu)
     npu: bool,
 }
@@ -62,6 +62,19 @@ struct Transcript {
     /// Its speakers hidden by its own switch (recent.rs, Transcript).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hidden: bool,
+    /// The passages where the model likely failed, and the language of its
+    /// words, as the window's transcript keeps them (recent.rs, Transcript):
+    /// the screen's "No words for 1:12 of speech", and the language
+    /// Transcribe again starts on.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    marks: Vec<transcribe::Mark>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    language: String,
+    /// What made it, for the JSON (format::Made): the engine, the models
+    /// with their files' digests, what the model was asked; the diarizer's
+    /// once one found its speakers. Kotlin keeps it as it comes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    made: Option<format::Made>,
 }
 
 impl Transcript {
@@ -69,7 +82,7 @@ impl Transcript {
     /// switch shows them (speakers), as the window's formats have them; and
     /// with none where the diarizer heard the recording and no one spoke,
     /// which the screen has no switch for: the JSON's "speakers": [], as
-    /// pktito-c's and pktito-cli's.
+    /// piquito-c's and piquito-cli's.
     fn formatted<'t>(&'t self, name: &'t str, speakers: bool) -> format::Transcript<'t> {
         let speakers =
             speakers || format::no_one_spoke(&self.diarizer, self.hidden, &self.segments);
@@ -81,6 +94,8 @@ impl Transcript {
             names: speakers.then_some(&self.names[..]),
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
+            made: self.made.as_ref(),
+            marks: &self.marks,
         }
     }
 }
@@ -90,8 +105,8 @@ impl Transcript {
 /// holds it while the switch is on).
 struct DiarLoaded {
     // declared first, so dropped first: it reads the model
-    diar: pktito::Diar,
-    model: pktito::Model,
+    diar: engine::Diar,
+    model: engine::Model,
     /// Where its race's count is kept, for what, and the threads it was
     /// given (transcribe::diar_threads, diar_ran).
     dir: PathBuf,
@@ -104,11 +119,11 @@ impl DiarLoaded {
     /// race kept before on this device (transcribe::diar_threads), from the
     /// device's JSON (Device::here).
     fn load(path: &Path, device: &str) -> Result<DiarLoaded, String> {
-        let model = pktito::Model::load(path)?;
+        let model = engine::Model::load(path)?;
         let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
         let here = self::device(device)?.here;
         let given = transcribe::diar_threads(&dir, &here);
-        let diar = pktito::Diar::new(&model, given)?;
+        let diar = engine::Diar::new(&model, given)?;
         Ok(DiarLoaded {
             diar,
             model,
@@ -190,7 +205,7 @@ fn answer<'a, const N: usize>(
 /// Engine.load(path): the model at path and a transcriber for it, on one
 /// thread a core (the engine's choice among them), as the window's.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_load<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_load<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     path: JString<'a>,
@@ -198,8 +213,8 @@ pub extern "system" fn Java_net_pktito_app_Engine_load<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<jlong> {
             let path = path.try_to_string(env)?;
-            let loaded = pktito::Model::load(Path::new(&path)).and_then(|model| {
-                let asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
+            let loaded = engine::Model::load(Path::new(&path)).and_then(|model| {
+                let asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
                 Ok(Loaded {
                     asr,
                     model,
@@ -215,7 +230,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_load<'a>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_free<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_free<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     handle: jlong,
@@ -228,7 +243,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_free<'a>(
 /// Engine.about(handle): the model, the backend and the threads, for the
 /// screen to say what it is running on.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_about<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_about<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     handle: jlong,
@@ -239,7 +254,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_about<'a>(
             let about = format!(
                 "{}, {}{}, {} threads",
                 l.model.name(),
-                pktito::backend(),
+                engine::backend(),
                 if l.npu {
                     ", the encoder on the NPU"
                 } else {
@@ -263,13 +278,13 @@ fn npu_libs(libs: &str) {
     );
 }
 
-/// Engine.npuChip(libs): the phone's NPU as QNN describes it (pktito::
+/// Engine.npuChip(libs): the phone's NPU as QNN describes it (engine::
 /// qnn_chip), as editions::Runtime::Qnn's chip names the one a graph is for; an
 /// IOException with why where QNN finds none: a phone of another make, a
 /// Snapdragon whose NPU's library the app does not bring in libs, or a
 /// build without QNN.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_npuChip<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     libs: JString<'a>,
@@ -277,7 +292,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             npu_libs(&libs.try_to_string(env)?);
-            match pktito::qnn_chip() {
+            match engine::qnn_chip() {
                 Ok(chip) => Ok(env.new_string(chip)?.into()),
                 Err(why) => throw(env, &why).map(|_| JObject::null()),
             }
@@ -285,36 +300,55 @@ pub extern "system" fn Java_net_pktito_app_Engine_npuChip<'a>(
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
-/// Engine.npu(handle, graph, libs): handle's encoder on the phone's NPU
-/// (pktito::Asr::use_qnn), the graph at graph, compiled for this chip:
-/// the seconds QNN took to read it, or an IOException with why where it
-/// refused it, the model's own encoder then the one, where it has one.
-/// Under PKTITO_REFUSE_NPU=1 (editions::refusing_for_test) every graph is
+/// Engine.npu(handle, graph, libs, device): handle's encoder on the
+/// phone's NPU (engine::Asr::use_qnn), the graph at graph, compiled for
+/// this chip or another of its Hexagon, which is checked first, once on
+/// this phone (device, Editions.device's JSON; npucheck.rs): the seconds it
+/// took, or an IOException with why where QNN refused it or it failed its
+/// check, the model's own encoder then the one, where it has one; Kotlin
+/// records it as a refusal (Engine.refuse).
+/// Under PIQUITO_REFUSE_NPU=1 (editions::refusing_for_test) every graph is
 /// refused, for a refusal's path on any phone.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_npu<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     handle: jlong,
     graph: JString<'a>,
     libs: JString<'a>,
+    device: JString<'a>,
 ) -> jdouble {
+    use crate::npucheck::{self, Before};
     unowned
         .with_env(|env| -> jni::errors::Result<jdouble> {
             let l = unsafe { &mut *(handle as *mut Loaded) };
             let graph = graph.try_to_string(env)?;
             if editions::refusing_for_test() {
-                return throw(env, "PKTITO_REFUSE_NPU=1").map(|_| 0.0);
+                return throw(env, "PIQUITO_REFUSE_NPU=1").map(|_| 0.0);
+            }
+            let d = match self::device(&device.try_to_string(env)?) {
+                Ok(d) => d,
+                Err(why) => return throw(env, &why).map(|_| 0.0),
+            };
+            let found = model::npu_edition(Path::new(&graph));
+            let before = found.map_or(Before::Run, |(dir, e, ed)| npucheck::before(dir, e, ed, &d));
+            if let Before::Refused(why) = before {
+                return throw(env, &why).map(|_| 0.0);
             }
             npu_libs(&libs.try_to_string(env)?);
             let t = std::time::Instant::now();
-            match l.asr.use_qnn(Path::new(&graph)) {
-                Ok(()) => {
-                    l.npu = true;
-                    Ok(t.elapsed().as_secs_f64())
-                }
-                Err(why) => throw(env, &why).map(|_| 0.0),
+            if let Err(why) = l.asr.use_qnn(Path::new(&graph)) {
+                return throw(env, &why).map(|_| 0.0);
             }
+            if let (Before::Check(sha), Some((dir, e, ed))) = (&before, found) {
+                if let Err(why) = npucheck::run(&l.model, &mut l.asr, sha) {
+                    l.asr.stop_qnn();
+                    return throw(env, &why).map(|_| 0.0);
+                }
+                npucheck::passed(dir, e, ed, &d);
+            }
+            l.npu = true;
+            Ok(t.elapsed().as_secs_f64())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -338,9 +372,10 @@ pub extern "system" fn Java_net_pktito_app_Engine_npu<'a>(
 /// (ios.rs). Stopped (Engine.stop) before or while the recording is read,
 /// it is a transcript of nothing, not complete, with no duration. With
 /// voices, the folder of the recent list, a complete transcript's speakers
-/// are cut for Engine.hear (stash).
+/// are cut for Engine.hear (stash). language, where it is not "", is told to
+/// a model that takes one (Transcribe again), as the window's job tells it.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     handle: jlong,
@@ -349,15 +384,28 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
     name: JString<'a>,
     kept: JObject<'a>,
     voices: JString<'a>,
+    language: JString<'a>,
     progress: JObject<'a>,
 ) -> JObject<'a> {
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             let l = unsafe { &mut *(handle as *mut Loaded) };
             let kept = kept_as(env, &kept)?;
+            // Transcribe again's language, told to a model that takes one;
+            // "" for each chunk's own, set every run so that a language told
+            // once is not the next run's
+            let language = language.try_to_string(env)?;
+            l.asr.set_language(
+                &l.model,
+                (!language.is_empty()).then_some(language.as_str()),
+            );
             let mut d = (diar != 0).then(|| unsafe { &mut *(diar as *mut DiarLoaded) });
             // the diarizer's model's name, which the JSON names
             let heard_by = d.as_ref().map(|d| d.model.name()).unwrap_or_default();
+            // what makes the transcript, which the JSON names: the engine,
+            // the models and what they are asked
+            let made = format::Made::of(&l.model, &l.asr);
+            let made_by = d.as_ref().map(|d| format::Named::of(&d.model));
             let mut speakers = d.as_mut().map(|d| {
                 transcribe::Speakers::new(&d.model, &mut d.diar)
                     .off_when(|| QUIET.load(Ordering::Relaxed))
@@ -376,6 +424,9 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
                     stretches: Vec::new(),
                     diarizer: String::new(),
                     hidden: false,
+                    marks: Vec::new(),
+                    language: String::new(),
+                    made: None,
                 };
                 serde_json::to_string(&t).unwrap_or_default()
             };
@@ -393,7 +444,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
             // (LIB-8): the decoder on a thread of its own, filling x, the
             // transcription reading it as it fills; Stop, while the
             // decoder goes, cancels x, which ends both
-            let x = pktito::Growing::new();
+            let x = engine::Growing::new();
             if let Some(y) = hit {
                 x.set_estimate(y.len());
                 x.push(&y);
@@ -536,7 +587,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
                 )?;
                 Ok(())
             })?;
-            let (segments, complete) = match run {
+            let (segments, marks, complete) = match run {
                 Ok(r) => r,
                 // a slim file's encoder is the NPU's alone: the NPU failed a
                 // chunk, which a whole file's encoder would have run on the
@@ -550,10 +601,11 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
             };
             // the diarizer, where it heard the whole recording: not where the
             // switch went off before the end
-            let diarizer = match speakers.as_ref().is_some_and(|s| s.heard) {
-                true => heard_by,
-                false => String::new(),
+            let (diarizer, made_by) = match speakers.as_ref().is_some_and(|s| s.heard) {
+                true => (heard_by, made_by),
+                false => (String::new(), None),
             };
+            let language = transcribe::language_of(&l.model.name(), &segments).unwrap_or_default();
             let t = Transcript {
                 duration,
                 complete,
@@ -563,6 +615,12 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
                 stretches: speakers.map(|s| s.stretches).unwrap_or_default(),
                 diarizer,
                 hidden: false,
+                marks,
+                language,
+                made: Some(format::Made {
+                    diarizer: made_by,
+                    ..made
+                }),
             };
             // its speakers' clips, while the audio is here: heard once the
             // transcript is kept and shown (Engine.keep, Engine.hear)
@@ -579,7 +637,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_transcribe<'a>(
 /// recording, not as transcribe() starts: the model may load between the
 /// two, and a Stop tapped then was lost (0.9.8).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_begin<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_begin<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) {
@@ -591,7 +649,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_begin<'a>(
 /// reads the recording, within a percent of Android's decoder's reading
 /// of it, or before its next chunk.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_stop<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_stop<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) {
@@ -601,7 +659,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_stop<'a>(
 /// Engine.quiet(): the transcription running goes on without its speakers
 /// from its next chunk (QUIET), its transcript as one made without them.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_quiet<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_quiet<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) {
@@ -613,7 +671,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_quiet<'a>(
 /// desktop's; times puts each sentence's time before it in txt and md, and
 /// speakers each turn's name, where the switch shows them.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_format<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     transcript: JString<'a>,
@@ -649,7 +707,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_format<'a>(
 /// download together, or the set's once it is all here; kept, what a
 /// download that stopped kept of them. "" where this build offers none.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_diarizer<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_diarizer<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -686,7 +744,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_diarizer<'a>(
 /// kept alone. Nothing may have it loaded (Speakers.delete). Throws why it
 /// couldn't.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_deleteDiarizer<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_deleteDiarizer<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -712,7 +770,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_deleteDiarizer<'a>(
 /// transcribe() and findSpeakers(), let go with freeDiarizer(), which keeps
 /// what a race kept.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_loadDiarizer<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_loadDiarizer<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     path: JString<'a>,
@@ -732,7 +790,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_loadDiarizer<'a>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_freeDiarizer<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_freeDiarizer<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     handle: jlong,
@@ -778,7 +836,7 @@ fn kept_as<'a>(
 /// Engine.adoptKept(dir, from, to): transcript to takes transcript from's
 /// kept samples, where it has none (audiocache::adopt).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_adoptKept<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_adoptKept<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -800,7 +858,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_adoptKept<'a>(
 /// transcript but keep's, the recent list's ids newest first, let go, and the
 /// oldest past its cap.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_pruneKept<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_pruneKept<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -831,7 +889,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_pruneKept<'a>(
 /// transcribe::SoFar has them. A recording that can't be read throws its
 /// problem as transcribe() throws it.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_findSpeakers<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     diar: jlong,
@@ -850,6 +908,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
             let data = data.try_to_string(env)?;
             let id = id.try_to_string(env)?;
             let heard_by = d.model.name();
+            let named = format::Named::of(&d.model);
             let name = name.try_to_string(env)?;
             let json = transcript.try_to_string(env)?;
             let mut t: Transcript = match serde_json::from_str(&json) {
@@ -865,7 +924,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
             // the recording as Android's decoder reads it, the diarizer
             // hearing it as it fills (transcribe::find_growing), so that the
             // two take about as long as the slower of them
-            let x = pktito::Growing::new();
+            let x = engine::Growing::new();
             if let Some(y) = hit {
                 x.set_estimate(y.len());
                 x.push(&y);
@@ -959,6 +1018,9 @@ pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
                 .unwrap_or_default();
             // named though it found no one: the JSON's "speakers": []
             t.diarizer = heard_by;
+            if let Some(m) = t.made.as_mut() {
+                m.diarizer = Some(named.clone());
+            }
             t.segments = segments;
             t.stretches = stretches;
             t.names = names;
@@ -969,6 +1031,9 @@ pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
                 k.names = t.names.clone();
                 k.stretches = t.stretches.clone();
                 k.diarizer = t.diarizer.clone();
+                if let Some(m) = k.made.as_mut() {
+                    m.diarizer = Some(named);
+                }
                 k.hidden = false;
                 if let Err(p) = recent::replace(Path::new(&data), &k) {
                     return throw(env, &p.line()).map(|_| JObject::null());
@@ -989,7 +1054,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_findSpeakers<'a>(
 /// else they speak (voices::renamed_by_hand): {"changed": the transcripts
 /// whose names that changed, each {recent, names, proposed}}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_keepSpeakers<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_keepSpeakers<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1029,9 +1094,10 @@ fn listed<'a>(env: &mut Env<'a>, data: &Path) -> jni::errors::Result<JObject<'a>
 /// and a video's frame rate. data is the app's files folder, which
 /// Android's backup and its move to a new phone take (Recents.data); the
 /// models and the recordings' copies stay in no_backup, which they leave
-/// out.
+/// out. null where the list can't be read (recent::read): the screen shows
+/// none and lets go of nothing for not being on it (Recents.refresh).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_recent<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_recent<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1039,7 +1105,11 @@ pub extern "system" fn Java_net_pktito_app_Engine_recent<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             let data = PathBuf::from(data.try_to_string(env)?);
-            listed(env, &data)
+            let json = match recent::read(&data) {
+                Ok(items) => serde_json::to_string(&items).unwrap_or_default(),
+                Err(_) => "null".to_string(),
+            };
+            Ok(env.new_string(json)?.into())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -1052,15 +1122,20 @@ pub extern "system" fn Java_net_pktito_app_Engine_recent<'a>(
 /// transcript this one takes the place of are this one's (voices::carry, as
 /// the window's job). {"items": the list after, as recent() gives it}, and
 /// where names were carried, the transcript's speakers with them:
-/// {"carried": {segments, names, stretches}}.
+/// {"carried": {segments, names, stretches}}. With again (Transcribe
+/// again), the transcript it takes the place of is kept in it as its
+/// newest earlier version, where the file has not changed since, as the
+/// window's (main.rs, job); and {"opened": the transcript as openRecent
+/// gives it}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_keep<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_keep<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
     item: JString<'a>,
     transcript: JString<'a>,
     peaks: JByteArray<'a>,
+    again: jboolean,
 ) -> JObject<'a> {
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
@@ -1093,7 +1168,16 @@ pub extern "system" fn Java_net_pktito_app_Engine_keep<'a>(
                     *of = item.id.clone();
                 }
             }
-            let t = recent::Transcript {
+            let old = again
+                .then(|| {
+                    recent::list(&data)
+                        .into_iter()
+                        .find(|i| i.path == item.path && i.id != item.id)
+                })
+                .flatten()
+                .and_then(|i| recent::load(&data, &i.id).ok())
+                .filter(|o| !o.item.changed(item.size, item.modified));
+            let mut t = recent::Transcript {
                 item,
                 peaks,
                 segments,
@@ -1101,13 +1185,24 @@ pub extern "system" fn Java_net_pktito_app_Engine_keep<'a>(
                 stretches,
                 diarizer: t.diarizer,
                 hidden: t.hidden,
+                marks: t.marks,
+                language: t.language,
+                made: t.made,
+                versions: Vec::new(),
+                passages: Vec::new(),
             };
+            if let Some(old) = &old {
+                t.keep(old);
+            }
             if let Err(why) = recent::add(&data, &t) {
                 return throw(env, &why).map(|_| JObject::null());
             }
             let mut out = serde_json::json!({ "items": recent::list(&data) });
             if let Some(c) = carried {
                 out["carried"] = c;
+            }
+            if again {
+                out["opened"] = recent::opened(t);
             }
             Ok(env.new_string(out.to_string())?.into())
         })
@@ -1118,7 +1213,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_keep<'a>(
 /// keeps it, in JSON: its Item's fields, its loudness (peaks) and its
 /// segments.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_openRecent<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_openRecent<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1129,10 +1224,94 @@ pub extern "system" fn Java_net_pktito_app_Engine_openRecent<'a>(
             let data = PathBuf::from(data.try_to_string(env)?);
             let id = id.try_to_string(env)?;
             match recent::load(&data, &id) {
-                Ok(t) => Ok(env
-                    .new_string(serde_json::to_string(&t).unwrap_or_default())?
-                    .into()),
+                Ok(t) => Ok(env.new_string(recent::opened(t).to_string())?.into()),
                 Err(p) => throw(env, &p.line()).map(|_| JObject::null()),
+            }
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Engine.useVersion(data, id, n): a transcript's earlier version n shown
+/// in its place, what it showed kept where n was (recent::use_version);
+/// the transcript as openRecent gives it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_useVersion<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+    data: JString<'a>,
+    id: JString<'a>,
+    n: jint,
+) -> JObject<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JObject<'a>> {
+            let data = PathBuf::from(data.try_to_string(env)?);
+            let id = id.try_to_string(env)?;
+            match recent::use_version(&data, &id, n.max(0) as usize) {
+                Ok(t) => Ok(env.new_string(recent::opened(t).to_string())?.into()),
+                Err(p) => throw(env, &p.line()).map(|_| JObject::null()),
+            }
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Engine.hearAgain(handle, fd, name, kept, data, id, start, end, language):
+/// Transcribe again for a passage (recent::hear_again): the transcript id
+/// of the recent list in data, its words from start to end heard again by
+/// the model loaded at handle, told language where it is not "" (a model
+/// that takes one), from the recording as it was kept (kept, audiocache)
+/// or read again from fd; the transcript kept with the one before as an
+/// earlier version, and given as openRecent gives it. A recording that
+/// can't be read throws its problem as transcribe() throws it.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_hearAgain<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+    handle: jlong,
+    fd: jint,
+    name: JString<'a>,
+    kept: JObject<'a>,
+    data: JString<'a>,
+    id: JString<'a>,
+    start: jdouble,
+    end: jdouble,
+    language: JString<'a>,
+) -> JObject<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JObject<'a>> {
+            let l = unsafe { &mut *(handle as *mut Loaded) };
+            let kept = kept_as(env, &kept)?;
+            let name = name.try_to_string(env)?;
+            let data = PathBuf::from(data.try_to_string(env)?);
+            let id = id.try_to_string(env)?;
+            let language = language.try_to_string(env)?;
+            let mut t = match recent::load(&data, &id) {
+                Ok(t) => t,
+                Err(p) => return throw(env, &p.line()).map(|_| JObject::null()),
+            };
+            let x = match kept
+                .as_ref()
+                .and_then(|(dir, id, src)| audiocache::load(dir, id, src))
+            {
+                Some(x) => x,
+                None => {
+                    let g = engine::Growing::new();
+                    if let Err(e) = decode::decode_fd_into(fd, &name, &mut |_| false, &g) {
+                        let p = e.problem();
+                        let why = serde_json::json!({ "key": p.key, "detail": p.detail });
+                        return throw(env, &why.to_string()).map(|_| JObject::null());
+                    }
+                    g.into_vec()
+                }
+            };
+            l.asr.set_language(
+                &l.model,
+                (!language.is_empty()).then_some(language.as_str()),
+            );
+            let heard = recent::hear_again(&l.model, &mut l.asr, &x, &mut t, start, end)
+                .and_then(|_| recent::put(&data, &t).map_err(|p| p.line()));
+            match heard {
+                Ok(()) => Ok(env.new_string(recent::opened(t).to_string())?.into()),
+                Err(why) => throw(env, &why).map(|_| JObject::null()),
             }
         })
         .resolve::<ThrowRuntimeExAndDefault>()
@@ -1141,7 +1320,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_openRecent<'a>(
 /// Engine.forget(data, id): one transcript off the recent list; the file it
 /// was made from is not touched. The list after.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_forget<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_forget<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1163,7 +1342,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_forget<'a>(
 /// Engine.clearRecent(data): the recent list emptied, once the person says
 /// so: the screen asks first, as the desktop's window does.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_clearRecent<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_clearRecent<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1183,7 +1362,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_clearRecent<'a>(
 /// seconds since 1970 (0 where its provider does not say), in place of
 /// the ones it was kept with (recent::relink).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_relink<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_relink<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1216,13 +1395,13 @@ pub extern "system" fn Java_net_pktito_app_Engine_relink<'a>(
 /// fp32)"), for About's version line, as the desktop's status has it. No
 /// model is loaded for it.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_backend<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_backend<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) -> JObject<'a> {
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
-            Ok(env.new_string(pktito::backend())?.into())
+            Ok(env.new_string(engine::backend())?.into())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
@@ -1231,7 +1410,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_backend<'a>(
 /// Models (build.rs, credits), as JSON: [{name, task, by, license,
 /// license_url, source, and changes and notice where it has them}].
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_credits<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_credits<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) -> JObject<'a> {
@@ -1267,13 +1446,13 @@ fn edition(e: &'static model::Entry, id: &str) -> Result<&'static editions::Edit
         .ok_or_else(|| format!("{}: no edition {id}", e.name))
 }
 
-/// Engine.catalog(dir, device): the models models.pktito.net serves, as
+/// Engine.catalog(dir, device): the models models.piquito.net serves, as
 /// JSON, each as the core's view of it in dir, the app's models folder, for
 /// device (editions::view; docs/EDITIONS.md): the edition chosen, what runs,
 /// why the NPU refused the one that fits best, the offer. No model is
 /// loaded for it.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_catalog<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_catalog<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1286,12 +1465,12 @@ pub extern "system" fn Java_net_pktito_app_Engine_catalog<'a>(
                 Ok(d) => d,
                 Err(why) => return throw(env, &why).map(|_| JObject::null()),
             };
-            // and after them a retired model that runs here, with its
-            // successor's name (retired_by): what runs until that is here
             let mut views: Vec<serde_json::Value> = model::CATALOG
                 .iter()
                 .map(|e| json(&editions::view(&dir, e, &d)))
                 .collect();
+            // and after them a retired model that runs here, with its
+            // successor's name (retired_by): what runs until that is here
             for r in model::retired_here(&dir) {
                 let mut v = json(&editions::view(&dir, &r.entry, &d));
                 v["retired_by"] = r.by.into();
@@ -1304,11 +1483,81 @@ pub extern "system" fn Java_net_pktito_app_Engine_catalog<'a>(
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Engine.copyOf(bytes, sha): the catalog or retired model a model file
+/// copied in is, byte for byte, by its size and SHA-256
+/// (model::known_copy), as JSON {"name", "key", "file"}, file its whole
+/// .pkf's name in the models folder; null for none. Models.open puts such a
+/// copy where that model's download goes.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_copyOf<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+    bytes: jlong,
+    sha: JString<'a>,
+) -> JObject<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JObject<'a>> {
+            let sha = sha.try_to_string(env)?;
+            match model::known_copy(bytes as u64, &sha) {
+                Some(e) => Ok(env
+                    .new_string(
+                        serde_json::json!({"name": e.name, "key": e.key, "file": e.whole().file})
+                            .to_string(),
+                    )?
+                    .into()),
+                None => Ok(JObject::null()),
+            }
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Engine.ranked(dir, device, languages): the catalog for the languages
+/// someone speaks (a JSON array of codes, the first the one spoken most),
+/// as JSON in the order the screens list it, each model with whether it is
+/// the recommended one and the language that took it larger, its dots in
+/// each language, its download here and whether it would be slow here
+/// (editions::ranked).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_ranked<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+    dir: JString<'a>,
+    device: JString<'a>,
+    languages: JString<'a>,
+) -> JObject<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JObject<'a>> {
+            let dir = PathBuf::from(dir.try_to_string(env)?);
+            let d = match self::device(&device.try_to_string(env)?) {
+                Ok(d) => d,
+                Err(why) => return throw(env, &why).map(|_| JObject::null()),
+            };
+            let languages: Vec<String> = match serde_json::from_str(&languages.try_to_string(env)?)
+            {
+                Ok(l) => l,
+                Err(why) => {
+                    return throw(env, &format!("languages: {why}")).map(|_| JObject::null())
+                }
+            };
+            let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+            let list = editions::ranked(
+                model::CATALOG,
+                &languages,
+                &d,
+                &editions::Refusals::read(&dir),
+            );
+            Ok(env
+                .new_string(serde_json::to_string(&list).unwrap_or_default())?
+                .into())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// Engine.adopt(dir): the files in dir from before 0.9.6 given their
 /// records, swaps cut short finished (editions::adopt). Once a launch, off
 /// the main thread: a whole .pkf takes about 2 s.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_adopt<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_adopt<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1324,7 +1573,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_adopt<'a>(
 /// Engine.pending(dir, name): whether name has a download that checked and
 /// waits to be put in place (editions::pending).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_pending<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_pending<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1344,7 +1593,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_pending<'a>(
 /// why. Only while no engine holds name's files: the transcriber lets go of
 /// it first (Transcriber.model).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_settle<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_settle<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1368,7 +1617,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_settle<'a>(
 /// Whether it was, as the refusals now say: an Older graph refused says
 /// nothing of the catalog's, which Manage models then offers.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_refuse<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_refuse<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1400,7 +1649,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_refuse<'a>(
 /// NPU's edition has run from its own slim file (editions::ran). Whether it
 /// was.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_ran<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_ran<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1426,7 +1675,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_ran<'a>(
 /// (editions::remove_part, forget). The engine lets go of it first
 /// (Models.delete).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_delete<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_delete<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1482,7 +1731,7 @@ fn wanted(dir: &Path, name: &str, files: &str) -> Result<Vec<model::Wanted>, Str
 /// at most ten a second while bytes come, and last how it ended. The last
 /// file's path, or "" where it stopped short: paused, cancelled or failed.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_download<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_download<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1546,7 +1795,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_download<'a>(
 /// Engine.pauseDownload(): the download running stops before its next read,
 /// keeping what it has; download() goes on from there.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_pauseDownload<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_pauseDownload<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) {
@@ -1558,7 +1807,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_pauseDownload<'a>(
 /// Engine.retryDownload(): the download running, waiting to try again after
 /// the network failed it, tries now.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_retryDownload<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_retryDownload<'a>(
     _unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
 ) {
@@ -1573,7 +1822,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_retryDownload<'a>(
 /// the app's models folder, as its thread would have (false): each file's
 /// part, and each file, done or one an update left (download::Job::run_files).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_cancelDownload<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_cancelDownload<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     dir: JString<'a>,
@@ -1602,7 +1851,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_cancelDownload<'a>(
 /// means to its user, as the catalog's key ("model_file.not_model"), for
 /// the app's words, as the window words it (model::trouble).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_trouble<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_trouble<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     why: JString<'a>,
@@ -1635,7 +1884,7 @@ fn own(fd: jint) -> Option<fs::File> {
 /// thread of the screen's choosing: an MP3's frames, 192,000 in 74
 /// minutes, are each read. viewIndexFree lets it go.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_viewIndex<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_viewIndex<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     fd: jint,
@@ -1650,7 +1899,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_viewIndex<'a>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_viewIndexFree<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_viewIndexFree<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     index: jlong,
@@ -1669,7 +1918,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_viewIndexFree<'a>(
 /// a handle for viewStart, viewSize and viewRead, a player's data source;
 /// 0 where it cannot be cut. viewFree lets it go.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_view<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_view<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     index: jlong,
@@ -1686,7 +1935,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_view<'a>(
 /// Engine.viewStart(view): where the view's first sample is in the
 /// recording, in seconds, which the player's time in it is counted from.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_viewStart<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_viewStart<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     view: jlong,
@@ -1700,7 +1949,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_viewStart<'a>(
 
 /// Engine.viewSize(view): its bytes.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_viewSize<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_viewSize<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     view: jlong,
@@ -1717,7 +1966,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_viewSize<'a>(
 /// the player's thread: how many, -1 at the view's end, or on a read the
 /// file refused.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_viewRead<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_viewRead<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     view: jlong,
@@ -1745,7 +1994,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_viewRead<'a>(
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_viewFree<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_viewFree<'a>(
     mut unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     view: jlong,
@@ -1768,7 +2017,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_viewFree<'a>(
 /// names were recognized; {} where it named no one, no clips wait for id,
 /// or the model is not here. Seconds, off the main thread.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_hear<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_hear<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1791,11 +2040,11 @@ pub extern "system" fn Java_net_pktito_app_Engine_hear<'a>(
         if !path.is_file() {
             return Ok(serde_json::json!({}));
         }
-        let model = pktito::Model::load(&path)?;
+        let model = engine::Model::load(&path)?;
         // the library's threads (pk_embed_new: a phone's prime and big
         // cores, eight at most): a Galaxy S24's six take 106 ms a clip of
         // 4 s where two take 194, and a recording has 24 clips at most
-        let mut embed = pktito::Embed::new(&model, 0)?;
+        let mut embed = engine::Embed::new(&model, 0)?;
         let r = voices::hear(&data, &id, cut, &mut embed)?;
         voices::prune(&data);
         Ok(match r {
@@ -1810,7 +2059,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_hear<'a>(
 /// it is turned on, "people": each {id, name, transcripts, voices: [{id,
 /// audio, file}]}, by name}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voices<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voices<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1834,7 +2083,7 @@ fn changed(r: Result<Vec<voices::Renamed>, String>) -> Result<serde_json::Value,
 /// Engine.voicesOn(data, on): recognizing speakers turned on or off
 /// (voices::set_on).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voicesOn<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voicesOn<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1848,7 +2097,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_voicesOn<'a>(
 /// Engine.voiceRename(data, person, name): a saved person renamed; to
 /// another person's name, the two made one (voices::rename_person).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voiceRename<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voiceRename<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1863,7 +2112,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_voiceRename<'a>(
 /// Engine.voiceForget(data, person): a saved person forgotten
 /// (voices::delete_person).
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voiceForget<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voiceForget<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1877,7 +2126,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_voiceForget<'a>(
 /// Engine.voicesDeleteAll(data): every saved voice let go, the people and
 /// each transcript's clips (voices::delete_all). {}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voicesDeleteAll<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voicesDeleteAll<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1891,7 +2140,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_voicesDeleteAll<'a>(
 /// Engine.voiceRemove(data, person, voice): one voice of a person's several
 /// let go (voices::remove_voice). {}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voiceRemove<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voiceRemove<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1912,7 +2161,7 @@ fn digits(id: &str) -> bool {
 /// Engine.voiceWav(data, voice): a saved voice's clip, a WAV to play:
 /// {"path"}; thrown where it is not there.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_voiceWav<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_voiceWav<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1930,7 +2179,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_voiceWav<'a>(
 /// Engine.updating(data): {"updating": whether Engine.hear will first make
 /// the saved voices again for this build's embedder (voices::updating)}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_updating<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_updating<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1945,7 +2194,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_updating<'a>(
 /// {"speakers": those with a clip to play, "proposed": those whose names
 /// were recognized}.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_heard<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_heard<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,
@@ -1966,7 +2215,7 @@ pub extern "system" fn Java_net_pktito_app_Engine_heard<'a>(
 /// Engine.heardWav(data, id, n): speaker n of transcript id as they were
 /// heard in it, a WAV to play: {"path"}; thrown where there is none.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_net_pktito_app_Engine_heardWav<'a>(
+pub extern "system" fn Java_net_piquito_app_Engine_heardWav<'a>(
     unowned: EnvUnowned<'a>,
     _class: JClass<'a>,
     data: JString<'a>,

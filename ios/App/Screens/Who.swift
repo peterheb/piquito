@@ -64,7 +64,7 @@ enum MarkSize {
 /// A speaker's mark and name: the mark mark-size of the name's text, its
 /// middle at the middle of the lowercase letters, half the x-height above
 /// the baseline, and mark-gap before the name, the design's Baseline rules
-/// (Peter, 2026-11-17: "make swatch 0.75em centered around x-height";
+/// ("make swatch 0.75em centered around x-height";
 /// Android's Marked). At 13 pt a 9.75 pt circle 7.8 from the name.
 struct MarkedName: View {
     let n: Int
@@ -122,8 +122,7 @@ struct MarkedName: View {
 /// in a sunk track of its own: Speakers, raised to the ground with an
 /// ink-muted edge while it is on, a check before the word then; 40 tall, as
 /// the field and the buttons it lines up with. One width on or off, so that
-/// a second tap where the first was turns them off again (Peter,
-/// 2026-11-15): off, the check keeps its place unseen and the word moves half
+/// a second tap where the first was turns them off again: off, the check keeps its place unseen and the word moves half
 /// of it over, to the middle, in the strip's 0.15 s. busy, it waits for the
 /// finding or the download under way.
 struct SpeakersSwitch: View {
@@ -186,8 +185,7 @@ struct SwitchFace: View {
 }
 
 /// While a transcription finds its speakers as it goes, the switch, which
-/// opens a menu of one: Turn off speakers, which transcribes faster (Peter,
-/// 2026-11-18: for a long recording of one voice). The speaker model takes as
+/// opens a menu of one: Turn off speakers, which transcribes faster (for a long recording of one voice). The speaker model takes as
 /// long again as the words or more on a phone: on a Galaxy S24 Ultra a
 /// 39-minute podcast took 1.6 to 2.6 times as long with it, on an iPhone 16e
 /// 4.7 times (Android's RunningSpeakers).
@@ -212,7 +210,7 @@ struct RunningSpeakers: View {
 /// The speakers of a transcript, for a phone, where the names over the
 /// transcript give way to the text (Chips): Hide speakers, each speaker,
 /// which finds where they speak as a name does (the one found checked), and
-/// Rename, a speaker each (Android's SpeakersMenu; Peter, 2026-11-18: "my
+/// Rename, a speaker each (Android's SpeakersMenu; "my
 /// intuition is to click Speakers like I'll get a drop-down menu"). A
 /// speaker whose name was recognized says so under it, where the desktop's
 /// menu has the mark: a menu's item has one image, and it is the speaker's
@@ -238,7 +236,7 @@ struct People {
 /// Rename them…, one tap, then the other speakers, to find one. What is the
 /// transcript's (Hide speakers, Rename with every speaker, Saved speakers…)
 /// stays the Speakers switch's menu, which the x beside the name brings
-/// back (Peter, 2026-12-05: the two menus may differ, and a name tapped
+/// back (the two menus may differ, and a name tapped
 /// should offer to rename that speaker).
 struct SpeakersMenu<Face: View>: View {
     let people: People
@@ -422,8 +420,7 @@ struct Chips: View {
 
 /// The (i) after the names with all 8 of the diarizer's speakers in use
 /// (app.js, limitHtml): a recording with more voices has some of them mixed
-/// up, which at 12 readers of 12 chapters looked like a fault (Peter,
-/// 2026-11-14, Alice's chapter 11). A tap says so, in a popover.
+/// up, which at 12 readers of 12 chapters looked like a fault (Alice's chapter 11). A tap says so, in a popover.
 private struct Limit: View {
     @State private var open = false
 
@@ -454,7 +451,7 @@ private struct Limit: View {
 }
 
 /// A row's place in its speaker's turn, for the line beside its text
-/// (app.css, .pk-seg[data-spk]; Peter, 2026-11-15): a 3 pt line in the
+/// (app.css, .pk-seg[data-spk]): a 3 pt line in the
 /// speaker's colour down each row of a turn, so that a turn reads as a
 /// paragraph of its own and its name, at its top, says whose. It starts and
 /// ends 8 pt inside the turn's first and last rows, 2 inside their text,

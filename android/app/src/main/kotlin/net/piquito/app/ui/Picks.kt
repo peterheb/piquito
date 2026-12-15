@@ -1,0 +1,95 @@
+package net.piquito.app.ui
+
+import android.content.res.Resources
+import android.icu.text.ListFormatter
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import net.piquito.app.Offer
+import net.piquito.app.R
+import net.piquito.app.Redo
+import net.piquito.app.mb
+
+/**
+ * Language names as one list in the screen's language, "English and Spanish" (ICU's ListFormatter,
+ * which Android has had since 8.0), each name as Redo.name gives it.
+ */
+fun listOfLanguages(res: Resources, langs: List<String>): String =
+    ListFormatter.getInstance(res.configuration.locales[0]).format(langs.map { Redo.name(it) })
+
+/**
+ * A model's size as the cards give it (app.js, sizeOf): megabytes under a gigabyte, else gigabytes
+ * to a tenth, "502 MB", "2.2 GB".
+ */
+fun sizeOf(res: Resources, bytes: Long): String =
+    if (bytes < 1_000_000_000L) res.getString(R.string.setup_size, mb(bytes))
+    else
+        res.getString(
+            R.string.setup_size_gb,
+            String.format(res.configuration.locales[0], "%.1f", bytes / 1e9),
+        )
+
+/**
+ * The person's languages to add or remove (Change, on the setup screen, in Manage models and in Add
+ * a model): every language a model offered here writes, by its name, theirs ticked, in a Modal, as
+ * About's sheets float. A tap takes effect at once; the last one ticked stays ticked, as one
+ * language is always theirs. One added goes last, the one spoken most staying first.
+ */
+@Composable
+fun LanguagesDialog(
+    offers: List<Offer>,
+    mine: List<String>,
+    onChange: (List<String>) -> Unit,
+    onClose: () -> Unit,
+) {
+    val p = pk
+    Modal(onClose) {
+        Column(
+            Modifier.widthIn(max = 400.dp.withText())
+                .fillMaxWidth()
+                .floating()
+                .padding(vertical = 20.dp)
+        ) {
+            Text(
+                stringResource(R.string.models_langs_title),
+                style = Type.ui,
+                color = p.ink,
+                modifier = Modifier.padding(horizontal = 24.dp).semantics { heading() },
+            )
+            Column(
+                Modifier.weight(1f, fill = false)
+                    .scrolls()
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
+            ) {
+                for (code in Redo.languages(offers)) {
+                    val on = code in mine
+                    Check(Redo.name(code), on) {
+                        if (!on) onChange(mine + code) else if (mine.size > 1) onChange(mine - code)
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                PkButton(
+                    stringResource(R.string.sheet_close),
+                    onClose,
+                    Modifier.widthIn(min = 80.dp),
+                )
+            }
+        }
+    }
+}

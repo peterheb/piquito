@@ -230,7 +230,7 @@ mod tests {
 
     #[test]
     fn serves_what_it_was_handed() {
-        let dir = std::env::temp_dir().join(format!("pktito-serve-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("piquito-serve-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let wav = dir.join("1761600000000.wav");
         let bytes: Vec<u8> = (0..1000u32).map(|i| (i % 251) as u8).collect();

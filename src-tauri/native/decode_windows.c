@@ -21,7 +21,7 @@
 /* Media Foundation, loaded the first time a file needs it rather than
  * linked: Windows Server and the N editions ship without it until the
  * Media Feature Pack adds it, and an exe that imports it does not start
- * there at all, where pktito still reads WAV itself (decode.rs). These four
+ * there at all, where the engine still reads WAV itself (decode.rs). These four
  * are every one of its functions this file calls. */
 typedef void (*fn)(void);
 static struct {

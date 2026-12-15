@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Merged over the Info.plist Tauri writes. pktito's model files, .pkf, as
-     a type of their own, with their icon (icons/model.icns,
+<!-- Merged over the Info.plist Tauri writes. Piquito's model files, .pkf,
+     as a type of their own, with their icon (icons/model.icns,
      scripts/model-icon.py), which Finder shows once the app is on the Mac.
      One double-clicked opens the app, which uses it as its model (main.rs,
-     hand_over and use_file): a viewer of them, so not their editor. -->
+     hand_over and use_file): a viewer of them, so not their editor. The
+     type's identifier keeps net.pktito.model, the format's name (.pkf),
+     not the app's, as Windows's pktito.model and Linux's
+     application/x-pktito-model do. -->
 <plist version="1.0">
 <dict>
 	<key>UTExportedTypeDeclarations</key>
@@ -13,7 +16,7 @@
 			<key>UTTypeIdentifier</key>
 			<string>net.pktito.model</string>
 			<key>UTTypeDescription</key>
-			<string>pktito model</string>
+			<string>Piquito model</string>
 			<key>UTTypeConformsTo</key>
 			<array>
 				<string>public.data</string>
@@ -33,7 +36,7 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>pktito model</string>
+			<string>Piquito model</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>

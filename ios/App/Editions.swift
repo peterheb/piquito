@@ -4,7 +4,7 @@ import UIKit
 /// chooses the edition of a model it runs as it chooses for every platform
 /// (docs/EDITIONS.md): from iOS 18 the Neural Engine's, the slim .pkf and
 /// its Core ML encoder (on an M1 iPad 254x real time on 0.6 of a core with
-/// 0.9.5's encoder, 271x with 0.9.6's, where pktito's CPU encoder is about
+/// 0.9.5's encoder, 271x with 0.9.6's, where the engine's CPU encoder is about
 /// 50x on all eight), unless Core ML refused that encoder here; else the
 /// CPU's, the whole .pkf. Swift keeps what only it can do: the Core ML
 /// load, its retry, and whether Core ML has compiled the encoder.
@@ -17,11 +17,15 @@ enum Editions {
             + (Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "")
     }
 
-    /// The device for the core, as JSON: iOS, its version, and here.
+    /// The device for the core, as JSON: iOS, its version, here, and its
+    /// memory in GiB, rounded down, which an edition's fast_memory is held
+    /// to (an 8 GB iPhone 16e reports 7.9: the 2B's Neural Engine edition
+    /// runs 74-106x real time there, and needs the room).
     static let device: String = {
         let v = ProcessInfo.processInfo.operatingSystemVersion
         let d: [String: Any] = [
             "system": "ios", "os": [v.majorVersion, v.minorVersion], "here": here,
+            "memory": ProcessInfo.processInfo.physicalMemory >> 30,
         ]
         let json = try? JSONSerialization.data(withJSONObject: d)
         return json.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
@@ -37,11 +41,11 @@ enum Editions {
         }
     }
 
-    /// PKTITO_REFUSE_NPU=1, as on every platform (editions.rs,
+    /// PIQUITO_REFUSE_NPU=1, as on every platform (editions.rs,
     /// refusing_for_test): Core ML refuses every encoder, so that a refusal's
     /// path can be walked on any device and in the Simulator, where Core ML
-    /// runs it on the Mac's processor (SIMCTL_CHILD_PKTITO_REFUSE_NPU=1).
-    static let refusingForTest = ProcessInfo.processInfo.environment["PKTITO_REFUSE_NPU"] == "1"
+    /// runs it on the Mac's processor (SIMCTL_CHILD_PIQUITO_REFUSE_NPU=1).
+    static let refusingForTest = ProcessInfo.processInfo.environment["PIQUITO_REFUSE_NPU"] == "1"
 
     /// Whether Core ML has compiled the encoder v runs on this system for
     /// this build: a load of it that worked here, remembered. The first load
@@ -88,7 +92,7 @@ enum Editions {
     /// refuses it, the core keeps the refusal and deletes the encoder
     /// (Core.refuse), and the model goes on with the whole .pkf's own encoder
     /// where that is here; where only the slim file was, Refused, and
-    /// nothing downloads by itself (Peter, 2026-11-05): the setup screen
+    /// nothing downloads by itself: the setup screen
     /// offers the whole file. Off the main thread.
     static func engine(for v: ModelView) throws -> Loaded {
         guard let r = v.runs else { throw CoreError(L("no_model")) }
@@ -108,7 +112,9 @@ enum Editions {
         for attempt in 1...2 {
             do {
                 let engine = try Engine(file: model)
-                if refusingForTest { throw CoreError("PKTITO_REFUSE_NPU=1: a refusal, for a test") }
+                if refusingForTest {
+                    throw CoreError("PIQUITO_REFUSE_NPU=1: a refusal, for a test")
+                }
                 try engine.useNeuralEngine(URL(fileURLWithPath: encoder))
                 UserDefaults.standard.set(ready(v), forKey: "neuralEngineReady." + v.name)
                 return Loaded(engine: engine, edition: r.edition, model: model, refusedNow: false)

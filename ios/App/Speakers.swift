@@ -4,7 +4,7 @@ import UIKit
 /// Who said what (PKT-27; the speakers design, page version 7, every call
 /// Peter's of 2026-11-09), as the desktop's window and Android's app have it
 /// (ui/app.js, speakers; Speakers.kt). A segment says its speaker, numbered
-/// from 1 by first word as pktito-c numbers them, eight at most, the
+/// from 1 by first word as piquito-c numbers them, eight at most, the
 /// diarizer's; a change of speaker ends a sentence, so a turn is a speaker's
 /// segments in a row. The names are the file's own, speaker n's at n - 1, ""
 /// for Speaker n; a speaker named is recognized in other recordings, and
@@ -12,7 +12,7 @@ import UIKit
 /// screen's switch (on) alone decides whether a new transcription finds
 /// them; the Speakers switch on a transcript finds, hides or shows that
 /// transcript's alone (Transcriber.hidden), and every format shared or
-/// copied has them while they show (Peter, 2026-11-19). The transcript
+/// copied has them while they show. The transcript
 /// itself is Transcriber's; this changes its speakers and keeps them on the
 /// recent list (Core.keepSpeakers).
 @MainActor @Observable
@@ -76,12 +76,12 @@ final class Speakers {
         let at: Date
     }
 
-    /// The start screen's switch, Tell speakers apart: whether a new
-    /// transcription finds the speakers, a recording shared in from another
-    /// app too. Off at first on a phone, where the speaker model takes as
-    /// long again as the words or more (the S25: 54 to 57 s with, 20 to 28 s
-    /// without, 2026-11-19); the desktop's is on. Nothing else turns it on or
-    /// off, not the switch on a transcript nor the menu while one runs.
+    /// The start screen's Speakers switch: whether a new transcription finds
+    /// the speakers, a recording shared in from another app too. Off at first
+    /// on a phone, where the speaker model takes as long again as the words
+    /// or more (the S25: 54 to 57 s with, 20 to 28 s without, 2026-11-19);
+    /// the desktop's is on. Nothing else turns it on or off, not the switch
+    /// on a transcript nor the menu while one runs.
     private(set) var on = false
     /// The last move's sentence made one again, its row lit a moment; nil
     /// after an Undo.
@@ -99,21 +99,21 @@ final class Speakers {
     private(set) var reading = false
     /// While finding, the speaker bar so far: the stretches the diarizer has
     /// told apart, those ended and those going where it has got to, for the
-    /// bar to fill in as they are heard (Peter, 2026-11-15).
+    /// bar to fill in as they are heard.
     private(set) var growing: [Stretch] = []
 
     /// One diarizer at work at a time: a transcription's or a find's (with).
     nonisolated private static let working = NSLock()
     /// The recent list's writes of speakers, in the order they were made.
     /// and the saved speakers' reads and writes among them (Voices)
-    nonisolated static let keeper = DispatchQueue(label: "net.pktito.app.speakers")
+    nonisolated static let keeper = DispatchQueue(label: "net.piquito.app.speakers")
 
     private init() {}
 
     /// The start screen's switch as it was kept, and the offer as the
     /// models folder has it. The switch is off where the set is not whole,
     /// after an update of the app that added to it: turned on, it asks for
-    /// what is missing (Peter, 2026-12-04: "they come as a set"). Not while
+    /// what is missing ("they come as a set"). Not while
     /// a download of the set that a run before began goes on
     /// (Downloads.resumeAfterLaunch): that one was asked for.
     func load() {
@@ -180,7 +180,7 @@ final class Speakers {
     }
 
     /// The speakers of segs, in the order they first speak: not "other"
-    /// (0), a voice the held run kept from a number (libpktito
+    /// (0), a voice the held run kept from a number (libpiquito
     /// pk_held_others), who is no one to find, rename or give sentences to
     /// (PKT-49).
     static func present(_ segs: [Segment]) -> [Int] {
@@ -198,7 +198,7 @@ final class Speakers {
     /// Speaker n's name: the one given, else Speaker n; 0's, Other: the
     /// voices the held run kept from a number, named at their turns as a
     /// speaker is and a choice in Who's speaking, but not one voice, so no
-    /// one to find or rename (app.js, slotOf; Peter, 2026-12-06).
+    /// one to find or rename (app.js, slotOf).
     static func nameOf(_ names: [String], _ n: Int) -> String {
         if n == 0 { return L("speakers_other") }
         let given =
@@ -315,7 +315,7 @@ final class Speakers {
     }
 
     /// Two speakers recognized as one person are one speaker (app.js,
-    /// joinRecognized; Peter, 2026-12-04): each speaker of recognized whose
+    /// joinRecognized): each speaker of recognized whose
     /// name another speaker has joins that one, one named by hand before
     /// one recognized, else the lower number. Kept, with no Undo: the names
     /// came with it.
@@ -414,7 +414,7 @@ final class Speakers {
                 if t.id == id, t.segments == tr.segments {
                     t.respeak(
                         found.segments, names: found.names, stretches: found.stretches,
-                        diarizer: found.diarizer)
+                        diarizer: found.diarizer, made: found.made)
                 }
                 Voices.shared.hear(id)
             case .failure(let e):

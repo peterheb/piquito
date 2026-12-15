@@ -2,11 +2,14 @@
 //! so that the window can open it again, newest first. One file a
 //! transcript under recent/, and recent/index.json listing them.
 
+use crate::format::Made;
 use crate::strings::Problem;
-use crate::transcribe::{Segment, Stretch};
+use crate::transcribe::{Mark, Segment, Stretch};
 use serde::{Deserialize, Serialize};
 use std::fs;
+use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The most the list keeps; the oldest goes first.
@@ -87,6 +90,202 @@ pub struct Transcript {
     /// shown or saved until it shows them again. This transcript's alone.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub hidden: bool,
+    /// The passages where the model likely failed (transcribe::Mark): the
+    /// window's "No words for 1:12 of speech". Left out where there are
+    /// none, and in a transcript of before they came.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Mark>,
+    /// The language of its words, as pk_language_guess names it ("en"),
+    /// which Transcribe again starts on; "" where it could not tell, and in
+    /// a transcript of before it was kept.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
+    /// What made it, for its JSON (format::Made): the engine, the models
+    /// with their files' digests, what the model was asked. Left out of a
+    /// transcript kept before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Made>,
+    /// The file's transcripts before this one that Transcribe again kept,
+    /// the newest first, to switch back to (use_version); left out where
+    /// there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub versions: Vec<Version>,
+    /// The passages Transcribe again heard again with another model, in
+    /// the order it did (transcribe_passage): the rest is item.model's.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passages: Vec<Passage>,
+}
+
+/// A passage of a transcript heard again by another model: its stretch of
+/// the recording, in seconds, and the model.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Passage {
+    pub start: f64,
+    pub end: f64,
+    pub model: String,
+}
+
+/// The most earlier versions a transcript keeps: the oldest goes first.
+pub const VERSIONS: usize = 4;
+
+/// A transcript of the same recording kept beside the one shown: what
+/// differs between them, its model, when, and what it heard. The file, its
+/// audio and its waveform are the transcript's.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Version {
+    pub model: String,
+    pub finished: u64,
+    pub took: f64,
+    #[serde(default)]
+    pub transcribed: f64,
+    pub segments: Vec<Segment>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub names: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub stretches: Vec<Stretch>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub diarizer: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub hidden: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub marks: Vec<Mark>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub made: Option<Made>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passages: Vec<Passage>,
+}
+
+/// An earlier version as the window lists it, to switch to: its place in
+/// Transcript::versions is its place in the list.
+#[derive(Clone, Serialize)]
+pub struct Shown {
+    pub model: String,
+    pub finished: u64,
+    pub passages: Vec<Passage>,
+}
+
+impl Transcript {
+    /// Its earlier versions, as the window lists them.
+    pub fn shown(&self) -> Vec<Shown> {
+        self.versions
+            .iter()
+            .map(|v| Shown {
+                model: v.model.clone(),
+                finished: v.finished,
+                passages: v.passages.clone(),
+            })
+            .collect()
+    }
+
+    /// What it shows now, as a version to keep.
+    pub fn version(&self) -> Version {
+        Version {
+            model: self.item.model.clone(),
+            finished: self.item.finished,
+            took: self.item.took,
+            transcribed: self.item.transcribed,
+            segments: self.segments.clone(),
+            names: self.names.clone(),
+            stretches: self.stretches.clone(),
+            diarizer: self.diarizer.clone(),
+            hidden: self.hidden,
+            marks: self.marks.clone(),
+            language: self.language.clone(),
+            made: self.made.clone(),
+            passages: self.passages.clone(),
+        }
+    }
+
+    /// v shown in place of what it shows now.
+    fn show(&mut self, v: Version) {
+        self.item.model = v.model;
+        self.item.finished = v.finished;
+        self.item.took = v.took;
+        self.item.transcribed = v.transcribed;
+        self.segments = v.segments;
+        self.names = v.names;
+        self.stretches = v.stretches;
+        self.diarizer = v.diarizer;
+        self.hidden = v.hidden;
+        self.marks = v.marks;
+        self.language = v.language;
+        self.made = v.made;
+        self.passages = v.passages;
+    }
+
+    /// old, the transcript of the same file this one takes the place of,
+    /// kept as its newest earlier version, with old's own; the oldest let go
+    /// past VERSIONS.
+    pub fn keep(&mut self, old: &Transcript) {
+        let mut v = vec![old.version()];
+        v.extend(old.versions.iter().cloned());
+        v.truncate(VERSIONS);
+        self.versions = v;
+    }
+}
+
+/// t as the phones' screens open it: its earlier versions not in it, only
+/// their models and times, as "earlier" (shown), as the window's Opened.
+pub fn opened(mut t: Transcript) -> serde_json::Value {
+    let earlier = t.shown();
+    t.versions = Vec::new();
+    let mut v = serde_json::to_value(&t).unwrap_or_default();
+    v["earlier"] = serde_json::to_value(earlier).unwrap_or_default();
+    v
+}
+
+/// Transcribe again for a passage, the window's and the phones' alike: t's
+/// words from start to end (a mark's) heard again by model, its language as
+/// asr was told, in x, the whole recording; the rest of t as it was, and
+/// what it was kept as its newest earlier version. Heard from the end of the
+/// word before to the start of the word after (transcribe::passage_cut),
+/// with PASSAGE_CONTEXT of the recording about it and only its own words
+/// kept (transcribe::inside); the marks outside it as they were, and what
+/// the model missed in it.
+pub fn hear_again(
+    model: &crate::engine::Model,
+    asr: &mut crate::engine::Asr,
+    x: &[f32],
+    t: &mut Transcript,
+    start: f64,
+    end: f64,
+) -> Result<(), String> {
+    use crate::transcribe;
+    let rate = crate::decode::RATE as f64;
+    let duration = x.len() as f64 / rate;
+    let (a, b) = transcribe::passage_cut(&t.segments, start, end, duration);
+    let pa = (a - transcribe::PASSAGE_CONTEXT).max(0.0);
+    let pb = (b + transcribe::PASSAGE_CONTEXT).min(duration);
+    let (i, j) = ((pa * rate) as usize, ((pb * rate) as usize).min(x.len()));
+    let t1 = std::time::Instant::now();
+    let (mut segs, _, mut marks, _) =
+        transcribe::run_windows(model, asr, &x[i.min(j)..j], None, |_, _| {}, || false)?;
+    transcribe::shifted(&mut segs, &mut marks, pa);
+    let segs = transcribe::inside(segs, a, b, &t.segments);
+    marks.retain(|m| m.end > a && m.start < b);
+    for m in &mut marks {
+        m.start = m.start.max(a);
+        m.end = m.end.min(b);
+    }
+    let mut kept = vec![t.version()];
+    kept.append(&mut t.versions);
+    kept.truncate(VERSIONS);
+    t.versions = kept;
+    let segments = std::mem::take(&mut t.segments);
+    t.segments = transcribe::splice(segments, a, b, segs, &t.stretches);
+    t.marks.retain(|m| m.end <= a || m.start >= b);
+    t.marks.extend(marks);
+    t.marks.sort_by(|m, n| m.start.total_cmp(&n.start));
+    t.passages.push(Passage {
+        start: a,
+        end: b,
+        model: model.name(),
+    });
+    t.item.finished = now();
+    t.item.transcribed = t1.elapsed().as_secs_f64();
+    Ok(())
 }
 
 fn dir(data: &Path) -> PathBuf {
@@ -115,19 +314,107 @@ fn valid(id: &str) -> bool {
     !id.is_empty() && id.len() <= 24 && id.bytes().all(|b| b.is_ascii_digit())
 }
 
+/// The list, newest first, as recent/index.json has it. Where that file is
+/// missing, or can't be read or parsed, and transcripts are on disk (a
+/// crash while it was written, a data folder copied back without it), the
+/// list is made again from them (rebuilt) and written back, so that Recent
+/// shows them again. Err only where neither can be read.
+pub fn read(data: &Path) -> Result<Vec<Item>, String> {
+    let why = match fs::read(dir(data).join("index.json")) {
+        Ok(b) => match serde_json::from_slice(&b) {
+            Ok(items) => return Ok(items),
+            Err(e) => e.to_string(),
+        },
+        Err(e) if e.kind() == ErrorKind::NotFound => "missing".to_string(),
+        Err(e) => e.to_string(),
+    };
+    let items = rebuilt(data)?;
+    if !items.is_empty() {
+        eprintln!(
+            "recent: index.json {why}: the list made again from {} transcripts",
+            items.len()
+        );
+        if let Err(e) = write_list(data, &items) {
+            eprintln!("recent: the list made again not written: {e}");
+        }
+    }
+    Ok(items)
+}
+
+/// The list to show: read's, and none where it can't be read.
 pub fn list(data: &Path) -> Vec<Item> {
-    fs::read(dir(data).join("index.json"))
-        .ok()
-        .and_then(|b| serde_json::from_slice(&b).ok())
-        .unwrap_or_default()
+    read(data).unwrap_or_default()
+}
+
+/// The ids on the list, for a sweep that lets go of what no transcript on
+/// it needs (cached audio, speakers heard, the phones' copies): None where
+/// the list can't be read, so that the sweep lets go of nothing rather than
+/// of everything.
+pub fn ids(data: &Path) -> Option<Vec<String>> {
+    match read(data) {
+        Ok(items) => Some(items.into_iter().map(|i| i.id).collect()),
+        Err(why) => {
+            eprintln!("recent: {why}: nothing let go for not being on it");
+            None
+        }
+    }
+}
+
+/// The list made again from the transcripts in recent/, which each carry
+/// their line of it (Transcript::item): newest first by id (new_id, when
+/// the work started), KEEP at most. One that can't be read is left out and
+/// left alone. Empty where there is no recent/ yet; Err where it can't be
+/// listed.
+fn rebuilt(data: &Path) -> Result<Vec<Item>, String> {
+    let rd = match fs::read_dir(dir(data)) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("the recent list can't be read: {e}")),
+    };
+    let mut items: Vec<Item> = rd
+        .flatten()
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let id = name.strip_suffix(".json").filter(|id| valid(id))?;
+            let item: Item = serde_json::from_slice(&fs::read(e.path()).ok()?).ok()?;
+            (item.id == id).then_some(item)
+        })
+        .collect();
+    // ids are digits: the longer the later, then as text
+    items.sort_by(|a, b| (b.id.len(), &b.id).cmp(&(a.id.len(), &a.id)));
+    items.truncate(KEEP);
+    Ok(items)
 }
 
 fn write_list(data: &Path, items: &[Item]) -> Result<(), String> {
-    fs::write(
-        dir(data).join("index.json"),
-        serde_json::to_vec(items).unwrap(),
+    write_whole(
+        &dir(data).join("index.json"),
+        &serde_json::to_vec(items).unwrap(),
     )
     .map_err(|e| e.to_string())
+}
+
+/// bytes written to path whole or not at all: to a file of its own beside
+/// it, flushed to the disk, then renamed over it, so that a crash or a full
+/// disk part way leaves the file it was, as voices.rs and audiocache.rs
+/// write theirs. The name is this write's alone (the process and a count),
+/// so two threads' writes never share one, and no transcript's name
+/// (rebuilt reads only <id>.json).
+fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    static N: AtomicU64 = AtomicU64::new(0);
+    let n = N.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_extension(format!("{}-{n}.part", std::process::id()));
+    let done = (|| {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    if done.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    done
 }
 
 /// Keep t at the top of the list, in place of any earlier transcript of the
@@ -135,12 +422,12 @@ fn write_list(data: &Path, items: &[Item]) -> Result<(), String> {
 pub fn add(data: &Path, t: &Transcript) -> Result<Vec<String>, String> {
     let d = dir(data);
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
-    fs::write(
-        d.join(format!("{}.json", t.item.id)),
-        serde_json::to_vec(t).unwrap(),
+    write_whole(
+        &d.join(format!("{}.json", t.item.id)),
+        &serde_json::to_vec(t).unwrap(),
     )
     .map_err(|e| e.to_string())?;
-    let mut items = list(data);
+    let mut items = read(data)?;
     let mut gone: Vec<String> = Vec::new();
     items.retain(|i| {
         let keep = i.path != t.item.path && i.id != t.item.id;
@@ -172,7 +459,7 @@ pub fn remove(data: &Path, id: &str) -> Result<(), String> {
     if !valid(id) {
         return Err("no such transcript".into());
     }
-    let mut items = list(data);
+    let mut items = read(data)?;
     items.retain(|i| i.id != id);
     let _ = fs::remove_file(dir(data).join(format!("{id}.json")));
     write_list(data, &items)
@@ -189,7 +476,7 @@ pub fn relink(data: &Path, id: &str, path: &Path, size: u64, modified: u64) -> R
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .ok_or("no such transcript")?;
-    let mut items = list(data);
+    let mut items = read(data)?;
     let Some(i) = items.iter_mut().find(|i| i.id == id) else {
         return Err("no such transcript".into());
     };
@@ -198,7 +485,7 @@ pub fn relink(data: &Path, id: &str, path: &Path, size: u64, modified: u64) -> R
         item.size = size;
         item.modified = modified;
     }
-    fs::write(&file, serde_json::to_vec(&t).unwrap()).map_err(|e| e.to_string())?;
+    write_whole(&file, &serde_json::to_vec(&t).unwrap()).map_err(|e| e.to_string())?;
     write_list(data, &items)
 }
 
@@ -219,14 +506,16 @@ pub fn set_speakers(
 ) -> Result<(), Problem> {
     let mut t = load(data, id)?;
     // what was said, however it is grouped: every word, and the text (a
-    // sentence joined again is its parts' texts with a space between)
+    // sentence joined again is its parts' texts with a space between, or
+    // none where a word is glued, as Japanese's and Chinese's are: the
+    // text's letters, its spaces aside)
     let said = |s: &[Segment]| {
         let words: Vec<_> = s.iter().flat_map(|s| s.words.iter()).cloned().collect();
-        let text = s
+        let text: String = s
             .iter()
-            .map(|s| s.text.as_str())
-            .collect::<Vec<_>>()
-            .join(" ");
+            .flat_map(|s| s.text.chars())
+            .filter(|c| !c.is_whitespace())
+            .collect();
         (words, text)
     };
     if said(&segments) != said(&t.segments) {
@@ -236,9 +525,9 @@ pub fn set_speakers(
     t.names = names;
     t.stretches = stretches;
     t.hidden = hidden;
-    fs::write(
-        dir(data).join(format!("{id}.json")),
-        serde_json::to_vec(&t).unwrap(),
+    write_whole(
+        &dir(data).join(format!("{id}.json")),
+        &serde_json::to_vec(&t).unwrap(),
     )
     .map_err(|e| Problem::from(e.to_string()))
 }
@@ -248,11 +537,38 @@ pub fn replace(data: &Path, t: &Transcript) -> Result<(), Problem> {
     if !valid(&t.item.id) {
         return Err("no such transcript".into());
     }
-    fs::write(
-        dir(data).join(format!("{}.json", t.item.id)),
-        serde_json::to_vec(t).unwrap(),
+    write_whole(
+        &dir(data).join(format!("{}.json", t.item.id)),
+        &serde_json::to_vec(t).unwrap(),
     )
     .map_err(|e| Problem::from(e.to_string()))
+}
+
+/// A transcript's earlier version n (Transcript::versions) shown in its
+/// place, and what it showed kept where n was, so that switching back is
+/// the same again: the transcript as it is now.
+pub fn use_version(data: &Path, id: &str, n: usize) -> Result<Transcript, Problem> {
+    let mut t = load(data, id)?;
+    if n >= t.versions.len() {
+        return Err("no such version".into());
+    }
+    let now = t.version();
+    let v = std::mem::replace(&mut t.versions[n], now);
+    t.show(v);
+    put(data, &t)?;
+    Ok(t)
+}
+
+/// t written in place of the transcript of its id, and its line in the
+/// list with it, which says its model and time too.
+pub fn put(data: &Path, t: &Transcript) -> Result<(), Problem> {
+    replace(data, t)?;
+    let mut items = read(data).map_err(Problem::from)?;
+    if let Some(i) = items.iter_mut().find(|i| i.id == t.item.id) {
+        *i = t.item.clone();
+        write_list(data, &items).map_err(Problem::from)?;
+    }
+    Ok(())
 }
 
 pub fn clear(data: &Path) {
@@ -269,6 +585,128 @@ mod tests {
             "finished": 1, "took": 2.0, "model": "parakeet-tdt-0.6b-v2",
         }))
         .unwrap()
+    }
+
+    fn bare(id: &str) -> Transcript {
+        Transcript {
+            item: item(id, &format!("/{id}.mp3")),
+            peaks: vec![1],
+            segments: Vec::new(),
+            names: Vec::new(),
+            stretches: Vec::new(),
+            diarizer: String::new(),
+            hidden: false,
+            marks: Vec::new(),
+            language: String::new(),
+            made: None,
+            versions: Vec::new(),
+            passages: Vec::new(),
+        }
+    }
+
+    fn ids_of(data: &Path) -> Vec<String> {
+        list(data).into_iter().map(|i| i.id).collect()
+    }
+
+    /// An index.json cut short by a crash, or missing beside its
+    /// transcripts, is made again from them, newest first, and written
+    /// back; a transcript that can't be read is left out and left alone,
+    /// and a file that isn't a transcript is passed over.
+    #[test]
+    fn rebuilt_when_unreadable() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-re-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        for id in ["7", "80", "900", "1000"] {
+            add(&data, &bare(id)).unwrap();
+        }
+        assert_eq!(ids_of(&data), ["1000", "900", "80", "7"]);
+        let index = dir(&data).join("index.json");
+        fs::write(&index, b"[{\"id\":\"10").unwrap();
+        fs::write(dir(&data).join("80.json"), b"{\"id\":").unwrap();
+        fs::write(dir(&data).join("notes.json"), b"{}").unwrap();
+        assert_eq!(ids_of(&data), ["1000", "900", "7"]);
+        // written back: the next read is the file's, not made again
+        let back: Vec<Item> = serde_json::from_slice(&fs::read(&index).unwrap()).unwrap();
+        assert_eq!(back.len(), 3);
+        assert!(dir(&data).join("80.json").is_file());
+        // missing beside its transcripts: the same
+        fs::remove_file(&index).unwrap();
+        assert_eq!(ids_of(&data), ["1000", "900", "7"]);
+        // a change to the list on a damaged index keeps the rest
+        fs::write(&index, b"").unwrap();
+        remove(&data, "900").unwrap();
+        assert_eq!(ids_of(&data), ["1000", "7"]);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A data folder with no list yet has an empty one, and nothing is
+    /// written for it.
+    #[test]
+    fn fresh_list_is_empty() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-new-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        assert!(read(&data).unwrap().is_empty());
+        assert_eq!(ids(&data), Some(Vec::new()));
+        assert!(!dir(&data).exists());
+        fs::create_dir_all(dir(&data)).unwrap();
+        assert!(read(&data).unwrap().is_empty());
+        assert!(!dir(&data).join("index.json").exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// Where the list can't be read at all (recent/ isn't a folder), a
+    /// sweep that lets go of what is not on it lets go of nothing, and a
+    /// change to the list writes nothing; once the list reads, empty, the
+    /// sweep goes ahead.
+    #[test]
+    fn unreadable_list_lets_go_of_nothing() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-bad-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        let heard = data.join("voices").join("heard");
+        fs::create_dir_all(&heard).unwrap();
+        fs::write(heard.join("5.json"), b"{}").unwrap();
+        fs::write(dir(&data), b"not a folder").unwrap();
+        assert!(read(&data).is_err());
+        assert_eq!(ids(&data), None);
+        assert!(list(&data).is_empty());
+        assert!(remove(&data, "5").is_err());
+        crate::voices::prune(&data);
+        assert!(heard.join("5.json").is_file());
+        fs::remove_file(dir(&data)).unwrap();
+        assert_eq!(ids(&data), Some(Vec::new()));
+        crate::voices::prune(&data);
+        assert!(!heard.join("5.json").exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A write is whole or not made: it leaves the new bytes and nothing
+    /// beside them, and one that fails leaves what was there and no part.
+    #[test]
+    fn writes_whole() {
+        let d = std::env::temp_dir().join(format!("pkapp-recent-whole-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).unwrap();
+        let p = d.join("index.json");
+        write_whole(&p, b"[1]").unwrap();
+        write_whole(&p, b"[1,2]").unwrap();
+        assert_eq!(fs::read(&p).unwrap(), b"[1,2]");
+        let names = |d: &Path| -> Vec<String> {
+            let mut v: Vec<String> = fs::read_dir(d)
+                .unwrap()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(names(&d), ["index.json"]);
+        // a rename that can't be made: over a folder
+        let q = d.join("17.json");
+        fs::create_dir(&q).unwrap();
+        assert!(write_whole(&q, b"{}").is_err());
+        assert!(q.is_dir());
+        assert_eq!(names(&d), ["17.json", "index.json"]);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]
@@ -298,6 +736,11 @@ mod tests {
             stretches: Vec::new(),
             diarizer: String::new(),
             hidden: false,
+            marks: Vec::new(),
+            language: String::new(),
+            made: None,
+            versions: Vec::new(),
+            passages: Vec::new(),
         };
         add(&data, &t).unwrap();
         relink(&data, "17", Path::new("content://b/2"), 1234, 99).unwrap();
@@ -326,6 +769,7 @@ mod tests {
             start: a,
             end: b,
             text: t.into(),
+            glued: false,
         };
         let seg = |words: Vec<crate::transcribe::Word>, n: u32| Segment {
             start: words[0].start,
@@ -354,6 +798,11 @@ mod tests {
             stretches: Vec::new(),
             diarizer: String::new(),
             hidden: false,
+            marks: Vec::new(),
+            language: String::new(),
+            made: None,
+            versions: Vec::new(),
+            passages: Vec::new(),
         };
         add(&data, &t).unwrap();
         let mut one = cut[0].clone();
@@ -388,6 +837,74 @@ mod tests {
         retold.text = "When it's up, you know, fine.".into();
         assert!(set_speakers(&data, "21", vec![retold], vec![], vec![], false).is_err());
         assert_eq!(load(&data, "21").ok().unwrap().segments.len(), 3);
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// Transcribe again's: the transcript before kept as the new one's
+    /// earlier version, the oldest let go past VERSIONS, and a switch back
+    /// and forth the transcript it was.
+    #[test]
+    fn versions_kept_and_switched() {
+        let data = std::env::temp_dir().join(format!("pkapp-recent-ver-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&data);
+        let made = |id: &str, model: &str, finished: u64| {
+            let mut i = item(id, "/a.mp3");
+            i.model = model.into();
+            i.finished = finished;
+            Transcript {
+                item: i,
+                peaks: vec![1],
+                segments: Vec::new(),
+                names: Vec::new(),
+                stretches: Vec::new(),
+                diarizer: String::new(),
+                hidden: false,
+                marks: vec![Mark {
+                    start: 1.0,
+                    end: 9.0,
+                    unheard: 8.0,
+                    kinds: vec!["gap".into()],
+                }],
+                language: "en".into(),
+                made: None,
+                versions: Vec::new(),
+                passages: Vec::new(),
+            }
+        };
+        let mut old = made("1", "cohere-transcribe-2.0-nano", 100);
+        add(&data, &old).unwrap();
+        for (k, id) in ["2", "3", "4", "5", "6"].iter().enumerate() {
+            let mut t = made(id, &format!("m{k}"), 200 + k as u64);
+            t.marks.clear();
+            t.keep(&old);
+            add(&data, &t).unwrap();
+            old = t;
+        }
+        // one on the list, its four earlier versions newest first: nano,
+        // the first, let go
+        assert_eq!(list(&data).len(), 1);
+        let t = load(&data, "6").ok().unwrap();
+        let models: Vec<_> = t.versions.iter().map(|v| v.model.as_str()).collect();
+        assert_eq!(models, ["m3", "m2", "m1", "m0"]);
+        // a version of before has no versions of its own, and the bytes of
+        // one without versions are as they were
+        assert!(!serde_json::to_string(&t.versions[0])
+            .unwrap()
+            .contains("versions"));
+        // switched: m1 shown, the list's line its model and time, m4 where m1 was
+        let s = use_version(&data, "6", 2).ok().unwrap();
+        assert_eq!((s.item.model.as_str(), s.item.finished), ("m1", 201));
+        assert_eq!(list(&data)[0].model, "m1");
+        assert_eq!(s.versions[2].model, "m4");
+        assert_eq!(s.shown()[2].finished, 204);
+        // and back: the transcript it was
+        let back = use_version(&data, "6", 2).ok().unwrap();
+        assert_eq!(back.item.model, "m4");
+        assert_eq!(
+            serde_json::to_string(&back).unwrap(),
+            serde_json::to_string(&t).unwrap()
+        );
+        assert!(use_version(&data, "6", 4).is_err());
         let _ = fs::remove_dir_all(&data);
     }
 }

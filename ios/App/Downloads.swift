@@ -1,4 +1,5 @@
 import Foundation
+import Network
 import UIKit
 
 /// What went wrong with a download, by the desktop's key for its words
@@ -7,11 +8,11 @@ struct DownloadProblem: LocalizedError {
     let key: String
     var detail = ""
     var errorDescription: String? {
-        words(key, host: "models.pktito.net") + (detail.isEmpty ? "" : " (\(detail))")
+        words(key, host: "models.piquito.net") + (detail.isEmpty ? "" : " (\(detail))")
     }
 }
 
-/// A model file's download from models.pktito.net, in URLSession's
+/// A model file's download from models.piquito.net, in URLSession's
 /// background session: a transfer goes on while the app is away, after iOS
 /// ends the app too, and iOS wakes the app when it is done (AppDelegate).
 /// Each carries its file's name (taskDescription), by which a later run of
@@ -22,7 +23,7 @@ struct DownloadProblem: LocalizedError {
 /// platform (model.rs); one that doesn't check is deleted.
 final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendable {
     static let shared = Downloader()
-    static let sessionID = "net.pktito.app.models"
+    static let sessionID = Bundle.main.bundleIdentifier! + ".models"
 
     private(set) lazy var session: URLSession = {
         let c = URLSessionConfiguration.background(withIdentifier: Downloader.sessionID)
@@ -37,10 +38,10 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     /// app for them (AppDelegate)
     var wakeDone: (() -> Void)?
 
-    /// As the other apps say who they are: "pktito/0.1 (iOS; arm64)"
+    /// As the other apps say who they are: "piquito/1.0.0 (iOS; arm64)"
     static let userAgent: String = {
         let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "pktito/\(v) (iOS; arm64)"
+        return "piquito/\(v) (iOS; arm64)"
     }()
 
     private struct Job {
@@ -277,7 +278,7 @@ struct DownloadState {
 /// encoder unpacked once all are here (Core.settleNew); a failure of the
 /// network tried again by itself, 2 s after and doubling to 30, and a
 /// pause that keeps what came. Only ever started by its user: nothing
-/// downloads by itself (Peter, 2026-11-05). Once a first download is all
+/// downloads by itself. Once a first download is all
 /// here the model is in use, the toast says so, and its engine is
 /// prepared, once the app is on the screen; what replaces a file in use
 /// waits for the transcriber to let go of it (Core.settle). One at a
@@ -296,6 +297,35 @@ final class Downloads {
     /// the bytes each of the download's files has so far
     private var got: [String: Int64] = [:]
     private var speedometer = Speed()
+    /// the model downloading for Transcribe again, for that run alone: here,
+    /// it is not made the model in use, as the desktop's download_model with
+    /// only (main.rs), and nothing is said of it (Again)
+    private(set) var only: String?
+    /// Whether the speaker models follow setup's first model on setup's
+    /// page (downloadThenSpeakers): the page shows their download as it
+    /// showed the model's, the one then the other, and the app opens once
+    /// both are here, not with the speaker models still coming at the work
+    /// screen's foot (where Core ML's compile was short, the setup screen had
+    /// closed before they came). Their download that the Speakers switch
+    /// starts later is the work screen's.
+    private(set) var withSetup = false
+
+    /// Whether the phone has a path to the internet. The background session
+    /// holds a transfer until there is one and tells the app nothing
+    /// (taskIsWaitingForConnectivity is never sent to a background session),
+    /// so without this the screen read "0%" for as long as it was offline,
+    /// as Android's did on an S26 Ultra (2026-12-13). The progress line says
+    /// the download is waiting for a connection instead.
+    private(set) var online = true
+    private let path = NWPathMonitor()
+
+    private init() {
+        path.pathUpdateHandler = { p in
+            let reaches = p.status == .satisfied
+            Task { @MainActor in Downloads.shared.online = reaches }
+        }
+        path.start(queue: DispatchQueue(label: "net.piquito.app.path"))
+    }
 
     var running: Bool { work != nil }
 
@@ -349,11 +379,12 @@ final class Downloads {
     /// Speakers switch does not stop a first transcript for a download of its
     /// own (Peter on his S25, 2026-12-06). Kept in the defaults, for a
     /// download that ends after the app was away and came back.
-    func start(_ o: Offer, speakers: Bool? = nil) {
+    func start(_ o: Offer, speakers: Bool? = nil, only: Bool = false) {
         if running {
             wait?.cancel()
             return
         }
+        self.only = only ? o.name : nil
         if let speakers { UserDefaults.standard.set(speakers, forKey: "downloadThenSpeakers") }
         pausing = false
         UserDefaults.standard.set(o.name, forKey: "downloading")
@@ -408,7 +439,9 @@ final class Downloads {
         Downloader.shared.stop()
         forget(name)
         UserDefaults.standard.removeObject(forKey: "downloadThenSpeakers")
+        withSetup = false
         state = nil
+        only = nil
         Models.shared.refresh()
     }
 
@@ -451,6 +484,10 @@ final class Downloads {
                     // iOS's time to finish, where the transfer ended while the app was away
                     let time = BackgroundTime("model " + p.file)
                     defer { time.end() }
+                    // the file whole while it is checked, its last bytes
+                    // heard or not
+                    got[p.file] = p.bytes
+                    state?.got = got.values.reduce(0, +)
                     state?.step = .checking
                     _ = try await Task.detached(priority: .userInitiated) {
                         spk != nil
@@ -493,7 +530,14 @@ final class Downloads {
             UserDefaults.standard.removeObject(forKey: "downloading")
             state = nil
             Speakers.shared.refresh()
-            Models.shared.news = L("speakers_ready")
+            // with setup's model, the app opens with both here and says the
+            // model is ready, once: the speaker models came on setup's page
+            if withSetup, let o = Models.shared.model.flatMap({ Models.shared.offer($0) }) {
+                Models.shared.news = L("models_ready", label(o.key))
+            } else {
+                Models.shared.news = L("speakers_ready")
+            }
+            withSetup = false
             return
         }
         // a Neural Engine encoder that replaces none unpacked now (v2's 547
@@ -514,15 +558,29 @@ final class Downloads {
             return
         }
         UserDefaults.standard.removeObject(forKey: "downloading")
-        state = nil
+        // the setup's first model here: the speaker models' download shown
+        // from this one's end, with no moment of none between
+        let then =
+            only != name && UserDefaults.standard.bool(forKey: "downloadThenSpeakers")
+            ? Speakers.shared.offer.flatMap { $0.have ? nil : $0 } : nil
+        state = then.map {
+            DownloadState(name: $0.name, step: .downloading, got: kept($0), total: $0.bytes)
+        }
+        withSetup = then != nil
         // in use once it is here, as the desktop's (main.rs, download_model);
         // the Neural Engine's edition or an update for a model here leaves the
         // one in use as it is
         // a retired model's successor takes its place in refresh, which
         // says so itself (Models.retire)
         let upgrade = name == Models.shared.successor
+        // Transcribe again's: here for its run, which goes on (Again)
+        if only == name {
+            only = nil
+            Models.shared.refresh()
+            return
+        }
         if first && !upgrade { Models.shared.use(name) } else { Models.shared.refresh() }
-        if !upgrade, let o = Models.shared.offer(name) {
+        if !upgrade, then == nil, let o = Models.shared.offer(name) {
             Models.shared.news = L("models_ready", label(o.key))
         }
         // Core ML's compile, on the screen, where it says what it is doing

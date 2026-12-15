@@ -1,6 +1,6 @@
 import Foundation
 
-// How pktito writes a time, as the desktop's window does (ui/app.js,
+// How Piquito writes a time, as the desktop's window does (ui/app.js,
 // formatting) and Android's (Times.kt): the rows' and the strip's in
 // seconds and hundredths, or in frames, which the strip's time chooses; a
 // length; a duration in words' place. In ASCII digits whatever the

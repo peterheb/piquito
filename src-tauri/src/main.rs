@@ -1,14 +1,14 @@
-//! pktito's desktop app: drop audio or video files, read their transcripts.
+//! Piquito's desktop app: drop audio or video files, read their transcripts.
 //! The audio comes out through the OS's media libraries (or ffmpeg, see
-//! decode.rs) and is transcribed on this computer by pktito; each finished
+//! decode.rs) and is transcribed on this computer by the engine; each finished
 //! transcript is kept on the recent list, and its audio in the cache to
 //! play it back against.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use pktito_app::strings::{t, Problem};
-use pktito_app::{
-    audio, audiocache, awake, decode, download, editions, format, model, pktito, recent, strings,
+use piquito_app::strings::{t, Problem};
+use piquito_app::{
+    audio, audiocache, awake, decode, download, editions, engine, format, model, recent, strings,
     transcribe, voices,
 };
 use serde::{Deserialize, Serialize};
@@ -22,8 +22,8 @@ use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 
 /// The model and a transcriber over it, loaded once and kept.
 struct Engine {
-    model: pktito::Model,
-    asr: pktito::Asr,
+    model: engine::Model,
+    asr: engine::Asr,
     path: PathBuf,
     /// its encoder the Neural Engine's: one loaded before its Core ML
     /// encoder came (Manage models' offer) is loaded again
@@ -34,8 +34,8 @@ struct Engine {
 /// for and kept, as the engine is. The diarizer goes first, before the
 /// model it reads.
 struct Diarizer {
-    diar: pktito::Diar,
-    model: pktito::Model,
+    diar: engine::Diar,
+    model: engine::Model,
     path: PathBuf,
 }
 
@@ -43,9 +43,9 @@ struct Diarizer {
 /// transcript's speakers are heard (voices.rs) and kept. The embedder goes
 /// first, before the model it reads.
 struct Embedder {
-    embed: pktito::Embed,
+    embed: engine::Embed,
     #[allow(dead_code)]
-    model: pktito::Model,
+    model: engine::Model,
     path: PathBuf,
 }
 
@@ -73,7 +73,7 @@ struct AppState {
     /// On Linux, the server the player's audio comes from, from the first
     /// file played (serve.rs).
     #[cfg(target_os = "linux")]
-    serve: Mutex<Option<pktito_app::serve::Server>>,
+    serve: Mutex<Option<piquito_app::serve::Server>>,
 }
 
 /// A transcription's model file in AppState.transcribing, until it ends,
@@ -109,8 +109,9 @@ fn fps_of(path: &Path) -> f64 {
     }
 }
 
-fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
-    app.path().app_data_dir().map_err(|e| e.to_string())
+/// The app's data folder, the one piquito-cli finds (model::data_dir).
+fn data_dir() -> Result<PathBuf, String> {
+    model::data_dir().ok_or_else(|| "no data folder for the app on this system".to_string())
 }
 
 /// The Microsoft Store edition: the same exes as the setup program's,
@@ -140,12 +141,13 @@ fn store_edition() -> bool {
 /// the package does not show and uninstalling deletes; then the page hides
 /// the model's Show in File Explorer and says so in Privacy. Windows
 /// redirects only a folder the package makes: where the setup program's
-/// copy made %APPDATA%\net.pktito.app first, the Store's copy reads and
-/// writes that real folder (the signed test package on the 9950X,
-/// 2026-10-26). The package's copy is under its LocalCache, which is not
-/// redirected, and the package sees the two merged, its own first. So the
-/// data is its own when that copy is there, or when no folder is there
-/// yet, as the first write will make one in the package.
+/// copy made the data folder (%APPDATA%\Piquito, model::data_dir) first,
+/// the Store's copy reads and writes that real folder (the signed test
+/// package on the 9950X, 2026-10-26, with the folder's name before 1.0).
+/// The package's copy is under its LocalCache, which is not redirected,
+/// and the package sees the two merged, its own first. So the data is its
+/// own when that copy is there, or when no folder is there yet, as the
+/// first write will make one in the package.
 #[cfg(target_os = "windows")]
 fn data_in_package(data: &Path) -> bool {
     #[link(name = "kernel32")]
@@ -175,7 +177,11 @@ fn data_in_package(_: &Path) -> bool {
 }
 
 /// Where the recent list's audio is kept: the webview may read this folder
-/// and nothing else (tauri.conf.json, assetProtocol).
+/// and nothing else (tauri.conf.json, assetProtocol). Tauri's cache folder,
+/// named for the identifier, net.pktito.app, unlike the data folder
+/// (model::data_dir): it is out of sight, beside the webview's own storage,
+/// which stays there too, and on Windows the app's name in %LOCALAPPDATA%
+/// is the setup program's install folder.
 fn audio_dir(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_cache_dir()
@@ -183,7 +189,7 @@ fn audio_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .map_err(|e| e.to_string())
 }
 
-/// Where each transcript's audio is kept as pktito heard it, an LSC1 file
+/// Where each transcript's audio is kept as the engine heard it, an LSC1 file
 /// (audiocache.rs): what its player's WAV is made from when it is opened,
 /// and what finding its speakers reads. The WAVs in audio_dir are for
 /// playing only: this run's, and let go at the next start.
@@ -225,7 +231,7 @@ fn wav_from_kept(app: &AppHandle, id: &str) -> Option<PathBuf> {
 /// 10.5 hours took 35 s, to 58% of the WAVs' bytes (music in them; speech
 /// is nearer a third).
 fn convert_wavs(app: &AppHandle, keep: &[String]) {
-    let (Ok(dir), Ok(heard), Ok(data)) = (audio_dir(app), heard_dir(app), data_dir(app)) else {
+    let (Ok(dir), Ok(heard), Ok(data)) = (audio_dir(app), heard_dir(app), data_dir()) else {
         return;
     };
     audio::to_kept(
@@ -286,6 +292,11 @@ struct Status {
     replaced: Option<String>,
     /// A model file of the user's own, used instead when set.
     model_file: Option<PathBuf>,
+    /// The catalog or retired model that file is a copy of, by its name,
+    /// for the window to name it as that model; else the window gives the
+    /// file's name (model::choose_file). Its name, not its key: Parakeet
+    /// v3, retired, has Parakeet Ultra's.
+    model_file_is: Option<&'static str>,
     /// There is a model on this computer to transcribe with.
     ready: bool,
     catalog: Vec<Offer>,
@@ -314,7 +325,7 @@ struct Status {
     /// The model that tells the speakers apart, where this build offers one.
     diarizer: Option<DiarizerOffer>,
     /// Whether speakers can be recognized across recordings: the build
-    /// offers the speaker embedder (model::EMBEDDER), or PKTITO_EMBEDDER
+    /// offers the speaker embedder (model::EMBEDDER), or PIQUITO_EMBEDDER
     /// names its file (voices.rs).
     voices: bool,
 }
@@ -365,7 +376,7 @@ fn file_dialog(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
 }
 
 /// Load the model at path into the engine, unless it is the one there, on
-/// PKTITO_THREADS's threads (transcribe::threads_wanted); on a Mac with its
+/// PIQUITO_THREADS's threads (transcribe::threads_wanted); on a Mac with its
 /// Core ML encoder where it has one, on Windows on Arm with its graph for
 /// the NPU (model::encoder_of, neural).
 fn ensure_engine<'a>(
@@ -380,7 +391,7 @@ fn ensure_engine<'a>(
         if editions::pending(&dir, e) {
             *slot = None;
             if let Err(why) = editions::settle(&dir, e) {
-                eprintln!("pktito: {why}");
+                eprintln!("piquito: {why}");
             }
         }
     }
@@ -388,10 +399,10 @@ fn ensure_engine<'a>(
     let stale = |e: &Engine| e.path != path || (encoder.is_some() && !e.neural);
     if slot.as_ref().map(stale).unwrap_or(true) {
         *slot = None;
-        let model = pktito::Model::load(path)?;
+        let model = engine::Model::load(path)?;
         #[allow(unused_mut)]
-        let mut asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
-        let neural = neural(&mut asr, &model, encoder.as_deref())?;
+        let mut asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
+        let neural = encoder_for(&mut asr, &model, encoder.as_deref())?;
         *slot = Some(Engine {
             model,
             asr,
@@ -408,8 +419,8 @@ fn ensure_diarizer<'a>(
 ) -> Result<&'a mut Diarizer, String> {
     if slot.as_ref().is_none_or(|d| d.path != path) {
         *slot = None;
-        let model = pktito::Model::load(path)?;
-        let diar = pktito::Diar::new(&model, transcribe::threads_wanted())?;
+        let model = engine::Model::load(path)?;
+        let diar = engine::Diar::new(&model, transcribe::threads_wanted())?;
         *slot = Some(Diarizer {
             diar,
             model,
@@ -428,11 +439,11 @@ fn ensure_embedder<'a>(slot: &'a mut Option<Embedder>, data: &Path) -> Option<&'
     let path = model::embedder_file(data)?;
     if slot.as_ref().is_none_or(|e| e.path != path) {
         *slot = None;
-        let model = pktito::Model::load(&path).ok()?;
+        let model = engine::Model::load(&path).ok()?;
         // the library's threads (pk_embed_new: a core of every kind but
         // the slowest, eight at most): a recording's 24 clips at most are
         // 0.45 s of an M4 Pro's eight and 0.8 s of two
-        let embed = pktito::Embed::new(&model, 0).ok()?;
+        let embed = engine::Embed::new(&model, 0).ok()?;
         *slot = Some(Embedder { embed, model, path });
     }
     slot.as_mut()
@@ -444,13 +455,12 @@ fn ensure_embedder<'a>(slot: &'a mut Option<Embedder>, data: &Path) -> Option<&'
 /// recent list let go too. With recognizing speakers turned off, none of
 /// it: no clip is kept and no model fetched. The window is told when it
 /// begins and ends ("voices_hearing"), and says so under the transcript:
-/// seconds in which nothing else showed that anything was happening (Peter,
-/// 2026-12-07, of the phones: "the app just appears hung").
+/// seconds in which nothing else showed that anything was happening (of the phones: "the app just appears hung").
 fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::Stretch]) {
     if stretches.iter().all(|g| g.speaker == 0) {
         return;
     }
-    let Ok(data) = data_dir(app) else {
+    let Ok(data) = data_dir() else {
         return;
     };
     if !voices::load_store(&data).is_on() {
@@ -480,7 +490,7 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
         let t = Instant::now();
         match voices::hear(&data, &id, cut, &mut e.embed) {
             Ok(r) => {
-                if std::env::var_os("PKTITO_VOICES_LOG").is_some() {
+                if std::env::var_os("PIQUITO_VOICES_LOG").is_some() {
                     eprintln!("voices: {id} heard in {:.3} s", t.elapsed().as_secs_f64());
                 }
                 if let Some(r) = r {
@@ -495,6 +505,27 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
     });
 }
 
+/// The encoder an NPU runs, where one does (neural), as the engine loads a
+/// model: whether it runs there. A file without an encoder of its own (an
+/// NPU edition's) runs only with the NPU's, and without it that is the
+/// error here, not the "out of memory" pk_asr_transcribe's -1 would read as
+/// (an NPU's edition refused here leaves its slim file where no whole one
+/// is beside it; pktito-9950x on the X2 Elite, 2026-12-13).
+fn encoder_for(
+    asr: &mut engine::Asr,
+    m: &engine::Model,
+    encoder: Option<&Path>,
+) -> Result<bool, String> {
+    let on = neural(asr, m, encoder)?;
+    if !on && !m.has_encoder() {
+        return Err(format!(
+            "{}'s file here has no encoder of its own and no NPU here runs one: Manage models downloads the whole model",
+            m.name()
+        ));
+    }
+    Ok(on)
+}
+
 /// On a Mac, the encoder on the Neural Engine, the Core ML model at
 /// encoder (model::encoder_of); whether it runs there. Core ML compiles it
 /// for this Mac the first time the app loads it (about 10 s for v2 on the
@@ -503,15 +534,15 @@ fn hear_voices(app: &AppHandle, id: &str, x: &[f32], stretches: &[transcribe::St
 /// none, and that is the error.
 #[cfg(target_os = "macos")]
 fn neural(
-    asr: &mut pktito::Asr,
-    m: &pktito::Model,
+    asr: &mut engine::Asr,
+    m: &engine::Model,
     encoder: Option<&Path>,
 ) -> Result<bool, String> {
     let Some(encoder) = encoder else {
         return Ok(false);
     };
     let tried = if editions::refusing_for_test() {
-        Err("PKTITO_REFUSE_NPU=1".to_string())
+        Err("PIQUITO_REFUSE_NPU=1".to_string())
     } else {
         asr.use_ane(Some(encoder))
     };
@@ -521,7 +552,9 @@ fn neural(
             let _ = asr.use_ane(None);
             model::refuse_npu(encoder, &why);
             if m.has_encoder() {
-                eprintln!("pktito: the Neural Engine can't run the encoder ({why}); using the CPU");
+                eprintln!(
+                    "piquito: the Neural Engine can't run the encoder ({why}); using the CPU"
+                );
                 Ok(false)
             } else {
                 Err(format!(
@@ -534,29 +567,51 @@ fn neural(
 
 /// On Windows on Arm, the encoder on a Snapdragon's NPU, the graph at
 /// encoder compiled for its Hexagon (model::encoder_of); whether it runs
-/// there. Where QNN refuses it, that is remembered (model::refuse_npu), and
-/// a whole model file runs its own encoder on the CPU; a slim one has none,
-/// and that is the error, after which Manage models offers the whole file.
+/// there. A graph made for another chip of this Hexagon is checked first,
+/// once (npucheck.rs). Where QNN refuses it or it fails its check, that is
+/// remembered (model::refuse_npu), and a whole model file
+/// runs its own encoder on the CPU; a slim one has none, and that is the
+/// error, after which Manage models offers the whole file.
 #[cfg(all(windows, target_arch = "aarch64"))]
 fn neural(
-    asr: &mut pktito::Asr,
-    m: &pktito::Model,
+    asr: &mut engine::Asr,
+    m: &engine::Model,
     encoder: Option<&Path>,
 ) -> Result<bool, String> {
+    use piquito_app::npucheck::{self, Before};
     let Some(graph) = encoder else {
         return Ok(false);
     };
+    let found = model::npu_edition(graph);
+    let before = found.map_or(Before::Run, |(dir, e, ed)| {
+        npucheck::before(dir, e, ed, editions::Device::this())
+    });
     let tried = if editions::refusing_for_test() {
-        Err("PKTITO_REFUSE_NPU=1".to_string())
+        Err("PIQUITO_REFUSE_NPU=1".to_string())
+    } else if let Before::Refused(why) = &before {
+        Err(why.clone())
     } else {
         asr.use_qnn(graph)
     };
+    let tried = tried.and_then(|()| match (&before, found) {
+        (Before::Check(sha), Some((dir, e, ed))) => match npucheck::run(m, asr, sha) {
+            Ok(()) => {
+                npucheck::passed(dir, e, ed, editions::Device::this());
+                Ok(())
+            }
+            Err(why) => {
+                asr.stop_qnn();
+                Err(why)
+            }
+        },
+        _ => Ok(()),
+    });
     let Err(why) = tried else {
         return Ok(true);
     };
     model::refuse_npu(graph, &why);
     if m.has_encoder() {
-        eprintln!("pktito: the NPU can't run the encoder ({why}); using the CPU");
+        eprintln!("piquito: the NPU can't run the encoder ({why}); using the CPU");
         Ok(false)
     } else {
         Err(format!("the NPU can't run the model's encoder: {why}"))
@@ -565,8 +620,8 @@ fn neural(
 
 #[cfg(not(any(target_os = "macos", all(windows, target_arch = "aarch64"))))]
 fn neural(
-    _asr: &mut pktito::Asr,
-    _m: &pktito::Model,
+    _asr: &mut engine::Asr,
+    _m: &engine::Model,
     _encoder: Option<&Path>,
 ) -> Result<bool, String> {
     Ok(false)
@@ -603,7 +658,7 @@ fn settle_idle(state: &AppState, dir: &Path) {
             *slot = None;
         }
         if let Err(why) = editions::settle(dir, e) {
-            eprintln!("pktito: {why}");
+            eprintln!("piquito: {why}");
         }
     }
 }
@@ -636,12 +691,12 @@ fn retire_idle(state: &AppState, data: &Path) {
 }
 
 #[tauri::command]
-fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem> {
-    let data = data_dir(&app)?;
+fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     if s.model_file.as_ref().map(|p| !p.is_file()).unwrap_or(false) {
         // moved or deleted since: the catalog model is in use again, if there is one
-        s.model_file = None;
+        (s.model_file, s.model_file_is) = (None, None);
         model::save_settings(&data, &s)?;
     }
     let dir = data.join("models");
@@ -667,6 +722,12 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         model: s
             .model
             .map(|m| model::retired(&m).map_or(m.clone(), |r| r.by.to_string())),
+        model_file_is: s
+            .model_file
+            .as_ref()
+            .and(s.model_file_is.as_deref())
+            .and_then(model::any_entry)
+            .map(|e| e.name),
         model_file: s.model_file,
         catalog: model::CATALOG
             .iter()
@@ -688,7 +749,7 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
         download,
         prefs: s.prefs,
         version: env!("CARGO_PKG_VERSION"),
-        backend: pktito::backend(),
+        backend: engine::backend(),
         neural: model::neural(),
         platform: std::env::consts::OS,
         store: store_edition(),
@@ -701,10 +762,27 @@ fn status(app: AppHandle, state: State<'_, AppState>) -> Result<Status, Problem>
     })
 }
 
+/// The catalog for the languages someone speaks, the first the one spoken
+/// most, in the order the window lists it, each model with whether it is
+/// the recommended one and the language that took it larger, its dots in
+/// each language, its download here and whether it would be slow here
+/// (editions::ranked).
+#[tauri::command]
+fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
+    let dir = data_dir()?.join("models");
+    let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
+    Ok(editions::ranked(
+        model::CATALOG,
+        &languages,
+        editions::Device::this(),
+        &editions::Refusals::read(&dir),
+    ))
+}
+
 /// The window has said that a retired model's successor took its place.
 #[tauri::command]
-fn seen_replaced(app: AppHandle) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn seen_replaced() -> Result<(), Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     s.replaced = None;
     Ok(model::save_settings(&data, &s)?)
@@ -712,16 +790,16 @@ fn seen_replaced(app: AppHandle) -> Result<(), Problem> {
 
 /// Not now, to the successor the start screen offers (Status::upgrade).
 #[tauri::command]
-fn decline_upgrade(app: AppHandle, name: String) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn decline_upgrade(name: String) -> Result<(), Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     s.declined = Some(name);
     Ok(model::save_settings(&data, &s)?)
 }
 
 #[tauri::command]
-fn set_prefs(app: AppHandle, prefs: model::Prefs) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn set_prefs(prefs: model::Prefs) -> Result<(), Problem> {
+    let data = data_dir()?;
     let mut s = model::load_settings(&data);
     s.prefs = prefs;
     Ok(model::save_settings(&data, &s)?)
@@ -735,13 +813,13 @@ fn credits() -> &'static str {
     model::CREDITS
 }
 
-/// This machine's GPU as pktito found it (pktito::gpu), for About, which
+/// This machine's GPU as the engine found it (engine::gpu), for About, which
 /// asks when it first opens: not part of status, since the first answer in
-/// a run of the app is pktito's probe, which opens Vulkan and may time the
+/// a run of the app is the engine's probe, which opens CUDA and Vulkan and may time the
 /// GPU against the CPU. Off the window's thread for that.
 #[tauri::command]
-async fn gpu() -> Option<pktito::Gpu> {
-    tauri::async_runtime::spawn_blocking(pktito::gpu).await.ok()
+async fn gpu() -> Option<engine::Gpu> {
+    tauri::async_runtime::spawn_blocking(engine::gpu).await.ok()
 }
 
 /// Qualcomm's notice files for the open-source code in the NPU's libraries,
@@ -761,24 +839,30 @@ fn npu_notice(app: AppHandle) -> Option<(String, Vec<(String, String)>)> {
 
 /// Use a catalog model that is on this computer.
 #[tauri::command]
-fn choose_model(app: AppHandle, name: String) -> Result<(), Problem> {
+fn choose_model(name: String) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     if !model::have_any(&data.join("models"), e) {
         return Err(Problem::new("choose.not_downloaded"));
     }
     let mut s = model::load_settings(&data);
     s.model = Some(name);
-    s.model_file = None;
+    (s.model_file, s.model_file_is) = (None, None);
     Ok(model::save_settings(&data, &s)?)
 }
 
 /// Download a catalog model, or go on with its download; once it checks it
-/// is the model in use. "download" events say how it goes.
+/// is the model in use, but with only, for Transcribe again, whose run is
+/// the model's alone. "download" events say how it goes.
 #[tauri::command]
-fn download_model(app: AppHandle, state: State<'_, AppState>, name: String) -> Result<(), Problem> {
+fn download_model(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    name: String,
+    only: Option<bool>,
+) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
-    let dir = data_dir(&app)?.join("models");
+    let dir = data_dir()?.join("models");
     let mut slot = state.download.lock().unwrap();
     if let Some(j) = slot.as_ref() {
         if j.alive() && !j.ctl.cancel.load(Ordering::Relaxed) {
@@ -795,7 +879,7 @@ fn download_model(app: AppHandle, state: State<'_, AppState>, name: String) -> R
         }
     }
     // what Manage models offers: a download, Faster or an update
-    let fresh = model::runs(&dir, e).is_none();
+    let fresh = model::runs(&dir, e).is_none() && only != Some(true);
     let Some(job) = download::Job::new(e, &dir) else {
         return Ok(());
     };
@@ -809,14 +893,14 @@ fn download_model(app: AppHandle, state: State<'_, AppState>, name: String) -> R
             let _ = tell.emit("download", s);
         },
         move |_| {
-            if let Ok(data) = data_dir(&done) {
+            if let Ok(data) = data_dir() {
                 retire_idle(&done.state::<AppState>(), &data);
             }
             if fresh {
-                if let Ok(data) = data_dir(&done) {
+                if let Ok(data) = data_dir() {
                     let mut s = model::load_settings(&data);
                     s.model = Some(e.name.into());
-                    s.model_file = None;
+                    (s.model_file, s.model_file_is) = (None, None);
                     let _ = model::save_settings(&data, &s);
                 }
             }
@@ -835,7 +919,7 @@ fn download_model(app: AppHandle, state: State<'_, AppState>, name: String) -> R
 /// models' Update, 2026-11-18). A transcription meanwhile waits for the
 /// engine and finds it ready. Nothing where the model has no NPU encoder.
 fn ready(app: &AppHandle, e: &'static model::Entry) {
-    let Ok(data) = data_dir(app) else { return };
+    let Ok(data) = data_dir() else { return };
     let settings = model::load_settings(&data);
     let Some(path) = model::usable(&data, &settings) else {
         return;
@@ -845,11 +929,28 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
     {
         return;
     }
+    // A graph for another chip of this Hexagon is checked at its first
+    // load (npucheck.rs), and that waits for a transcription, which a
+    // person starts with the screen on: a download can end with it off, a
+    // Windows laptop then in Modern Standby, where QNN's load gives up after
+    // 2 s and the check would read as a refusal (pktito-9950x on snappy's
+    // X1E, 2026-12-13: "Waiting unloaded timeout! (over 2000 ms)").
+    #[cfg(all(windows, target_arch = "aarch64"))]
+    if model::encoder_of(&data, &path)
+        .and_then(|g| model::npu_edition(&g).map(|(d, e, ed)| (d.to_path_buf(), e, ed)))
+        .is_some_and(|(d, e, ed)| piquito_app::npucheck::due(&d, e, ed, editions::Device::this()))
+    {
+        return;
+    }
+    // the computer awake, and its display, while the graph loads
+    // (Awake::display)
+    let awake = awake::awake("Piquito is preparing a model");
+    awake.display(true);
     let state = app.state::<AppState>();
     let _ = app.emit("preparing", true);
     let mut slot = state.engine.lock().unwrap();
     if let Err(why) = ensure_engine(&mut slot, &data, &path) {
-        eprintln!("pktito: {why}");
+        eprintln!("piquito: {why}");
     }
     drop(slot);
     let _ = app.emit("preparing", false);
@@ -862,7 +963,7 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
 #[tauri::command]
 fn download_diarizer(app: AppHandle, state: State<'_, AppState>) -> Result<(), Problem> {
     let d = model::DIARIZER.ok_or("no diarizer in this build")?;
-    let dir = data_dir(&app)?.join("models");
+    let dir = data_dir()?.join("models");
     let mut slot = state.download.lock().unwrap();
     if let Some(j) = slot.as_ref() {
         if j.alive() && !j.ctl.cancel.load(Ordering::Relaxed) {
@@ -910,6 +1011,9 @@ struct Found {
     /// before (voices::carry).
     names: Vec<String>,
     diarizer: String,
+    /// What made it, the diarizer now among it (format::Made); None for a
+    /// transcript kept before it was kept.
+    made: Option<format::Made>,
 }
 
 /// How far find_speakers is through the recording of the transcript at
@@ -935,15 +1039,15 @@ async fn find_speakers(app: AppHandle, id: String) -> Result<Found, Problem> {
 }
 
 fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
-    let _awake = awake::awake("pktito is finding the speakers");
+    let _awake = awake::awake("Piquito is finding the speakers");
     let state = app.state::<AppState>();
-    let data = data_dir(app)?;
+    let data = data_dir()?;
     // the speaker models are a set: without all of it, none of it runs
     let path = model::diarizer_file(&data)
         .filter(|_| model::speakers_here(&data))
         .ok_or_else(|| Problem::new("speakers.no_model"))?;
     let mut t = recent::load(&data, id)?;
-    // the recording as pktito heard it, or the file again if the cache let it go
+    // the recording as the engine heard it, or the file again if the cache let it go
     let x = match audiocache::load_any(&heard_dir(app)?, id) {
         Some(x) => x,
         None => {
@@ -955,6 +1059,7 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
     let mut slot = state.diarizer.lock().unwrap();
     let d = ensure_diarizer(&mut slot, &path).map_err(Problem::from)?;
     let heard_by = d.model.name();
+    let named = format::Named::of(&d.model);
     // a whole percent at a time: a 3-hour recording is fed in hundredths;
     // the stretches ended since the last one sent with each
     let (mut shown, mut sent) = (0, transcribe::Sent::default());
@@ -988,6 +1093,9 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
     let (mut segments, mut stretches) = (segments, stretches);
     let names = voices::carry(&data, &t, id, &mut segments, &mut stretches);
     t.diarizer = heard_by;
+    if let Some(m) = t.made.as_mut() {
+        m.diarizer = Some(named);
+    }
     t.segments = segments;
     t.stretches = stretches;
     t.names = names;
@@ -1000,6 +1108,7 @@ fn speakers_of(app: &AppHandle, id: &str) -> Result<Found, Problem> {
         stretches: t.stretches,
         names: t.names,
         diarizer: t.diarizer,
+        made: t.made,
     })
 }
 
@@ -1028,7 +1137,7 @@ fn cancel(app: &AppHandle, j: &download::Job) -> Result<(), Problem> {
         return Ok(());
     }
     let e = model::entry(&j.name()).ok_or("no such model")?;
-    let _ = model::remove_parts(&data_dir(app)?.join("models"), e);
+    let _ = model::remove_parts(&data_dir()?.join("models"), e);
     j.set_step("cancelled");
     let _ = app.emit("download", j.state());
     Ok(())
@@ -1051,10 +1160,10 @@ fn delete_model(
     part: bool,
 ) -> Result<Option<String>, Problem> {
     if let Some(d) = model::DIARIZER.filter(|d| d.name == name) {
-        return delete_diarizer(&app, &state, d, part).map(|_| None);
+        return delete_diarizer(&state, d, part).map(|_| None);
     }
     let e = model::entry(&name).ok_or("no such model")?;
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let cant = |why: String| Problem::new("manage.cant_delete").detail(why);
     if part {
         if let Some(j) = state.download.lock().unwrap().as_ref() {
@@ -1093,13 +1202,8 @@ fn delete_model(
 /// for neither: it says so (manage.speakers_busy), as a model's Delete
 /// does while it transcribes. The names already found are the transcripts'
 /// own and stay.
-fn delete_diarizer(
-    app: &AppHandle,
-    state: &AppState,
-    d: model::Diarizer,
-    part: bool,
-) -> Result<(), Problem> {
-    let dir = data_dir(app)?.join("models");
+fn delete_diarizer(state: &AppState, d: model::Diarizer, part: bool) -> Result<(), Problem> {
+    let dir = data_dir()?.join("models");
     let cant = |why: String| Problem::new("manage.cant_delete").detail(why);
     if part {
         if let Some(j) = state.download.lock().unwrap().as_ref() {
@@ -1129,20 +1233,16 @@ async fn use_model_file(app: AppHandle, state: State<'_, AppState>) -> Result<bo
     else {
         return Ok(false);
     };
-    use_file(&app, &state, &file.into_path().map_err(|e| e.to_string())?)?;
+    use_file(&state, &file.into_path().map_err(|e| e.to_string())?)?;
     Ok(true)
 }
 
 /// A .pkf opened from outside the window, double-clicked or given on the
 /// command line, as Open a model file uses one: its name, to say so.
 #[tauri::command]
-async fn open_model(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    path: String,
-) -> Result<String, Problem> {
+async fn open_model(state: State<'_, AppState>, path: String) -> Result<String, Problem> {
     let path = PathBuf::from(path);
-    use_file(&app, &state, &path)?;
+    use_file(&state, &path)?;
     Ok(path
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
@@ -1150,35 +1250,96 @@ async fn open_model(
 }
 
 /// path the model in use once the engine has loaded it (model::choose_file):
-/// one pktito cannot load leaves the one in use as it was.
-fn use_file(app: &AppHandle, state: &AppState, path: &Path) -> Result<(), Problem> {
+/// one the engine cannot load leaves the one in use as it was.
+fn use_file(state: &AppState, path: &Path) -> Result<(), Problem> {
     {
         let mut slot = state.engine.lock().unwrap();
-        ensure_engine(&mut slot, &data_dir(app)?, path)
+        ensure_engine(&mut slot, &data_dir()?, path)
             .map_err(|why| Problem::new(model::trouble(&why)).detail(why))?;
     }
-    Ok(model::choose_file(&data_dir(app)?, path)?)
+    Ok(model::choose_file(&data_dir()?, path)?)
 }
 
 /// Of these paths, the files that are there: the window queues no others.
 /// A drop or the command line can name one that is not; Windows' Open
 /// dialog refuses a typed name of nothing itself (the Windows test,
-/// 2026-10-21), though rfd 0.16 sets only FOS_ALLOWMULTISELECT.
+/// 2026-10-21), though rfd 0.16 sets only FOS_ALLOWMULTISELECT. Each by
+/// its long name (long_name), which a drop past MAX_PATH does not give.
 #[tauri::command]
 fn existing(paths: Vec<String>) -> Vec<String> {
     paths
         .into_iter()
         .filter(|p| Path::new(p).is_file())
+        .map(long_name)
         .collect()
 }
 
-/// Files named on the command line (`pktito-app a.mp4 b.mp3`, or a .pkf
+/// A path by its long name. Past MAX_PATH, Explorer hands over a file it
+/// drops (CF_HDROP) or opens with the app (its command line) by the 8.3
+/// alias, C:\...\LONG-P~1\DEEP-F~1.M4A, both held to MAX_PATH; the Add
+/// files dialog gives the same file at its 418 characters (the 9950X,
+/// rc.7). By the alias, the window showed DEEP-F~1.M4A, Save beside wrote
+/// DEEP-F~1.txt, and the file dropped and the file picked were two rows of
+/// Recent. GetLongPathNameW expands it, at any length through the verbatim
+/// form, which is taken off again; a path with no ~ is left as it came,
+/// and one that cannot be expanded too.
+#[cfg(windows)]
+fn long_name(p: String) -> String {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLongPathNameW(short: *const u16, long: *mut u16, n: u32) -> u32;
+    }
+    if !p.contains('~') {
+        return p;
+    }
+    let verbatim = if p.starts_with(r"\\?\") {
+        p.clone()
+    } else if let Some(unc) = p.strip_prefix(r"\\") {
+        format!(r"\\?\UNC\{unc}")
+    } else {
+        format!(r"\\?\{p}")
+    };
+    let w: Vec<u16> = verbatim.encode_utf16().chain(Some(0)).collect();
+    let n = unsafe { GetLongPathNameW(w.as_ptr(), std::ptr::null_mut(), 0) };
+    if n == 0 {
+        return p;
+    }
+    let mut out = vec![0u16; n as usize];
+    let got = unsafe { GetLongPathNameW(w.as_ptr(), out.as_mut_ptr(), n) };
+    if got == 0 || got >= n {
+        return p;
+    }
+    let long = String::from_utf16_lossy(&out[..got as usize]);
+    if p.starts_with(r"\\?\") {
+        long
+    } else if let Some(unc) = long.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else {
+        long.strip_prefix(r"\\?\")
+            .map(str::to_string)
+            .unwrap_or(long)
+    }
+}
+
+#[cfg(not(windows))]
+fn long_name(p: String) -> String {
+    p
+}
+
+/// Files named on the command line (`piquito a.mp4 b.mp3`, or a .pkf
 /// Explorer opens with it), to queue or use at start, and any the system
 /// handed over before the page was there (hand_over). From here on they go
 /// to the page as they come.
 #[tauri::command]
 fn initial_files(state: State<'_, AppState>) -> Vec<String> {
-    let mut files = files_in(std::env::args().skip(1), Path::new(""));
+    // a name that is not Unicode is left out: the window's IPC cannot carry
+    // it (a lone surrogate), and env::args would panic on it
+    let mut files = files_in(
+        std::env::args_os()
+            .skip(1)
+            .filter_map(|a| a.into_string().ok()),
+        Path::new(""),
+    );
     let mut opened = state.opened.lock().unwrap();
     files.append(&mut opened);
     state.page_ready.store(true, Ordering::Release);
@@ -1188,16 +1349,19 @@ fn initial_files(state: State<'_, AppState>) -> Vec<String> {
 /// The files among a program's arguments, whole paths, relative to cwd.
 /// Made whole as written (std::path::absolute): fs::canonicalize's begin
 /// \\?\ on Windows, which the window would show (the Windows test,
-/// 2026-10-23).
+/// 2026-10-23); and by their long names, which Explorer's Open with past
+/// MAX_PATH does not give (long_name).
 fn files_in(args: impl Iterator<Item = String>, cwd: &Path) -> Vec<String> {
     args.filter(|a| !a.starts_with('-'))
         .map(|a| cwd.join(a))
         .filter(|p| p.is_file())
         .map(|p| {
-            std::path::absolute(&p)
-                .unwrap_or(p)
-                .to_string_lossy()
-                .into_owned()
+            long_name(
+                std::path::absolute(&p)
+                    .unwrap_or(p)
+                    .to_string_lossy()
+                    .into_owned(),
+            )
         })
         .collect()
 }
@@ -1252,10 +1416,19 @@ struct JobEvent {
     duration: f64,
     segments: Vec<transcribe::Segment>,
     peaks: Vec<u8>,
-    /// The audio as pktito heard it, to play.
+    /// The audio as the engine heard it, to play.
     audio: Option<String>,
     /// A video's frame rate, 0 for audio: for times in frames.
     fps: f64,
+    /// Once it is done: the passages where the model likely failed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    marks: Vec<transcribe::Mark>,
+    /// Once it is done: its words' language ("" where it can't be told),
+    /// and the earlier versions kept (Again's keep).
+    #[serde(skip_serializing_if = "String::is_empty")]
+    language: String,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    earlier: Vec<recent::Shown>,
     /// Once it is done: the transcript as it ended, which the window shows
     /// in place of the sentences that came as it went. A run with speakers
     /// is made again at the end from the held run's rows as they ended
@@ -1282,21 +1455,46 @@ struct JobEvent {
     names: Vec<String>,
     /// And the diarizer that found them, its model's name, for the JSON.
     diarizer: String,
+    /// What made it, once it is done, for the JSON (format::Made).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    made: Option<format::Made>,
     /// An error: what happened.
     problem: Option<Problem>,
 }
 
-#[tauri::command]
-async fn transcribe(app: AppHandle, id: u32, path: String) -> Result<(), Problem> {
-    tauri::async_runtime::spawn_blocking(move || job(&app, id, Path::new(&path)))
-        .await
-        .map_err(|e| Problem::from(e.to_string()))
+/// Transcribe again's choices (the window's dialog): the catalog model to
+/// run, for this run alone, the app's own staying as it was; the language
+/// its words are in, where the person chose one the model takes; and
+/// whether the file's transcript now is kept, as an earlier version of the
+/// new one.
+#[derive(Deserialize, Default)]
+struct Again {
+    model: String,
+    language: Option<String>,
+    keep: bool,
+    /// whether the transcript run again shows speakers, which this run then
+    /// finds or not whatever the ready screen's switch says (app.js, redoGo)
+    speakers: Option<bool>,
 }
 
-fn job(app: &AppHandle, id: u32, path: &Path) {
+#[tauri::command]
+async fn transcribe(
+    app: AppHandle,
+    id: u32,
+    path: String,
+    again: Option<Again>,
+) -> Result<(), Problem> {
+    tauri::async_runtime::spawn_blocking(move || {
+        job(&app, id, Path::new(&path), again.unwrap_or_default())
+    })
+    .await
+    .map_err(|e| Problem::from(e.to_string()))
+}
+
+fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     // the computer awake from the file's reading to its transcript's end,
     // let go on this thread when the job returns (awake.rs)
-    let _awake = awake::awake("pktito is transcribing");
+    let _awake = awake::awake("Piquito is transcribing");
     let state = app.state::<AppState>();
     let send = |ev: JobEvent| {
         let _ = app.emit("job", JobEvent { id, ..ev });
@@ -1329,16 +1527,21 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
     });
     let fps = fps_of(path);
     let key = recent::new_id();
-    let data = match data_dir(app) {
+    let data = match data_dir() {
         Ok(d) => d,
         Err(why) => return fail(Problem::from(why)),
     };
     let settings = model::load_settings(&data);
-    let Some(model_path) = model::usable(&data, &settings) else {
+    let chosen = match again_with.model.as_str() {
+        "" => model::usable(&data, &settings),
+        name => model::entry(name).and_then(|e| model::file_of(&data.join("models"), e)),
+    };
+    let Some(model_path) = chosen else {
         return fail(Problem::new("transcribe.no_model"));
     };
-    // who said what too, with the switch on and the diarizer downloaded
-    let diarizer = match settings.prefs.speakers {
+    // who said what too, with the switch on (or, run again, as the
+    // transcript had them) and the diarizer downloaded
+    let diarizer = match again_with.speakers.unwrap_or(settings.prefs.speakers) {
         true => model::diarizer_file(&data).filter(|_| model::speakers_here(&data)),
         false => None,
     };
@@ -1358,8 +1561,8 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
     // as it goes (Windows, Linux), it reads the whole file meanwhile, as
     // the model loads (decode::decode_into).
     let mut again = false;
-    let (x, (r, decoded, transcribed, name, on_npu, heard_by, stretches, loaded)) = loop {
-        let x = pktito::Growing::new();
+    let (x, (r, decoded, transcribed, name, on_npu, heard_by, stretches, loaded, made)) = loop {
+        let x = engine::Growing::new();
         let stopped = || {
             let s = state.stop.load(Ordering::Relaxed) == id;
             if s {
@@ -1387,6 +1590,9 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
                 speakers: diarizer.is_some(),
                 ..Default::default()
             });
+            // the display on while a Snapdragon's NPU loads, checks and runs
+            // the encoder (Awake::display)
+            _awake.display(model::encoder_of(&data, &model_path).is_some());
             let Engine {
                 model, asr, neural, ..
             } = match ensure_engine(&mut slot, &data, &model_path) {
@@ -1403,15 +1609,23 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
                         String::new(),
                         Vec::new(),
                         false,
+                        None,
                     );
                 }
             };
+            _awake.display(*neural);
+            // the language a person chose, or the model's own hearing
+            asr.set_language(model, again_with.language.as_deref());
+            // what makes the transcript, which the JSON names: the engine,
+            // the models and what they are asked
+            let mut made = format::Made::of(model, asr);
             // the diarizer's model's name, which the JSON names
             let mut heard_by = String::new();
             let mut speakers = match (&diarizer, dslot.as_mut()) {
                 (Some(p), Some(d)) => match ensure_diarizer(d, p) {
                     Ok(Diarizer { diar, model, .. }) => {
                         heard_by = model.name();
+                        made.diarizer = Some(format::Named::of(model));
                         Some(
                             transcribe::Speakers::new(model, diar)
                                 .off_when(|| state.quiet.load(Ordering::Relaxed) == id)
@@ -1437,6 +1651,7 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
                             String::new(),
                             Vec::new(),
                             false,
+                            None,
                         );
                     }
                 },
@@ -1487,6 +1702,7 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
             // the switch went off before the end
             if !speakers.as_ref().is_some_and(|s| s.heard) {
                 heard_by = String::new();
+                made.diarizer = None;
             }
             let stretches = speakers.map(|s| s.stretches).unwrap_or_default();
             (
@@ -1498,6 +1714,7 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
                 heard_by,
                 stretches,
                 true,
+                Some(made),
             )
         });
         // AVFoundation stopped part way through a file ffmpeg reads further
@@ -1541,7 +1758,7 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
             w.peaks()
         }
     };
-    // the audio as pktito heard it, to play, once all of it is here: the
+    // the audio as the engine heard it, to play, once all of it is here: the
     // window plays a transcript once it is done
     let audio = audio_dir(app)
         .ok()
@@ -1567,7 +1784,7 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
         transcribed,
         ..Default::default()
     });
-    if on_npu && matches!(r, Ok((_, true))) {
+    if on_npu && matches!(r, Ok((_, _, true))) {
         model::ran_on_npu(&data, &model_path);
     }
     let _ = state
@@ -1577,7 +1794,7 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
         .quiet
         .compare_exchange(id, 0, Ordering::Relaxed, Ordering::Relaxed);
     match r {
-        Ok((segments, true)) => {
+        Ok((segments, marks, true)) => {
             let took = t0.elapsed().as_secs_f64();
             let (size, modified) = recent::stamp(path);
             let item = recent::Item {
@@ -1599,24 +1816,39 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
             // the names the file's speakers were given in its transcript of
             // before, which this one takes the place of (voices::carry)
             let (mut segments, mut stretches) = (segments, stretches);
-            let names = recent::list(&data)
+            let old = recent::list(&data)
                 .into_iter()
                 .find(|i| i.path == path)
-                .and_then(|i| recent::load(&data, &i.id).ok())
-                .map(|old| voices::carry(&data, &old, &key, &mut segments, &mut stretches))
+                .and_then(|i| recent::load(&data, &i.id).ok());
+            let names = old
+                .as_ref()
+                .map(|old| voices::carry(&data, old, &key, &mut segments, &mut stretches))
                 .unwrap_or_default();
-            let kept = recent::add(
-                &data,
-                &recent::Transcript {
-                    item,
-                    peaks,
-                    segments: segments.clone(),
-                    names: names.clone(),
-                    stretches: stretches.clone(),
-                    diarizer: heard_by.clone(),
-                    hidden: false,
-                },
-            );
+            let language = transcribe::language_of(&name, &segments).unwrap_or_default();
+            let mut t = recent::Transcript {
+                item,
+                peaks,
+                segments: segments.clone(),
+                names: names.clone(),
+                stretches: stretches.clone(),
+                diarizer: heard_by.clone(),
+                hidden: false,
+                marks: marks.clone(),
+                language: language.clone(),
+                made: made.clone(),
+                versions: Vec::new(),
+                passages: Vec::new(),
+            };
+            // Transcribe again's: the one before kept, where it is of the
+            // file as it is now, whose times it shares
+            if let Some(old) = old
+                .as_ref()
+                .filter(|o| again_with.keep && !o.item.changed(size, modified))
+            {
+                t.keep(old);
+            }
+            let earlier = t.shown();
+            let kept = recent::add(&data, &t);
             if kept.is_ok() && whole {
                 hear_voices(app, &key, &x, &stretches);
             }
@@ -1645,10 +1877,14 @@ fn job(app: &AppHandle, id: u32, path: &Path) {
                 stretches,
                 names,
                 diarizer: heard_by,
+                marks,
+                language,
+                earlier,
+                made,
                 ..Default::default()
             });
         }
-        Ok((_, false)) => send(JobEvent {
+        Ok((_, _, false)) => send(JobEvent {
             step: "stopped",
             duration,
             ..Default::default()
@@ -1665,7 +1901,7 @@ fn stop(state: State<'_, AppState>, id: u32) {
 
 /// The Speakers switch turned off while a transcription runs: from the
 /// chunk after the one it is on, it finds no speakers, and its transcript
-/// has none (Peter, 2026-11-15: one who knows a recording has one voice
+/// has none (one who knows a recording has one voice
 /// can have it go at the transcription's own speed).
 #[tauri::command]
 fn quiet(state: State<'_, AppState>, id: u32) {
@@ -1673,8 +1909,8 @@ fn quiet(state: State<'_, AppState>, id: u32) {
 }
 
 #[tauri::command]
-fn recent_list(app: AppHandle) -> Result<Vec<recent::Item>, Problem> {
-    Ok(recent::list(&data_dir(&app)?))
+fn recent_list() -> Result<Vec<recent::Item>, Problem> {
+    Ok(recent::list(&data_dir()?))
 }
 
 #[derive(Serialize)]
@@ -1685,17 +1921,94 @@ struct Opened {
     audio: Option<String>,
     /// Its speakers whose names were proposed (voices.rs), for "Not".
     proposed: Vec<u32>,
+    /// Its earlier versions, to switch to (use_version): the window has
+    /// their models and times, not their words.
+    earlier: Vec<recent::Shown>,
+}
+
+impl Opened {
+    fn of(app: &AppHandle, data: &Path, id: &str, mut transcript: recent::Transcript) -> Opened {
+        let earlier = transcript.shown();
+        transcript.versions = Vec::new();
+        Opened {
+            transcript,
+            audio: wav_there(app, id).map(|p| p.to_string_lossy().into_owned()),
+            proposed: voices::proposed(data, id),
+            earlier,
+        }
+    }
 }
 
 #[tauri::command]
 fn open_recent(app: AppHandle, id: String) -> Result<Opened, Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let transcript = recent::load(&data, &id)?;
-    Ok(Opened {
-        transcript,
-        audio: wav_there(&app, &id).map(|p| p.to_string_lossy().into_owned()),
-        proposed: voices::proposed(&data, &id),
-    })
+    Ok(Opened::of(&app, &data, &id, transcript))
+}
+
+/// A transcript's earlier version n shown in its place (Transcribe again's
+/// "you can switch back"), what it showed kept where n was; the transcript
+/// as open_recent gives it.
+#[tauri::command]
+fn use_version(app: AppHandle, id: String, n: usize) -> Result<Opened, Problem> {
+    let data = data_dir()?;
+    let transcript = recent::use_version(&data, &id, n)?;
+    Ok(Opened::of(&app, &data, &id, transcript))
+}
+
+/// Transcribe again for a passage (the dialog's "This passage"): the
+/// transcript id's words from start to end, a mark's, heard again by the
+/// catalog model named, in the language given where the person chose one;
+/// the rest of the transcript as it was, what it was kept as an earlier
+/// version.
+#[derive(Deserialize)]
+struct Rehear {
+    id: String,
+    start: f64,
+    end: f64,
+    model: String,
+    language: Option<String>,
+}
+
+#[tauri::command]
+async fn transcribe_passage(app: AppHandle, passage: Rehear) -> Result<Opened, Problem> {
+    tauri::async_runtime::spawn_blocking(move || rehear(&app, passage))
+        .await
+        .map_err(|e| Problem::from(e.to_string()))?
+}
+
+fn rehear(app: &AppHandle, p: Rehear) -> Result<Opened, Problem> {
+    let _awake = awake::awake("Piquito is transcribing");
+    let state = app.state::<AppState>();
+    let data = data_dir()?;
+    let mut t = recent::load(&data, &p.id)?;
+    let model_path = model::entry(&p.model)
+        .and_then(|e| model::file_of(&data.join("models"), e))
+        .ok_or_else(|| Problem::new("transcribe.no_model"))?;
+    // the recording as the engine heard it, or the file again if the cache let it go
+    let x = match audiocache::load_any(&heard_dir(app)?, &p.id) {
+        Some(x) => x,
+        None => {
+            let wav = audio::wav_in(&audio_dir(app)?, &p.id);
+            decode::decode(if wav.is_file() { &wav } else { &t.item.path })
+                .map_err(|e| e.problem())?
+        }
+    };
+    let _using = Using::new(&state.transcribing, &model_path);
+    let mut slot = state.engine.lock().unwrap();
+    // the display on while a Snapdragon's NPU loads, checks and runs the
+    // encoder (Awake::display)
+    _awake.display(model::encoder_of(&data, &model_path).is_some());
+    let Engine {
+        model, asr, neural, ..
+    } = ensure_engine(&mut slot, &data, &model_path)
+        .map_err(|why| Problem::new("transcribe.cant_load_model").detail(why))?;
+    _awake.display(*neural);
+    asr.set_language(model, p.language.as_deref());
+    recent::hear_again(model, asr, &x, &mut t, p.start, p.end).map_err(Problem::from)?;
+    drop(slot);
+    recent::put(&data, &t)?;
+    Ok(Opened::of(app, &data, &p.id, t))
 }
 
 /// Where the window's player gets a cached transcript's audio on Linux: the
@@ -1716,7 +2029,7 @@ fn audio_url(app: AppHandle, state: State<'_, AppState>, path: String) -> Result
     }
     let mut serve = state.serve.lock().unwrap();
     if serve.is_none() {
-        let s = pktito_app::serve::Server::start();
+        let s = piquito_app::serve::Server::start();
         *serve = Some(s.map_err(|e| Problem::new("play.cant").detail(e))?);
     }
     Ok(serve.as_ref().unwrap().url(&p))
@@ -1783,6 +2096,15 @@ fn gstreamer_missing() -> &'static [&'static str] {
     })
 }
 
+/// Whether a recent transcript's original is where it was: Transcribe
+/// again of the whole recording reads it (job), where its passages and its
+/// playing have the audio kept, so the window asks before it lets the
+/// transcript open go for a run that would fail.
+#[tauri::command]
+fn original_here(id: String) -> Result<bool, Problem> {
+    Ok(recent::load(&data_dir()?, &id)?.item.path.is_file())
+}
+
 /// A recent transcript's audio, read again from its original once the cache
 /// has let it go.
 #[tauri::command]
@@ -1791,7 +2113,7 @@ async fn reload_audio(app: AppHandle, id: String) -> Result<String, Problem> {
         if let Some(p) = wav_there(&app, &id).or_else(|| wav_from_kept(&app, &id)) {
             return Ok(p.to_string_lossy().into_owned());
         }
-        let t = recent::load(&data_dir(&app)?, &id)?;
+        let t = recent::load(&data_dir()?, &id)?;
         if !t.item.path.is_file() {
             return Err(Problem::new("play.moved"));
         }
@@ -1814,7 +2136,7 @@ async fn reload_audio(app: AppHandle, id: String) -> Result<String, Problem> {
 /// askClear), since the system's dialog can't make Cancel its default.
 #[tauri::command]
 fn clear_recent(app: AppHandle) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let dir = audio_dir(&app)?;
     let heard = heard_dir(&app)?;
     for i in recent::list(&data) {
@@ -1934,7 +2256,7 @@ async fn pick_folder(app: AppHandle) -> Result<Option<String>, Problem> {
 /// file it was made from is not touched.
 #[tauri::command]
 fn forget_recent(app: AppHandle, id: String) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     recent::remove(&data, &id)?;
     if let Ok(dir) = audio_dir(&app) {
         let _ = fs::remove_file(audio::wav_in(&dir, &id));
@@ -1958,7 +2280,7 @@ fn set_speakers(
     stretches: Vec<transcribe::Stretch>,
     hidden: bool,
 ) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+    let data = data_dir()?;
     let old = recent::load(&data, &id)?.names;
     let new = names.clone();
     recent::set_speakers(&data, &id, segments, names, stretches, hidden)?;
@@ -1981,8 +2303,8 @@ struct VoicesList {
 }
 
 #[tauri::command]
-fn voices_list(app: AppHandle) -> Result<VoicesList, Problem> {
-    let (on, people) = voices::list(&data_dir(&app)?);
+fn voices_list() -> Result<VoicesList, Problem> {
+    let (on, people) = voices::list(&data_dir()?);
     Ok(VoicesList { on, people })
 }
 
@@ -1997,7 +2319,7 @@ fn voices_changed(app: &AppHandle, changed: Vec<voices::Renamed>) {
 /// the speakers of every transcript already heard are recognized.
 #[tauri::command]
 fn voices_on(app: AppHandle, on: bool) -> Result<(), Problem> {
-    let changed = voices::set_on(&data_dir(&app)?, on).map_err(Problem::from)?;
+    let changed = voices::set_on(&data_dir()?, on).map_err(Problem::from)?;
     voices_changed(&app, changed);
     Ok(())
 }
@@ -2006,7 +2328,7 @@ fn voices_on(app: AppHandle, on: bool) -> Result<(), Problem> {
 /// made one.
 #[tauri::command]
 fn voice_rename(app: AppHandle, person: String, name: String) -> Result<(), Problem> {
-    let changed = voices::rename_person(&data_dir(&app)?, &person, &name).map_err(Problem::from)?;
+    let changed = voices::rename_person(&data_dir()?, &person, &name).map_err(Problem::from)?;
     voices_changed(&app, changed);
     Ok(())
 }
@@ -2014,20 +2336,20 @@ fn voice_rename(app: AppHandle, person: String, name: String) -> Result<(), Prob
 /// A saved speaker forgotten: the names stay in the transcripts.
 #[tauri::command]
 fn voice_delete(app: AppHandle, person: String) -> Result<(), Problem> {
-    let changed = voices::delete_person(&data_dir(&app)?, &person).map_err(Problem::from)?;
+    let changed = voices::delete_person(&data_dir()?, &person).map_err(Problem::from)?;
     voices_changed(&app, changed);
     Ok(())
 }
 
 /// One voice of a saved speaker's several let go.
 #[tauri::command]
-fn voice_remove(app: AppHandle, person: String, voice: String) -> Result<(), Problem> {
-    voices::remove_voice(&data_dir(&app)?, &person, &voice).map_err(Problem::from)
+fn voice_remove(person: String, voice: String) -> Result<(), Problem> {
+    voices::remove_voice(&data_dir()?, &person, &voice).map_err(Problem::from)
 }
 
 #[tauri::command]
-fn voices_delete_all(app: AppHandle) -> Result<(), Problem> {
-    voices::delete_all(&data_dir(&app)?).map_err(Problem::from)
+fn voices_delete_all() -> Result<(), Problem> {
+    voices::delete_all(&data_dir()?).map_err(Problem::from)
 }
 
 /// src, a voice's clip, to play: a copy by name in the audio cache, where
@@ -2053,17 +2375,17 @@ fn voice_audio(app: AppHandle, voice: String) -> Result<String, Problem> {
     if !digits(&voice) {
         return Err(Problem::new("play.cant"));
     }
-    let src = voices::sample_wav(&data_dir(&app)?, &voice);
+    let src = voices::sample_wav(&data_dir()?, &voice);
     clip_to_play(&app, &src, &format!("voice-{voice}"))
 }
 
 /// Which of transcript id's speakers have a clip to play (voice_heard_audio).
 #[tauri::command]
-fn voices_heard(app: AppHandle, id: String) -> Result<Vec<u32>, Problem> {
+fn voices_heard(id: String) -> Result<Vec<u32>, Problem> {
     if !digits(&id) {
         return Ok(Vec::new());
     }
-    Ok(voices::heard_speakers(&data_dir(&app)?, &id))
+    Ok(voices::heard_speakers(&data_dir()?, &id))
 }
 
 /// Speaker n of transcript id, as they were heard in it, to play: the
@@ -2073,11 +2395,11 @@ fn voice_heard_audio(app: AppHandle, id: String, n: u32) -> Result<String, Probl
     if !digits(&id) {
         return Err(Problem::new("play.cant"));
     }
-    let src = voices::heard_wav(&data_dir(&app)?, &id, n);
+    let src = voices::heard_wav(&data_dir()?, &id, n);
     clip_to_play(&app, &src, &format!("heard-{id}-{n}"))
 }
 
-/// pktito-cli on the PATH, from the macOS menu bar's Install Command Line
+/// piquito-cli on the PATH, from the macOS menu bar's Install Command Line
 /// Tool: elsewhere the installers put it there. What happened, to say; ""
 /// when the password was not given.
 #[tauri::command]
@@ -2090,7 +2412,7 @@ async fn install_cli() -> Result<String, Problem> {
     Err(Problem::new("cli.on_path"))
 }
 
-/// A link to the bundle's pktito-cli in /usr/local/bin, which macOS has on
+/// A link to the bundle's piquito-cli in /usr/local/bin, which macOS has on
 /// every PATH, as VS Code installs code. A folder the user can write to (an
 /// Intel Mac's, under Homebrew) takes it at once; else macOS asks for an
 /// administrator's password, through osascript's do shell script, which
@@ -2098,10 +2420,10 @@ async fn install_cli() -> Result<String, Problem> {
 #[cfg(target_os = "macos")]
 fn link_cli() -> Result<String, Problem> {
     use std::process::Command;
-    const DST: &str = "/usr/local/bin/pktito-cli";
+    const DST: &str = "/usr/local/bin/piquito-cli";
     let src = std::env::current_exe()
         .map_err(|e| e.to_string())?
-        .with_file_name("pktito-cli");
+        .with_file_name("piquito-cli");
     if !src.is_file() {
         return Err(Problem::new("cli.missing").detail(src.display()));
     }
@@ -2143,7 +2465,7 @@ fn link_cli() -> Result<String, Problem> {
 }
 
 /// A finished transcript in one of Save's formats (format.rs), the bytes
-/// pktito-cli writes for it too. Its arguments are the window's call's,
+/// piquito-cli writes for it too. Its arguments are the window's call's,
 /// one for each field of format::Transcript.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
@@ -2156,6 +2478,8 @@ fn text_of(
     times: bool,
     names: Option<Vec<String>>,
     diarizer: Option<String>,
+    made: Option<format::Made>,
+    marks: Option<Vec<transcribe::Mark>>,
 ) -> Result<String, Problem> {
     Ok(format::text(
         &format::Transcript {
@@ -2166,6 +2490,8 @@ fn text_of(
             names: names.as_deref(),
             diarizer: diarizer.as_deref().filter(|d| !d.is_empty()),
             name_lone: false,
+            made: made.as_ref(),
+            marks: marks.as_deref().unwrap_or_default(),
         },
         &ext,
         times,
@@ -2181,8 +2507,8 @@ fn reveal(path: String) -> Result<(), Problem> {
 /// The model in use, in Finder or Explorer: its file selected, or the
 /// folder the app keeps its models in when none is there.
 #[tauri::command]
-fn reveal_model(app: AppHandle) -> Result<(), Problem> {
-    let data = data_dir(&app)?;
+fn reveal_model() -> Result<(), Problem> {
+    let data = data_dir()?;
     match model::usable(&data, &model::load_settings(&data)) {
         Some(file) => reveal_in_folder(&file),
         None => {
@@ -2499,7 +2825,7 @@ fn reveal_in_folder(path: &Path) -> Result<(), Problem> {
     )
 }
 
-/// `pktito-app --transcribe FILE [--model PKF] [--json]`: the window's
+/// `piquito --transcribe FILE [--model PKF] [--json]`: the window's
 /// pipeline without the window, printing each segment, or with --json the
 /// segments and their words as the window gets them; for checking a build.
 fn headless(args: &[String]) -> Result<(), String> {
@@ -2509,23 +2835,19 @@ fn headless(args: &[String]) -> Result<(), String> {
     let json = args.iter().any(|a| a == "--json");
     let model_path = match args.iter().position(|a| a == "--model") {
         Some(i) => PathBuf::from(args.get(i + 1).ok_or("--model needs a path")?),
-        None => std::env::var("PKTITO_MODEL")
+        None => std::env::var("PIQUITO_MODEL")
             .map(PathBuf::from)
-            .map_err(|_| "--model PKF, or PKTITO_MODEL")?,
+            .map_err(|_| "--model PKF, or PIQUITO_MODEL")?,
     };
     let t0 = Instant::now();
     let x = decode::decode(Path::new(file)).map_err(|e| e.message())?;
     let fps = fps_of(Path::new(file));
     let t1 = Instant::now();
-    let model = pktito::Model::load(&model_path)?;
-    let mut asr = pktito::Asr::new(&model, transcribe::threads_wanted())?;
-    if let Some(data) = model::data_dir() {
-        neural(
-            &mut asr,
-            &model,
-            model::encoder_of(&data, &model_path).as_deref(),
-        )?;
-    }
+    let model = engine::Model::load(&model_path)?;
+    let mut asr = engine::Asr::new(&model, transcribe::threads_wanted())?;
+    let data = model::data_dir();
+    let encoder = data.and_then(|d| model::encoder_of(&d, &model_path));
+    encoder_for(&mut asr, &model, encoder.as_deref())?;
     let (segs, _) = transcribe::run(
         &model,
         &mut asr,
@@ -2549,13 +2871,13 @@ fn headless(args: &[String]) -> Result<(), String> {
         (t1 - t0).as_secs_f64(),
         t1.elapsed().as_secs_f64(),
         model.name(),
-        pktito::backend(),
+        engine::backend(),
         asr.threads()
     );
     Ok(())
 }
 
-/// `pktito-app --download NAME DIR`: the window's download alone, resuming
+/// `piquito --download NAME DIR`: the window's download alone, resuming
 /// what a stopped one kept and trying again as the window does.
 fn download_alone(args: &[String]) -> Result<PathBuf, String> {
     let e = model::entry(args.get(1).ok_or("--download NAME DIR")?).ok_or("no such model")?;
@@ -2705,13 +3027,12 @@ fn remember_size(window: &tauri::Window) {
         return;
     }
     let n = LAST.fetch_add(1, Ordering::Relaxed) + 1;
-    let app = window.app_handle().clone();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_millis(500));
         if LAST.load(Ordering::Relaxed) != n {
             return;
         }
-        if let Ok(data) = data_dir(&app) {
+        if let Ok(data) = data_dir() {
             let mut s = model::load_settings(&data);
             s.window = Some([size.0, size.1]);
             let _ = model::save_settings(&data, &s);
@@ -2861,7 +3182,7 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
         .item(&item("find", &t("menu.find"), Some("CmdOrCtrl+F"))?)
         .build()?;
     // the window's own About, which has the credits, not the system's panel
-    let pktito = SubmenuBuilder::new(app, "pktito")
+    let piquito = SubmenuBuilder::new(app, "Piquito")
         .item(&item("about", &t("menu.about"), None)?)
         .separator()
         .item(&item("install-cli", &t("menu.install_cli"), None)?)
@@ -2873,7 +3194,7 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
         .build()?;
     app.set_menu(
         MenuBuilder::new(app)
-            .item(&pktito)
+            .item(&piquito)
             .item(&file)
             .item(&edit)
             .build()?,
@@ -2885,12 +3206,20 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    // the data folder by its 1.0 name, a 0.9 install's moved to it, before
+    // anything reads it (model::data_dir)
+    let _ = model::data_dir();
+    // args_os: env::args panics on a name that is not Unicode, which NTFS
+    // allows, before the window or a word to say why (initial_files)
+    let args: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
     if args.first().map(|a| a == "--download").unwrap_or(false) {
         match download_alone(&args) {
             Ok(p) => println!("\nverified: {}", p.display()),
             Err(why) => {
-                eprintln!("\npktito: {why}");
+                eprintln!("\npiquito: {why}");
                 std::process::exit(1);
             }
         }
@@ -2898,7 +3227,7 @@ fn main() {
     }
     if args.first().map(|a| a == "--transcribe").unwrap_or(false) {
         if let Err(why) = headless(&args) {
-            eprintln!("pktito: {why}");
+            eprintln!("piquito: {why}");
             std::process::exit(1);
         }
         return;
@@ -2934,22 +3263,23 @@ fn main() {
         .setup(|app| {
             // files downloaded before 0.9.6 given their records, once, off
             // the window's thread (editions::adopt)
-            if let Ok(data) = data_dir(app.handle()) {
+            if let Ok(data) = data_dir() {
                 std::thread::spawn(move || editions::adopt(&data.join("models")));
             }
             // the audio no transcript on the recent list needs, from runs
-            // before; before the window opens, so none of this run's goes too
-            if let (Ok(data), Ok(dir), Ok(heard)) = (
-                data_dir(app.handle()),
-                audio_dir(app.handle()),
-                heard_dir(app.handle()),
-            ) {
-                let keep: Vec<String> = recent::list(&data).into_iter().map(|i| i.id).collect();
-                audio::prune(&dir, &keep);
-                audiocache::prune(&heard, &keep);
-                // then the WAVs, 0.9.8's converted (convert_wavs)
-                let app = app.handle().clone();
-                std::thread::spawn(move || convert_wavs(&app, &keep));
+            // before; before the window opens, so none of this run's goes
+            // too. Not where the list can't be read (recent::ids), which
+            // would let go of every transcript's.
+            if let (Ok(data), Ok(dir), Ok(heard)) =
+                (data_dir(), audio_dir(app.handle()), heard_dir(app.handle()))
+            {
+                if let Some(keep) = recent::ids(&data) {
+                    audio::prune(&dir, &keep);
+                    audiocache::prune(&heard, &keep);
+                    // then the WAVs, 0.9.8's converted (convert_wavs)
+                    let app = app.handle().clone();
+                    std::thread::spawn(move || convert_wavs(&app, &keep));
+                }
             }
             #[cfg(target_os = "macos")]
             menu_bar(app)?;
@@ -2959,7 +3289,7 @@ fn main() {
                 big_icon(&w);
                 tame_webview(&w);
             }
-            let saved = data_dir(app.handle())
+            let saved = data_dir()
                 .map(|d| model::load_settings(&d).window)
                 .unwrap_or(None);
             place_window(&w, saved);
@@ -2967,6 +3297,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             status,
+            ranked,
             set_prefs,
             seen_replaced,
             decline_upgrade,
@@ -2988,7 +3319,10 @@ fn main() {
             quiet,
             recent_list,
             open_recent,
+            use_version,
+            transcribe_passage,
             reload_audio,
+            original_here,
             #[cfg(target_os = "linux")]
             audio_url,
             clear_recent,
@@ -3016,7 +3350,7 @@ fn main() {
             window_menu
         ])
         .build(tauri::generate_context!())
-        .expect("pktito could not start");
+        .expect("Piquito could not start");
     app.run(|app, event| match event {
         // a .pkf double-clicked in Finder or dropped on the Dock's icon
         #[cfg(target_os = "macos")]
@@ -3036,6 +3370,34 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An 8.3 alias made long again, as Explorer's drop and Open with give
+    /// one past MAX_PATH; on a volume with 8.3 names off there is no alias
+    /// to expand, and nothing is asserted.
+    #[cfg(windows)]
+    #[test]
+    fn short_names_are_made_long() {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetShortPathNameW(long: *const u16, short: *mut u16, n: u32) -> u32;
+        }
+        let dir =
+            std::env::temp_dir().join(format!("piquito long name test {}", std::process::id()));
+        let file = dir.join("a recording with a long name.m4a");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&file, b"").unwrap();
+        let long = file.to_string_lossy().into_owned();
+        let w: Vec<u16> = long.encode_utf16().chain(Some(0)).collect();
+        let mut out = vec![0u16; 1024];
+        let n = unsafe { GetShortPathNameW(w.as_ptr(), out.as_mut_ptr(), 1024) } as usize;
+        let short = String::from_utf16_lossy(&out[..n.min(1024)]);
+        if n > 0 && short.contains('~') {
+            assert_eq!(long_name(short.clone()), long, "{short}");
+            assert_eq!(existing(vec![short]), vec![long.clone()]);
+        }
+        assert_eq!(long_name(long.clone()), long);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn files_named_are_whole_paths_as_written() {

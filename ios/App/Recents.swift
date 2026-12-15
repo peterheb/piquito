@@ -1,5 +1,5 @@
 import Foundation
-import PktitoCore
+import PiquitoCore
 
 /// A transcript on the recent list as the core keeps it (recent.rs, Item).
 struct RecentItem: Codable, Identifiable, Hashable {
@@ -20,9 +20,36 @@ struct RecentItem: Codable, Identifiable, Hashable {
     var modified: UInt64 = 0
 }
 
+/// A passage of a transcript a model heard again (recent.rs, Passage).
+struct Passage: Decodable, Hashable {
+    let start: Double
+    let end: Double
+    let model: String
+}
+
+/// An earlier version of a transcript, as the list gives it to choose
+/// among (recent.rs, Shown): its model, when it was made, and the passages
+/// another model heard again in it.
+struct Earlier: Decodable, Hashable {
+    let model: String
+    let finished: UInt64
+    var passages: [Passage] = []
+
+    enum Keys: String, CodingKey { case model, finished, passages }
+
+    init(from d: Decoder) throws {
+        let c = try d.container(keyedBy: Keys.self)
+        model = try c.decode(String.self, forKey: .model)
+        finished = try c.decode(UInt64.self, forKey: .finished)
+        passages = try c.decodeIfPresent([Passage].self, forKey: .passages) ?? []
+    }
+}
+
 /// A transcript of the list opened again: its item, its loudness and its
 /// segments, and with speakers their names, stretches and the diarizer
-/// that found them (recent.rs, Transcript).
+/// that found them (recent.rs, Transcript); the passages where the model
+/// likely failed and its words' language; and Transcribe again's: the
+/// passages heard again in it, and its earlier versions (recent.rs, opened).
 struct RecentTranscript: Decodable {
     let item: RecentItem
     let peaks: [UInt8]
@@ -31,8 +58,17 @@ struct RecentTranscript: Decodable {
     let stretches: [Stretch]
     let diarizer: String
     let hidden: Bool
+    let marks: [Unheard]
+    let language: String
+    let passages: [Passage]
+    let earlier: [Earlier]
+    /// what made it, for its JSON (Transcript's made)
+    let made: JSONValue?
 
-    enum Keys: String, CodingKey { case peaks, segments, names, stretches, diarizer, hidden }
+    enum Keys: String, CodingKey {
+        case peaks, segments, names, stretches, diarizer, hidden, marks, language, passages,
+            earlier, made
+    }
 
     init(from d: Decoder) throws {
         item = try RecentItem(from: d)
@@ -43,10 +79,19 @@ struct RecentTranscript: Decodable {
         stretches = try c.decodeIfPresent([Stretch].self, forKey: .stretches) ?? []
         diarizer = try c.decodeIfPresent(String.self, forKey: .diarizer) ?? ""
         hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden) ?? false
+        marks = try c.decodeIfPresent([Unheard].self, forKey: .marks) ?? []
+        language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
+        passages = try c.decodeIfPresent([Passage].self, forKey: .passages) ?? []
+        earlier = try c.decodeIfPresent([Earlier].self, forKey: .earlier) ?? []
+        made = try c.decodeIfPresent(JSONValue.self, forKey: .made)
     }
 }
 
-private struct Listed: Decodable { let items: [RecentItem] }
+private struct Listed: Decodable {
+    let items: [RecentItem]
+    /// true where the core could not read the list (ios.rs, listed)
+    let unreadable: Bool?
+}
 
 /// The recent list, the desktop's (recent.rs) through the core (ios.rs):
 /// the 50 latest finished transcripts, newest first, kept in Application
@@ -55,7 +100,7 @@ private struct Listed: Decodable { let items: [RecentItem] }
 /// about 0.7 MB an hour of its recording, as recent.rs writes it, on the
 /// desktop's list of 16). A file picked in Files is found again by a
 /// bookmark of it, kept while its transcript is on the list; one sent to
-/// pktito from another app comes as a copy, which is held in incoming/
+/// Piquito from another app comes as a copy, which is held in incoming/
 /// while it is transcribed and then kept in copies/ with its transcript,
 /// as Android keeps one (Recents.kt). The copies stay out of the backups:
 /// a recording can be hundreds of MB, and the app it came from has it; a
@@ -65,6 +110,10 @@ final class Recents {
     static let shared = Recents()
 
     private(set) var items: [RecentItem] = []
+
+    /// Whether the list could be read (refresh): where it could not, prune
+    /// lets go of nothing for not being on it, which would be everything.
+    private var readable = true
 
     nonisolated static let data: URL = {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[
@@ -79,9 +128,9 @@ final class Recents {
     nonisolated static var bookmarks: URL {
         data.appendingPathComponent("bookmarks", isDirectory: true)
     }
-    /// a transcript's recording sent to pktito: copies/ID/its name
+    /// a transcript's recording sent to Piquito: copies/ID/its name
     nonisolated static var copies: URL { data.appendingPathComponent("copies", isDirectory: true) }
-    /// a recording sent to pktito, until its transcript is kept: incoming/a new name/its name
+    /// a recording sent to Piquito, until its transcript is kept: incoming/a new name/its name
     nonisolated static var incoming: URL {
         data.appendingPathComponent("incoming", isDirectory: true)
     }
@@ -110,7 +159,7 @@ final class Recents {
         }
     }
 
-    /// A recording sent to pktito from another app, which iOS gives as a
+    /// A recording sent to Piquito from another app, which iOS gives as a
     /// copy in Documents/Inbox, moved out of the backups into incoming/ to
     /// be transcribed; nil where it can't be.
     nonisolated static func hold(_ url: URL) -> URL? {
@@ -149,7 +198,10 @@ final class Recents {
     }
 
     func refresh() {
-        items = Recents.list(Recents.call { pkapp_recent($0) })
+        let listed = try? JSONDecoder().decode(
+            Listed.self, from: Recents.call { pkapp_recent($0) })
+        items = listed?.items ?? []
+        readable = listed != nil && listed?.unreadable != true
     }
 
     nonisolated private static func call(
@@ -161,10 +213,6 @@ final class Recents {
         return Data(bytes: s, count: strlen(s))
     }
 
-    nonisolated private static func list(_ d: Data) -> [RecentItem] {
-        (try? JSONDecoder().decode(Listed.self, from: d))?.items ?? []
-    }
-
     /// What keeping a transcript gave: where the recording went, if it was
     /// a copy held for it, and its speakers with the names an earlier
     /// transcript of the file gave them by hand (ios.rs, pkapp_keep; voices.rs,
@@ -172,6 +220,9 @@ final class Recents {
     struct Kept {
         var moved: URL?
         var carried: Carried?
+        /// with again, the transcript as the list opens it, the one it took
+        /// the place of kept in it as an earlier version
+        var opened: RecentTranscript?
     }
     struct Carried: Decodable {
         let segments: [Segment]
@@ -180,13 +231,16 @@ final class Recents {
     }
 
     /// A finished transcript at the top of the list, in place of an earlier
-    /// one of the same file; its recording kept with it: one sent to pktito
+    /// one of the same file; its recording kept with it: one sent to Piquito
     /// moved from incoming/ to copies/, else its bookmark. Off the main
     /// thread, where the transcription ends; where the recording is now, if
-    /// it moved.
+    /// it moved. With again (Transcribe again), the transcript it takes the
+    /// place of is kept in it as an earlier version (ios.rs, pkapp_keep), and
+    /// a copy the recording is goes to the new transcript's place in
+    /// copies/: the old one's goes with it from the list (prune).
     nonisolated static func keep(
         _ item: RecentItem, transcript: Transcript, peaks: [UInt8], recording: URL,
-        bookmark: Data?
+        bookmark: Data?, again: Bool = false
     ) -> Kept {
         guard let itemJSON = try? JSONEncoder().encode(item),
             let tJSON = try? JSONEncoder().encode(transcript)
@@ -200,6 +254,13 @@ final class Recents {
             if (try? fm.moveItem(at: recording.deletingLastPathComponent(), to: dst)) != nil {
                 kept.moved = dst.appendingPathComponent(recording.lastPathComponent)
             }
+        } else if again,
+            recording.standardizedFileURL.path.hasPrefix(copies.standardizedFileURL.path + "/")
+        {
+            let dst = copies.appendingPathComponent(item.id, isDirectory: true)
+            if (try? fm.moveItem(at: recording.deletingLastPathComponent(), to: dst)) != nil {
+                kept.moved = dst.appendingPathComponent(recording.lastPathComponent)
+            }
         } else if let bookmark {
             try? fm.createDirectory(at: bookmarks, withIntermediateDirectories: true)
             try? bookmark.write(to: bookmarks.appendingPathComponent(item.id))
@@ -207,16 +268,21 @@ final class Recents {
         let out = data.path.withCString { d in
             String(decoding: itemJSON, as: UTF8.self).withCString { i in
                 String(decoding: tJSON, as: UTF8.self).withCString { t in
-                    peaks.withUnsafeBufferPointer { p in pkapp_keep(d, i, t, p.baseAddress, p.count)
+                    peaks.withUnsafeBufferPointer { p in
+                        pkapp_keep(d, i, t, p.baseAddress, p.count, again)
                     }
                 }
             }
         }
         if let out {
-            struct Answer: Decodable { let carried: Carried? }
-            kept.carried =
-                (try? JSONDecoder().decode(Answer.self, from: Data(bytes: out, count: strlen(out))))?
-                .carried
+            struct Answer: Decodable {
+                let carried: Carried?
+                let opened: RecentTranscript?
+            }
+            let a = try? JSONDecoder().decode(
+                Answer.self, from: Data(bytes: out, count: strlen(out)))
+            kept.carried = a?.carried
+            kept.opened = a?.opened
             pkapp_free_string(out)
         }
         Task { @MainActor in
@@ -257,6 +323,7 @@ final class Recents {
     /// The bookmarks and copies no transcript on the list has, nor the one
     /// on the screen.
     func prune() {
+        guard readable else { return }
         let keep = Set(items.map(\.id) + [Transcriber.shared.id])
         for dir in [Recents.bookmarks, Recents.copies] {
             for f
@@ -277,7 +344,7 @@ final class Recents {
     }
 
     /// Transcript item's recording, to play: its copy, if it was shared to
-    /// pktito, or the file its bookmark finds, if it is the one transcribed
+    /// Piquito, or the file its bookmark finds, if it is the one transcribed
     /// (recent.rs, Item.changed: by its size, then its last change, where
     /// both sides know them).
     func source(_ item: RecentItem) -> Source {
@@ -332,7 +399,7 @@ final class Recents {
     }
 
     /// Where a transcript's recording is now: its copy, if it was sent to
-    /// pktito, else its bookmark resolved; nil where it is gone.
+    /// Piquito, else its bookmark resolved; nil where it is gone.
     func recording(_ item: RecentItem) -> URL? {
         let copy = Recents.copies.appendingPathComponent(item.id, isDirectory: true)
         if let f =

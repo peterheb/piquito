@@ -1,4 +1,4 @@
-module PktitoCore {
-    header "pktito_app.h"
+module PiquitoCore {
+    header "piquito_app.h"
     export *
 }

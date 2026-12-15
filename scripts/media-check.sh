@@ -6,7 +6,7 @@
 #
 # One line a file, tab-separated: the file; ok, or what the app said; the
 # seconds of audio decoded; and the word error rate against the source's
-# transcript, in percent. PKTITO_DECODER picks the decoder as in the app.
+# transcript, in percent. PIQUITO_DECODER picks the decoder as in the app.
 set -uo pipefail
 [ $# -eq 4 ] || { echo "usage: $0 APP MODEL SPEECH.wav DIR" >&2; exit 2; }
 app=$1 model=$2 src=$3 dir=$4
@@ -47,6 +47,6 @@ for f in "$dir"/*; do
         words < "$tmp/out" > "$tmp/hyp"
         printf '%s\tok\t%s\t%s\n' "$name" "$secs" "$(wer "$tmp/ref" "$tmp/hyp")"
     else
-        printf '%s\t%s\t\t\n' "$name" "$(tail -n 1 "$tmp/err" | sed 's/^pktito: //')"
+        printf '%s\t%s\t\t\n' "$name" "$(tail -n 1 "$tmp/err" | sed 's/^piquito: //')"
     fi
 done
