@@ -49,7 +49,7 @@ The links always point to the newest version, built from this repository.
 
 | Model (as the app names it) | Size   | Languages                                                                                                                         | Made by                           |
 | --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Cohere nano                 | 502 MB | 14: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Chinese, Japanese, Korean and Vietnamese | Cohere                            |
+| Cohere nano                 | 479 MB | 14: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Chinese, Japanese, Korean and Vietnamese | Cohere                            |
 | Cohere 2B                   | 2.2 GB | The same 14, more accurate and slower                                                                                             | Cohere                            |
 | Parakeet Ultra              | 648 MB | 24 European languages                                                                                                             | Moondream, from NVIDIA's Parakeet |
 | Parakeet v2                 | 624 MB | English                                                                                                                           | NVIDIA                            |
