@@ -542,9 +542,13 @@ html[data-chrome="win"][data-head-under] .pk-head {
   min-width: 0;
   max-width: 100%;
 }
+/* room inside the clip for the letters' tails, as #pace has: the button's
+   line-height of 1 cut the y and p of a file of the person's own */
 #ready-model > span {
   overflow: hidden;
   text-overflow: ellipsis;
+  padding: 3px 0;
+  margin: -3px 0;
 }
 .pk-how .pk-track {
   align-self: center;
@@ -1749,6 +1753,12 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* room inside the clip for the letters' tails and tops, which a line
+     13 px tall (.pk-tstamp's line-height 1) cut: the g of "Loading the
+     model" (the Mac, 2026-12-15). The margins give it back, so that the
+     row stands as it did. */
+  padding: 3px 0;
+  margin: -3px 0;
 }
 .pk-vol:not([hidden]) + #pace {
   margin-left: 20px;
