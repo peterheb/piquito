@@ -1263,13 +1263,67 @@ fn use_file(state: &AppState, path: &Path) -> Result<(), Problem> {
 /// Of these paths, the files that are there: the window queues no others.
 /// A drop or the command line can name one that is not; Windows' Open
 /// dialog refuses a typed name of nothing itself (the Windows test,
-/// 2026-10-21), though rfd 0.16 sets only FOS_ALLOWMULTISELECT.
+/// 2026-10-21), though rfd 0.16 sets only FOS_ALLOWMULTISELECT. Each by
+/// its long name (long_name), which a drop past MAX_PATH does not give.
 #[tauri::command]
 fn existing(paths: Vec<String>) -> Vec<String> {
     paths
         .into_iter()
         .filter(|p| Path::new(p).is_file())
+        .map(long_name)
         .collect()
+}
+
+/// A path by its long name. Past MAX_PATH, Explorer hands over a file it
+/// drops (CF_HDROP) or opens with the app (its command line) by the 8.3
+/// alias, C:\...\LONG-P~1\DEEP-F~1.M4A, both held to MAX_PATH; the Add
+/// files dialog gives the same file at its 418 characters (the 9950X,
+/// rc.7). By the alias, the window showed DEEP-F~1.M4A, Save beside wrote
+/// DEEP-F~1.txt, and the file dropped and the file picked were two rows of
+/// Recent. GetLongPathNameW expands it, at any length through the verbatim
+/// form, which is taken off again; a path with no ~ is left as it came,
+/// and one that cannot be expanded too.
+#[cfg(windows)]
+fn long_name(p: String) -> String {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetLongPathNameW(short: *const u16, long: *mut u16, n: u32) -> u32;
+    }
+    if !p.contains('~') {
+        return p;
+    }
+    let verbatim = if p.starts_with(r"\\?\") {
+        p.clone()
+    } else if let Some(unc) = p.strip_prefix(r"\\") {
+        format!(r"\\?\UNC\{unc}")
+    } else {
+        format!(r"\\?\{p}")
+    };
+    let w: Vec<u16> = verbatim.encode_utf16().chain(Some(0)).collect();
+    let n = unsafe { GetLongPathNameW(w.as_ptr(), std::ptr::null_mut(), 0) };
+    if n == 0 {
+        return p;
+    }
+    let mut out = vec![0u16; n as usize];
+    let got = unsafe { GetLongPathNameW(w.as_ptr(), out.as_mut_ptr(), n) };
+    if got == 0 || got >= n {
+        return p;
+    }
+    let long = String::from_utf16_lossy(&out[..got as usize]);
+    if p.starts_with(r"\\?\") {
+        long
+    } else if let Some(unc) = long.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{unc}")
+    } else {
+        long.strip_prefix(r"\\?\")
+            .map(str::to_string)
+            .unwrap_or(long)
+    }
+}
+
+#[cfg(not(windows))]
+fn long_name(p: String) -> String {
+    p
 }
 
 /// Files named on the command line (`piquito a.mp4 b.mp3`, or a .pkf
@@ -1295,16 +1349,19 @@ fn initial_files(state: State<'_, AppState>) -> Vec<String> {
 /// The files among a program's arguments, whole paths, relative to cwd.
 /// Made whole as written (std::path::absolute): fs::canonicalize's begin
 /// \\?\ on Windows, which the window would show (the Windows test,
-/// 2026-10-23).
+/// 2026-10-23); and by their long names, which Explorer's Open with past
+/// MAX_PATH does not give (long_name).
 fn files_in(args: impl Iterator<Item = String>, cwd: &Path) -> Vec<String> {
     args.filter(|a| !a.starts_with('-'))
         .map(|a| cwd.join(a))
         .filter(|p| p.is_file())
         .map(|p| {
-            std::path::absolute(&p)
-                .unwrap_or(p)
-                .to_string_lossy()
-                .into_owned()
+            long_name(
+                std::path::absolute(&p)
+                    .unwrap_or(p)
+                    .to_string_lossy()
+                    .into_owned(),
+            )
         })
         .collect()
 }
@@ -3310,6 +3367,34 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An 8.3 alias made long again, as Explorer's drop and Open with give
+    /// one past MAX_PATH; on a volume with 8.3 names off there is no alias
+    /// to expand, and nothing is asserted.
+    #[cfg(windows)]
+    #[test]
+    fn short_names_are_made_long() {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetShortPathNameW(long: *const u16, short: *mut u16, n: u32) -> u32;
+        }
+        let dir =
+            std::env::temp_dir().join(format!("piquito long name test {}", std::process::id()));
+        let file = dir.join("a recording with a long name.m4a");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(&file, b"").unwrap();
+        let long = file.to_string_lossy().into_owned();
+        let w: Vec<u16> = long.encode_utf16().chain(Some(0)).collect();
+        let mut out = vec![0u16; 1024];
+        let n = unsafe { GetShortPathNameW(w.as_ptr(), out.as_mut_ptr(), 1024) } as usize;
+        let short = String::from_utf16_lossy(&out[..n.min(1024)]);
+        if n > 0 && short.contains('~') {
+            assert_eq!(long_name(short.clone()), long, "{short}");
+            assert_eq!(existing(vec![short]), vec![long.clone()]);
+        }
+        assert_eq!(long_name(long.clone()), long);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn files_named_are_whole_paths_as_written() {
