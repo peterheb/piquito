@@ -80,6 +80,13 @@ cargo tauri dev
 releases, and how the app works inside, with the measurements behind its
 choices. It is written for contributors and coding agents.
 
+## Contributing
+
+Much of Piquito's code is written with AI coding tools, but the product is
+designed and curated by people. We welcome careful contributions in the
+spirit of the product: please read the
+[contributor guidelines](CONTRIBUTING.md) first.
+
 ## License
 
 Piquito is MIT-licensed (see [LICENSE](LICENSE)). The models have their own
