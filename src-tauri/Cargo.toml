@@ -1,6 +1,6 @@
 [package]
 name = "piquito"
-version = "1.0.0-rc.6"
+version = "1.0.0-rc.7"
 description = "Piquito: drop an audio or video file, read its transcript, on this computer."
 license = "MIT"
 edition = "2021"
