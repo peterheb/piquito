@@ -2032,6 +2032,15 @@ fn gstreamer_missing() -> &'static [&'static str] {
     })
 }
 
+/// Whether a recent transcript's original is where it was: Transcribe
+/// again of the whole recording reads it (job), where its passages and its
+/// playing have the audio kept, so the window asks before it lets the
+/// transcript open go for a run that would fail.
+#[tauri::command]
+fn original_here(id: String) -> Result<bool, Problem> {
+    Ok(recent::load(&data_dir()?, &id)?.item.path.is_file())
+}
+
 /// A recent transcript's audio, read again from its original once the cache
 /// has let it go.
 #[tauri::command]
@@ -3241,6 +3250,7 @@ fn main() {
             use_version,
             transcribe_passage,
             reload_audio,
+            original_here,
             #[cfg(target_os = "linux")]
             audio_url,
             clear_recent,

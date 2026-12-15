@@ -577,7 +577,12 @@ class MainActivity : ComponentActivity() {
                     if (t.step.isNotEmpty()) leave()
                     openRecent(id)
                 },
-                forget = { Recents.forget(this@MainActivity, it) },
+                // a row's transcript, open beside it, let go with it as Back lets it go: its
+                // copy goes with the row, and left open it could not play (app.js, forget)
+                forget = { id ->
+                    if (t.id == id && !t.running) back()
+                    Recents.forget(this@MainActivity, id)
+                },
                 clear = { Recents.clear(this@MainActivity) },
                 speakers =
                     Speakers.offer?.let {

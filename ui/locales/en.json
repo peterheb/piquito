@@ -360,6 +360,7 @@
   "redo.scope": "What to transcribe",
   "redo.passage": "This passage, {range}",
   "redo.whole": "Whole recording",
+  "redo.moved": "Can't transcribe the whole recording again: the original file was moved or deleted",
   "redo.hearing": "Transcribing the passage…",
   "redo.none": "No other model here transcribes {language}.",
   "redo.go": "Transcribe",

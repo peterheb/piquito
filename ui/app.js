@@ -1798,6 +1798,12 @@ async function redoGo() {
   const { f, lang, guess } = redo;
   redo.dl = null;
   if (!redo.whole) return redoPassage(m, lang !== guess ? lang : null);
+  // the whole recording is read from its original (main.rs, job), which
+  // may have gone since: said so, and the transcript open left as it is
+  if (!(await invoke("original_here", { id: f.recentId }).catch(() => true))) {
+    closeRedo();
+    return toast(t("redo.moved"), { err: true });
+  }
   closeRedo();
   // speakers as the transcript has them, not the ready screen's switch: a
   // run again is a better version of the same transcript
@@ -2497,6 +2503,21 @@ async function forget(id) {
     await invoke("forget_recent", { id });
     const i = recent.findIndex((r) => r.id === id);
     recent = recent.filter((r) => r.id !== id);
+    // its transcript, if open, goes with it, as Clear's do: forget_recent
+    // deleted the audio it plays, and left open it was a row of its own
+    // that could not play. The view goes where Back would take it: from a
+    // file of a batch to the next, from anything else to the start.
+    const f = files.find((x) => x.recentId === id && !live(x));
+    if (f) {
+      const shown = current() === f;
+      dropFile(f);
+      if (batch && !files.length) closeFiles();
+      if (shown && (!batch || f.lone)) {
+        home = true;
+        sel = null;
+      }
+      mainKey = "";
+    }
     // the side, which goes with the list's last row
     render();
     // the keyboard on the row that took its place
