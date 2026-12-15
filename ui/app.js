@@ -2907,6 +2907,7 @@ function dropFile(f) {
     pausePlayback();
     player.removeAttribute("src");
     playId = playAudio = null;
+    nowPlaying(null);
   }
   if (sel === f.id)
     sel = files.length ? files[Math.min(i, files.length - 1)].id : null;
@@ -2992,6 +2993,7 @@ function again(f) {
     pausePlayback();
     player.removeAttribute("src");
     playId = playAudio = null;
+    nowPlaying(null);
   }
   Object.assign(f, {
     step: "waiting",
@@ -3951,6 +3953,7 @@ function loadAudio(f) {
 let coming = null; // the file whose address is on its way
 function audioSrc(f) {
   playAudio = f.audio;
+  nowPlaying(f.audio ? f : null);
   if (!f.audio) return player.removeAttribute("src");
   if (!isLinux()) return (player.src = T.core.convertFileSrc(f.audio));
   const id = f.id;
@@ -4064,6 +4067,45 @@ player.addEventListener("timeupdate", () => {
     showTime(f.pos, "smooth");
   }
 });
+/* What the system shows as playing (the Mac's Now Playing, Windows's media
+   controls): the recording's name over the app's, with its icon, where it
+   showed the app's name over a dash. Its buttons go through the app's own
+   play, pause and seek, so that the place a file keeps follows them: the
+   player's own skip, taken while paused, would move the player and not that
+   place (timeupdate keeps it only while playing), and the next play would
+   go back to it. A web view without a media session shows what it did. */
+const session = "mediaSession" in navigator ? navigator.mediaSession : null;
+function nowPlaying(f) {
+  if (!session) return;
+  session.metadata = f
+    ? new MediaMetadata({
+        title: f.name,
+        artist: "Piquito",
+        artwork: [
+          { src: "now-playing.png", sizes: "512x512", type: "image/png" },
+        ],
+      })
+    : null;
+}
+if (session) {
+  const on = (action, fn) => {
+    try {
+      session.setActionHandler(action, fn);
+    } catch {
+      // an action this web view doesn't offer
+    }
+  };
+  // the system's skip buttons say 15 s, where the arrow keys move 5
+  const skip = (by) => {
+    const f = current();
+    if (f) seek(f.pos + by);
+  };
+  on("play", () => player.paused && togglePlay());
+  on("pause", pausePlayback);
+  on("seekbackward", (d) => skip(-(d.seekOffset || 15)));
+  on("seekforward", (d) => skip(d.seekOffset || 15));
+  on("seekto", (d) => seek(d.seekTime));
+}
 player.addEventListener("error", () => {
   const f = files.find((x) => x.id === playId);
   if (!f || !f.audio) return;
