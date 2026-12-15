@@ -132,9 +132,11 @@ fn store_edition() -> bool {
     }
 }
 
+/// On a Mac, the Mac App Store's copy: the one macOS runs in its sandbox
+/// (scoped.rs).
 #[cfg(not(target_os = "windows"))]
 fn store_edition() -> bool {
-    false
+    piquito_app::scoped::sandboxed()
 }
 
 /// Whether the data folder is the package's own, which Explorer outside
@@ -311,7 +313,8 @@ struct Status {
     /// names the Snapdragon's NPU (PKT-39).
     neural: bool,
     platform: &'static str,
-    /// Running from the Microsoft Store's package (store_edition).
+    /// Running from the Microsoft Store's package, or on a Mac in the App
+    /// Store's sandbox (store_edition).
     store: bool,
     /// The data folder is that package's own (data_in_package).
     data_in_package: bool,
@@ -1257,7 +1260,10 @@ fn use_file(state: &AppState, path: &Path) -> Result<(), Problem> {
         ensure_engine(&mut slot, &data_dir()?, path)
             .map_err(|why| Problem::new(model::trouble(&why)).detail(why))?;
     }
-    Ok(model::choose_file(&data_dir()?, path)?)
+    let data = data_dir()?;
+    model::choose_file(&data, path)?;
+    piquito_app::scoped::keep(&piquito_app::scoped::model(&data), path);
+    Ok(())
 }
 
 /// Of these paths, the files that are there: the window queues no others.
@@ -1849,6 +1855,9 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
             }
             let earlier = t.shown();
             let kept = recent::add(&data, &t);
+            if kept.is_ok() {
+                piquito_app::scoped::keep(&piquito_app::scoped::recording(&data, &key), path);
+            }
             if kept.is_ok() && whole {
                 hear_voices(app, &key, &x, &stretches);
             }
@@ -2099,10 +2108,15 @@ fn gstreamer_missing() -> &'static [&'static str] {
 /// Whether a recent transcript's original is where it was: Transcribe
 /// again of the whole recording reads it (job), where its passages and its
 /// playing have the audio kept, so the window asks before it lets the
-/// transcript open go for a run that would fail.
+/// transcript open go for a run that would fail. In the Mac App Store's
+/// sandbox the file can be seen at all only through its bookmark, opened
+/// at start (scoped.rs) and here again in case it was not: without it, a
+/// recording that is there would be said to be gone.
 #[tauri::command]
 fn original_here(id: String) -> Result<bool, Problem> {
-    Ok(recent::load(&data_dir()?, &id)?.item.path.is_file())
+    let data = data_dir()?;
+    piquito_app::scoped::open(&piquito_app::scoped::recording(&data, &id));
+    Ok(recent::load(&data, &id)?.item.path.is_file())
 }
 
 /// A recent transcript's audio, read again from its original once the cache
@@ -3184,9 +3198,17 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
     // the window's own About, which has the credits, not the system's panel
     let piquito = SubmenuBuilder::new(app, "Piquito")
         .item(&item("about", &t("menu.about"), None)?)
-        .separator()
-        .item(&item("install-cli", &t("menu.install_cli"), None)?)
-        .separator()
+        .separator();
+    // the Mac App Store's copy carries no piquito-cli, and its sandbox
+    // could not link one into /usr/local/bin (scripts/mas.sh)
+    let piquito = if store_edition() {
+        piquito
+    } else {
+        piquito
+            .item(&item("install-cli", &t("menu.install_cli"), None)?)
+            .separator()
+    };
+    let piquito = piquito
         .item(&PredefinedMenuItem::hide(app, None)?)
         .item(&PredefinedMenuItem::hide_others(app, None)?)
         .separator()
@@ -3261,6 +3283,16 @@ fn main() {
         })
         .manage(AppState::default())
         .setup(|app| {
+            // the Mac App Store's copy, in its sandbox: the user's own model
+            // file and the recent list's recordings, readable again by
+            // their bookmarks (scoped.rs), before anything looks for them
+            if let Ok(data) = data_dir() {
+                use piquito_app::scoped;
+                scoped::open(&scoped::model(&data));
+                for i in recent::list(&data) {
+                    scoped::open(&scoped::recording(&data, &i.id));
+                }
+            }
             // files downloaded before 0.9.6 given their records, once, off
             // the window's thread (editions::adopt)
             if let Ok(data) = data_dir() {

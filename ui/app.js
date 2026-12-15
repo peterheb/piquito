@@ -332,6 +332,10 @@ const WORDMARK = () =>
 const isMac = () => st.platform === "macos";
 const isWin = () => st.platform === "windows";
 const isLinux = () => st.platform === "linux";
+/* the Mac App Store's copy, in macOS's sandbox (scoped.rs): it may read a
+   recording the user chose and write nothing beside it, so its saves go
+   where the user says, by the dialog or one folder asked for */
+const sandboxed = () => st.store && isMac();
 const kbd = (k, shift = false) =>
   isMac()
     ? `${shift ? "⇧" : ""}⌘${k}`
@@ -3100,7 +3104,16 @@ function batchHead() {
     p = going && batchSave;
   const saving = !p
     ? ""
-    : `${DOT}${p.kind === "folder" ? t("batch.saving_folder", { folder: baseName(p.dir) }) : t("batch.saving_beside", { ext: p.kind })}`;
+    : `${DOT}${
+        p.kind === "folder"
+          ? t("batch.saving_folder", { folder: baseName(p.dir) })
+          : p.dir
+            ? t("batch.saving_ext_folder", {
+                ext: p.kind,
+                folder: baseName(p.dir),
+              })
+            : t("batch.saving_beside", { ext: p.kind })
+      }`;
   $("tally").textContent =
     t("batch.done_of", {
       done: files.filter((f) => f.step === "done").length,
@@ -6623,7 +6636,7 @@ async function save(ext) {
       original: f.path,
       ext,
       text: await textOf(f, ext),
-      nextTo: prefs.next_to_original,
+      nextTo: prefs.next_to_original && !sandboxed(),
     });
     if (r)
       toast(t("save.saved", { name: baseName(r.path) }), { reveal: r.path });
@@ -6635,11 +6648,11 @@ async function save(ext) {
 /* Every transcript of the batch: those done now, and any still to come
    each as it finishes (batchSave, finished). "folder" is all five formats
    into one folder, asked for once; a format, that file beside each
-   original. */
+   original, or in the sandbox into one folder too. */
 async function saveAll(kind) {
   closeMenu();
   let dir = null;
-  if (kind === "folder") {
+  if (kind === "folder" || sandboxed()) {
     try {
       dir = await invoke("pick_folder");
     } catch (e) {
@@ -6702,7 +6715,7 @@ function saveMenu(anchor, keys) {
         `<small>${esc(stem)}.${x.ext}</small>${x.key ? `<span class="pk-kbd">${kbd(...x.key)}</span>` : ""}</button>`,
     ).join("") +
     `<div class="pk-menu-sep" aria-hidden="true"></div>` +
-    checkHtml("next_to_original", esc(t("save.next_to"))) +
+    (sandboxed() ? "" : checkHtml("next_to_original", esc(t("save.next_to")))) +
     checkHtml("times", esc(t("save.times")));
   openMenu(anchor, keys, html, "down right", (m) => {
     m.onclick = (e) => {
@@ -6730,8 +6743,8 @@ function saveAllMenu(anchor, keys) {
       t(later ? "save_all.count_later" : "save_all.count", { n, ext, later }),
     );
   const html =
-    `<button class="pk-mi" type="button" role="menuitem" data-all="txt"><span>${esc(t("save_all.txt"))}</span><small>${count("txt")}</small></button>` +
-    `<button class="pk-mi" type="button" role="menuitem" data-all="srt"><span>${esc(t("save_all.srt"))}</span><small>${count("srt")}</small></button>` +
+    `<button class="pk-mi" type="button" role="menuitem" data-all="txt"><span>${esc(t(sandboxed() ? "save_all.txt_folder" : "save_all.txt"))}</span><small>${count("txt")}</small></button>` +
+    `<button class="pk-mi" type="button" role="menuitem" data-all="srt"><span>${esc(t(sandboxed() ? "save_all.srt_folder" : "save_all.srt"))}</span><small>${count("srt")}</small></button>` +
     `<button class="pk-mi" type="button" role="menuitem" data-all="folder"><span>${esc(t("save_all.folder"))}</span><small>.txt .srt .vtt .md .json</small></button>`;
   openMenu(anchor, keys, html, "down right", (m) => {
     m.onclick = (e) => {
@@ -6991,7 +7004,11 @@ const GPU_API = { cuda: "CUDA", vulkan: "Vulkan" };
 function aboutVersion() {
   const on = gpu?.status === "active";
   $("about-version").textContent = t(
-    st.store ? "about.version_store" : "about.version",
+    !st.store
+      ? "about.version"
+      : isMac()
+        ? "about.version_app_store"
+        : "about.version_store",
     {
       version: st.version,
       backend:

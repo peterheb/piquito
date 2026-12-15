@@ -440,6 +440,8 @@ pub fn add(data: &Path, t: &Transcript) -> Result<Vec<String>, String> {
     gone.extend(items.drain(KEEP.min(items.len())..).map(|i| i.id));
     for id in &gone {
         let _ = fs::remove_file(d.join(format!("{id}.json")));
+        // what a sandboxed Mac keeps beside it (scoped.rs)
+        let _ = fs::remove_file(d.join(format!("{id}.bookmark")));
     }
     write_list(data, &items)?;
     Ok(gone)
@@ -462,6 +464,7 @@ pub fn remove(data: &Path, id: &str) -> Result<(), String> {
     let mut items = read(data)?;
     items.retain(|i| i.id != id);
     let _ = fs::remove_file(dir(data).join(format!("{id}.json")));
+    let _ = fs::remove_file(dir(data).join(format!("{id}.bookmark")));
     write_list(data, &items)
 }
 

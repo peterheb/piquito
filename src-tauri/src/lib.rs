@@ -28,6 +28,7 @@ pub mod engine;
 #[cfg(test)]
 mod needs;
 pub mod recent;
+pub mod scoped;
 pub mod score;
 #[cfg(unix)]
 pub mod serve;
