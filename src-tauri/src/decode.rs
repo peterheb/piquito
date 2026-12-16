@@ -127,9 +127,14 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
         Err(DecodeError::Unreadable(why, detail)) => match (forced.as_str(), ffmpeg()) {
             ("os", _) => Err(DecodeError::Unreadable(why, detail)),
             // where ffmpeg can be had: an iPhone or an iPad has none to install
-            (_, None) if why == UNREADABLE && !cfg!(target_os = "ios") => Err(
-                DecodeError::Unreadable("decode.unreadable_try_ffmpeg", detail),
-            ),
+            (_, None)
+                if why == UNREADABLE && !cfg!(target_os = "ios") && !crate::scoped::sandboxed() =>
+            {
+                Err(DecodeError::Unreadable(
+                    "decode.unreadable_try_ffmpeg",
+                    detail,
+                ))
+            }
             (_, None) => Err(DecodeError::Unreadable(why, detail)),
             (_, Some(ff)) => decode_ffmpeg(&ff, path),
         },
@@ -1000,6 +1005,11 @@ fn flac_length(b: &[u8]) -> Option<(u32, u64)> {
 /// put it: an app started from the Start menu has the environment Explorer
 /// started with, which a terminal's PATH may have outgrown.
 fn ffmpeg() -> Option<PathBuf> {
+    // a sandboxed Mac app (the Mac App Store's copy) can start no program
+    // of the user's: it reads what AVFoundation reads
+    if crate::scoped::sandboxed() {
+        return None;
+    }
     let name = if cfg!(windows) {
         "ffmpeg.exe"
     } else {

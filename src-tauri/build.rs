@@ -725,6 +725,16 @@ fn main() {
                     .flag("-fobjc-arc")
                     .compile_intermediates(),
             );
+            // the Mac App Store copy's bookmarks; an iPhone has no such scope
+            if os == "macos" {
+                objects.extend(
+                    cc::Build::new()
+                        .file(manifest.join("native/scoped_macos.m"))
+                        .flag("-fobjc-arc")
+                        .opt_level(2)
+                        .compile_intermediates(),
+                );
+            }
         }
         "windows" => objects.extend(
             base(&os, &root)
