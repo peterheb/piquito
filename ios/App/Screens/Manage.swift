@@ -25,10 +25,12 @@ private struct Row: Identifiable {
 
 /// What is offered for a model, or how the download asked for goes, as a
 /// line of its row (PKT-69; app.js, offerLine): its words, and the small
-/// button beside them, if any.
+/// button beside them, if any; quiet, a button that stops, at rest in sunk
+/// where an offer's is plume (offer).
 private struct Line {
     let text: String
     var button: (label: String, run: () -> Void)?
+    var quiet = false
 }
 
 /// Manage models, from the model menu (the 1.0 review's design; the
@@ -193,14 +195,21 @@ struct Manage: View {
 
     /// A row's line (app.css, .pk-mrow-line): its words, small, in ink,
     /// wrapping beside its small button at the row's end, the button's
-    /// edge 14 in as the name's is.
+    /// edge 14 in as the name's is. The button is plume, the primary
+    /// button's, where no bar over the list leads and it offers or goes on
+    /// (Update, Get, Try again); Stop, and every row's under a bar, at rest
+    /// in sunk. In sunk alone, Update was lost among the rows' gray (the
+    /// S24's Manage models, 2026-12-16; app.js, rowBtn).
     private func offer(_ l: Line) -> some View {
         HStack(spacing: 12) {
             Text(l.text).pk(PkType.small).foregroundStyle(Pk.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let b = l.button {
-                PkButton(text: b.label, small: true, action: b.run).fixedSize()
+                PkButton(
+                    text: b.label, kind: l.quiet || updatesBar() != nil ? .plain : .primary,
+                    small: true, action: b.run
+                ).fixedSize()
             }
         }
         .frame(minHeight: 32)
@@ -546,7 +555,8 @@ struct Manage: View {
                 : L(
                     updating ? "manage_updating_row" : "manage_downloading",
                     sizeNumber(got, unitOf: bytes), sizeText(bytes))
-            return Line(text: text, button: single ? (L("stop"), { d.cancel() }) : nil)
+            return Line(
+                text: text, button: single ? (L("stop"), { d.cancel() }) : nil, quiet: true)
         }
     }
 
@@ -585,7 +595,7 @@ struct Manage: View {
                     text: left.isEmpty
                         ? L("manage_updating_all", count: n, then: sizes.0, sizes.1)
                         : L("manage_updating_all_left", count: n, then: sizes.0, sizes.1, left),
-                    button: (L("stop"), { d.cancel() }))
+                    button: (L("stop"), { d.cancel() }), quiet: true)
             }
         }
         let ups = Models.shared.offers.filter { $0.update > 0 }
@@ -608,7 +618,10 @@ private struct UpdatesBar: View {
             Text(line.text).pk(PkType.ui).foregroundStyle(Pk.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if let b = line.button { PkButton(text: b.label, action: b.run).fixedSize() }
+            if let b = line.button {
+                PkButton(text: b.label, kind: line.quiet ? .plain : .primary, action: b.run)
+                    .fixedSize()
+            }
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)
