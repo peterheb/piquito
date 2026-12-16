@@ -11,13 +11,17 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -76,7 +80,10 @@ import org.json.JSONObject
  * desktop's, the mascot is over the words in a portrait window or one under 600 dp wide, the words
  * as tall as they are and the mascot the rest, and beside them otherwise (app.css, .pk-about). The
  * mascot is the desktop's garden, its budgie home and still while a sheet is open over it, as there
- * (Mascot).
+ * (Mascot). Beside the words, its canvas reaches past About's box under the window's bars and the
+ * camera's cutout on the three sides the stage has at the window's edges, as iOS's runs under the
+ * sensor housing, so that the meadow runs on to the screen's edges instead of stopping short of
+ * them.
  */
 @Composable
 fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
@@ -93,8 +100,8 @@ fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
                 Credits(version, twoColumns = stacked || wide, onLink, { sheet = it }, mod)
             }
         val stage =
-            @Composable { mod: Modifier ->
-                Mascot(mod, resting = sheet.isNotEmpty())
+            @Composable { mod: Modifier, reach: WindowInsets ->
+                Mascot(mod, resting = sheet.isNotEmpty(), reach = reach)
             }
         if (stacked) {
             // the mascot what the words leave, and 160 dp at the least: a
@@ -102,7 +109,9 @@ fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
             val tall = constraints.maxHeight
             Layout(
                 {
-                    stage(Modifier)
+                    // stacked, the stage scrolls with the words, so it keeps
+                    // to its box, as iOS's does
+                    stage(Modifier, WindowInsets(0))
                     words(
                         // 16 from a phone's sides, as every screen there
                         // (it was 20; the layout audit, 2026-11-01)
@@ -137,7 +146,14 @@ fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
             }
         } else
             Row(Modifier.fillMaxSize()) {
-                stage(Modifier.weight(1.08f).fillMaxHeight())
+                // About's box is the window less safeDrawing (MainActivity),
+                // so the stage's start, top and bottom are that far in
+                stage(
+                    Modifier.weight(1.08f).fillMaxHeight(),
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Start + WindowInsetsSides.Vertical
+                    ),
+                )
                 // in the middle while they fit, else scrolled from their top
                 Column(
                     Modifier.weight(1f)

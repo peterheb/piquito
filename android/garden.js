@@ -93,6 +93,36 @@ for (const dark of [false, true]) {
   frame("still-land", 1600, 900, [["calm"]]);
 }
 
+// A canvas larger than its stage, as About lays the stage beside the words
+// (Mascot's reach), with the stage's box within it in the canvas's pixels:
+// the Galaxy S24 on its side (2340 x 1080, the camera's cutout 96 at the
+// left, the status bar 84 at the top, the navigation bar 135 at the right),
+// the tablet emulator on its side (2560 x 1600 at 320 dpi, the status bar 48
+// and the gesture bar 64), and a band far wider than its stage, as on
+// piquito.net's About, which shows the long meadow's tufts, flowers and
+// swells. These jobs come after the ones above, whose lines stay as they were.
+const phone = { w: 1191, h: 1080, stage: { x: 96, y: 84, w: 1095, h: 996 } };
+const tablet = { w: 1329, h: 1600, stage: { x: 0, y: 48, w: 1329, h: 1488 } };
+const band = { w: 2400, h: 600, stage: { x: 750, y: 0, w: 900, h: 600 } };
+for (const [name, seed, on] of [
+  ["phone", 7, phone],
+  ["tablet", 99, tablet],
+])
+  jobs.push({ name: `story-${seed}-${name}`, seed, ...on, ops: each(60, 1) });
+for (const dark of [false, true])
+  for (const [name, on] of [
+    ["phone", phone],
+    ["tablet", tablet],
+    ["band", band],
+  ])
+    jobs.push({
+      name: `rest-${name}-${dark ? "dark" : "light"}`,
+      seed: 7,
+      ...on,
+      dark,
+      ops: [["step", 6], ["state"]],
+    });
+
 (async () => {
   let src = fs.readFileSync(path.join(root, "ui", "mascot.js"), "utf8");
   // getState() with the bird's place and the random numbers' state
@@ -109,15 +139,32 @@ for (const dark of [false, true]) {
   for (const job of jobs) {
     const r = await page.evaluate((job) => {
       const c = document.getElementById("c");
+      const stage = document.getElementById("stage");
       c.width = job.w;
       c.height = job.h;
       c.style.width = `${job.w}px`;
       c.style.height = `${job.h}px`;
-      const api = drawMascot(document.getElementById("stage"), c, {
+      if (job.stage) {
+        // the stage's box over the canvas, which show() reads as the
+        // page's resize does, with requestAnimationFrame held so that only
+        // step() moves the scene
+        window.requestAnimationFrame = () => 0;
+        c.style.position = "absolute";
+        c.style.left = c.style.top = "0";
+        Object.assign(stage.style, {
+          position: "absolute",
+          left: `${job.stage.x}px`,
+          top: `${job.stage.y}px`,
+          width: `${job.stage.w}px`,
+          height: `${job.stage.h}px`,
+        });
+      }
+      const api = drawMascot(stage, c, {
         seed: job.seed,
         theme: job.dark ? "dark" : "light",
         reducedMotion: false,
       });
+      if (job.stage) api.show();
       // a first frame, which sets the camera for the stage, as the port's
       api.step(0);
       const states = [];

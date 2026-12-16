@@ -18,8 +18,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * About's garden (Mascot.kt, Garden) against the desktop's (ui/mascot.js): each job of
  * src/test/resources/garden.json, which android/garden.js wrote by running mascot.js in Chromium,
- * run again here, a seed, a stage's size, its taps and its steps, and the story held to mascot.js's
- * at each of its states: the bird's state and perch, the time, the bird's place, and the random
+ * run again here, a seed, a stage's size (and for some a canvas larger than the stage, as About
+ * lays the stage beside the words), its taps and its steps, and the story held to mascot.js's at
+ * each of its states: the bird's state and perch, the time, the bird's place, and the random
  * numbers' state, which is the same only where every number was drawn in mascot.js's order. Each
  * job's last frame goes to build/shots/garden-<job>.png, Robolectric's native graphics, to set
  * beside android/garden.js's (the same names).
@@ -39,6 +40,15 @@ class GardenTest {
             val name = job.getString("name")
             val w = job.getInt("w")
             val h = job.getInt("h")
+            val stage =
+                job.optJSONObject("stage")?.let {
+                    Garden.Box(
+                        it.getDouble("x"),
+                        it.getDouble("y"),
+                        it.getDouble("w"),
+                        it.getDouble("h"),
+                    )
+                }
             val garden = Garden(job.getInt("seed"))
             garden.palette(if (job.optBoolean("dark")) Dark else Light)
             val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
@@ -46,7 +56,7 @@ class GardenTest {
             // a first frame, which sets the camera for the stage, as
             // garden.js's step(0) does; a frame changes nothing else, so
             // there is no other until the last
-            garden.draw(canvas, w.toDouble(), h.toDouble())
+            garden.draw(canvas, w.toDouble(), h.toDouble(), stage)
             val ops = job.getJSONArray("ops")
             val states = job.getJSONArray("states")
             var s = 0
@@ -76,7 +86,7 @@ class GardenTest {
                 }
             }
             assertEquals(name, states.length(), s)
-            garden.draw(canvas, w.toDouble(), h.toDouble())
+            garden.draw(canvas, w.toDouble(), h.toDouble(), stage)
             File(dir, "garden-$name.png").outputStream().use {
                 bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)
             }

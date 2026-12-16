@@ -14,6 +14,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.Constraints
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlin.math.PI
 import kotlin.math.abs
@@ -69,9 +72,15 @@ import net.piquito.app.R
  * bird home with its dashed trail and nothing moving. A tap is the desktop's click, and TalkBack's
  * double tap chirps, as Enter does there. Neither the desktop's glance at a pointer nor its keys: a
  * phone has neither, and a tablet's mouse is left out.
+ *
+ * The canvas is the stage's box and, past it, reach: where About puts the stage against the
+ * window's edges, the bars and the camera's cutout there. The view is chosen for the stage's box
+ * and the canvas only shows more of the world, as mascot.js draws a canvas larger than its stage:
+ * the meadow, its hill and its grass run on under the bars, and the sky, the bug and the bird keep
+ * to the stage.
  */
 @Composable
-fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false) {
+fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false, reach: WindowInsets = NoReach) {
     val p = pk
     val garden = Garden.here
     val label = stringResource(R.string.about_mascot)
@@ -114,6 +123,22 @@ fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false) {
     }
     Spacer(
         modifier
+            // the canvas, larger than the stage's box by reach, and placed
+            // so that the stage's box stays where About lays it
+            .layout { m, c ->
+                val l = reach.getLeft(this, layoutDirection)
+                val t = reach.getTop(this)
+                val r = reach.getRight(this, layoutDirection)
+                val b = reach.getBottom(this)
+                if (l + t + r + b == 0 || !c.hasBoundedWidth || !c.hasBoundedHeight) {
+                    val canvas = m.measure(c)
+                    layout(canvas.width, canvas.height) { canvas.place(0, 0) }
+                } else {
+                    val canvas =
+                        m.measure(Constraints.fixed(c.maxWidth + l + r, c.maxHeight + t + b))
+                    layout(c.maxWidth, c.maxHeight) { canvas.place(-l, -t) }
+                }
+            }
             .onVisibilityChanged { seen = it }
             .pointerInput(Unit) {
                 detectTapGestures { garden.tap(it.x.toDouble(), it.y.toDouble()) }
@@ -127,19 +152,31 @@ fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false) {
                         true
                     }
             }
-            // a canvas's edges: the scene draws past the stage, its meadow 24
+            // a canvas's edges: the scene draws past the canvas, its meadow 24
             // units beyond each edge and its clouds up to 84 (mascot.js,
             // drawMeadow and the clouds' wrap margin)
             .clipToBounds()
             .drawBehind {
                 frame
                 garden.palette(p)
-                drawIntoCanvas {
-                    garden.draw(it.nativeCanvas, size.width.toDouble(), size.height.toDouble())
-                }
+                val l = reach.getLeft(this, layoutDirection).toDouble()
+                val t = reach.getTop(this).toDouble()
+                val w = size.width.toDouble()
+                val h = size.height.toDouble()
+                val stage =
+                    Garden.Box(
+                        l,
+                        t,
+                        w - l - reach.getRight(this, layoutDirection),
+                        h - t - reach.getBottom(this),
+                    )
+                drawIntoCanvas { garden.draw(it.nativeCanvas, w, h, stage) }
             }
     )
 }
+
+/** no reach: the canvas is the stage's box */
+private val NoReach = WindowInsets(0)
 
 /* ------------------------------------------------------------------ helpers -- */
 
@@ -290,8 +327,14 @@ internal class Garden(seed: Int = Random.nextInt()) {
         var visRight = 420.0
         var visTop = 0.0
         var visBottom = 250.0
+        var actLeft = 0.0
+        var actRight = 420.0
+        var wide = false
         var skyLift = 0.0
     }
+
+    /** a box in the canvas's pixels: the stage's, where the canvas is larger (Scene.frame) */
+    class Box(val x: Double, val y: Double, val w: Double, val h: Double)
 
     private class Cloud(
         var x: Double,
@@ -450,7 +493,20 @@ internal class Garden(seed: Int = Random.nextInt()) {
 
     /* -------------------------------------------------------- world geometry -- */
 
-    private fun groundY(x: Double) = 212 + sin((x - 170) * 0.0085) * 3.0 + cos(x * 0.021) * 1.3
+    private fun groundY(x: Double): Double {
+        val y = 212 + sin((x - 170) * 0.0085) * 3.0 + cos(x * 0.021) * 1.3
+        // Past the garden's left (where nothing stands: the first tuft is at
+        // x = -72, the tree at 80), a canvas larger than its stage rolls the
+        // meadow in low swells; x is tested first, so the calls made before S
+        // exists, all at x >= 64, never read it.
+        return if (x < -40 && S.cam.wide) y - swell(x) else y
+    }
+
+    // 11 units high, about 600 apart, eased in over the 180 left of x = -40
+    private fun swell(x: Double): Double {
+        val t = clamp((-40 - x) / 180, 0.0, 1.0)
+        return 11 * t * t * (3 - 2 * t) * (0.5 - 0.5 * cos((x + 40) * 0.0105))
+    }
 
     private class Tree(var x: Double, var baseY: Double, val branchTip: Pt, val perch: Pt)
 
@@ -544,6 +600,10 @@ internal class Garden(seed: Int = Random.nextInt()) {
         var t = 0.0
         val cam = Cam()
 
+        // The stage's box within the canvas, in the canvas's pixels, where
+        // the canvas is larger (draw())
+        var frame: Box? = null
+
         // Environment physics
         var breeze = 0.0
         var breezeTimer = randRange(11.0, 18.0)
@@ -624,7 +684,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
         val b = S.bird
         val dest = PERCHES[destKey] ?: return
 
-        val startX = if (fromLeft) max(S.cam.visLeft + 18, 22.0) else b.x
+        val startX = if (fromLeft) max(S.cam.actLeft + 18, 22.0) else b.x
         val startY = if (fromLeft) 158.0 else b.y - 12
         val endX = dest.x
         val endY = dest.y - 11
@@ -828,7 +888,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
         bug.vy = sin(ang) * 75 - 25
         bug.scaredTimer = 1.4
         bug.holdTimer = 0.0
-        bug.targetX = clamp(bug.x + cos(ang) * 110, S.cam.visLeft + 44, S.cam.visRight - 44)
+        bug.targetX = clamp(bug.x + cos(ang) * 110, S.cam.actLeft + 44, S.cam.actRight - 44)
         bug.targetY = clamp(bug.y + sin(ang) * 65 - 20, S.cam.visTop + 34, 162.0)
     }
 
@@ -846,7 +906,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
     private fun availablePerches(): List<String> {
         val keys = ArrayList<String>()
         for ((k, p) in PERCHES) {
-            if (p.x >= S.cam.visLeft + 26 && p.x <= S.cam.visRight - 26) keys.add(k)
+            if (p.x >= S.cam.actLeft + 26 && p.x <= S.cam.actRight - 26) keys.add(k)
         }
         return if (keys.isNotEmpty()) keys else listOf("perch", "ground")
     }
@@ -968,8 +1028,8 @@ internal class Garden(seed: Int = Random.nextInt()) {
 
         // 2. Drifting clouds
         val wrapMargin = 84
-        val spanLeft = S.cam.visLeft - wrapMargin
-        val spanRight = S.cam.visRight + wrapMargin
+        val spanLeft = S.cam.actLeft - wrapMargin
+        val spanRight = S.cam.actRight + wrapMargin
         for (c in S.clouds) {
             c.x += (c.speed + S.breeze * 7) * dt
             if (c.x > spanRight) c.x = spanLeft
@@ -989,8 +1049,8 @@ internal class Garden(seed: Int = Random.nextInt()) {
             bug.holdTimer -= dt
             if (bug.holdTimer <= 0) {
                 val r = rand()
-                val left = S.cam.visLeft + 36
-                val right = S.cam.visRight - 36
+                val left = S.cam.actLeft + 36
+                val right = S.cam.actRight - 36
                 val top = S.cam.visTop + 34
                 if (r < 0.36) {
                     val fl = FLOWERS[if (rand() < 0.7) 0 else 1]
@@ -1392,7 +1452,12 @@ internal class Garden(seed: Int = Random.nextInt()) {
         if (b.perch == "branch" && b.state != "fly") b.x += step
     }
 
-    private fun computeCamera(w: Double, h: Double) {
+    private fun computeCamera(cw: Double, ch: Double) {
+        // The view is chosen for the stage's box (f); the canvas around it, if
+        // About made it larger, only shows more of the world.
+        val f = S.frame ?: Box(0.0, 0.0, cw, ch)
+        val w = f.w
+        val h = f.h
         val aspect = w / max(1.0, h)
         val scale: Double
         val cx: Double
@@ -1425,13 +1490,17 @@ internal class Garden(seed: Int = Random.nextInt()) {
 
         val c = S.cam
         c.scale = scale
-        c.ox = w * 0.5 - cx * scale
-        c.oy = groundScreenY - 212 * scale
+        c.ox = f.x + w * 0.5 - cx * scale
+        c.oy = f.y + groundScreenY - 212 * scale
         c.visLeft = -c.ox / scale
-        c.visRight = (w - c.ox) / scale
+        c.visRight = (cw - c.ox) / scale
         c.visTop = -c.oy / scale
-        c.visBottom = (h - c.oy) / scale
-        c.skyLift = clamp(-c.visTop * 0.42, 0.0, 56.0)
+        c.visBottom = (ch - c.oy) / scale
+        // the stage's part of the world, all of it unless the canvas is larger
+        c.actLeft = (f.x - c.ox) / scale
+        c.actRight = (f.x + w - c.ox) / scale
+        c.wide = f.w < cw - 1 || f.h < ch - 1
+        c.skyLift = clamp(((c.oy - f.y) / scale) * 0.42, 0.0, 56.0)
     }
 
     /* ------------------------------------------------------- drawing helpers -- */
@@ -1481,7 +1550,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
             for (st in STARS) {
                 val sx = st.x
                 val sy = st.y - S.cam.skyLift * 0.85
-                if (sx < S.cam.visLeft - 12 || sx > S.cam.visRight + 12) continue
+                if (sx < S.cam.actLeft - 12 || sx > S.cam.actRight + 12) continue
                 val tw = 0.45 + 0.55 * (0.5 + 0.5 * sin(S.t * st.speed + st.phase))
                 ctx.save()
                 ctx.translate(sx, sy)
@@ -1545,7 +1614,19 @@ internal class Garden(seed: Int = Random.nextInt()) {
         // Drifting hand-drawn clouds
         for (c in S.clouds) {
             val cy = c.y - S.cam.skyLift * (if (c.variant == 0) 0.55 else 0.8)
+            ctx.save()
+            // On a canvas larger than its stage, the clouds' span ends in
+            // view, so a cloud fades in at its left end and out at its right.
+            if (S.cam.wide) {
+                val span = 84
+                ctx.globalAlpha =
+                    min(
+                        clamp((c.x - (S.cam.actLeft - span)) / 70, 0.0, 1.0),
+                        clamp((S.cam.actRight + span - c.x) / 70, 0.0, 1.0),
+                    )
+            }
             drawCloud(c.x, cy, c.scale, c.variant)
+            ctx.restore()
         }
     }
 
@@ -1655,6 +1736,84 @@ internal class Garden(seed: Int = Random.nextInt()) {
             ctx.stroke()
             ctx.restore()
         }
+
+        if (S.cam.wide) drawLongMeadow(left, right)
+    }
+
+    // A canvas larger than its stage shows the meadow far past the garden:
+    // tufts on as GRASS_TUFTS leave off, spaced by a fixed hash of their
+    // number (the seeded rand() would shift every later draw of the scene),
+    // and now and then a small flower, smaller than the garden's daisies.
+    private fun hash01(k: Double): Double {
+        val v = sin(k * 127.1 + 311.7) * 43758.5453
+        return v - floor(v)
+    }
+
+    private fun drawLongMeadow(left: Double, right: Double) {
+        val sway = S.breeze * 3.2
+        for (dir in intArrayOf(-1, 1)) {
+            var x = if (dir < 0) -108.0 else 548.0
+            var k = 1
+            while (if (dir < 0) x > left else x < right) {
+                val h = hash01((k * dir).toDouble())
+                val gy = groundY(x)
+                val wave = sway + sin(S.t * 1.4 + h * 6.3) * 0.8
+                if (k % 5 == 3) {
+                    drawSmallFlower(x, gy, h, wave)
+                } else {
+                    val sc = 0.68 + 0.22 * hash01(k * dir + 0.5)
+                    ctx.save()
+                    ctx.translate(x, gy + 0.5)
+                    ctx.scale(sc, sc)
+                    strokeStyle(P.ink, 1.12)
+                    ctx.beginPath()
+                    ctx.moveTo(0.0, 0.0)
+                    ctx.quadraticCurveTo(-2 + wave * 0.5, -5.0, -4.5 + wave, -9.2)
+                    ctx.moveTo(1.5, 0.0)
+                    ctx.quadraticCurveTo(2 + wave * 0.6, -6.0, 3.5 + wave, -10.5)
+                    if (h > 0.45) {
+                        ctx.moveTo(3.0, 0.0)
+                        ctx.quadraticCurveTo(5 + wave * 0.5, -4.0, 7.2 + wave * 0.8, -7.2)
+                    }
+                    ctx.stroke()
+                    ctx.restore()
+                }
+                x += dir * (40 + 46 * h)
+                k++
+            }
+        }
+    }
+
+    private fun drawSmallFlower(x: Double, gy: Double, h: Double, wave: Double) {
+        val height = 13 + 7 * h
+        val tipX = wave * 0.9 + (h - 0.5) * 4
+        val tipY = -height
+        ctx.save()
+        ctx.translate(x, gy + 0.5)
+        strokeStyle(P.ink, 1.1)
+        ctx.beginPath()
+        ctx.moveTo(0.0, 0.0)
+        ctx.quadraticCurveTo(tipX * 0.2, tipY * 0.55, tipX, tipY)
+        ctx.stroke()
+        drawLeaf(tipX * 0.12, tipY * 0.4, if (h > 0.5) -0.5 else PI + 0.5, 0.55)
+        ctx.translate(tipX, tipY)
+        ctx.fillStyle = if (h > 0.5) P.petalSmall else P.petalMain
+        strokeStyle(P.ink, 1.0)
+        for (i in 0 until 5) {
+            ctx.save()
+            ctx.rotate(i / 5.0 * PI * 2 - PI / 2 + h)
+            ctx.beginPath()
+            ctx.ellipse(4.1, 0.0, 2.6, 1.8)
+            ctx.fill()
+            ctx.stroke()
+            ctx.restore()
+        }
+        ctx.beginPath()
+        ctx.arc(0.0, 0.0, 2.1, 0.0, PI * 2)
+        ctx.fillStyle = P.flowerCenter
+        ctx.fill()
+        ctx.stroke()
+        ctx.restore()
     }
 
     /* ---------------------------------------------------- drawing: the tree -- */
@@ -2389,7 +2548,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
         val fade = if (u > 0.72) 1 - smoothstep((u - 0.72) / 0.28) else 1.0
         val rise = u * 9
 
-        val bx = clamp(cb.x, S.cam.visLeft + 26, S.cam.visRight - 26)
+        val bx = clamp(cb.x, S.cam.actLeft + 26, S.cam.actRight - 26)
         val by = clamp(cb.y - rise, S.cam.visTop + 20, 178.0)
 
         ctx.save()
@@ -2472,10 +2631,15 @@ internal class Garden(seed: Int = Random.nextInt()) {
 
     /* ---------------------------------------------------------------- render -- */
 
-    /** The scene on canvas, w by h pixels, its top left at the canvas's origin. */
-    fun draw(canvas: Canvas, w: Double, h: Double) {
+    /**
+     * The scene on canvas, w by h pixels, its top left at the canvas's origin, framed for stage,
+     * the stage's box within it where the canvas is larger (mascot.js's resize() sets S.frame from
+     * the two boxes), or for the whole canvas.
+     */
+    fun draw(canvas: Canvas, w: Double, h: Double, stage: Box? = null) {
         if (w < 2 || h < 2) return
 
+        S.frame = stage?.takeIf { it.w < w - 1 || it.h < h - 1 }
         computeCamera(w, h)
 
         ctx.canvas = canvas
