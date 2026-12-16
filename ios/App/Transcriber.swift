@@ -303,7 +303,8 @@ final class Transcriber {
             loadedName = key
             loadedModel = l.model
             edition = l.edition
-            if l.refusedNow { Models.shared.news = L("prepare_cpu", deviceKind) }
+            if l.refusedNow { Models.shared.warning = L("prepare_cpu", deviceKind) }
+            if l.slowNow { Models.shared.warning = L("prepare_slow", deviceKind) }
             Models.shared.refresh()
             return l.engine
         } catch let r as Editions.Refused {
@@ -343,7 +344,8 @@ final class Transcriber {
             loadedName = name
             loadedModel = l.model
             edition = l.edition
-            if l.refusedNow { Models.shared.news = L("prepare_cpu", deviceKind) }
+            if l.refusedNow { Models.shared.warning = L("prepare_cpu", deviceKind) }
+            if l.slowNow { Models.shared.warning = L("prepare_slow", deviceKind) }
             Models.shared.refresh()
             return l.engine
         } catch let r as Editions.Refused {

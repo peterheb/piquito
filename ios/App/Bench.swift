@@ -90,7 +90,10 @@
                 line[name] = String(
                     format: "Ready: %@%@, prepared in %.1f s",
                     l.edition == "cpu" ? "CPU" : "Neural Engine",
-                    l.refusedNow ? " (the Neural Engine refused it)" : "",
+                    l.refusedNow
+                        ? " (the Neural Engine refused it)"
+                        : l.slowNow
+                            ? " (but its run took over twice its least here: Core ML's CPU)" : "",
                     Date().timeIntervalSince(t0))
             } catch let refused as Editions.Refused {
                 line[name] =

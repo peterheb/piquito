@@ -2277,6 +2277,10 @@ listen("preparing", (e) => {
   const f = current();
   if (f) renderWork();
 });
+/* Core ML ran the model on the processor without saying so: its run took
+   over twice the least it has on this Mac (main.rs, neural), until a
+   restart */
+listen("slow_npu", () => toast(t("model.slow_npu"), { err: true }));
 listen("download", async (e) => {
   const s = e.payload;
   // Transcribe again's, in its dialog

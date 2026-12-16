@@ -8,6 +8,8 @@
     <string name="prepare_cpu">This %1$s\'s Neural Engine can\'t run this model. Using the processor.</string>
     <!-- a transcription's error, where the Neural Engine couldn't run the model and only its Neural Engine edition was downloaded: the processor's model is offered on the setup screen, which downloads only when asked; %2$s is its megabytes -->
     <string name="prepare_cpu_get">This %1$s\'s Neural Engine can\'t run this model. The processor version is a %2$s&#160;MB download.</string>
+    <!-- a toast, where Core ML ran the model on the processor without saying so (its run took over twice the least it has taken on this device), as an M1 iPad's did until it restarted; the model still works, more slowly; %1$s is the device's kind, "iPhone" or "iPad" -->
+    <string name="prepare_slow">Transcribing on the processor, which is slower. Restarting the %1$s usually fixes it.</string>
     <!-- Manage models, under a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_phone and manage_faster_text_phone offer the NPU's; %1$s (and %2$s in the text) is the device's kind, "iPhone" or "iPad"; its megabytes are its download's, which takes the whole file's place once the Neural Engine runs it -->
     <string name="manage_faster_ios">Faster on this %1$s</string>
     <!-- the start screen's line where the Neural Engine's edition of a model is offered, as Android's offers_faster_phone; %1$s is "iPhone" or "iPad", %2$s the model's name in the menu -->
