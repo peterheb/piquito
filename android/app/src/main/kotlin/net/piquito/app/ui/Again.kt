@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -154,9 +155,10 @@ class AgainActions(
     /**
      * Run it: the model chosen, here; the language picked, "" where it is the one heard (a model
      * left to hear it hears each chunk's own, app.js, redoGo); the whole recording, or the mark's
-     * passage alone.
+     * passage alone; and for the whole recording, whether it is written clean (the Transcript
+     * switch; false where the sheet offers none).
      */
-    val go: (o: Offer, language: String, whole: Boolean) -> Unit,
+    val go: (o: Offer, language: String, whole: Boolean, clean: Boolean) -> Unit,
     /** The model chosen downloaded first, for this run alone (Downloads, only). */
     val download: (Offer) -> Unit,
     val cancelDownload: () -> Unit,
@@ -166,12 +168,14 @@ class AgainActions(
 
 /**
  * Transcribe again (the 1.0 review's sheet; iOS's AgainSheet): the language, from a mark the
- * passage or the whole recording, the models for the language as the core ranks them for it
- * (Models.ranked) less the one that made the transcript, as setup's cards with their dots, the
- * first one here chosen; what happens to the transcript shown; and at the foot Cancel and
- * Transcribe, or Download and transcribe for a model not here, whose download the sheet shows and
- * then runs. mark null: the transcript's menu's, the whole recording alone. Android's frame: a
- * Material bottom sheet, its title at its start, closed by back, a swipe or a tap outside.
+ * passage or the whole recording, for the whole recording the Transcript switch where a model for
+ * the language writes clean (Redo.styles), the models for the language as the core ranks them for
+ * it (Models.ranked) less the one that made the transcript in its own way (Redo.models), as setup's
+ * cards with their dots, the first one here chosen; what happens to the transcript shown; and at
+ * the foot Cancel and Transcribe, or Download and transcribe for a model not here, whose download
+ * the sheet shows and then runs. mark null: the transcript's menu's, the whole recording alone.
+ * Android's frame: a Material bottom sheet, its title at its start, closed by back, a swipe or a
+ * tap outside.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -180,6 +184,8 @@ fun AgainSheet(
     offers: List<Offer>,
     /** the model that made the transcript */
     made: String,
+    /** whether it wrote it clean (Transcriber.clean) */
+    madeClean: Boolean,
     /** the language of its words, "" where it is not known */
     said: String,
     download: Download?,
@@ -198,10 +204,17 @@ fun AgainSheet(
     var whole by remember { mutableStateOf(mark == null) }
     var more by remember { mutableStateOf(false) }
     var pick by remember { mutableStateOf<String?>(null) }
+    // the Transcript switch, on the transcript's own way to begin with
+    var clean by remember { mutableStateOf(madeClean) }
     // a download asked for here: once its model is here, it runs (app.js, redoDownload)
     var waiting by remember { mutableStateOf<String?>(null) }
     val ranked = remember(lang, offers) { rank(listOf(lang)) }
-    val models = Redo.models(ranked, made)
+    val writes = { name: String -> offers.find { it.name == name }?.clean == true }
+    val styles = Redo.styles(ranked, whole, writes)
+    val modelsFor = { c: Boolean -> Redo.models(ranked, made, styles, c, madeClean, writes) }
+    val models = modelsFor(clean)
+    // what the run is asked: clean only where the switch is offered (app.js, redoGo)
+    val asked = styles && clean
     val offer = { r: Ranked -> offers.find { it.name == r.name } }
     // the person's pick, else the first here, by the core's order, else its first
     val chosen =
@@ -216,7 +229,7 @@ fun AgainSheet(
         val o = offers.find { it.name == w }
         if (o?.have == true) {
             waiting = null
-            a.go(o, if (lang != guess) lang else "", whole)
+            a.go(o, if (lang != guess) lang else "", whole, asked)
         } else if (download?.name != w) waiting = null // cancelled, or gone
     }
     // closed while its download goes, the download goes with it (app.js, closeRedo); not while a
@@ -307,6 +320,46 @@ fun AgainSheet(
                     enabled = !going,
                     description = res.getString(R.string.redo_scope),
                 )
+            // the way the whole recording is written, where the desktop has it
+            // beside the language: on a phone a row of its own, its name in the
+            // language's column and its switch at the chip's edge. Under the
+            // passage | whole recording switch where there is one, so that
+            // choosing Whole recording adds it below the finger rather than
+            // moving that switch down.
+            if (styles) {
+                val transcript = stringResource(R.string.models_transcript)
+                Row(
+                    // 16 under the line or switch over it (space-3, its own
+                    // control; their band is 24) and 24 over the models' label
+                    Modifier.fillMaxWidth().bleed(top = 8.dp).padding(bottom = Space.space4),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        transcript,
+                        style = Type.small,
+                        color = p.inkMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TwoWay(
+                        stringResource(R.string.models_verbatim),
+                        stringResource(R.string.models_clean),
+                        secondOn = clean,
+                        onPick = { c ->
+                            if (c != clean) {
+                                clean = c
+                                // the same model the other way, where it is offered: the
+                                // change of mind the switch is for (app.js, data-style)
+                                if (modelsFor(c).any { it.name == made }) pick = made
+                                more = false
+                            }
+                        },
+                        modifier = Modifier.width(IntrinsicSize.Max),
+                        enabled = !going,
+                        description = transcript,
+                    )
+                }
+            }
             // 24 under the language line or the switch (space-4), theirs, less
             // the 1.5 the heading keeps over its letters (24.4 and 24.0; 25.9
             // and 25.5 with it)
@@ -349,10 +402,16 @@ fun AgainSheet(
             val maker =
                 offers.find { it.name == made }?.let { Models.label(res, it.key) }
                     ?: made.substringAfterLast('/').removeSuffix(".pkf")
+            // its way said where the whole recording may be written the other
             Text(
                 stringResource(
-                    if (mark != null && !whole) R.string.redo_kept_now_passage
-                    else R.string.redo_kept_now,
+                    when {
+                        mark != null && !whole -> R.string.redo_kept_now_passage
+                        styles && writes(made) ->
+                            if (madeClean) R.string.redo_kept_now_clean
+                            else R.string.redo_kept_now_verbatim
+                        else -> R.string.redo_kept_now
+                    },
                     maker,
                 ),
                 style = Type.body.copy(fontSize = 14.sp),
@@ -430,7 +489,8 @@ fun AgainSheet(
                                 ),
                                 {
                                     val o = chosenOffer ?: return@PkButton
-                                    if (o.have) a.go(o, if (lang != guess) lang else "", whole)
+                                    if (o.have)
+                                        a.go(o, if (lang != guess) lang else "", whole, asked)
                                     else {
                                         waiting = o.name
                                         a.download(o)
@@ -449,15 +509,17 @@ fun AgainSheet(
 
 /**
  * Earlier versions (the desktop's app.js, versionsMenu; the 1.0 review's sheet): the transcript
- * shown, then those Transcribe again replaced, newest first, each a choice row with its model, when
- * it was made and the passages heard again in it; one tapped is shown in its place, which is kept
- * where it was (Engine.useVersion). Android's frame: no close button, back, a swipe or a tap
- * outside closes it.
+ * shown, then those Transcribe again replaced, newest first, each a choice row with its model, and
+ * Clean where it was written so, when it was made and the passages heard again in it; one tapped is
+ * shown in its place, which is kept where it was (Engine.useVersion). Android's frame: no close
+ * button, back, a swipe or a tap outside closes it.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VersionsSheet(
     made: String,
+    /** whether the transcript shown was written clean (Transcriber.clean) */
+    madeClean: Boolean,
     passages: List<Passage>,
     earlier: List<Earlier>,
     offers: List<Offer>,
@@ -471,6 +533,11 @@ fun VersionsSheet(
     val nameOf = { m: String ->
         offers.find { it.name == m }?.let { Models.label(res, it.key) }
             ?: m.substringAfterLast('/').removeSuffix(".pkf")
+    }
+    // a version's model, and Clean where it was written so (app.js, madeBy):
+    // two versions of one model may differ in that alone
+    val madeBy = { m: String, clean: Boolean ->
+        if (clean) nameOf(m) + DOT + res.getString(R.string.models_clean) else nameOf(m)
     }
     val heard = { ps: List<Passage> ->
         ps.map {
@@ -526,13 +593,13 @@ fun VersionsSheet(
                 verticalArrangement = Arrangement.spacedBy(Space.space2),
             ) {
                 row(
-                    nameOf(made),
+                    madeBy(made, madeClean),
                     listOf(res.getString(R.string.versions_now)) + heard(passages),
                     true,
                     null,
                 )
                 for ((n, v) in earlier.withIndex().sortedByDescending { it.value.finished }) row(
-                    nameOf(v.model),
+                    madeBy(v.model, v.clean),
                     listOf(
                         DateUtils.formatDateTime(
                             context,

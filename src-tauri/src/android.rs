@@ -373,7 +373,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_npu<'a>(
 /// it is a transcript of nothing, not complete, with no duration. With
 /// voices, the folder of the recent list, a complete transcript's speakers
 /// are cut for Engine.hear (stash). language, where it is not "", is told to
-/// a model that takes one (Transcribe again), as the window's job tells it.
+/// a model that takes one (Transcribe again), as the window's job tells it;
+/// clean, a model that writes both ways asked for clean (engine::style_for).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
     mut unowned: EnvUnowned<'a>,
@@ -385,6 +386,7 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
     kept: JObject<'a>,
     voices: JString<'a>,
     language: JString<'a>,
+    clean: jboolean,
     progress: JObject<'a>,
 ) -> JObject<'a> {
     unowned
@@ -392,12 +394,13 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
             let l = unsafe { &mut *(handle as *mut Loaded) };
             let kept = kept_as(env, &kept)?;
             // Transcribe again's language, told to a model that takes one;
-            // "" for each chunk's own, set every run so that a language told
-            // once is not the next run's
+            // "" for each chunk's own; and the style. Set every run so that
+            // what one run was told is not the next one's.
             let language = language.try_to_string(env)?;
-            l.asr.set_language(
+            l.asr.set_ask(
                 &l.model,
                 (!language.is_empty()).then_some(language.as_str()),
+                clean,
             );
             let mut d = (diar != 0).then(|| unsafe { &mut *(diar as *mut DiarLoaded) });
             // the diarizer's model's name, which the JSON names
@@ -1303,9 +1306,11 @@ pub extern "system" fn Java_net_piquito_app_Engine_hearAgain<'a>(
                     g.into_vec()
                 }
             };
-            l.asr.set_language(
+            // a passage in the transcript's own style, which the rest is in
+            l.asr.set_ask(
                 &l.model,
                 (!language.is_empty()).then_some(language.as_str()),
+                t.clean(),
             );
             let heard = recent::hear_again(&l.model, &mut l.asr, &x, &mut t, start, end)
                 .and_then(|_| recent::put(&data, &t).map_err(|p| p.line()));

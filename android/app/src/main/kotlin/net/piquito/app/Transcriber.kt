@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -162,6 +163,11 @@ object Transcriber {
     /** The model that made it, its catalog name or its file's (Engine.transcribe's model). */
     var model by mutableStateOf("")
     /**
+     * Whether it was written clean (writtenClean): its stats and Earlier versions say so, and
+     * Transcribe again starts on its way.
+     */
+    var clean by mutableStateOf(false)
+    /**
      * The language of its words (transcribe.rs, language_of), "" where it is not known: the one
      * Transcribe again starts on.
      */
@@ -179,11 +185,18 @@ object Transcriber {
      * Transcribe again with the whole recording (MainActivity.again), for the run the service
      * starts next: the catalog model that runs it, in place of the one in use for that run alone,
      * and the transcript it replaces, which is kept in the new one as an earlier version
-     * (Engine.keep, again), the language it is told, "" for each chunk's own, and whether it finds
-     * the speakers: as the transcript showed them, whatever the start screen's switch says (app.js,
-     * redoGo). Read once, by the service, as it starts.
+     * (Engine.keep, again), the language it is told, "" for each chunk's own, whether it finds the
+     * speakers: as the transcript showed them, whatever the start screen's switch says (app.js,
+     * redoGo), and whether it is written clean, the sheet's Transcript switch, whatever the model
+     * menu's says (Models.clean). Read once, by the service, as it starts.
      */
-    class Again(val model: String, val from: String, val language: String, val speakers: Boolean)
+    class Again(
+        val model: String,
+        val from: String,
+        val language: String,
+        val speakers: Boolean,
+        val clean: Boolean,
+    )
 
     @Volatile var again: Again? = null
 
@@ -231,6 +244,7 @@ object Transcriber {
         why = null
         locate = false
         model = ""
+        clean = false
         language = ""
         marks = emptyList()
         earlier = emptyList()
@@ -277,6 +291,7 @@ object Transcriber {
         hidden = o.optBoolean("hidden", false)
         transcribed = o.optDouble("transcribed", 0.0)
         model = o.getString("model")
+        clean = writtenClean(o)
         language = o.optString("language")
         marks = Mark.parse(o.optJSONArray("marks"))
         earlier = Earlier.parse(o.optJSONArray("earlier"))
@@ -331,10 +346,18 @@ object Transcriber {
     private fun JSONArray?.strings(): List<String> =
         if (this == null) emptyList() else (0 until length()).map { getString(it) }
 
-    /** Whether the model in use is the one loaded, in the edition it is in now. */
+    /**
+     * Whether the model in use is the one loaded, in the edition it is in now, with no update
+     * waiting: model puts an update in place and loads the model again, which the screen says as
+     * loading, not as reading the audio (TranscribeService).
+     */
     @Synchronized
-    fun loaded(context: Context, name: String? = null): Boolean =
-        handle != 0L && loadedAs == pick(context, name)?.let(::key)
+    fun loaded(context: Context, name: String? = null): Boolean {
+        if (handle == 0L) return false
+        val use = pick(context, name) ?: return false
+        val waiting = use.offer?.let { Engine.pending(Models.dir(context).path, it.name) } == true
+        return !waiting && loadedAs == key(use)
+    }
 
     /**
      * What a run transcribes with: the model in use (Models.usable), or for Transcribe again the
@@ -431,7 +454,14 @@ object Transcriber {
         }
         if (handle != 0L && loadedAs != key(use)) free()
         if (handle == 0L) {
+            // for adb's logcat: what a load costs, which the screen says as loading
+            val began = SystemClock.elapsedRealtime()
             handle = Engine.load(use.file.path)
+            Log.i(
+                TAG,
+                "${use.file.name} loaded in %.2f s"
+                    .format((SystemClock.elapsedRealtime() - began) / 1000.0),
+            )
             loadedFrom = use.file.path
             loadedAs = key(use)
             val graph = use.graph

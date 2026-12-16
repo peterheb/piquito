@@ -87,7 +87,11 @@ final class Transcriber {
     /// the edition the transcription ran on ("coreml", "cpu"), for the stats
     private(set) var edition: String?
     /// Core ML compiling the Neural Engine's encoder for this device: the
-    /// first load after an install or an update, about 16 s on an M1 iPad
+    /// first load after an install or an update, or of a model just
+    /// downloaded, about 16 s on an M1 iPad, and 15 to 20 s on an iPhone
+    /// 16e for one downloaded in Transcribe again's sheet; the setup
+    /// screen's, or a run's status where it would say Loading or Reading
+    /// (status_preparing)
     private(set) var preparing = false
 
     var running: Bool { step == .loading || step == .reading || step == .transcribing }
@@ -269,6 +273,7 @@ final class Transcriber {
         if case .catalog(let name) = use, let v = Models.shared.offer(name)?.entry {
             preparing =
                 v.runs?.neuralEngine == true && (!Editions.compiled(v) || Core.pending(name))
+            Continued.update()
         }
         let task = Task.detached(priority: .userInitiated) { () throws -> Editions.Loaded in
             switch use {
@@ -331,6 +336,15 @@ final class Transcriber {
         engine = nil
         loadedName = nil
         loadedModel = nil
+        // a compile, as model's: a model downloaded in Transcribe again's
+        // sheet has never been compiled here, and its 15 to 20 s on the 16e
+        // showed as Reading the audio, a run that looked stuck
+        if let v = Models.shared.offer(name)?.entry {
+            preparing =
+                v.runs?.neuralEngine == true && (!Editions.compiled(v) || Core.pending(name))
+            Continued.update()
+        }
+        defer { preparing = false }
         let task = Task.detached(priority: .userInitiated) { () throws -> Editions.Loaded in
             if Core.pending(name) { try? Core.settle(name) }
             guard let v = try Core.catalog().first(where: { $0.name == name }) else {
@@ -399,15 +413,36 @@ final class Transcriber {
         Recents.shared.refresh()
     }
 
+    /// Whether a run with again, a catalog model's name (else the model in
+    /// use), loads its engine first: none is loaded, another is, or the one
+    /// in use has a download waiting to be put in place (model).
+    private func loads(_ again: String?) -> Bool {
+        let key: String?
+        if let again {
+            key = again
+        } else {
+            switch Models.shared.usable() {
+            case .own(let url)?: key = url.path
+            case .catalog(let name)?: key = Core.pending(name) ? nil : name
+            case nil: key = nil
+            }
+        }
+        return engine == nil || key == nil || loadedName != key
+    }
+
     /// The recording at url transcribed, as Piquito transcribes one on every
     /// platform; finished, it goes on the recent list. With again, a catalog
     /// model's name: Transcribe again's whole recording, with that model for
     /// this run alone, the transcript it takes the place of kept in it as an
-    /// earlier version (Recents.keep), told the language told unless "". The screen stays on
+    /// earlier version (Recents.keep), told the language told unless "". It
+    /// is written clean where clean says so, else as the model menu's
+    /// Transcript choice says (AppState.clean), for a model that writes both
+    /// ways (engine.rs, style_for). The screen stays on
     /// while it runs, and it goes on when the person leaves the app, where
     /// the system lets it (Continued).
-    func start(_ url: URL, again: String? = nil, told: String = "") {
+    func start(_ url: URL, again: String? = nil, told: String = "", clean: Bool? = nil) {
         guard !running else { return }
+        let clean = clean ?? AppState.shared.clean
         // the name the transcript had, again: a copy's file is the same
         let named = again != nil && !name.isEmpty ? name : url.lastPathComponent
         // again, the speakers as the transcript showed them, whatever the
@@ -440,7 +475,10 @@ final class Transcriber {
             }
             let began = Date()
             do {
-                if engine == nil || loadedName == nil {
+                // Loading wherever the run loads an engine: Transcribe again
+                // with another model loaded said Reading the audio through
+                // that model's load and compile
+                if loads(again) {
                     step = .loading
                     Continued.update()
                 }
@@ -453,12 +491,15 @@ final class Transcriber {
                 step = .reading
                 Continued.update()
                 let progress = Engine.Progress()
+                // the clock starts with the engine's call (below), as
+                // Android's does, not with the first chunk's audio, which
+                // comes once that chunk is done: a 2 min WAV on the Neural
+                // Engine, whose chunks end together, read 0.17 s and 700x
+                // real time for nano (the 16e, 2026-12-16)
                 let box = TimeBox()
                 // with each chunk while the recording is read (the length the
-                // track gives, the loudness so far) and at the end with its
-                // own: the pace is timed from the first
+                // track gives, the loudness so far) and at the end with its own
                 progress.audio = { duration, fps, peaks in
-                    box.start()
                     Task { @MainActor in
                         self.duration = duration
                         self.fps = fps
@@ -490,12 +531,18 @@ final class Transcriber {
                     var t =
                         try diarizer.map { file in
                             try Speakers.with(file) {
-                                try engine.transcribe(
-                                    url, name: name, diar: $0, language: told, progress: progress)
+                                box.start()
+                                return try engine.transcribe(
+                                    url, name: name, diar: $0, language: told, clean: clean,
+                                    progress: progress)
                             }
                         }
-                        ?? engine.transcribe(
-                            url, name: name, diar: nil, language: told, progress: progress)
+                        ?? {
+                            box.start()
+                            return try engine.transcribe(
+                                url, name: name, diar: nil, language: told, clean: clean,
+                                progress: progress)
+                        }()
                     if t.complete {
                         let item = RecentItem(
                             id: id, path: path, name: name, duration: t.duration,
@@ -591,7 +638,7 @@ final class Transcriber {
     }
 }
 
-/// When a transcription's audio was read, for the seconds it spent
+/// When a transcription began, at the engine's call, for the seconds it spent
 /// transcribing, on the work's thread.
 private final class TimeBox: @unchecked Sendable {
     private let lock = NSLock()

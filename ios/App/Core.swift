@@ -183,6 +183,25 @@ enum JSONValue: Codable, Equatable {
         case .object(let o): try c.encode(o)
         }
     }
+
+    /// An object's value at key; nil for anything else.
+    subscript(key: String) -> JSONValue? {
+        if case .object(let o) = self { return o[key] }
+        return nil
+    }
+
+    var string: String? {
+        if case .string(let s) = self { return s }
+        return nil
+    }
+}
+
+extension Transcript {
+    /// Whether it was written clean, as its model was asked (format.rs,
+    /// Asked's style, "clean"; null for the model's own, verbatim): a
+    /// passage heard again is too, so that one transcript is one style
+    /// (recent.rs, Transcript::clean).
+    var clean: Bool { made?["asked"]?["style"]?.string == "clean" }
 }
 
 enum Core {
@@ -488,16 +507,19 @@ final class Engine: @unchecked Sendable {
     /// one on every platform; with diar, who said what too, heard in the
     /// same pass, and their clips kept for Core.hear once the transcript is
     /// on the recent list. language, unless "", is told to a model that takes
-    /// one (Transcribe again); "" has each chunk heard in its own.
+    /// one (Transcribe again); "" has each chunk heard in its own. clean asks
+    /// a model that writes both ways for a clean transcript (engine.rs,
+    /// style_for).
     func transcribe(
-        _ file: URL, name: String, diar: Diarizer?, language: String = "", progress: Progress
+        _ file: URL, name: String, diar: Diarizer?, language: String = "", clean: Bool = false,
+        progress: Progress
     ) throws -> Transcript {
         let ctx = Unmanaged.passRetained(progress)
         defer { ctx.release() }
         let answer = file.withUnsafeFileSystemRepresentation { path in
             pkapp_transcribe(
                 handle, diar?.handle ?? 0, path, name, diar == nil ? "" : Recents.data.path,
-                language, ctx.toOpaque(),
+                language, clean, ctx.toOpaque(),
                 { ctx, seconds, fps, peaks, n in
                     let p = Unmanaged<Progress>.fromOpaque(ctx!).takeUnretainedValue()
                     p.heard(

@@ -508,7 +508,9 @@ pub extern "C" fn pkapp_use_ane(
 /// after each chunk. All on this thread. Stopped (pkapp_stop) while it is
 /// read, the reader stops at its next buffer and the transcript is what was
 /// done, not complete. With voices, the folder of the recent list, a
-/// complete transcript's speakers are cut for pkapp_hear (stash).
+/// complete transcript's speakers are cut for pkapp_hear (stash). language,
+/// where it is not "", is told to a model that takes one (Transcribe again);
+/// clean, a model that writes both ways asked for clean (engine::style_for).
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_transcribe(
     handle: u64,
@@ -517,6 +519,7 @@ pub extern "C" fn pkapp_transcribe(
     name: *const c_char,
     voices: *const c_char,
     language: *const c_char,
+    clean: bool,
     ctx: *mut c_void,
     audio_fn: extern "C" fn(*mut c_void, f64, f64, *const u8, usize),
     update_fn: extern "C" fn(*mut c_void, f64, *const c_char),
@@ -528,11 +531,12 @@ pub extern "C" fn pkapp_transcribe(
     answer(|| {
         let l = unsafe { &mut *(handle as usize as *mut Loaded) };
         // Transcribe again's language, told to a model that takes one; "" for
-        // each chunk's own, set every run so that a language told once is
-        // not the next run's
-        l.asr.set_language(
+        // each chunk's own; and the style. Set every run so that what one run
+        // was told is not the next one's.
+        l.asr.set_ask(
             &l.model,
             (!language.is_empty()).then_some(language.as_str()),
+            clean,
         );
         let mut d = (diar != 0).then(|| unsafe { &mut *(diar as usize as *mut DiarLoaded) });
         // the diarizer's model's name, which the JSON names
@@ -1114,9 +1118,11 @@ pub extern "C" fn pkapp_hear_again(
             return Ok(json!({ "error": p.line(), "key": p.key, "detail": p.detail }));
         }
         let x = g.into_vec();
-        l.asr.set_language(
+        // a passage in the transcript's own style, which the rest is in
+        l.asr.set_ask(
             &l.model,
             (!language.is_empty()).then_some(language.as_str()),
+            t.clean(),
         );
         recent::hear_again(&l.model, &mut l.asr, &x, &mut t, start, end)?;
         recent::put(&data, &t).map_err(|p| p.line())?;

@@ -175,7 +175,7 @@ pub fn heard(model: &crate::engine::Model, asr: &mut crate::engine::Asr) -> Resu
         _ => return Err("the NPU's check clip doesn't read".into()),
     };
     // piquito-c's defaults: no language told (each run sets its own again)
-    asr.set_language(model, None);
+    asr.set_ask(model, None, false);
     let (segments, _) = crate::transcribe::run(model, asr, &x, None, |_, _| {}, || false)?;
     let name = model.name();
     let t = crate::format::Transcript {
