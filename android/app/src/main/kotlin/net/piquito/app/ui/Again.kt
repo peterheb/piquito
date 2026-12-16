@@ -55,7 +55,7 @@ import net.piquito.app.Passage
 import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Redo
-import net.piquito.app.mb
+import net.piquito.app.mbIn
 
 /**
  * A passage where the model likely failed, between the transcript's rows (the desktop's app.js,
@@ -438,8 +438,8 @@ fun AgainSheet(
                                     failed ->
                                         stringResource(
                                             R.string.download_stopped_at,
-                                            mb(dl.got),
-                                            mb(dl.total),
+                                            mbIn(res, dl.got),
+                                            mbIn(res, dl.total),
                                         )
                                     dl.step == "checking" ->
                                         stringResource(R.string.download_checking)

@@ -65,7 +65,7 @@ import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Redo
 import net.piquito.app.Speakers
-import net.piquito.app.mb
+import net.piquito.app.mbIn
 import net.piquito.app.percent
 import net.piquito.app.progress
 import net.piquito.app.words
@@ -322,7 +322,7 @@ private fun Choose(
                 // go-note): a line of its own, as a file waiting has the row below
                 if (note)
                     Text(
-                        stringResource(R.string.setup_then_speakers, mb(speakers)),
+                        stringResource(R.string.setup_then_speakers, mbIn(res, speakers)),
                         style = Type.small,
                         color = pk.inkMuted,
                         modifier = Modifier.padding(top = 12.dp),
@@ -516,7 +516,11 @@ private fun Failed(download: Download, a: SetupActions) {
                         Icon(Icons.alert, null, tint = p.err, modifier = Modifier.size(16.dp))
                         Text(
                             if (d.got > 0)
-                                stringResource(R.string.download_stopped_at, mb(d.got), mb(d.total))
+                                stringResource(
+                                    R.string.download_stopped_at,
+                                    mbIn(res, d.got),
+                                    mbIn(res, d.total),
+                                )
                             else stringResource(R.string.download_nothing_yet),
                             style = Type.small,
                             color = p.err,
@@ -636,8 +640,12 @@ private fun Copying(c: Copy, a: SetupActions) {
                         when {
                             c.checking -> res.getString(R.string.download_checking)
                             c.total > 0 ->
-                                res.getString(R.string.download_progress, mb(c.got), mb(c.total))
-                            else -> res.getString(R.string.setup_size, mb(c.got))
+                                res.getString(
+                                    R.string.download_progress,
+                                    mbIn(res, c.got),
+                                    mbIn(res, c.total),
+                                )
+                            else -> res.getString(R.string.setup_size, mbIn(res, c.got))
                         },
                         style = Type.stamp,
                         color = p.inkMuted,
