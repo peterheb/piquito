@@ -207,16 +207,33 @@
     <string name="manage_ask_speakers_part_text">[Fřęęș %1$s. Țhę ďőwńłőąď șțąřțș ővęř. ····· ·····]</string>
     <string name="manage_speakers_more">[Űpďąțę řęqűįřęď&#160;· %1$s ····· ··]</string>
     <string name="manage_speakers_busy">[Țhę șpęąkęř mőďęłș ąřę įń űșę. ····· ···]</string>
-    <string name="manage_faster_phone">[Fąșțęř őń țhįș phőńę ····· ···]</string>
-    <string name="manage_faster_tablet">[Fąșțęř őń țhįș țąbłęț ······]</string>
-    <string name="manage_faster_computer">[Fąșțęř őń țhįș čőmpűțęř ····· ·]</string>
-    <string name="manage_faster_text">[%1$s őń țhę ŃPŰ&#160;· %2$s ·····]</string>
+    <string name="manage_update_row">[Ą ńęwęř vęřșįőń įș ąvąįłąbłę&#160;· %1$s ····· ···]</string>
+    <string name="manage_faster_row_phone">[Fąșțęř őń țhįș phőńę\'ș ŃPŰ&#160;· %1$s ····· ··]</string>
+    <string name="manage_faster_row_tablet">[Fąșțęř őń țhįș țąbłęț\'ș ŃPŰ&#160;· %1$s ····· ···]</string>
+    <string name="manage_faster_row_computer">[Fąșțęř őń țhįș čőmpűțęř\'ș ŃPŰ&#160;· %1$s ····· ···]</string>
+    <string name="manage_better_row">[%1$s įș mőřę ąččűřąțę&#160;· %2$s ····· ···]</string>
+    <string name="manage_updating_row">[Űpďąțįńg&#160;· %1$s őf %2$s ······]</string>
+    <string name="manage_waiting_row">[Wąįțįńg&#160;· %1$s ······]</string>
+    <plurals name="manage_updates_all">
+        <item quantity="one">[%1$d mőďęł hąș ą ńęwęř vęřșįőń&#160;· %2$s ····· ···]</item>
+        <item quantity="other">[%1$d mőďęłș hąvę ńęwęř vęřșįőńș&#160;· %2$s ····· ···]</item>
+    </plurals>
+    <string name="manage_update_all">[Űpďąțę ąłł ····· ·]</string>
+    <plurals name="manage_updating_all">
+        <item quantity="one">[Űpďąțįńg %1$d mőďęł&#160;· %2$s őf %3$s ······]</item>
+        <item quantity="other">[Űpďąțįńg %1$d mőďęłș&#160;· %2$s őf %3$s ······]</item>
+    </plurals>
+    <plurals name="manage_updating_all_left">
+        <item quantity="one">[Űpďąțįńg %1$d mőďęł&#160;· %2$s őf %3$s&#160;· %4$s ····· ·]</item>
+        <item quantity="other">[Űpďąțįńg %1$d mőďęłș&#160;· %2$s őf %3$s&#160;· %4$s ····· ·]</item>
+    </plurals>
+    <string name="manage_updates_stopped">[Șțőppęď ąț %1$s őf %2$s ······]</string>
+    <plurals name="manage_updated_all">
+        <item quantity="one">[%d mőďęł űpďąțęď ······]</item>
+        <item quantity="other">[%d mőďęłș űpďąțęď ······]</item>
+    </plurals>
     <string name="manage_get">[Ďőwńłőąď ·····]</string>
-    <string name="manage_update">[Űpďąțę ···]</string>
-    <string name="manage_update_text">[%1$s mőďęł&#160;· %2$s ·····]</string>
     <string name="manage_update_get">[Űpďąțę ···]</string>
-    <string name="manage_better">[Pąřąkęęț Űłțřą ······]</string>
-    <string name="manage_better_text">[Mőřę ąččűřąțę țhąń Pąřąkęęț v3&#160;· %1$s ····· ····]</string>
     <string name="offers_better">[Pąřąkęęț Űłțřą, mőřę ąččűřąțę țhąń Pąřąkęęț v3, įș ąvąįłąbłę. ····· ····· ····]</string>
     <string name="upgrade_not_now">[Ńőț ńőw ····]</string>
     <string name="offers_faster_phone">[Țhę %1$s mőďęł čąń řűń fąșțęř őń țhįș phőńę. ····· ····· ·]</string>
