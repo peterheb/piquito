@@ -1500,6 +1500,9 @@ struct Again {
     /// whether the transcript run again shows speakers, which this run then
     /// finds or not whatever the ready screen's switch says (app.js, redoGo)
     speakers: Option<bool>,
+    /// whether it is written clean, the dialog's Transcript switch, whatever
+    /// the model menu's says (Prefs::clean)
+    clean: Option<bool>,
 }
 
 #[tauri::command]
@@ -1639,8 +1642,13 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 }
             };
             _awake.display(*neural);
-            // the language a person chose, or the model's own hearing
-            asr.set_language(model, again_with.language.as_deref());
+            // the language a person chose, or the model's own hearing; and
+            // clean or verbatim, for a model that writes both
+            asr.set_ask(
+                model,
+                again_with.language.as_deref(),
+                again_with.clean.unwrap_or(settings.prefs.clean),
+            );
             // what makes the transcript, which the JSON names: the engine,
             // the models and what they are asked
             let mut made = format::Made::of(model, asr);
@@ -2032,7 +2040,8 @@ fn rehear(app: &AppHandle, p: Rehear) -> Result<Opened, Problem> {
     } = ensure_engine(&mut slot, &data, &model_path)
         .map_err(|why| Problem::new("transcribe.cant_load_model").detail(why))?;
     _awake.display(*neural);
-    asr.set_language(model, p.language.as_deref());
+    // a passage in the transcript's own style, which the rest is in
+    asr.set_ask(model, p.language.as_deref(), t.clean());
     recent::hear_again(model, asr, &x, &mut t, p.start, p.end).map_err(Problem::from)?;
     drop(slot);
     recent::put(&data, &t)?;
@@ -2858,14 +2867,16 @@ fn reveal_in_folder(path: &Path) -> Result<(), Problem> {
     )
 }
 
-/// `piquito --transcribe FILE [--model PKF] [--json]`: the window's
-/// pipeline without the window, printing each segment, or with --json the
-/// segments and their words as the window gets them; for checking a build.
+/// `piquito --transcribe FILE [--model PKF] [--clean] [--json]`: the
+/// window's pipeline without the window, printing each segment, or with
+/// --json the segments and their words as the window gets them; --clean as
+/// the model menu's Clean asks it (Prefs::clean); for checking a build.
 fn headless(args: &[String]) -> Result<(), String> {
     let file = args
         .get(1)
-        .ok_or("--transcribe FILE [--model PKF] [--json]")?;
+        .ok_or("--transcribe FILE [--model PKF] [--clean] [--json]")?;
     let json = args.iter().any(|a| a == "--json");
+    let clean = args.iter().any(|a| a == "--clean");
     let model_path = match args.iter().position(|a| a == "--model") {
         Some(i) => PathBuf::from(args.get(i + 1).ok_or("--model needs a path")?),
         None => std::env::var("PIQUITO_MODEL")
@@ -2881,6 +2892,7 @@ fn headless(args: &[String]) -> Result<(), String> {
     let data = model::data_dir();
     let encoder = data.and_then(|d| model::encoder_of(&d, &model_path));
     encoder_for(&mut asr, &model, encoder.as_deref())?;
+    asr.set_ask(&model, None, clean);
     let (segs, _) = transcribe::run(
         &model,
         &mut asr,

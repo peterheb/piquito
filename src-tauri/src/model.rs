@@ -110,6 +110,26 @@ fn hushed<T>(f: impl FnOnce() -> T) -> T {
     }
 }
 
+/// Whether a family's models write clean as well as verbatim
+/// (pk_model_caps' styles, which the Engine asks of a loaded file):
+/// models.json names each model's family "so an app knows what a model can
+/// be asked without loading it" (libpiquito, tools/catalog.py). Cohere's
+/// do; Parakeet's write verbatim alone (core/model.c, pk_model_caps_get).
+pub const fn writes_clean(family: &str) -> bool {
+    let (a, b) = (family.as_bytes(), b"cohere-asr");
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
 #[derive(Clone, Copy, Debug, Serialize)]
 pub struct Entry {
     pub name: &'static str,
@@ -134,6 +154,9 @@ pub struct Entry {
     /// model's other size by, and its vendor (models.json's by).
     pub family: &'static str,
     pub by: &'static str,
+    /// It writes clean as well as verbatim (writes_clean): the model menu's
+    /// and Transcribe again's Transcript choice is offered for it.
+    pub clean: bool,
     /// Its error rate in a language on an internal set of everyday
     /// recordings, a fraction (models.json's everyday): what
     /// editions::recommend and the accuracy dots go by.
@@ -337,6 +360,7 @@ pub const CATALOG: &[Entry] = &[
         released: COHERE_TRANSCRIBE_2_0_NANO_RELEASED,
         family: COHERE_TRANSCRIBE_2_0_NANO_FAMILY,
         by: COHERE_TRANSCRIBE_2_0_NANO_BY,
+        clean: writes_clean(COHERE_TRANSCRIBE_2_0_NANO_FAMILY),
         everyday: COHERE_TRANSCRIBE_2_0_NANO_EVERYDAY,
         editions: COHERE_TRANSCRIBE_2_0_NANO,
     },
@@ -351,6 +375,7 @@ pub const CATALOG: &[Entry] = &[
         released: COHERE_TRANSCRIBE_2_0_RELEASED,
         family: COHERE_TRANSCRIBE_2_0_FAMILY,
         by: COHERE_TRANSCRIBE_2_0_BY,
+        clean: writes_clean(COHERE_TRANSCRIBE_2_0_FAMILY),
         everyday: COHERE_TRANSCRIBE_2_0_EVERYDAY,
         editions: COHERE_TRANSCRIBE_2_0,
     },
@@ -367,6 +392,7 @@ pub const CATALOG: &[Entry] = &[
         released: PARAKEET_ULTRA_RELEASED,
         family: PARAKEET_ULTRA_FAMILY,
         by: PARAKEET_ULTRA_BY,
+        clean: writes_clean(PARAKEET_ULTRA_FAMILY),
         everyday: PARAKEET_ULTRA_EVERYDAY,
         editions: PARAKEET_ULTRA,
     },
@@ -381,6 +407,7 @@ pub const CATALOG: &[Entry] = &[
         released: PARAKEET_TDT_0_6B_V2_RELEASED,
         family: PARAKEET_TDT_0_6B_V2_FAMILY,
         by: PARAKEET_TDT_0_6B_V2_BY,
+        clean: writes_clean(PARAKEET_TDT_0_6B_V2_FAMILY),
         everyday: PARAKEET_TDT_0_6B_V2_EVERYDAY,
         editions: PARAKEET_TDT_0_6B_V2,
     },
@@ -408,6 +435,7 @@ pub const RETIRED: &[Retired] = &[Retired {
         released: PARAKEET_TDT_0_6B_V3_RELEASED,
         family: PARAKEET_TDT_0_6B_V3_FAMILY,
         by: PARAKEET_TDT_0_6B_V3_BY,
+        clean: writes_clean(PARAKEET_TDT_0_6B_V3_FAMILY),
         everyday: PARAKEET_TDT_0_6B_V3_EVERYDAY,
         editions: PARAKEET_TDT_0_6B_V3,
     },
@@ -968,6 +996,11 @@ pub struct Prefs {
     /// what Transcribe again starts on for a transcript in it. A language
     /// not here has editions::best_for's.
     pub chosen: std::collections::BTreeMap<String, String>,
+    /// Transcripts written clean, the model menu's Transcript choice: the
+    /// fillers ("uh", "um") and repeated words left out, by a model that
+    /// writes both ways (engine::style_for); verbatim to begin with, as
+    /// a transcript is the words said unless someone asks for less.
+    pub clean: bool,
 }
 
 impl Default for Prefs {
@@ -987,6 +1020,7 @@ impl Default for Prefs {
             offers_seen: Vec::new(),
             languages: Vec::new(),
             chosen: Default::default(),
+            clean: false,
         }
     }
 }

@@ -2573,6 +2573,12 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-redo-lang .pk-small {
   min-width: 72px;
 }
+/* the Transcript choice on the language's line, its name 24 after the
+   chip (the line's gap and this) */
+.pk-redo-lang .pk-redo-style-label {
+  min-width: 0;
+  margin-left: 12px;
+}
 .pk-redo-chip svg {
   width: 14px;
   height: 14px;
@@ -3435,6 +3441,13 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   height: 1px;
   margin: 3px 10px;
   background: var(--sunk);
+}
+/* a group's name over its choices, the model menu's Transcript: smaller and
+   quieter than a choice, at the choices' left edge */
+.pk-menu-head {
+  padding: 8px 10px 4px;
+  font: 600 12px/16px var(--font-sans);
+  color: var(--ink-muted);
 }
 /* the frame rates, a row of chips under the choice they serve */
 .pk-rates {

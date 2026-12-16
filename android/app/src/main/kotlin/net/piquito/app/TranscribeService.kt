@@ -222,12 +222,22 @@ class TranscribeService : Service() {
             val t =
                 if (diarizer == null) {
                     began = SystemClock.elapsedRealtime()
-                    Engine.transcribe(handle, 0L, pfd.fd, name, kept, "", told, progress)
+                    Engine.transcribe(handle, 0L, pfd.fd, name, kept, "", told, false, progress)
                 } else
                     Speakers.with(this, diarizer) { diar ->
                         began = SystemClock.elapsedRealtime()
                         // its speakers' clips cut for Voices.hear, below
-                        Engine.transcribe(handle, diar, pfd.fd, name, kept, voices, told, progress)
+                        Engine.transcribe(
+                            handle,
+                            diar,
+                            pfd.fd,
+                            name,
+                            kept,
+                            voices,
+                            told,
+                            false,
+                            progress,
+                        )
                     }
             val o = JSONObject(t)
             val complete = o.getBoolean("complete")

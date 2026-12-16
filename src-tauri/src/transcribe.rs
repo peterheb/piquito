@@ -1607,11 +1607,12 @@ mod sent {
 mod files {
     /// `PKAPP_MODEL=parakeet-tdt-0.6b-v2.pkf PKAPP_SPEECH=conv2.wav
     /// PKAPP_JSON=conv2.json [PKAPP_DIARIZER=nemotron-3-diarization.pkf]
-    /// [PKAPP_LANGUAGE=de] cargo test the_apps_json -- --ignored`,
+    /// [PKAPP_LANGUAGE=de] [PKAPP_CLEAN=1] cargo test the_apps_json -- --ignored`,
     /// PKAPP_JSON piquito-c's `--cpu --json` of the recording (with
-    /// --diarizer and --language where PKAPP_DIARIZER and PKAPP_LANGUAGE
-    /// are): the apps' JSON, made as the window makes it (a growing
-    /// recording's run, the language a person chose, what made it, its
+    /// --diarizer, --language and --clean where PKAPP_DIARIZER,
+    /// PKAPP_LANGUAGE and PKAPP_CLEAN are): the apps' JSON, made as the
+    /// window makes it (a growing recording's run, the language and style a
+    /// person chose, what made it, its
     /// marks, the speakers' default names), is piquito-c's document but for
     /// its "chunks", which the apps keep none of. Not a lone voice's recording with speakers:
     /// the apps leave its name out of the captions' lines (format.rs,
@@ -1624,9 +1625,12 @@ mod files {
         let model = Model::load(&var("PKAPP_MODEL")).unwrap();
         let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
         asr.set_gpu(GpuMode::Cpu);
-        if let Ok(code) = std::env::var("PKAPP_LANGUAGE") {
-            asr.set_language(&model, Some(&code));
-        }
+        let language = std::env::var("PKAPP_LANGUAGE").ok();
+        asr.set_ask(
+            &model,
+            language.as_deref(),
+            std::env::var_os("PKAPP_CLEAN").is_some(),
+        );
         let heard = std::env::var_os("PKAPP_DIARIZER")
             .map(|p| Model::load(std::path::Path::new(&p)).unwrap());
         let mut diar = heard.as_ref().map(|h| {
@@ -1774,7 +1778,7 @@ mod files {
     /// pace, ends with the transcript of the decoded array, sentences,
     /// words, times and speakers, and the same speakers' bar
     /// A language a person chose, told to a model that takes one
-    /// (Asr::set_language): the same words as unasked where it is the
+    /// (Asr::set_ask): the same words as unasked where it is the
     /// recording's, other words where it is not, and a code the model has
     /// not, or None again, the model left to hear it. PKAPP_MODEL a Cohere
     /// .pkf, PKAPP_SPEECH an English recording.
@@ -1787,7 +1791,7 @@ mod files {
         let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let mut text = |lang: Option<&str>| {
-            asr.set_language(&model, lang);
+            asr.set_ask(&model, lang, false);
             let (segs, all) = super::run(&model, &mut asr, &x, None, |_, _| {}, || false).unwrap();
             assert!(all);
             segs.iter()

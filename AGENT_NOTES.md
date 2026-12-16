@@ -164,6 +164,21 @@ where it reads faster than 20 characters a second. Saving writes `.txt`,
 `--json` writes), and never writes over a file: a second save is "name 2.txt" ("name (2).txt" on
 Windows, as Explorer numbers copies).
 
+**Verbatim or clean.** Cohere's models write either way: verbatim, every
+"uh", "um" and repeated word, or clean, without them (libpiquito's
+`PK_STYLE_CLEAN`, piquito-c's `--clean`). The model menu's Transcript choice
+appears for a model that writes both, which the catalog tells by its family
+without loading it (`model::writes_clean`), and is one preference for every
+such model, verbatim to begin with (`Prefs::clean`; the phones keep their
+own). Verbatim is asked as the model's own style, as piquito-c asks it
+unless told `--clean`, so the two write the same JSON, and a clean
+transcript is the one with `"style": "clean"` (`engine::style_for`,
+`the_apps_json_is_piquito_cs` with `PKAPP_CLEAN`). Transcribe again offers
+the other way for the whole recording, the same model among the choices; a
+passage is heard in its transcript's way. On Cohere's 58-minute "Release
+Recap" talk, clean left out about 400 fillers and some repeats, 6.5% fewer
+words, at the same speed.
+
 **Speakers** (who said what) uses NVIDIA's Nemotron 3 diarizer and a voice
 embedder (ReDimNet2-B4). A speaker named in one transcript is recognized in
 later ones by up to five saved voices a person, kept on the device; Saved
@@ -332,7 +347,7 @@ as the window gets them; `--download` resumes and retries as the window
 does.
 
 ```sh
-src-tauri/target/debug/piquito --transcribe talk.mp4 --model cohere-transcribe-2.0-nano.pkf [--json]
+src-tauri/target/debug/piquito --transcribe talk.mp4 --model cohere-transcribe-2.0-nano.pkf [--clean] [--json]
 PIQUITO_MODEL_BASE=http://127.0.0.1:8765/ src-tauri/target/debug/piquito --download cohere-transcribe-2.0-nano /tmp/m
 scripts/media-matrix.sh speech.wav /tmp/matrix
 PIQUITO_DECODER=os scripts/media-check.sh src-tauri/target/debug/piquito cohere-transcribe-2.0-nano.pkf speech.wav /tmp/matrix

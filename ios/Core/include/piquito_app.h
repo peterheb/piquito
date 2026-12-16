@@ -74,9 +74,10 @@ char *pkapp_use_ane(uint64_t handle, const char *path, const char *device);
  * update(ctx, fraction, segments JSON) after each chunk; both on the
  * calling thread. With voices, the recent list's folder ("" for none), its
  * speakers' clips are kept for pkapp_hear. language, unless "", is told to a
- * model that takes one (Transcribe again). */
+ * model that takes one (Transcribe again); clean asks a model that writes
+ * both ways for a clean transcript. */
 char *pkapp_transcribe(uint64_t handle, uint64_t diar, const char *path, const char *name,
-                       const char *voices, const char *language, void *ctx,
+                       const char *voices, const char *language, bool clean, void *ctx,
                        void (*audio)(void *ctx, double seconds, double fps, const uint8_t *peaks, size_t n),
                        void (*update)(void *ctx, double done, const char *segments));
 void pkapp_stop(void);
