@@ -340,7 +340,10 @@ PIQUITO_DECODER=os scripts/media-check.sh src-tauri/target/debug/piquito cohere-
 
 **Formatting:** `scripts/fmt.sh` runs prettier, cargo fmt, swift-format,
 ruff and ktfmt over the whole project at their defaults; run it with
-`--check` right before each commit.
+`--check` right before each commit. `--check` also runs `scripts/names.sh`,
+TypeScript's checker over `ui/*.js` failing only on a name nothing defines:
+1.0.0 shipped two calls to a removed function that threw while Core ML
+prepared a model.
 
 ## Releasing
 

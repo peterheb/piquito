@@ -89,4 +89,9 @@ if [ -n "$kt" ]; then
   else skip Kotlin "no java"; fi
 fi
 
+# and, with --check, every name the window's scripts use defined among
+# them (scripts/names.sh), which no formatter sees: run before each commit
+# as this is
+if [ $check = 1 ]; then scripts/names.sh || bad=1; fi
+
 exit $bad
