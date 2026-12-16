@@ -227,7 +227,10 @@ enum class Kind {
  * centred, and it grows to hold them 6 dp from its top and foot: kept to one line, their end was
  * cut, the setup's Download the English model · 624 MB at 1.3 times the text size on a phone. A
  * file's name (file) keeps to its line and gives up its middle instead, which keeps its extension,
- * as file names do everywhere in the app. Held while the menu it opened is up (control).
+ * as file names do everywhere in the app. Held while the menu it opened is up (control). Small, 32
+ * dp and 13 sp, the desktop's .pk-btn-sm (28 px) and a little, as the names' chips (Chips), for a
+ * model's offer on a line of its row in Manage models: a finger's touch is still 48, Compose
+ * widening a smaller target's reach to the system's least.
  */
 @Composable
 fun PkButton(
@@ -241,6 +244,7 @@ fun PkButton(
     leading: ImageVector? = null,
     file: Boolean = false,
     held: Boolean = false,
+    small: Boolean = false,
 ) {
     val p = pk
     val fill =
@@ -260,8 +264,18 @@ fun PkButton(
         modifier
             .alpha(if (enabled) 1f else 0.45f)
             .control(Corner, fill, enabled = enabled, held = held, onClick = onClick)
-            .heightIn(min = if (large) 48.dp else 40.dp)
-            .padding(horizontal = if (large) 18.dp else 12.dp, vertical = 6.dp),
+            .heightIn(
+                min =
+                    when {
+                        large -> 48.dp
+                        small -> 32.dp
+                        else -> 40.dp
+                    }
+            )
+            .padding(
+                horizontal = if (large) 18.dp else 12.dp,
+                vertical = if (small) 4.dp else 6.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
@@ -269,7 +283,15 @@ fun PkButton(
         // measured after the icons, so that wrapping it leaves them their room
         Text(
             text,
-            style = Type.ui.copy(fontSize = if (large) 15.sp else 14.sp),
+            style =
+                Type.ui.copy(
+                    fontSize =
+                        when {
+                            large -> 15.sp
+                            small -> 13.sp
+                            else -> 14.sp
+                        }
+                ),
             color = ink,
             textAlign = TextAlign.Center,
             maxLines = if (file) 1 else Int.MAX_VALUE,

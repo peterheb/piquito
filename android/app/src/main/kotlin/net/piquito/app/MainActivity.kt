@@ -1051,16 +1051,28 @@ class MainActivity : ComponentActivity() {
                     // sheet for a frame on a tablet
                     compact = maxWidth < 600.dp,
                     ManageActions(
-                        delete = { deleted(Models.delete(this@MainActivity, it)) },
+                        delete = {
+                            // its update waiting its turn goes with it
+                            Downloads.forget(it.name)
+                            deleted(Models.delete(this@MainActivity, it))
+                        },
                         deletePart = { deleted(Models.deletePart(this@MainActivity, it)) },
                         deleteOwn = { deleted(Models.deleteOwn(this@MainActivity)) },
                         deleteSpeakers = { deleted(Speakers.delete(this@MainActivity, it)) },
-                        updateSpeakers = { Downloads.startSpeakers(this@MainActivity) },
+                        updateSpeakers = { Downloads.askSpeakers(this@MainActivity) },
+                        updateAll = {
+                            Downloads.askAll(this@MainActivity, Models.offers)
+                            askToNotify()
+                        },
+                        retry = { Downloads.retry(this@MainActivity) },
                         stop = {
                             Downloads.cancel(this@MainActivity)
                             deleted(null)
                         },
-                        faster = ::download,
+                        faster = {
+                            Downloads.ask(this@MainActivity, it)
+                            askToNotify()
+                        },
                         use = { o ->
                             Models.use(this@MainActivity, o.name)
                             Models.refresh(this@MainActivity)
@@ -1071,6 +1083,7 @@ class MainActivity : ComponentActivity() {
                     ),
                     retired = Models.retired,
                     rank = rank,
+                    job = Downloads.job,
                 )
             }
         }

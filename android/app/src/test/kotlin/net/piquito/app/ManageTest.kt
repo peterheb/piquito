@@ -10,6 +10,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -28,14 +29,17 @@ import org.robolectric.annotation.Config
  * Manage models' one list (the 1.0 review's): the models here as choices, the one in use chosen;
  * each row's menu with its Details and its Delete…, which asks first; the model in use's Delete
  * waiting while a transcription runs, and a question put away when a transcription begins; the
- * speaker models counted in the total, in the size the cards give; Add a model.
+ * speaker models counted in the total, in the size the cards give; Add a model. Each model's update
+ * on its own row, Update all over the list where two or more have one, and the job of them
+ * (PKT-69): one asked while another goes waits, a job of two or more one figure with Stop over the
+ * list and none on the row under way, a job of one Stop on its row, one stopped Try again.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w840dp-h900dp-xhdpi")
 class ManageTest {
     @get:Rule val compose = createComposeRule()
 
-    private fun offer(name: String, key: String, have: Boolean): Offer {
+    private fun offer(name: String, key: String, have: Boolean, update: Long = 0): Offer {
         val bytes = if (have) 624_480_196L else 0
         return Offer(
             name,
@@ -45,7 +49,11 @@ class ManageTest {
             "cpu",
             if (have) Runs("cpu", File("$name.pkf"), null) else null,
             null,
-            if (have) null else Get(Get.DOWNLOAD, 624_480_196, 0, listOf("$name.pkf")),
+            when {
+                !have -> Get(Get.DOWNLOAD, 624_480_196, 0, listOf("$name.pkf"))
+                update > 0 -> Get(Get.UPDATE, update, 0, listOf("$name.pkf"))
+                else -> null
+            },
             624_480_196,
             listOf(File("$name.pkf")),
             Part(File("$name.pkf"), 624_480_196, ""),
@@ -60,11 +68,17 @@ class ManageTest {
 
     private var adding = 0
 
+    /** What the job's buttons asked for, in order: "update v3", "all", "stop", "retry". */
+    private val asked = mutableListOf<String>()
+
     private fun show(
         offers: List<Offer>,
         running: Boolean = false,
         speakers: Speakers.Offer? = null,
         held: Boolean = false,
+        download: Download? = null,
+        job: Queue = Queue(),
+        retired: Offer? = null,
     ) {
         transcribing = running
         compose.setContent {
@@ -73,7 +87,7 @@ class ManageTest {
                     offers,
                     "v2",
                     null,
-                    null,
+                    download,
                     transcribing,
                     null,
                     speakers,
@@ -81,12 +95,26 @@ class ManageTest {
                     0,
                     null,
                     compact = false,
-                    ManageActions({}, {}, {}, {}, {}, {}, {}, { adding++ }, {}),
+                    ManageActions(
+                        {},
+                        {},
+                        {},
+                        {},
+                        stop = { asked += "stop" },
+                        faster = { asked += "update ${it.name}" },
+                        use = {},
+                        add = { adding++ },
+                        close = {},
+                        updateAll = { asked += "all" },
+                        retry = { asked += "retry" },
+                    ),
+                    retired = retired,
                     rank = { langs ->
                         offers.map {
                             Ranked(it.name, false, null, langs.map { l -> l to 5 }, it.bytes, false)
                         }
                     },
+                    job = job,
                 )
             }
         }
@@ -175,5 +203,160 @@ class ManageTest {
         show(both)
         compose.onNodeWithText("Add a model…").performClick()
         assertEquals(1, adding)
+    }
+
+    // nano, 2B and Ultra's updates after 1.0.0, as the test's two models: 479 MB and 648 MB
+    private val updates =
+        listOf(
+            offer("v2", "english", true, update = 479_008_068),
+            offer("v3", "multilingual", true, update = 648_000_000),
+        )
+
+    private fun item(o: Offer) = Queue.Item(o.name, "[\"${o.name}.pkf\"]", o.update)
+
+    private fun downloading(name: String, got: Long, total: Long, step: String = "downloading") =
+        Download(name, step, got, total, 10e6, "", null, retry = false, trying = false)
+
+    @Test
+    fun eachUpdateIsOnItsModelsRowAndUpdateAllOverTheList() {
+        show(updates)
+        compose.onNodeWithText("A newer version is available\u00a0· 479\u00a0MB").assertExists()
+        compose.onNodeWithText("A newer version is available\u00a0· 648\u00a0MB").assertExists()
+        compose.onAllNodesWithText("Update").assertCountEquals(2)
+        // 479,008,068 and 648,000,000 bytes
+        compose.onNodeWithText("2 models have newer versions\u00a0· 1.1\u00a0GB").assertExists()
+        compose.onNodeWithText("Update all").performClick()
+        compose.onAllNodesWithText("Update").onFirst().performClick()
+        assertEquals(listOf("all", "update v2"), asked)
+    }
+
+    @Test
+    fun oneUpdateHasNoUpdateAll() {
+        show(listOf(updates[0], offer("v3", "multilingual", true)))
+        compose.onNodeWithText("A newer version is available\u00a0· 479\u00a0MB").assertExists()
+        compose.onAllNodesWithText("Update all").assertCountEquals(0)
+    }
+
+    @Test
+    fun aJobOfOneHasStopOnItsRow() {
+        show(
+            updates,
+            download = downloading("v2", 382_000_000, 479_008_068),
+            job = Queue().with(item(updates[0])),
+        )
+        compose.onNodeWithText("Updating\u00a0· 382 of 479\u00a0MB").assertExists()
+        compose.onNodeWithText("Stop").performClick()
+        assertEquals(listOf("stop"), asked)
+        // the other's Update stays, to join the job, and Update all, which joins the rest to it
+        compose.onNodeWithText("Update").assertExists()
+        compose.onNodeWithText("Update all").performClick()
+        assertEquals(listOf("stop", "all"), asked)
+    }
+
+    @Test
+    fun aJobOfTwoIsOneFigureAndTheSecondWaits() {
+        show(
+            updates,
+            download = downloading("v2", 382_000_000, 479_008_068),
+            job = Queue().with(item(updates[0])).with(item(updates[1])),
+        )
+        compose.onNodeWithText("Updating\u00a0· 382 of 479\u00a0MB").assertExists()
+        compose.onNodeWithText("Waiting\u00a0· 648\u00a0MB").assertExists()
+        // 382 MB of 1,127 MB at 10 MB/s: 745 MB, 75 s
+        compose
+            .onNodeWithText(
+                "Updating 2 models\u00a0· 0.4\u00a0GB of 1.1\u00a0GB\u00a0· about\u00a01\u00a0min\u00a0left"
+            )
+            .assertExists()
+        // one Stop, the bar's, which ends the job
+        compose.onAllNodesWithText("Stop").assertCountEquals(1)
+        compose.onNodeWithText("Stop").performClick()
+        assertEquals(listOf("stop"), asked)
+    }
+
+    @Test
+    fun theFirstDoneTheJobCountsItStill() {
+        // the catalog offers the first at 0 once it is here; the job keeps its 479 MB
+        show(
+            listOf(offer("v2", "english", true), updates[1]),
+            download = downloading("v3", 100_000_000, 648_000_000),
+            job = Queue().with(item(updates[0])).with(item(updates[1])).done("v2"),
+        )
+        compose.onNodeWithText("Updating\u00a0· 100 of 648\u00a0MB").assertExists()
+        compose
+            .onNodeWithText("Updating 2 models\u00a0· 0.6\u00a0GB of 1.1\u00a0GB", substring = true)
+            .assertExists()
+    }
+
+    @Test
+    fun aJobStoppedSaysWhereWithTryAgain() {
+        show(
+            updates,
+            download = downloading("v2", 382_000_000, 479_008_068, step = "failed"),
+            job = Queue().with(item(updates[0])).with(item(updates[1])),
+        )
+        compose.onNodeWithText("Stopped at 0.4\u00a0GB of 1.1\u00a0GB").assertExists()
+        compose.onNodeWithText("Stopped at 382 of 479\u00a0MB").assertExists()
+        compose.onAllNodesWithText("Try again").onFirst().performClick()
+        assertEquals(listOf("retry"), asked)
+    }
+
+    @Test
+    fun theSpeakerModelsRequiredUpdateIsOnTheirRow() {
+        show(
+            both,
+            speakers =
+                Speakers.Offer(
+                    "nemotron-3-diarization",
+                    "OpenMDW-1.1",
+                    "nemotron-3-diarization.pkf",
+                    8_539_200,
+                    0,
+                    have = false,
+                    some = true,
+                ),
+        )
+        compose.onNodeWithText("Update required\u00a0· 9\u00a0MB").assertExists()
+        compose.onNodeWithText("Update").assertExists()
+    }
+
+    private val ultra = offer("parakeet-ultra", "multilingual", false)
+    private val v3 =
+        Offer(
+            "parakeet-tdt-0.6b-v3",
+            "parakeet-tdt-0.6b-v3",
+            listOf("en"),
+            "",
+            "cpu",
+            Runs("cpu", File("v3.pkf"), null),
+            null,
+            null,
+            670_000_000,
+            listOf(File("v3.pkf")),
+            Part(File("v3.pkf"), 670_000_000, ""),
+            taken = 670_000_000,
+            retiredBy = "parakeet-ultra",
+        )
+
+    @Test
+    fun aRetiredModelsRowOffersItsSuccessor() {
+        show(listOf(offer("v2", "english", true), ultra), retired = v3)
+        compose.onNodeWithText("Parakeet Ultra is more accurate\u00a0· 624\u00a0MB").assertExists()
+        compose.onNodeWithText("Download").performClick()
+        assertEquals(listOf("update parakeet-ultra"), asked)
+    }
+
+    @Test
+    fun aSuccessorAskedForWhileAnotherDownloadsWaitsOnTheRetiredRow() {
+        show(
+            listOf(offer("v2", "english", true, update = 479_008_068), ultra),
+            retired = v3,
+            download = downloading("v2", 1, 479_008_068),
+            job =
+                Queue()
+                    .with(item(offer("v2", "english", true, update = 479_008_068)))
+                    .with(Queue.Item(ultra.name, "[]", 624_480_196)),
+        )
+        compose.onNodeWithText("Waiting\u00a0· 624\u00a0MB").assertExists()
     }
 }
