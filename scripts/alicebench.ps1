@@ -7,8 +7,13 @@
 # names the piquito-cli to time, else the one on the PATH (the app's installer
 # puts it there). The model is AliceBench's own copy of the whole .pkf, in
 # DIR\models, apart from the app's models folder, which the app may change
-# (alicebench.sh says why); a CLI before 0.9.7 (pktito-cli, its name then) has no --to, and uses
-# the app's models as before.
+# (alicebench.sh says why), and on Windows on Arm also this PC's NPU
+# edition, the slim file and the graph for its Hexagon, which piquito-cli
+# download picks as the app does. A PC with an NPU edition times the NPU's,
+# as the app runs; ALICEBENCH_CPU=1 times the CPU's (a Snapdragon's two
+# rows, 147.9x and 499.2x for x2elite's X2 Elite, 2026-12-16). A CLI before
+# 0.9.7 (pktito-cli, its name then) has no --to, and uses the app's models
+# as before.
 param([string]$Dir = (Join-Path $env:LOCALAPPDATA 'alicebench-v1'))
 $ErrorActionPreference = 'Stop'
 
@@ -51,18 +56,27 @@ $models = Join-Path $Dir 'models'
 $model = Join-Path $models "$name.pkf"
 # an older piquito-cli refuses --to on stderr, which Windows PowerShell 5.1
 # makes a stopping error under 'Stop'
+$cpu = $env:ALICEBENCH_CPU -eq '1'
 $ErrorActionPreference = 'Continue'
 & $cli download --cpu --to $models $name 2>$null | Out-Null
+# this PC's NPU edition, where it has one: download says where its slim
+# file is, and says the whole .pkf's where it has none
+$npu = if (-not $cpu) { & $cli download --to $models $name 2>$null | Select-Object -Last 1 }
 $ErrorActionPreference = 'Stop'
 if (-not (Test-Path $model)) {
     & $cli download $name | Out-Null
     if ($LASTEXITCODE) { exit 1 }
     $model = $name
+} elseif ($npu -and (Test-Path "$npu")) {
+    $model = "$npu".Trim()
 }
+# an array whatever the answer: an if statement unrolls a one-element
+# array, and @on would then splat '--cpu' a character at a time
+$on = @(if ($cpu) { '--cpu' })
 $files = $chapters | ForEach-Object { Join-Path $Dir $_.Name }
 # each transcript scored against the reference beside this script (alicebench.sh says how)
 $ref = Join-Path $PSScriptRoot 'alicebench\ref'
-$json = & $cli bench -m $model --json --ref $ref @files
+$json = & $cli bench -m $model @on --json --ref $ref @files
 $json | Set-Content (Join-Path $Dir 'result.json')
 $r = $json | Out-String | ConvertFrom-Json
 
@@ -75,7 +89,8 @@ foreach ($f in $r.files) {
     '{0,7:F1}x  {1}  {2}' -f $f.x_real_time, $f.file, $said
 }
 $compiler = if ($r.compiler) { ", $($r.compiler)" } else { '' }
-'AliceBench v1: {0:F1}x real time (piquito-cli {1}, {2}, {3}, {4} threads{5})' -f $r.x_real_time, $r.piquito_cli, $r.model, $r.backend, $r.threads, $compiler
+$encoder = if ($r.encoder) { "$($r.encoder), " } else { '' }
+'AliceBench v1: {0:F1}x real time (piquito-cli {1}, {2}, {3}{4}, {5} threads{6})' -f $r.x_real_time, $r.piquito_cli, $r.model, $encoder, $r.backend, $r.threads, $compiler
 if (@($r.files).Count -ne 12) { "  only $(@($r.files).Count) of the 12 chapters were timed"; exit 1 }
 if ($missing) { "  $missing of the 12 chapters had no reference in alicebench\ref"; exit 1 }
 $t = $r.reference

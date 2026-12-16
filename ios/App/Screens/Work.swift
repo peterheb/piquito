@@ -1071,9 +1071,15 @@ private struct Rows: View {
                 }
             }
             .onChange(of: f.only) { keep(list, playing: current) }
-            // the transcript's end followed as it comes, for a reader who is there
-            .onChange(of: t.segments.count) { _, n in
-                if t.running && n > 0 && (seen.last ?? 0) >= n - 4 && !hands {
+            // the transcript's end followed as it comes, for a reader who was
+            // there before the rows came (an empty list's too), as the
+            // desktop's (app.js, appendSegs): the rows in sight are still the
+            // list as drawn with the rows it had, so they are measured against
+            // that count; against the new one, a chunk of more than three rows
+            // left the end behind, as Android's did (a tablet's list at its top
+            // after a first chunk of 16 rows, Earnest act 1)
+            .onChange(of: t.segments.count) { was, n in
+                if t.running && n > 0 && (seen.last ?? -1) >= was - 4 && !hands {
                     withAnimation { list.scrollTo(n - 1, anchor: .bottom) }
                 }
             }

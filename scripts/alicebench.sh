@@ -134,10 +134,10 @@ awk '
     /^    "char_edits":/ { tedits = val($0) }
     /^  "backend":/ { backend = val($0) } /^  "model":/ { model = val($0) }
     /^  "piquito_cli":/ { version = val($0) } /^  "threads":/ { threads = val($0) }
-    /^  "compiler":/ { compiler = val($0) }
+    /^  "compiler":/ { compiler = val($0) } /^  "encoder":/ { encoder = val($0) }
     /^  "x_real_time":/ { total = val($0) }
     END {
-        printf "AliceBench v1: %.1fx real time (piquito-cli %s, %s, %s, %s threads%s)\n", total, version, model, backend, threads, (compiler != "" ? ", " compiler : "")
+        printf "AliceBench v1: %.1fx real time (piquito-cli %s, %s, %s%s, %s threads%s)\n", total, version, model, (encoder != "" ? encoder ", " : ""), backend, threads, (compiler != "" ? ", " compiler : "")
         if (got != 12) { print "  only " got " of the 12 chapters were timed"; exit 1 }
         if (missing) { print "  " missing " of the 12 chapters had no reference in alicebench/ref"; exit 1 }
         if (identical == 12) print "  all 12 transcripts identical to the reference"

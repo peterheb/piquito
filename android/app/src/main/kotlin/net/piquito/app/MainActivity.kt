@@ -468,14 +468,12 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(hits) {
             snapshotFlow { Player.position }.collect { finder.follow(hits, it, false) }
         }
-        // the transcript's end followed as it comes, for a reader who is there
-        // and has no hand on the list (Follow); finished, it starts at its top
-        // (ui/app.js, buildMain)
+        // the transcript's end followed as it comes, for a reader who was
+        // there before (Follow.atEnd) and has no hand on the list; finished,
+        // it starts at its top (ui/app.js, appendSegs, buildMain)
+        LaunchedEffect(follow) { snapshotFlow { list.layoutInfo }.collect(follow::drawn) }
         LaunchedEffect(t.segments.size) {
-            val last = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            if (
-                t.running && t.segments.isNotEmpty() && last >= t.segments.size - 3 && !follow.hands
-            )
+            if (t.running && t.segments.isNotEmpty() && follow.atEnd && !follow.hands)
                 follow.scroll { animateScrollToItem(t.segments.size - 1) }
         }
         LaunchedEffect(review, t.id) {
