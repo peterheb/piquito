@@ -107,11 +107,14 @@ final class AppState {
         var pretendSetup = false
     #endif
 
+    /// s as a toast, up for 2 s, or a second for each 20 characters of a
+    /// longer one, about the pace it is read at: a notice of two sentences,
+    /// such as prepare_slow's 86 characters, stays 4.3 s (Android's toast)
     func say(_ s: String, err: Bool = false) {
         toast = s
         toastErr = err
         Task {
-            try? await Task.sleep(for: .seconds(2))
+            try? await Task.sleep(for: .seconds(max(2, Double(s.count) / 20)))
             if toast == s { toast = nil }
         }
     }
