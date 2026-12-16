@@ -176,13 +176,14 @@ Ctrl+F finds. Space plays and pauses; < and > change the speed from 0.75x
 to 2x. About opens from the wordmark, or the app menu on macOS. Its
 "Everything else" lists each other part the app is built from, with its
 copyright and license: `scripts/notices.py` writes that list
-(`ui/notices.js`) from what Cargo says each system links. On the desktop
-About's scene is a hand-drawn garden in the site's line style, where the
-budgie visits its birdhouse, a tree and a daisy: a 2D canvas
-(`ui/mascot.js`) in light and dark, still under Reduce Motion. Each phone
-draws the voxel budgie the desktop had through 1.0.0 (`Mascot.kt`,
-`Mascot.swift`), ported from its WebGL renderer, now kept as
-`android/mascot-voxel.js`; `scripts/mascot.py` builds its model.
+(`ui/notices.js`) from what Cargo says each system links. About's scene is
+a hand-drawn garden in the site's line style, where the budgie visits its
+birdhouse, a tree and a daisy: a 2D canvas on the desktop (`ui/mascot.js`,
+which piquito.net's About copies byte for byte), in light and dark, still
+under Reduce Motion. Each phone draws the same garden natively, ported
+function by function with the same seeded draws (`Mascot.kt` with Canvas,
+`Mascot.swift` with Core Graphics); `GardenTest` holds Android's states to
+`ui/mascot.js`'s through `android/garden.js`.
 
 While it transcribes, the desktop app keeps the computer awake and, on
 Windows, opts out of power throttling (`src-tauri/src/awake.rs`).
