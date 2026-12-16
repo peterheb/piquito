@@ -92,9 +92,15 @@ class ManageActions(
 
 /**
  * A line of a model's row with what Manage models offers for it, or how what was asked goes (the
- * approved PKT-69 review, app.js's offerLine): its words, and its button's, if it has one.
+ * approved PKT-69 review, app.js's offerLine): its words, and its button's, if it has one; quiet, a
+ * button that stops, at rest in sunk where an offer's is plume (OfferLine).
  */
-private class Offering(val text: String, val act: String? = null, val onAct: () -> Unit = {})
+private class Offering(
+    val text: String,
+    val act: String? = null,
+    val quiet: Boolean = false,
+    val onAct: () -> Unit = {},
+)
 
 /**
  * One thing the app keeps as a row of Manage models: its key (its kind and its name, "have:",
@@ -391,6 +397,7 @@ fun Manage(
                             open == r.key,
                             onOpen = { open = if (open == r.key) null else r.key },
                             onAsk = { asking = r.key },
+                            lead = bar == null,
                         )
                     }
                 // its 48 to a finger reaches 13 above its 22 circle, which
@@ -423,7 +430,13 @@ fun Manage(
                         Modifier.padding(top = Space.space4 - AddSlack - 2.dp),
                     )
                     Box(Modifier.padding(top = Space.space2).clip(Corner)) {
-                        Line(speakerRow, false, onOpen = {}, onAsk = { asking = speakerRow.key })
+                        Line(
+                            speakerRow,
+                            false,
+                            onOpen = {},
+                            onAsk = { asking = speakerRow.key },
+                            lead = bar == null,
+                        )
                     }
                 }
                 Text(
@@ -517,7 +530,13 @@ private fun ask(
  * on surface.
  */
 @Composable
-private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
+private fun Line(
+    r: Row,
+    open: Boolean,
+    onOpen: () -> Unit,
+    onAsk: () -> Unit,
+    lead: Boolean = true,
+) {
     val p = pk
     var menu by remember { mutableStateOf(false) }
     val choose = r.choose
@@ -571,6 +590,7 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
             r.line?.let {
                 OfferLine(
                     it,
+                    lead,
                     if (menuShown) Modifier.hang(end = 12.dp + iconSide() + 4.dp - 14.dp)
                     else Modifier.padding(end = 10.dp),
                 )
@@ -677,7 +697,7 @@ private fun speakerRow(
                         Offering(
                             res.getString(R.string.manage_speakers_more, sizeOf(res, s.bytes)),
                             res.getString(R.string.manage_update_get),
-                            a.updateSpeakers,
+                            onAct = a.updateSpeakers,
                         ),
             )
         else -> null
@@ -718,7 +738,7 @@ private fun offerLine(
                 Offering(
                     res.getString(R.string.download_stopped_at, mbIn(res, got), mbIn(res, bytes)),
                     res.getString(R.string.download_try_again).takeUnless { job.several },
-                    a.retry,
+                    onAct = a.retry,
                 )
             "checking" -> Offering(res.getString(R.string.download_checking))
             else ->
@@ -730,7 +750,8 @@ private fun offerLine(
                         sizeOf(res, bytes),
                     ),
                     stop?.let { res.getString(R.string.stop) },
-                    a.stop,
+                    onAct = a.stop,
+                    quiet = true,
                 )
         }
     }
@@ -764,17 +785,27 @@ private fun offerLine(
 /**
  * An offer's line on its row: its words in ink at the small size, its button small at the end, the
  * desktop's 8 under the line over it (2 of them the column's), as tall as the button with it or
- * without, so that the row keeps its height as Update becomes Waiting (app.css, .pk-mrow-line).
+ * without, so that the row keeps its height as Update becomes Waiting (app.css, .pk-mrow-line). The
+ * button is plume, the primary button's, where no bar over the list leads (lead) and it offers or
+ * goes on (Update, Get, Try again); Stop, and every row's under a bar, at rest in sunk. In sunk
+ * alone, Update was lost among the rows' gray (the S24's Manage models, 2026-12-16; app.js,
+ * rowBtn).
  */
 @Composable
-private fun OfferLine(line: Offering, modifier: Modifier = Modifier) {
+private fun OfferLine(line: Offering, lead: Boolean, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 32.dp),
         horizontalArrangement = Arrangement.spacedBy(Space.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(line.text, style = Type.small, color = pk.ink, modifier = Modifier.weight(1f))
-        if (line.act != null) PkButton(line.act, line.onAct, small = true)
+        if (line.act != null)
+            PkButton(
+                line.act,
+                line.onAct,
+                small = true,
+                kind = if (lead && !line.quiet) Kind.Primary else Kind.Default,
+            )
     }
 }
 
@@ -796,8 +827,18 @@ private fun updatesBar(
     if (job.several) {
         val d = download?.takeIf { job.waiting(it.name) }
         return if (download?.step == "failed" || download?.step == "paused")
-            Offering(jobStopped(res, job, d), res.getString(R.string.download_try_again), a.retry)
-        else Offering(jobLine(res, job, d), res.getString(R.string.stop), a.stop)
+            Offering(
+                jobStopped(res, job, d),
+                res.getString(R.string.download_try_again),
+                onAct = a.retry,
+            )
+        else
+            Offering(
+                jobLine(res, job, d),
+                res.getString(R.string.stop),
+                quiet = true,
+                onAct = a.stop,
+            )
     }
     val ups = offers.filter { it.update > 0 }
     if (ups.size < 2) return null
@@ -809,7 +850,7 @@ private fun updatesBar(
             sizeOf(res, ups.sumOf { it.update }),
         ),
         res.getString(R.string.manage_update_all),
-        a.updateAll,
+        onAct = a.updateAll,
     )
 }
 
@@ -830,7 +871,12 @@ private fun UpdatesBar(bar: Offering) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(bar.text, style = Type.ui, color = p.ink, modifier = Modifier.weight(1f))
-        if (bar.act != null) PkButton(bar.act, bar.onAct)
+        if (bar.act != null)
+            PkButton(
+                bar.act,
+                bar.onAct,
+                kind = if (bar.quiet) Kind.Default else Kind.Primary,
+            )
     }
 }
 

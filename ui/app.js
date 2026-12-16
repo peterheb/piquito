@@ -1363,8 +1363,13 @@ const inUnitOf = (b, total) =>
 /* A row's line: words, and a small button where there is one */
 const rowLine = (text, button) =>
   `<span class="pk-mrow-line"><span class="pk-small">${esc(text)}</span>${button || ""}</span>`;
-const rowBtn = (attr, words) =>
-  `<button class="pk-btn pk-btn-sm" type="button" ${attr}>${esc(t(words))}</button>`;
+/* A row's button: plume, the primary button's, for what the row offers or
+   the step that goes on (Update, Get, Try again), where no bar over the
+   list leads (barUp); Stop, and every row's under a bar, at rest in sunk.
+   In sunk alone, Update was lost among the rows' gray (the S24's Manage
+   models, 2026-12-16). */
+const rowBtn = (attr, words, quiet) =>
+  `<button class="pk-btn pk-btn-sm${quiet || barUp() ? "" : " pk-btn-primary"}" type="button" ${attr}>${esc(t(words))}</button>`;
 
 /* The line of who's download in the job, on its row: under way (in going's
    words), stopped, or waiting its turn; "" where it isn't in the job. Stop
@@ -1387,7 +1392,7 @@ function jobLine(who, going) {
     if (e.step === "checking") return rowLine(t("download.checking"));
     return rowLine(
       t(going, sizes),
-      jobBar() ? "" : rowBtn('data-encoder-cancel="1"', "download.stop"),
+      jobBar() ? "" : rowBtn('data-encoder-cancel="1"', "download.stop", true),
     );
   }
   if (j) return rowLine(t("manage.waiting_row", { size: sizeOf(bytes) }));
@@ -1455,7 +1460,7 @@ function updatesBar() {
         got: inUnitOf(got, total),
         total: inUnitOf(total, total),
       });
-      button = `<button class="pk-btn" type="button" data-encoder="${enc.name}">${esc(t("download.try_again"))}</button>`;
+      button = `<button class="pk-btn pk-btn-primary" type="button" data-encoder="${enc.name}">${esc(t("download.try_again"))}</button>`;
     } else {
       const left = enc.speed > 0 ? timeLeft((total - got) / enc.speed) : "";
       text = t(left ? "manage.updating_all_left" : "manage.updating_all", {
@@ -1475,9 +1480,12 @@ function updatesBar() {
   const size = sizeOf(ups.reduce((a, m) => a + m.update, 0));
   return (
     `<div class="pk-upall"><span class="pk-ui">${esc(t("manage.updates_all", { n: ups.length, size }))}</span>` +
-    `<button class="pk-btn" type="button" data-update-all="1">${esc(t("manage.update_all"))}</button></div>`
+    `<button class="pk-btn pk-btn-primary" type="button" data-update-all="1">${esc(t("manage.update_all"))}</button></div>`
   );
 }
+/* whether updatesBar draws a bar, which then leads the rows (rowBtn) */
+const barUp = () =>
+  (jobBar() && !!enc) || st.catalog.filter((m) => m.update).length >= 2;
 
 /* While a transcription runs, the Deletes of the model in use and of the
    one in use when it began wait: it transcribes with one of the two (it
