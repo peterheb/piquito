@@ -2023,12 +2023,9 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   width: 100%;
   height: 100%;
   display: block;
-  cursor: grab;
+  cursor: pointer;
   touch-action: none;
   outline: none;
-}
-.pk-about-stage canvas:active {
-  cursor: grabbing;
 }
 .pk-about-stage canvas:focus-visible {
   outline: 2px solid var(--focus);

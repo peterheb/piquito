@@ -102,7 +102,8 @@
     <!-- About (about.*); the strings in CDATA are HTML, as the desktop's
          *_html are, for AnnotatedString.fromHtml -->
     <string name="about_open">About Piquito</string>
-    <string name="about_mascot">Piquito\'s mascot, a budgie beside a speech bubble and a transcript</string>
+    <!-- about.mascot, a phone's taps for its clicks and without its keys -->
+    <string name="about_mascot">Piquito\'s mascot, a budgie at its birdhouse in a garden. Tap it and it chirps, and the birdhouse, the tree, the daisy and the sky each answer a tap.</string>
     <!-- the name's sound in one piece, a word joiner (&#8288;) after each of
          its hyphens: the desktop's broke "pick-a-" from "tito" at one width
          (the layout audit, 2026-11-01). Its space can still break: at twice

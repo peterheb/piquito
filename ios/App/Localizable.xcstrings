@@ -71,11 +71,12 @@
     },
     "about_mascot": {
       "extractionState": "manual",
+      "comment": "about.mascot, a phone's taps for its clicks and without its keys",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Piquito's mascot, a budgie beside a speech bubble and a transcript"
+            "value": "Piquito's mascot, a budgie at its birdhouse in a garden. Tap it and it chirps, and the birdhouse, the tree, the daisy and the sky each answer a tap."
           }
         }
       }

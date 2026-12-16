@@ -1,5 +1,4 @@
 # made by scripts: formatted by what writes them
-ui/mascot-model.js
 ui/notices.js
 ui/tokens.css
 # the design system's own files, as it publishes them
@@ -10,11 +9,9 @@ src-tauri/gen/
 vendor/
 # test fixtures, compared as written
 android/app/src/test/resources/
-# Xcode's, notices.py's and mascot.py's
+# Xcode's and notices.py's
 ios/App/Assets.xcassets/
 ios/App/notices.json
-ios/App/mascot.json
-android/app/src/main/assets/mascot.json
 # android/notices.py's
 android/app/src/main/assets/notices.json
 # Gradle's outputs
