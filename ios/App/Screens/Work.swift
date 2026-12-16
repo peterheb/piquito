@@ -1085,13 +1085,15 @@ private struct Rows: View {
             }
             .onChange(of: f.only) { keep(list, playing: current) }
             // the transcript's end followed as it comes, for a reader who left
-            // it there (atEnd) and has no hand on the list, as the desktop's
-            // (app.js, appendSegs); a new run starts there
+            // it there (atEnd) and has no hand on the list, at once as the
+            // desktop's (app.js, appendSegs): animated, a chunk every 0.1 s
+            // cut each scroll short, and the phases of ours read as a fling's
+            // (hands); a new run starts there
             .onChange(of: t.segments.count) { _, n in
                 if n == 0 {
                     atEnd = true
                 } else if t.running && atEnd && !hands {
-                    withAnimation { list.scrollTo(n - 1, anchor: .bottom) }
+                    list.scrollTo(n - 1, anchor: .bottom)
                 }
             }
             // finished, it starts at its top
