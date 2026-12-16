@@ -1264,26 +1264,14 @@
         }
       }
     },
-    "manage_better": {
+    "manage_better_row": {
       "extractionState": "manual",
-      "comment": "Manage models, the row that offers the model that took a retired one's place while the retired one is in use; its button is manage_get (manage.better)",
+      "comment": "a retired model in use, the model that took its place (manage.better_row); %1$s is that model's name in the menu, \"Parakeet Ultra\", %2$s its size; its button is manage_get",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Parakeet Ultra"
-          }
-        }
-      }
-    },
-    "manage_better_text": {
-      "extractionState": "manual",
-      "comment": "under it; %1$s is its megabytes (manage.better_text)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "More accurate than Parakeet v3 · %1$@"
+            "value": "%1$@ is more accurate · %2$@"
           }
         }
       }
@@ -1345,70 +1333,48 @@
         }
       }
     },
-    "manage_faster_computer": {
+    "manage_faster_row_computer": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this computer"
+            "value": "Faster on this computer's NPU · %1$@"
           }
         }
       }
     },
-    "manage_faster_ios": {
+    "manage_faster_row_ios": {
       "extractionState": "manual",
-      "comment": "Manage models, under a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_phone and manage_faster_text_phone offer the NPU's; %1$s (and %2$s in the text) is the device's kind, \"iPhone\" or \"iPad\"; its megabytes are its download's, which takes the whole file's place once the Neural Engine runs it",
+      "comment": "Manage models, on the row of a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_row_phone offers the NPU's; %1$s is its download's size, which takes the whole file's place once the Neural Engine runs it; its button is manage_get",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this %1$@"
+            "value": "Faster on the Neural Engine · %1$@"
           }
         }
       }
     },
-    "manage_faster_phone": {
+    "manage_faster_row_phone": {
       "extractionState": "manual",
-      "comment": "the NPU's edition offered for a model downloaded for the processor (manage.faster, manage.faster_text, manage.get), the device by its kind, as iOS's name an iPhone or an iPad: a computer where Android says it is one, a tablet from 600 dp, else a phone. Its megabytes are its download's: the edition takes the place of the processor's file once the NPU runs it, so they are not that much more kept",
+      "comment": "the NPU's edition where the processor's runs (manage.faster_pc_row), the device by its kind: a computer where Android says it is one, a tablet from 600 dp, else a phone; %1$s is its download's size, which takes the processor's file's place once the NPU runs it",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this phone"
+            "value": "Faster on this phone's NPU · %1$@"
           }
         }
       }
     },
-    "manage_faster_tablet": {
+    "manage_faster_row_tablet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this tablet"
-          }
-        }
-      }
-    },
-    "manage_faster_text": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ on the NPU · %2$@"
-          }
-        }
-      }
-    },
-    "manage_faster_text_ios": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ on the Neural Engine · %2$@"
+            "value": "Faster on this tablet's NPU · %1$@"
           }
         }
       }
@@ -1574,13 +1540,14 @@
         }
       }
     },
-    "manage_update": {
+    "manage_update_all": {
       "extractionState": "manual",
+      "comment": "its button (manage.update_all)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Update"
+            "value": "Update all"
           }
         }
       }
@@ -1596,13 +1563,133 @@
         }
       }
     },
-    "manage_update_text": {
+    "manage_update_row": {
       "extractionState": "manual",
+      "comment": "Manage models (PKT-69): what is offered for a model here, on that model's own row as a line with a small button, not in rows of their own below the list. Its newer files (manage.update_row); %1$s is its download's size with its unit",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ model · %2$@"
+            "value": "A newer version is available · %1$@"
+          }
+        }
+      }
+    },
+    "manage_updated_all": {
+      "extractionState": "manual",
+      "comment": "a toast once all of them are done (manage.updated_all)",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld model updated"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld models updated"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "manage_updates_all": {
+      "extractionState": "manual",
+      "comment": "over the list, where two or more models have newer files (manage.updates_all); %1$d is how many, %2$s what they come to, \"3.3 GB\"",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld model has a newer version · %2$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld models have newer versions · %2$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "manage_updates_stopped": {
+      "extractionState": "manual",
+      "comment": "the same, where the one under way stopped (no connection), with Try again (manage.updates_stopped)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopped at %1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "manage_updating_all": {
+      "extractionState": "manual",
+      "comment": "the same place while two or more download one after another, one figure for them all, with Stop (manage.updating_all, manage.updating_all_left); %2$s and %3$s are sizes in the total's unit, \"0.4 GB\" and \"3.3 GB\", %4$s the time left, \"about 3 minutes left\"",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updating %1$lld model · %2$@ of %3$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updating %1$lld models · %2$@ of %3$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "manage_updating_all_left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updating %1$lld model · %2$@ of %3$@ · %4$@"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Updating %1$lld models · %2$@ of %3$@ · %4$@"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "manage_updating_row": {
+      "extractionState": "manual",
+      "comment": "the one downloading (manage.updating_row); %1$s and %2$s are sizes, \"382\" and \"479 MB\", as manage_downloading has them",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating · %1$@ of %2$@"
           }
         }
       }
@@ -1614,6 +1701,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ used"
+          }
+        }
+      }
+    },
+    "manage_waiting_row": {
+      "extractionState": "manual",
+      "comment": "one asked for while another downloads, which follows it (manage.waiting_row); %1$s is its size",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting · %1$@"
           }
         }
       }

@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 import net.piquito.app.Offer
 import net.piquito.app.R
 import net.piquito.app.Redo
-import net.piquito.app.mb
+import net.piquito.app.mbIn
 
 /**
  * Language names as one list in the screen's language, "English and Spanish" (ICU's ListFormatter,
@@ -34,7 +34,7 @@ fun listOfLanguages(res: Resources, langs: List<String>): String =
  * to a tenth, "502 MB", "2.2 GB".
  */
 fun sizeOf(res: Resources, bytes: Long): String =
-    if (bytes < 1_000_000_000L) res.getString(R.string.setup_size, mb(bytes))
+    if (bytes < 1_000_000_000L) res.getString(R.string.setup_size, mbIn(res, bytes))
     else
         res.getString(
             R.string.setup_size_gb,

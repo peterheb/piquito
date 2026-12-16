@@ -276,24 +276,43 @@
     <!-- Manage models, under Speaker models where an update of the app needs more of them than are here; its button is manage_update_get -->
     <string name="manage_speakers_more">Update required&#160;· %1$s</string>
     <string name="manage_speakers_busy">The speaker models are in use.</string>
-    <!-- the NPU's edition offered for a model downloaded for the processor
-         (manage.faster, manage.faster_text, manage.get), the device by its
-         kind, as iOS's name an iPhone or an iPad: a computer where Android
-         says it is one, a tablet from 600 dp, else a phone. Its megabytes are
-         its download's: the edition takes the place of the processor's file
-         once the NPU runs it, so they are not that much more kept -->
-    <string name="manage_faster_phone">Faster on this phone</string>
-    <string name="manage_faster_tablet">Faster on this tablet</string>
-    <string name="manage_faster_computer">Faster on this computer</string>
-    <string name="manage_faster_text">%1$s on the NPU&#160;· %2$s</string>
+    <!-- Manage models (PKT-69): what is offered for a model here, on that model's own row as a line with a small button, not in rows of their own below the list. Its newer files (manage.update_row); %1$s is its download's size with its unit -->
+    <string name="manage_update_row">A newer version is available&#160;· %1$s</string>
+    <!-- the NPU's edition where the processor's runs (manage.faster_pc_row), the device by its kind: a computer where Android says it is one, a tablet from 600 dp, else a phone; %1$s is its download's size, which takes the processor's file's place once the NPU runs it -->
+    <string name="manage_faster_row_phone">Faster on this phone\'s NPU&#160;· %1$s</string>
+    <string name="manage_faster_row_tablet">Faster on this tablet\'s NPU&#160;· %1$s</string>
+    <string name="manage_faster_row_computer">Faster on this computer\'s NPU&#160;· %1$s</string>
+    <!-- a retired model in use, the model that took its place (manage.better_row); %1$s is that model's name in the menu, "Parakeet Ultra", %2$s its size; its button is manage_get -->
+    <string name="manage_better_row">%1$s is more accurate&#160;· %2$s</string>
+    <!-- the one downloading (manage.updating_row); %1$s and %2$s are sizes, "382" and "479 MB", as manage_downloading has them -->
+    <string name="manage_updating_row">Updating&#160;· %1$s of %2$s</string>
+    <!-- one asked for while another downloads, which follows it (manage.waiting_row); %1$s is its size -->
+    <string name="manage_waiting_row">Waiting&#160;· %1$s</string>
+    <!-- over the list, where two or more models have newer files (manage.updates_all); %1$d is how many, %2$s what they come to, "3.3 GB" -->
+    <plurals name="manage_updates_all">
+        <item quantity="one">%1$d model has a newer version&#160;· %2$s</item>
+        <item quantity="other">%1$d models have newer versions&#160;· %2$s</item>
+    </plurals>
+    <!-- its button (manage.update_all) -->
+    <string name="manage_update_all">Update all</string>
+    <!-- the same place while two or more download one after another, one figure for them all, with Stop (manage.updating_all, manage.updating_all_left); %2$s and %3$s are sizes in the total's unit, "0.4 GB" and "3.3 GB", %4$s the time left, "about 3 minutes left" -->
+    <plurals name="manage_updating_all">
+        <item quantity="one">Updating %1$d model&#160;· %2$s of %3$s</item>
+        <item quantity="other">Updating %1$d models&#160;· %2$s of %3$s</item>
+    </plurals>
+    <plurals name="manage_updating_all_left">
+        <item quantity="one">Updating %1$d model&#160;· %2$s of %3$s&#160;· %4$s</item>
+        <item quantity="other">Updating %1$d models&#160;· %2$s of %3$s&#160;· %4$s</item>
+    </plurals>
+    <!-- the same, where the one under way stopped (no connection), with Try again (manage.updates_stopped) -->
+    <string name="manage_updates_stopped">Stopped at %1$s of %2$s</string>
+    <!-- a toast once all of them are done (manage.updated_all) -->
+    <plurals name="manage_updated_all">
+        <item quantity="one">%d model updated</item>
+        <item quantity="other">%d models updated</item>
+    </plurals>
     <string name="manage_get">Download</string>
-    <string name="manage_update">Update</string>
-    <string name="manage_update_text">%1$s model&#160;· %2$s</string>
     <string name="manage_update_get">Update</string>
-    <!-- Manage models, the row that offers the model that took a retired one's place while the retired one is in use; its button is manage_get (manage.better) -->
-    <string name="manage_better">Parakeet Ultra</string>
-    <!-- under it; %1$s is its megabytes (manage.better_text) -->
-    <string name="manage_better_text">More accurate than Parakeet v3&#160;· %1$s</string>
     <!-- the start screen's line for it alone (offers.better) -->
     <string name="offers_better">Parakeet Ultra, more accurate than Parakeet v3, is available.</string>
     <!-- the start screen's line for what this version offers that is not downloaded, beside models_manage: it is not said again until something else is offered (upgrade.not_now) -->

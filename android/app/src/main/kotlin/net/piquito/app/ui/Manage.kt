@@ -51,10 +51,14 @@ import net.piquito.app.Download
 import net.piquito.app.Editions
 import net.piquito.app.Models
 import net.piquito.app.Offer
+import net.piquito.app.Queue
 import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Speakers
-import net.piquito.app.words
+import net.piquito.app.jobLine
+import net.piquito.app.jobStopped
+import net.piquito.app.mbIn
+import net.piquito.app.numberInUnitOf
 
 /** What Manage models does with what it is asked. */
 class ManageActions(
@@ -65,12 +69,12 @@ class ManageActions(
     val deleteSpeakers: (part: Boolean) -> Unit,
     /**
      * The download under way stopped and what it had deleted (Downloads.cancel), as the setup
-     * screen's Cancel does.
+     * screen's Cancel does, and with it the rest of the job (Downloads.job).
      */
     val stop: () -> Unit,
     /**
-     * A download Manage models offers: a model here on the CPU made faster, its NPU's edition
-     * (Downloads.parts), an update, or a retired model's successor.
+     * A download Manage models offers, in the job (Downloads.ask): a model here on the CPU made
+     * faster, its NPU's edition, an update, or a retired model's successor.
      */
     val faster: (Offer) -> Unit,
     /** A model here chosen, the one new transcriptions use. */
@@ -78,17 +82,26 @@ class ManageActions(
     /** Add a model, its own page (AddModel). */
     val add: () -> Unit,
     val close: () -> Unit,
-    /** What the speaker models' set still lacks downloaded (Downloads.startSpeakers). */
+    /** What the speaker models' set still lacks downloaded, in the job (Downloads.askSpeakers). */
     val updateSpeakers: () -> Unit = {},
+    /** Update all: every model's newer files, one after another (Downloads.askAll). */
+    val updateAll: () -> Unit = {},
+    /** Try again, where the one under way stopped: it, then the rest of the job. */
+    val retry: () -> Unit = {},
 )
 
 /**
- * One thing the app keeps, or one it offers, as a row of Manage models: its key (its kind and its
- * name, "have:", "part:", "own:", "retired:", or the offers "faster:", "update:", "better:" and
- * "more:"), its name, its size, the line under it (its dots in the person's languages, or words),
- * whether it is a choice (a model here, the one in use chosen), the button an offer or a download
- * has in place of the menu, its Delete and the question before it, and what it takes, for the
- * total.
+ * A line of a model's row with what Manage models offers for it, or how what was asked goes (the
+ * approved PKT-69 review, app.js's offerLine): its words, and its button's, if it has one.
+ */
+private class Offering(val text: String, val act: String? = null, val onAct: () -> Unit = {})
+
+/**
+ * One thing the app keeps as a row of Manage models: its key (its kind and its name, "have:",
+ * "part:", "own:", "retired:", "refused:" or "more:"), its name, its size, the line under it (its
+ * dots in the person's languages, or words), whether it is a choice (a model here, the one in use
+ * chosen), the button a download has in place of the menu, its Delete and the question before it,
+ * what it takes, for the total, and the line of what is offered for it (Offering).
  */
 private class Row(
     val key: String,
@@ -105,26 +118,26 @@ private class Row(
     val delete: () -> Unit = {},
     val enabled: Boolean = true,
     val bytes: Long = 0,
-    /** an offer for the model above it, set in under it */
-    val under: Boolean = false,
+    val line: Offering? = null,
 )
 
 /**
  * Manage models, from the model menu (ModelButton; the 1.0 review's design, iOS's the same inside,
  * each platform's own frame): the person's languages, with Change; the models on this phone as
  * choices, the one chosen the one new transcriptions use, each with its dots in those languages and
- * a menu of its details and its Delete; under a model, what the core offers for it (the NPU's
- * edition, a newer build); a download under way with Stop, or one that stopped with Delete; a model
- * file of the person's own; Add a model…, setup's ranked list on a page of its own (AddModel); the
- * speaker models; and what they all take, with the room left. Android shows what the app keeps no
- * one but as one number in its settings, and only clearing all the app's storage would free it, the
- * recent list with it. In a window of Material's compact width (compact: under 600 dp, a phone's as
- * the screen's root measures it, MainActivity), Android's sheet from the screen's foot, where the
- * thumb is, closed by back, a swipe or a tap outside; in a wider one, a dialog in its middle, 440
- * dp wide grown with the text (withText). While a transcription runs, the model in use and the one
- * it loaded, if another was chosen since, keep their Delete dimmed: the second is mapped under the
- * transcription (Models.delete), the first will be the next one's. The toast is shown here while
- * this is up, over the screen's.
+ * a menu of its details and its Delete; on a model's row, what the core offers for it (the NPU's
+ * edition, a newer build) and how it goes once asked for, and over the list Update all where two or
+ * more have newer files, or the figure of the job of them (PKT-69); a download under way with Stop,
+ * or one that stopped with Delete; a model file of the person's own; Add a model…, setup's ranked
+ * list on a page of its own (AddModel); the speaker models; and what they all take, with the room
+ * left. Android shows what the app keeps no one but as one number in its settings, and only
+ * clearing all the app's storage would free it, the recent list with it. In a window of Material's
+ * compact width (compact: under 600 dp, a phone's as the screen's root measures it, MainActivity),
+ * Android's sheet from the screen's foot, where the thumb is, closed by back, a swipe or a tap
+ * outside; in a wider one, a dialog in its middle, 440 dp wide grown with the text (withText).
+ * While a transcription runs, the model in use and the one it loaded, if another was chosen since,
+ * keep their Delete dimmed: the second is mapped under the transcription (Models.delete), the first
+ * will be the next one's. The toast is shown here while this is up, over the screen's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -143,16 +156,21 @@ fun Manage(
     a: ManageActions,
     /**
      * A retired model in use (Models.retired), which the catalog's list no longer has: its row,
-     * where its successor's would be, and under it the successor offered, by its name, with
-     * Download, even after Not now on the start screen's line
+     * where its successor's would be, and on it the successor offered, by its name, with Download,
+     * even after Not now on the start screen's line
      */
     retired: Offer? = null,
     /** The catalog ranked for languages (Models.ranked). */
     rank: (List<String>) -> List<Ranked> = { emptyList() },
+    /** What Manage models was asked to download, in order (Downloads.job). */
+    job: Queue = Queue(),
 ) {
     val p = pk
     val res = LocalResources.current
     val context = LocalContext.current
+    // a job of two or more shows one figure over the list, with its Stop, and the row of the one
+    // under way none (app.js, jobBar)
+    val stop = a.stop.takeUnless { job.several }
     // the row whose question is up, by its key, kept through a turn of the
     // screen or a fold, which make the screen anew (the pkfold emulator,
     // 2026-10-30: the question went, Manage models stayed)
@@ -182,19 +200,35 @@ fun Manage(
                         delete = { a.delete(retired) },
                         enabled = !(running && (inUse || retired.files.any { it.path == loaded })),
                         bytes = retired.taken,
+                        // its successor, on its row, until the successor's own download shows
+                        // in a row of its own
+                        line =
+                            when {
+                                o.have || d != null -> null
+                                job.waiting(o.name) ->
+                                    Offering(
+                                        res.getString(
+                                            R.string.manage_waiting_row,
+                                            sizeOf(
+                                                res,
+                                                job.items.first { it.name == o.name }.bytes,
+                                            ),
+                                        )
+                                    )
+                                else ->
+                                    Offering(
+                                        res.getString(
+                                            R.string.manage_better_row,
+                                            label,
+                                            sizeOf(res, o.bytes),
+                                        ),
+                                        res.getString(R.string.manage_get),
+                                    ) {
+                                        a.faster(o)
+                                    }
+                            },
                     )
                 )
-                if (!o.have && d == null)
-                    add(
-                        Row(
-                            "better:${o.name}",
-                            res.getString(R.string.manage_better),
-                            note = res.getString(R.string.manage_better_text, sizeOf(res, o.bytes)),
-                            act = res.getString(R.string.manage_get),
-                            onAct = { a.faster(o) },
-                            under = true,
-                        )
-                    )
             }
             when {
                 o.have -> {
@@ -212,9 +246,9 @@ fun Manage(
                             delete = { a.delete(o) },
                             enabled = !(running && (inUse || o.files.any { it.path == loaded })),
                             bytes = o.taken,
+                            line = offerLine(context, o, d, job, a, stop),
                         )
                     )
-                    if (o.faster > 0 || o.update > 0) add(more(context, o, label, d, a))
                 }
                 // the NPU refused it, and the CPU's edition, its whole file, isn't
                 // here: the slim file's row, to delete, the setup screen's Download
@@ -246,7 +280,7 @@ fun Manage(
                                     sizeOf(res, d.got),
                                     sizeOf(res, d.total),
                                 ),
-                            act = res.getString(R.string.stop),
+                            act = stop?.let { res.getString(R.string.stop) },
                             onAct = a.stop,
                             bytes = d.got,
                         )
@@ -304,7 +338,7 @@ fun Manage(
             )
         }
     }
-    val speakerRow = speakers?.let { speakerRow(res, it, download, speakersHeld, a) }
+    val speakerRow = speakers?.let { speakerRow(res, it, download, speakersHeld, job, a, stop) }
     val all = rows + listOfNotNull(speakerRow)
     val panel =
         @Composable { edge: Dp ->
@@ -320,6 +354,8 @@ fun Manage(
                         editing = true
                     }
                 }
+                val bar = updatesBar(res, offers, download, job, a)
+                if (bar != null) UpdatesBar(bar)
                 GroupLabel(
                     stringResource(
                         Editions.kind(
@@ -333,8 +369,10 @@ fun Manage(
                     // line's is its own, less the 1.5 the heading keeps over
                     // its letters: 24.0, 25.5 with it), each heading 8 over
                     // its list (space-2), rows joined 2 apart, a list's link
-                    // 16 under it (space-3)
-                    Modifier.bleed(top = 1.5.dp),
+                    // 16 under it (space-3); under the bar, as under Add a
+                    // model's circle, 24 less the heading's 2 over its letters
+                    if (bar != null) Modifier.padding(top = Space.space4 - 2.dp)
+                    else Modifier.bleed(top = 1.5.dp),
                 )
                 if (rows.isEmpty())
                     Text(
@@ -473,15 +511,17 @@ private fun ask(
 }
 
 /**
- * A row: its radio where it is a choice, its name and size, the line under it, its details where
- * they are open; at its end its menu (⋯: Details, Delete…), or the button its offer or download
- * has. The chosen one on the ground in an ink ring, the others on surface.
+ * A row: its radio where it is a choice, its name and size, the line under it, the line of what is
+ * offered for it (OfferLine), its details where they are open; at its end its menu (⋯: Details,
+ * Delete…), or the button its download has. The chosen one on the ground in an ink ring, the others
+ * on surface.
  */
 @Composable
 private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
     val p = pk
     var menu by remember { mutableStateOf(false) }
     val choose = r.choose
+    val menuShown = r.act == null && (r.offer != null || r.ask != null)
     Row(
         Modifier.fillMaxWidth()
             .then(if (r.on) Modifier.border(2.dp, p.ink, Corner) else Modifier)
@@ -498,12 +538,7 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
                     Modifier.semantics(mergeDescendants = true) { selected = r.on }
                 else Modifier
             )
-            .padding(
-                start = if (r.under) 42.dp else 14.dp,
-                end = 4.dp,
-                top = Space.space3,
-                bottom = Space.space3,
-            ),
+            .padding(start = 14.dp, end = 4.dp, top = Space.space3, bottom = Space.space3),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (choose != null || r.on) Box(Modifier.padding(top = 4.dp)) { ChoiceRadio(r.on) }
@@ -514,9 +549,7 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     r.title,
-                    style =
-                        if (r.under) Type.ui.copy(fontSize = 15.sp)
-                        else Type.body.copy(fontSize = 16.sp, fontWeight = FontWeight.W700),
+                    style = Type.body.copy(fontSize = 16.sp, fontWeight = FontWeight.W700),
                     color = p.ink,
                     maxLines = 1,
                     overflow = TextOverflow.MiddleEllipsis,
@@ -533,11 +566,20 @@ private fun Line(r: Row, open: Boolean, onOpen: () -> Unit, onAsk: () -> Unit) {
             }
             if (r.ranked != null) LanguageDots(r.ranked, tag = false)
             else if (r.note.isNotEmpty()) Text(r.note, style = Type.small, color = p.inkMuted)
+            // under the menu's corner too, its button's end 14 from the row's edge, as a
+            // download's button's (app.css, .pk-mrow-line: the name's column to the row's end)
+            r.line?.let {
+                OfferLine(
+                    it,
+                    if (menuShown) Modifier.hang(end = 12.dp + iconSide() + 4.dp - 14.dp)
+                    else Modifier.padding(end = 10.dp),
+                )
+            }
             if (open && r.offer != null) ModelDetails(r.offer, Modifier.padding(top = 10.dp))
         }
         if (r.act != null)
             PkButton(r.act, r.onAct, Modifier.widthIn(min = 72.dp).padding(end = 10.dp))
-        else if (r.offer != null || r.ask != null)
+        else if (menuShown)
             Box(Modifier.offset(y = (-12).dp)) {
                 IconBtn(
                     Icons.dots,
@@ -575,7 +617,9 @@ private fun speakerRow(
     s: Speakers.Offer,
     download: Download?,
     held: Boolean,
+    job: Queue,
     a: ManageActions,
+    stop: (() -> Unit)?,
 ): Row? {
     val title = res.getString(R.string.manage_speakers)
     val d = download?.takeIf { it.name == s.name }
@@ -602,7 +646,7 @@ private fun speakerRow(
                         sizeOf(res, d.got),
                         sizeOf(res, d.total),
                     ),
-                act = res.getString(R.string.stop),
+                act = stop?.let { res.getString(R.string.stop) },
                 onAct = a.stop,
                 bytes = d.got,
             )
@@ -621,102 +665,172 @@ private fun speakerRow(
             )
         }
         // part of the set is here and an update of the app needs more: Speakers is off until it
-        // comes, asked for here
+        // comes, asked for on the set's row
         s.some ->
             Row(
                 "more:${s.name}",
                 title,
-                note = res.getString(R.string.manage_speakers_more, sizeOf(res, s.bytes)),
-                act = res.getString(R.string.manage_update_get),
-                onAct = a.updateSpeakers,
+                line =
+                    if (job.waiting(s.name))
+                        Offering(res.getString(R.string.manage_waiting_row, sizeOf(res, s.bytes)))
+                    else
+                        Offering(
+                            res.getString(R.string.manage_speakers_more, sizeOf(res, s.bytes)),
+                            res.getString(R.string.manage_update_get),
+                            a.updateSpeakers,
+                        ),
             )
         else -> null
     }
 }
 
 /**
- * What Manage models offers for a model here (Offer.get): on the CPU, its NPU's edition, the slim
- * file and the graph, which take the whole file's place once the NPU runs the graph (Offer.faster):
- * Faster on this phone (or tablet, or computer: Editions.kind); or the catalog's newer build of a
- * file of the edition that runs (Offer.update), which takes the older one's place once no
- * transcription has the model (Transcriber.model). Its download's size, then how the download goes,
- * with Stop; what a download of it that stopped kept is the model row's, counted and deleted with
- * the rest of the model's files.
+ * What Manage models offers for a model here (Offer.get), on its own row (the approved PKT-69
+ * review: rows of their own below it repeated the model's name under a title and a button that both
+ * said Update), as app.js's offerLine: the catalog's newer build of a file of the edition that runs
+ * (Offer.update), which takes the older one's place once no transcription has the model
+ * (Transcriber.model); or on the CPU its NPU's edition, the slim file and the graph, which take the
+ * whole file's place once the NPU runs the graph (Offer.faster), Faster on this phone's NPU (or
+ * tablet's, or computer's: Editions.kind). Once asked for, how it goes: waiting its turn in the
+ * job, under way with Stop where the job is it alone (stop), stopped with Try again. A download of
+ * it that stopped and kept something goes on from there at Update; what it kept is the model row's,
+ * counted and deleted with the rest of the model's files.
  */
-private fun more(context: Context, o: Offer, label: String, d: Download?, a: ManageActions): Row {
+private fun offerLine(
+    context: Context,
+    o: Offer,
+    d: Download?,
+    job: Queue,
+    a: ManageActions,
+    stop: (() -> Unit)?,
+): Offering? {
     val res = context.resources
-    val update = o.update > 0
-    val title =
-        if (update) res.getString(R.string.manage_update)
-        else
+    val asked = job.items.find { it.name == o.name && !it.done }
+    // the bytes it was asked for at, which the catalog's figure is not once it is here
+    val bytes = asked?.bytes ?: if (o.update > 0) o.update else o.faster
+    if (d != null) {
+        val got = minOf(d.got, bytes)
+        return when (d.step) {
+            // Try again once: on the bar in a job of two or more, which goes on with this one
+            // and then the rest, as the row's Stop is the bar's there
+            "failed",
+            "paused" ->
+                Offering(
+                    res.getString(R.string.download_stopped_at, mbIn(res, got), mbIn(res, bytes)),
+                    res.getString(R.string.download_try_again).takeUnless { job.several },
+                    a.retry,
+                )
+            "checking" -> Offering(res.getString(R.string.download_checking))
+            else ->
+                Offering(
+                    res.getString(
+                        if (o.update > 0) R.string.manage_updating_row
+                        else R.string.manage_downloading,
+                        numberInUnitOf(res, got, bytes),
+                        sizeOf(res, bytes),
+                    ),
+                    stop?.let { res.getString(R.string.stop) },
+                    a.stop,
+                )
+        }
+    }
+    if (asked != null)
+        return Offering(res.getString(R.string.manage_waiting_row, sizeOf(res, bytes)))
+    if (o.update > 0)
+        return Offering(
+            res.getString(R.string.manage_update_row, sizeOf(res, o.update)),
+            res.getString(R.string.manage_update_get),
+        ) {
+            a.faster(o)
+        }
+    if (o.faster > 0)
+        return Offering(
             res.getString(
                 Editions.kind(
                     context,
-                    R.string.manage_faster_phone,
-                    R.string.manage_faster_tablet,
-                    R.string.manage_faster_computer,
-                )
-            )
-    val bytes = if (update) o.update else o.faster
-    val kept = o.get?.kept ?: 0
-    val key = "${if (update) "update" else "faster"}:${o.name}"
-    val get = { a.faster(o) }
-    return when {
-        d != null && d.going ->
-            Row(
-                key,
-                title,
-                note =
-                    res.getString(
-                        R.string.manage_downloading,
-                        sizeOf(res, d.got),
-                        sizeOf(res, d.total),
-                    ),
-                act = res.getString(R.string.stop),
-                onAct = a.stop,
-                under = true,
-            )
-        d != null && d.step == "failed" ->
-            Row(
-                key,
-                title,
-                note = words(res, d.problem?.key, d.problem?.host ?: ""),
-                act = res.getString(R.string.download_try_again),
-                onAct = get,
-                under = true,
-            )
-        d != null || kept > 0 ->
-            Row(
-                key,
-                title,
-                note =
-                    res.getString(
-                        R.string.manage_paused,
-                        sizeOf(res, d?.got ?: kept),
-                        sizeOf(res, bytes),
-                    ),
-                act = res.getString(R.string.download_resume),
-                onAct = get,
-                under = true,
-            )
-        update ->
-            Row(
-                key,
-                title,
-                note = res.getString(R.string.manage_update_text, label, sizeOf(res, bytes)),
-                act = res.getString(R.string.manage_update_get),
-                onAct = get,
-                under = true,
-            )
-        else ->
-            Row(
-                key,
-                title,
-                note = res.getString(R.string.manage_faster_text, label, sizeOf(res, bytes)),
-                act = res.getString(R.string.manage_get),
-                onAct = get,
-                under = true,
-            )
+                    R.string.manage_faster_row_phone,
+                    R.string.manage_faster_row_tablet,
+                    R.string.manage_faster_row_computer,
+                ),
+                sizeOf(res, o.faster),
+            ),
+            res.getString(R.string.manage_get),
+        ) {
+            a.faster(o)
+        }
+    return null
+}
+
+/**
+ * An offer's line on its row: its words in ink at the small size, its button small at the end, the
+ * desktop's 8 under the line over it (2 of them the column's), as tall as the button with it or
+ * without, so that the row keeps its height as Update becomes Waiting (app.css, .pk-mrow-line).
+ */
+@Composable
+private fun OfferLine(line: Offering, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(top = 6.dp).heightIn(min = 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(line.text, style = Type.small, color = pk.ink, modifier = Modifier.weight(1f))
+        if (line.act != null) PkButton(line.act, line.onAct, small = true)
+    }
+}
+
+/**
+ * Over the list (app.js, updatesBar): Update all, with what the updates come to, where two or more
+ * models have newer files; while a job of two or more goes, its one figure and Stop; where its one
+ * under way stopped, how far it had got and Try again, the job's one (its row says where, with
+ * none). Update all stays while one update goes alone, which it then joins the rest to: gone, the
+ * list rose by the bar's 56 dp under a finger on its way to a second Update, which on the S24 came
+ * down on Add a model (2026-12-16).
+ */
+private fun updatesBar(
+    res: Resources,
+    offers: List<Offer>,
+    download: Download?,
+    job: Queue,
+    a: ManageActions,
+): Offering? {
+    if (job.several) {
+        val d = download?.takeIf { job.waiting(it.name) }
+        return if (download?.step == "failed" || download?.step == "paused")
+            Offering(jobStopped(res, job, d), res.getString(R.string.download_try_again), a.retry)
+        else Offering(jobLine(res, job, d), res.getString(R.string.stop), a.stop)
+    }
+    val ups = offers.filter { it.update > 0 }
+    if (ups.size < 2) return null
+    return Offering(
+        res.getQuantityString(
+            R.plurals.manage_updates_all,
+            ups.size,
+            ups.size,
+            sizeOf(res, ups.sumOf { it.update }),
+        ),
+        res.getString(R.string.manage_update_all),
+        a.updateAll,
+    )
+}
+
+/**
+ * The bar over the list: on the ground in a ring of sunk, its words at the UI's size and its button
+ * at its end, 8 from the ring, the desktop's 56 tall with Android's 40 dp button (app.css,
+ * .pk-upall).
+ */
+@Composable
+private fun UpdatesBar(bar: Offering) {
+    val p = pk
+    Row(
+        Modifier.fillMaxWidth()
+            .background(p.ground, Corner)
+            .border(1.dp, p.sunk, Corner)
+            .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Space.space3),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(bar.text, style = Type.ui, color = p.ink, modifier = Modifier.weight(1f))
+        if (bar.act != null) PkButton(bar.act, bar.onAct)
     }
 }
 

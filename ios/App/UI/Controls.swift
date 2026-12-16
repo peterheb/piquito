@@ -12,6 +12,8 @@ enum Kind { case plain, primary, ghost, delete }
 struct PkButtonStyle: ButtonStyle {
     var kind: Kind = .plain
     var large = false
+    /// a line's own, in a row (app.css, .pk-btn-sm)
+    var small = false
     var onTerm = false
     /// its width at the least, its padding in it
     var minWidth: CGFloat = 0
@@ -25,7 +27,7 @@ struct PkButtonStyle: ButtonStyle {
             .foregroundStyle(ink)
             .frame(
                 minWidth: max(minWidth - 2 * pad, 0), maxWidth: stretch ? .infinity : nil,
-                minHeight: large ? 48 : 40
+                minHeight: large ? 48 : small ? 32 : 40
             )
             .padding(.horizontal, pad)
             .background(fill)
@@ -34,8 +36,8 @@ struct PkButtonStyle: ButtonStyle {
             )
             .clipShape(RoundedRectangle(cornerRadius: Radius.radiusUi))
             .opacity(enabled ? 1 : 0.45)
-            // 44 tall to a finger where it is drawn 40 (HIG's least)
-            .contentShape(Rectangle().inset(by: -2))
+            // 44 tall to a finger where it is drawn 40, or 32 (HIG's least)
+            .contentShape(Rectangle().inset(by: small ? -6 : -2))
     }
 
     private var fill: Color {
@@ -56,11 +58,12 @@ struct PkButtonStyle: ButtonStyle {
 }
 
 /// A button of words, an icon before them or after, 6 apart; 40 tall, 48
-/// large, for a finger.
+/// large, for a finger; 32 small, a row's line's (44 to a finger still).
 struct PkButton: View {
     let text: String
     var kind: Kind = .plain
     var large = false
+    var small = false
     var minWidth: CGFloat = 0
     var stretch = false
     var leading: PkIcon? = nil
@@ -73,13 +76,15 @@ struct PkButton: View {
                 if let leading { leading.frame(width: 16, height: 16) }
                 // two lines and more at a large text size, not cut short
                 Text(text)
-                    .font(PkType.ui.font(large ? 15 : 14))
+                    .font(PkType.ui.font(large ? 15 : small ? 13 : 14))
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if let trailing { trailing.frame(width: 16, height: 16) }
             }
         }
-        .buttonStyle(PkButtonStyle(kind: kind, large: large, minWidth: minWidth, stretch: stretch))
+        .buttonStyle(
+            PkButtonStyle(
+                kind: kind, large: large, small: small, minWidth: minWidth, stretch: stretch))
     }
 }
 
@@ -250,6 +255,16 @@ func L(_ key: String, count n: Int, _ s: String) -> String {
     }
     return String.localizedStringWithFormat(
         Bundle.main.localizedString(forKey: key, value: nil, table: nil), s, n)
+}
+
+/// The same, for a plural whose number comes first, with words after it
+/// (manage_updating_all: "Updating %1$lld models · %2$@ of %3$@"), as
+/// Android's getQuantityString(id, n, n, ...) has them.
+func L(_ key: String, count n: Int, then args: CVarArg...) -> String {
+    let format =
+        Pseudo.forms(key).map { $0[n == 1 ? "one" : "other"] ?? $0["other"] ?? key }
+        ?? Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+    return String(format: format, locale: Locale.current, arguments: [n] + args)
 }
 
 /// The words in scripts/pseudo.py's pseudo-language, longer, accented and

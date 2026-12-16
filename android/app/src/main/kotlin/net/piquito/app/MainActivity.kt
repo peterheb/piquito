@@ -968,8 +968,14 @@ class MainActivity : ComponentActivity() {
                         getString(R.string.speakers_ask_title),
                         // after an update of the app that added to the set: what is missing, in
                         // words that hold whatever the set holds
-                        if (offer.some) getString(R.string.speakers_ask_more, mb(offer.bytes))
-                        else getString(R.string.speakers_ask_about, mb(offer.bytes), Speakers.MOST),
+                        if (offer.some)
+                            getString(R.string.speakers_ask_more, mbIn(resources, offer.bytes))
+                        else
+                            getString(
+                                R.string.speakers_ask_about,
+                                mbIn(resources, offer.bytes),
+                                Speakers.MOST,
+                            ),
                         getString(R.string.speakers_download),
                         onYes = {
                             askSpeakers = null
@@ -1049,16 +1055,28 @@ class MainActivity : ComponentActivity() {
                     // sheet for a frame on a tablet
                     compact = maxWidth < 600.dp,
                     ManageActions(
-                        delete = { deleted(Models.delete(this@MainActivity, it)) },
+                        delete = {
+                            // its update waiting its turn goes with it
+                            Downloads.forget(it.name)
+                            deleted(Models.delete(this@MainActivity, it))
+                        },
                         deletePart = { deleted(Models.deletePart(this@MainActivity, it)) },
                         deleteOwn = { deleted(Models.deleteOwn(this@MainActivity)) },
                         deleteSpeakers = { deleted(Speakers.delete(this@MainActivity, it)) },
-                        updateSpeakers = { Downloads.startSpeakers(this@MainActivity) },
+                        updateSpeakers = { Downloads.askSpeakers(this@MainActivity) },
+                        updateAll = {
+                            Downloads.askAll(this@MainActivity, Models.offers)
+                            askToNotify()
+                        },
+                        retry = { Downloads.retry(this@MainActivity) },
                         stop = {
                             Downloads.cancel(this@MainActivity)
                             deleted(null)
                         },
-                        faster = ::download,
+                        faster = {
+                            Downloads.ask(this@MainActivity, it)
+                            askToNotify()
+                        },
                         use = { o ->
                             Models.use(this@MainActivity, o.name)
                             Models.refresh(this@MainActivity)
@@ -1069,6 +1087,7 @@ class MainActivity : ComponentActivity() {
                     ),
                     retired = Models.retired,
                     rank = rank,
+                    job = Downloads.job,
                 )
             }
         }

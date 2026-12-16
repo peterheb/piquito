@@ -280,6 +280,24 @@ struct DownloadState {
     var going: Bool { step == .downloading || step == .checking || (step == .failed && retry) }
 }
 
+/// A download asked for in Manage models (PKT-69; app.js, job): the model
+/// by name, the bytes it was offered at, what it was offered as, and
+/// whether it is here. The bytes are kept from when it was asked for: the
+/// catalog's update or Faster is 0 once it is here, and the job's total
+/// holds from its first figure to its last.
+struct Asked: Codable, Equatable {
+    enum Kind: String, Codable {
+        /// the catalog's newer files, the Neural Engine's edition, a first
+        /// download (a retired model's successor, or Add a model's under
+        /// way when the job began), the speaker models' (Speakers)
+        case update, faster, download, speakers
+    }
+    let name: String
+    let bytes: Int64
+    let kind: Kind
+    var done = false
+}
+
 /// A catalog model's download, what the core offers for it (Offer.entry.offer:
 /// the edition chosen for this device, the Neural Engine's faster edition
 /// for a model here on the CPU, or a newer build; Android's Downloads, the
@@ -292,9 +310,10 @@ struct DownloadState {
 /// here the model is in use, the toast says so, and its engine is
 /// prepared, once the app is on the screen; what replaces a file in use
 /// waits for the transcriber to let go of it (Core.settle). One at a
-/// time. The model being downloaded is remembered, and a later run of the
-/// app goes on with it (resumeAfterLaunch), its transfers having gone on
-/// without it.
+/// time, and those Manage models asks for while one goes after it, in the
+/// order asked (job). The model being downloaded is remembered, and a later
+/// run of the app goes on with it and the rest of its job
+/// (resumeAfterLaunch), its transfers having gone on without it.
 @MainActor @Observable
 final class Downloads {
     static let shared = Downloads()
@@ -327,6 +346,29 @@ final class Downloads {
     /// What a stopped download of the speaker models kept, when setup's
     /// model began, for shown
     private var thenKept: Int64 = 0
+
+    /// The downloads Manage models asked for, in the order asked (PKT-69;
+    /// app.js, job): the one under way is state's, the rest wait their
+    /// turn, and each is done once it is here. Before, start returned while
+    /// one ran, so that a second Update did nothing and the three updates
+    /// after 1.0.0 (nano, 2B and Ultra) were pressed one at a time, each once
+    /// the one before had finished. Manage models' bar says two or more as
+    /// one download (jobSizes); the job ends with the last one here, or at
+    /// Stop (cancel). A pause holds it, and Resume goes on with it. Kept in
+    /// the defaults (downloadJob) beside the one downloading.
+    private(set) var job: [Asked] = []
+
+    /// name asked for and not here yet: under way, or waiting its turn
+    func asked(_ name: String) -> Asked? { job.first { $0.name == name && !$0.done } }
+
+    /// The job's bytes here and in all: those done, and the one under way's
+    /// so far, as one download.
+    var jobSizes: (got: Int64, total: Int64) {
+        let total = job.reduce(Int64(0)) { $0 + $1.bytes }
+        var got = job.reduce(Int64(0)) { $0 + ($1.done ? $1.bytes : 0) }
+        if let s = state, let a = asked(s.name) { got += min(s.got, a.bytes) }
+        return (got, total)
+    }
 
     /// d as the setup screen shows it: setup's model and the speaker models
     /// after it (downloadThenSpeakers) as one download, from their bytes
@@ -367,6 +409,18 @@ final class Downloads {
 
     var running: Bool { work != nil }
 
+    /// Whether the download shown is of a model here, its Neural Engine
+    /// edition or an update (Manage models' Faster and Update): Manage
+    /// models shows it, not the setup screen, and the model in use stays in
+    /// use (Android's Downloads.faster). The setup screen took the window
+    /// for it, with no way back to Manage models or to a transcription
+    /// until it was done, for the whole of a job: 865 MB of three updates
+    /// on the 16e (2026-12-16).
+    var faster: Bool {
+        guard let s = state else { return false }
+        return Models.shared.offer(s.name)?.have == true
+    }
+
     /// Whether the download shown is the speaker model's (Speakers): the
     /// work screen shows how far it has got, not the setup screen, and the
     /// model in use stays in use.
@@ -404,13 +458,16 @@ final class Downloads {
             return
         }
         guard let o = Speakers.shared.offer, !o.have else { return }
+        // a download no job asked for: one of its own
+        if asked(o.name) == nil { setJob([]) }
         pausing = false
         UserDefaults.standard.set(o.name, forKey: "downloading")
         UserDefaults.standard.set(false, forKey: "downloadPaused")
-        // after setup's model, its rate until theirs is known (heard)
+        // after setup's model or the one before it in a job, its rate until
+        // theirs is known (heard)
         state = DownloadState(
             name: o.name, step: .downloading, got: kept(o), total: o.bytes,
-            speed: withSetup ? state?.speed ?? 0 : 0)
+            speed: withSetup || state?.name == o.name ? state?.speed ?? 0 : 0)
         work = Task { await run(o.name, first: false) }
     }
 
@@ -425,24 +482,151 @@ final class Downloads {
             wait?.cancel()
             return
         }
+        // a download no job asked for (setup's, Add a model's, Transcribe
+        // again's): one of its own
+        if asked(o.name) == nil { setJob([]) }
         self.only = only ? o.name : nil
         if let speakers { UserDefaults.standard.set(speakers, forKey: "downloadThenSpeakers") }
         thenKept = Speakers.shared.offer.map { kept($0) } ?? 0
         pausing = false
         UserDefaults.standard.set(o.name, forKey: "downloading")
         UserDefaults.standard.set(false, forKey: "downloadPaused")
+        // the one before it in a job's rate until its own is known (heard)
         state = DownloadState(
-            name: o.name, step: .downloading, got: o.partial, total: o.entry.offer?.bytes ?? 0)
+            name: o.name, step: .downloading, got: o.partial, total: o.entry.offer?.bytes ?? 0,
+            speed: state?.name == o.name ? state?.speed ?? 0 : 0)
         work = Task { await run(o.name, first: !o.have) }
     }
 
+    /// Manage models' Update or Download (PKT-69): o's newer files, its
+    /// Neural Engine edition, or a retired model's successor, downloaded now
+    /// where nothing is, else after those asked for before it.
+    func ask(_ o: Offer) { add([asking(o)]) }
+
+    /// The speaker models' required update, on their row, the same way.
+    func askSpeakers() {
+        guard let o = Speakers.shared.offer, !o.have else { return }
+        add([Asked(name: o.name, bytes: o.bytes, kind: .speakers)])
+    }
+
+    /// Update all: every model's newer files, one after another.
+    func updateAll() { add(Models.shared.offers.filter { $0.update > 0 }.map(asking)) }
+
+    private func asking(_ o: Offer) -> Asked {
+        if o.update > 0 { return Asked(name: o.name, bytes: o.update, kind: .update) }
+        if o.faster > 0 { return Asked(name: o.name, bytes: o.faster, kind: .faster) }
+        return Asked(name: o.name, bytes: o.bytes, kind: .download)
+    }
+
+    /// new joins the job: started where nothing of it is under way, gone on
+    /// with where the one under way stopped (Try again's), and else after
+    /// the rest; a paused job waits for its Resume. A download under way that
+    /// no job asked for (Add a model's, the Speakers switch's) is the job's
+    /// first; one paused or stopped is left as it is, for its row.
+    private func add(_ new: [Asked]) {
+        var j = job
+        if let s = state, asked(s.name) == nil {
+            j =
+                s.going
+                ? [
+                    Asked(
+                        name: s.name, bytes: s.total,
+                        kind: s.name == Speakers.shared.offer?.name ? .speakers : .download)
+                ] : []
+        } else if state == nil {
+            j = []
+        }
+        for a in new where !j.contains(where: { $0.name == a.name }) { j.append(a) }
+        setJob(j)
+        guard let s = state, asked(s.name) != nil else { return next() }
+        if s.step == .failed && !running {
+            retry()
+        } else if running {
+            // one waiting to try again tries now
+            wait?.cancel()
+        }
+    }
+
+    /// The job's first not here yet, started, or gone on with from what it
+    /// kept. One the catalog no longer offers as it was asked for (its model
+    /// deleted, or here by other means since) is done: a deleted model's
+    /// update would download the whole model, unasked.
+    private func next() {
+        var j = job
+        while let i = j.firstIndex(where: { !$0.done }) {
+            let a = j[i]
+            if a.kind == .speakers {
+                if Speakers.shared.offer?.have == false {
+                    setJob(j)
+                    return startSpeakers()
+                }
+            } else if let o = Models.shared.offer(a.name) {
+                let still =
+                    switch a.kind {
+                    case .update: o.update > 0
+                    case .faster: o.faster > 0
+                    case .download, .speakers: !o.have
+                    }
+                if still {
+                    setJob(j)
+                    return start(o)
+                }
+            }
+            j[i].done = true
+        }
+        setJob([])
+    }
+
+    /// name here: done in its job, and the job's next started once this run
+    /// has let go (work), shown from now (state) with the rate so far, so
+    /// that there is no moment of none between, which would put the start
+    /// screen up behind Manage models for it (AppState.setup). With the last
+    /// one here, the toast says how many, where there were two or more.
+    private func arrived(_ name: String) {
+        guard let i = job.firstIndex(where: { $0.name == name && !$0.done }) else { return }
+        var j = job
+        j[i].done = true
+        guard let a = j.first(where: { !$0.done }) else {
+            if j.count > 1 { Models.shared.news = L("manage_updated_all", count: j.count) }
+            return setJob([])
+        }
+        setJob(j)
+        let got =
+            a.kind == .speakers
+            ? Speakers.shared.offer.map { kept($0) } ?? 0
+            : Models.shared.offer(a.name)?.partial ?? 0
+        state = DownloadState(
+            name: a.name, step: .downloading, got: got, total: a.bytes, speed: state?.speed ?? 0)
+        Task { @MainActor in self.next() }
+    }
+
+    /// The job, and in the defaults, where a later run of the app finds it
+    /// with the one downloading (resumeAfterLaunch).
+    private func setJob(_ j: [Asked]) {
+        job = j
+        let d = UserDefaults.standard
+        if j.isEmpty {
+            d.removeObject(forKey: "downloadJob")
+        } else if let data = try? JSONEncoder().encode(j) {
+            d.set(data, forKey: "downloadJob")
+        }
+    }
+
     /// The download a run before began and the person didn't pause, gone on
-    /// with: its transfers went on while the app was away, or ended.
+    /// with, and the rest of its job after it: its transfers went on while
+    /// the app was away, or ended.
     func resumeAfterLaunch() {
         let d = UserDefaults.standard
         guard state == nil, !d.bool(forKey: "downloadPaused"),
             let name = d.string(forKey: "downloading")
         else { return }
+        if let data = d.data(forKey: "downloadJob"),
+            let j = try? JSONDecoder().decode([Asked].self, from: data),
+            j.contains(where: { $0.name == name && !$0.done })
+        {
+            job = j
+            return next()
+        }
         if name == Speakers.shared.offer?.name { return startSpeakers() }
         guard let o = Models.shared.offer(name) else { return }
         if o.entry.offer == nil {
@@ -472,9 +656,11 @@ final class Downloads {
         Downloader.shared.pause()
     }
 
-    /// Stopped, and what it had deleted.
+    /// Stopped, and what it had deleted; the job it was in ends with it, as
+    /// the desktop's Stop ends its job (app.js).
     func cancel() {
         guard let name = state?.name else { return }
+        setJob([])
         pausing = true
         work?.cancel()
         wait?.cancel()
@@ -488,8 +674,12 @@ final class Downloads {
         Models.shared.refresh()
     }
 
-    /// What a stopped download of name kept, let go (Manage models' delete).
+    /// What a stopped download of name kept, let go (Manage models' delete),
+    /// and its turn in the job, where it waits for one.
     func forget(_ name: String) {
+        if state?.name != name, job.contains(where: { $0.name == name && !$0.done }) {
+            setJob(job.filter { $0.name != name || $0.done })
+        }
         if UserDefaults.standard.string(forKey: "downloading") == name {
             UserDefaults.standard.removeObject(forKey: "downloading")
             UserDefaults.standard.removeObject(forKey: "downloadPaused")
@@ -581,6 +771,8 @@ final class Downloads {
                 }
             }
         }
+        // one of two or more in a job: the job's toast at its end says them all
+        var many: Bool { job.count > 1 && asked(name) != nil }
         if spk != nil {
             UserDefaults.standard.removeObject(forKey: "downloading")
             state = nil
@@ -589,11 +781,12 @@ final class Downloads {
             // model is ready, once: the speaker models came on setup's page
             if withSetup, let o = Models.shared.model.flatMap({ Models.shared.offer($0) }) {
                 Models.shared.news = L("models_ready", label(o.key))
-            } else {
+            } else if !many {
                 Models.shared.news = L("speakers_ready")
             }
             withSetup = false
             setupModel = nil
+            arrived(name)
             return
         }
         // a Neural Engine encoder that replaces none unpacked now (v2's 547
@@ -637,12 +830,14 @@ final class Downloads {
         if only == name {
             only = nil
             Models.shared.refresh()
+            arrived(name)
             return
         }
         if first && !upgrade { Models.shared.use(name) } else { Models.shared.refresh() }
-        if !upgrade, then == nil, let o = Models.shared.offer(name) {
+        if !upgrade, then == nil, !many, let o = Models.shared.offer(name) {
             Models.shared.news = L("models_ready", label(o.key))
         }
+        arrived(name)
         // Core ML's compile, on the screen, where it says what it is doing
         // (Root, back from the background)
         if UIApplication.shared.applicationState != .background { Transcriber.shared.prepare() }

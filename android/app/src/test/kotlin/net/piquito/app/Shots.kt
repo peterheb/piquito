@@ -2094,8 +2094,7 @@ class Shots {
         }
 
     // a retired model in use: its successor is offered, never downloaded unasked: the start
-    // screen's one line, and Manage models' row for it under the
-    // retired model's own row
+    // screen's one line, and on the retired model's own row in Manage models, a line
     private val better = "Parakeet Ultra, more accurate than Parakeet v3, is available."
 
     private fun offering(text: String) = ReadyActions({}, {}, {}, {}, {}, offer = text)
@@ -2137,7 +2136,7 @@ class Shots {
                         false,
                         false,
                         false,
-                        retiredBy = "parakeet-tdt-0.6b-v3",
+                        retiredBy = "parakeet-ultra",
                     )
             )
         }
