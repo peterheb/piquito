@@ -95,6 +95,12 @@ class Offer(
     val by: String = "",
     /** When it came out, "2026-12-07", for its details; "" where the catalog does not say. */
     val released: String = "",
+    /**
+     * It writes clean as well as verbatim (model.rs, writes_clean, Entry's clean): the model menu's
+     * Transcript choice and Transcribe again's switch are offered for it. Cohere's do; Parakeet's
+     * write verbatim alone.
+     */
+    val clean: Boolean = false,
 ) {
     val have: Boolean
         get() = runs != null
@@ -190,6 +196,13 @@ object Models {
      * catalog is read (languagesOf).
      */
     var languages by mutableStateOf<List<String>>(emptyList())
+    /**
+     * New transcripts written clean, the model menu's Transcript choice (the desktop's
+     * Prefs::clean): the fillers ("uh", "um") and repeated words left out by a model that writes
+     * both ways (engine.rs, style_for). Verbatim to begin with, as a transcript is the words said
+     * unless someone asks for less. One choice for every such model.
+     */
+    var clean by mutableStateOf(false)
 
     private val main = Handler(Looper.getMainLooper())
     @Volatile private var stopCopy = false
@@ -290,6 +303,7 @@ object Models {
                 o.optString("retired_by").takeUnless { o.isNull("retired_by") || it.isEmpty() },
             by = o.optString("by"),
             released = o.optString("released"),
+            clean = o.optBoolean("clean"),
         )
     }
 
@@ -381,6 +395,20 @@ object Models {
         own = p.getString("model_file", null)?.let(::File)?.takeIf { it.isFile }
         ready = usable(context)?.file
         languages = languagesOf(p.getString("languages", null), offers)
+        clean = p.getBoolean(CLEAN, false)
+    }
+
+    /**
+     * Whether new transcripts are written clean (clean), read from the preferences for the
+     * transcription's thread: a recording shared to Piquito as it starts can begin before refresh
+     * has run. Any thread.
+     */
+    fun asksClean(context: Context): Boolean = prefs(context).getBoolean(CLEAN, false)
+
+    /** The Transcript choice set, for every model that writes both ways. */
+    fun setClean(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(CLEAN, on).apply()
+        clean = on
     }
 
     /**
@@ -637,6 +665,21 @@ object Models {
             }
         )
 
+    /**
+     * A catalog model's full name, the model menu's rows (catalog.KEY.full): "Cohere Transcribe 2
+     * Nano", where the button has "Cohere nano".
+     */
+    fun full(res: Resources, key: String): String =
+        res.getString(
+            when (key) {
+                "english" -> R.string.catalog_english_full
+                "multilingual" -> R.string.catalog_multilingual_full
+                "cohere-nano" -> R.string.catalog_cohere_nano_full
+                "cohere" -> R.string.catalog_cohere_full
+                else -> return key
+            }
+        )
+
     fun about(res: Resources, key: String): String =
         res.getString(
             when (key) {
@@ -806,6 +849,8 @@ object Models {
             } ?: ((uri.lastPathSegment ?: "") to 0L)
 
     private const val TAG = "piquito"
+    /** The preference clean is kept as. */
+    private const val CLEAN = "clean"
 }
 
 /**

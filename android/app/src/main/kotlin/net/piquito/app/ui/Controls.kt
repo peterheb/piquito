@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -769,6 +770,24 @@ fun Check(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
             color = p.ink,
         )
     }
+}
+
+/**
+ * A group's name over its choices, the model menu's Transcript (app.css, .pk-menu-head): smaller
+ * and quieter than a choice, 12/16 at 600 in ink-muted, at the choices' words' left edge (an Item's
+ * 10 inside the menu's 6), 8 over it and 4 under it to the first choice's box.
+ */
+@Composable
+fun MenuHead(text: String) {
+    Text(
+        text,
+        style = Type.small.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.W600),
+        color = pk.inkMuted,
+        modifier =
+            Modifier.fillMaxWidth()
+                .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 4.dp)
+                .semantics { heading() },
+    )
 }
 
 /** Between a menu's groups, the line the platforms' own menus draw. */

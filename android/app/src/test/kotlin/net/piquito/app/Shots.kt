@@ -392,7 +392,9 @@ class Shots {
     }
 
     private val models =
-        @Composable { ModelButton(offers(have = true), "parakeet-tdt-0.6b-v2", null, {}, {}, {}) }
+        @Composable {
+            ModelButton(offers(have = true), "parakeet-tdt-0.6b-v2", null, false, {}, {}, {})
+        }
     private val readyActions = ReadyActions({}, {}, {}, {}, {})
     // the recent list: today's, yesterday's, this year's and last year's,
     // an hour long and minutes, a name that fits and two that do not
@@ -511,6 +513,30 @@ class Shots {
     fun modelMenuNarrow() =
         shot("models-360", false, narrow = true, act = modelMenu) {
             Ready(emptyList(), readyActions, models)
+        }
+
+    // a model in use that writes both ways: the Transcript choice first, Clean chosen; the
+    // models here, nano and Parakeet v2, by their full names
+    private val cohereModels =
+        @Composable {
+            ModelButton(redoOffers, "cohere-transcribe-2.0-nano", null, true, {}, {}, {})
+        }
+
+    private val cohereMenu = {
+        compose.onNodeWithText("Cohere nano").performClick()
+        compose.onNode(isPopup())
+    }
+
+    @Test
+    fun modelMenuClean() =
+        shot("models-clean", false, act = cohereMenu) {
+            Ready(emptyList(), readyActions, cohereModels)
+        }
+
+    @Test
+    fun modelMenuCleanDark() =
+        shot("models-clean", true, act = cohereMenu) {
+            Ready(emptyList(), readyActions, cohereModels)
         }
 
     // Manage models: the English model in use and the Multilingual's download
@@ -2146,6 +2172,7 @@ class Shots {
             emptyList(),
             Part(File("$name.pkf"), bytes, ""),
             taken = if (have) bytes else 0,
+            clean = key.startsWith("cohere"),
         )
 
     private val redoOffers =
@@ -2190,17 +2217,24 @@ class Shots {
     private val sheetUp = { compose.onAllNodes(isDialog()).onFirst() }
 
     @Composable
-    private fun againSheet(mark: Mark?, d: Download? = null, hearing: Boolean = false) {
+    private fun againSheet(
+        mark: Mark?,
+        d: Download? = null,
+        hearing: Boolean = false,
+        made: String = "cohere-transcribe-2.0-nano",
+        clean: Boolean = false,
+    ) {
         work("done", 1.0, marks = unheard, a = againWork)
         AgainSheet(
             mark,
             redoOffers,
-            "cohere-transcribe-2.0-nano",
+            made,
+            clean,
             "en",
             d,
             hearing,
             compact = true,
-            AgainActions({ _, _, _ -> }, {}, {}, {}, {}),
+            AgainActions({ _, _, _, _ -> }, {}, {}, {}, {}),
             rankOf(redoOffers),
         )
     }
@@ -2225,6 +2259,50 @@ class Shots {
 
     @Test fun againWhole() = shot("again-whole", false, act = sheetUp) { againSheet(null) }
 
+    @Test fun againWholeDark() = shot("again-whole", true, act = sheetUp) { againSheet(null) }
+
+    // from a verbatim transcript, Clean chosen: nano first and picked, the models that write
+    // clean alone
+    @Test
+    fun againWholeClean() =
+        shot(
+            "again-whole-clean",
+            false,
+            act = {
+                compose.onNodeWithText("Clean").performClick()
+                sheetUp()
+            },
+        ) {
+            againSheet(null)
+        }
+
+    // a clean transcript's sheet, on Clean
+    @Test
+    fun againFromClean() =
+        shot("again-from-clean", false, act = sheetUp) { againSheet(null, clean = true) }
+
+    // a Parakeet transcript: Cohere's write clean, so the switch is there, and the kept line
+    // names no way, Parakeet's being verbatim alone
+    @Test
+    fun againFromParakeet() =
+        shot("again-from-parakeet", false, act = sheetUp) {
+            againSheet(null, made = "parakeet-tdt-0.6b-v2")
+        }
+
+    // from a mark, Whole recording chosen: the switch comes under the passage | whole switch
+    @Test
+    fun againMarkWhole() =
+        shot(
+            "again-mark-whole",
+            false,
+            act = {
+                compose.onNodeWithText("Whole recording").performClick()
+                sheetUp()
+            },
+        ) {
+            againSheet(unheard[0])
+        }
+
     @Test
     fun againHearing() =
         shot("again-hearing", false, act = sheetUp) { againSheet(unheard[0], hearing = true) }
@@ -2238,9 +2316,13 @@ class Shots {
         shot("again-versions", false, act = sheetUp) {
             work("done", 1.0, a = againWork)
             VersionsSheet(
-                "parakeet-tdt-0.6b-v2",
+                "cohere-transcribe-2.0-nano",
+                true,
                 listOf(Passage(40.0, 112.0, "cohere-transcribe-2.0-nano")),
-                listOf(Earlier("cohere-transcribe-2.0-nano", 1_765_400_000, emptyList())),
+                listOf(
+                    Earlier("cohere-transcribe-2.0-nano", 1_765_400_000, emptyList()),
+                    Earlier("parakeet-tdt-0.6b-v2", 1_765_300_000, emptyList()),
+                ),
                 redoOffers,
                 compact = true,
                 {},

@@ -68,6 +68,7 @@ import net.piquito.app.ui.AddModel
 import net.piquito.app.ui.AgainActions
 import net.piquito.app.ui.AgainSheet
 import net.piquito.app.ui.Confirm
+import net.piquito.app.ui.DOT
 import net.piquito.app.ui.Finder
 import net.piquito.app.ui.Follow
 import net.piquito.app.ui.Keys
@@ -605,15 +606,21 @@ class MainActivity : ComponentActivity() {
                     Models.offers,
                     Models.model,
                     Models.own?.let(Models::labelOf),
+                    Models.clean,
+                    // a model here: the menu lists no other, a download being Manage models'
                     onPick = { o ->
-                        if (!o.have) download(o)
-                        else {
-                            Models.use(this@MainActivity, o.name)
-                            Models.refresh(this@MainActivity)
-                            toast = getString(R.string.models_using, Models.label(resources, o.key))
-                        }
+                        Models.use(this@MainActivity, o.name)
+                        Models.refresh(this@MainActivity)
+                        toast = getString(R.string.models_using, Models.label(resources, o.key))
                     },
-                    onOwnFile = { pickModel.launch(arrayOf("*/*")) },
+                    // what the choice does, since its two words alone do not say it
+                    onClean = { c ->
+                        Models.setClean(this@MainActivity, c)
+                        toast =
+                            getString(
+                                if (c) R.string.models_clean_on else R.string.models_verbatim_on
+                            )
+                    },
                     onManage = { managing = true },
                 )
             }
@@ -647,6 +654,7 @@ class MainActivity : ComponentActivity() {
                                     else -> t.model.substringAfterLast('/').substringBeforeLast('.')
                                 }
                             },
+                    // and Clean where it was written so (app.js, statsHtml)
                     stats =
                         if (review && t.segments.isNotEmpty() && t.transcribed > 0)
                             getString(
@@ -657,7 +665,7 @@ class MainActivity : ComponentActivity() {
                                     .find { it.name == t.model }
                                     ?.let { Models.label(resources, it.key) }
                                     ?: t.model.substringAfterLast('/').substringBeforeLast('.'),
-                            )
+                            ) + if (t.clean) DOT + getString(R.string.models_clean) else ""
                         else null,
                     pace =
                         if (t.step == "transcribing" && t.done > 0 && t.pace > 0)
@@ -982,6 +990,7 @@ class MainActivity : ComponentActivity() {
                     againMark,
                     Models.offers,
                     t.model,
+                    t.clean,
                     t.language,
                     Downloads.state,
                     t.hearing,
@@ -1001,6 +1010,7 @@ class MainActivity : ComponentActivity() {
             if (versionsOpen && t.step == "done" && t.earlier.isNotEmpty())
                 VersionsSheet(
                     t.model,
+                    t.clean,
                     t.passages,
                     t.earlier,
                     Models.offers,
@@ -1192,11 +1202,12 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Transcribe again with o (Again.kt), told language unless "": the mark's passage alone, heard
-     * on a thread while the sheet waits (Transcriber.hearAgain), or the whole recording, a run of
-     * its own with o for that run alone (Transcriber.Again), the transcript shown kept in the new
-     * one. The model in use stays what it was.
+     * on a thread while the sheet waits (Transcriber.hearAgain), in the transcript's own way; or
+     * the whole recording, clean or verbatim as the sheet's switch says, a run of its own with o
+     * for that run alone (Transcriber.Again), the transcript shown kept in the new one. The model
+     * in use, and the model menu's Transcript choice, stay what they were.
      */
-    private fun again(o: Offer, language: String, whole: Boolean) {
+    private fun again(o: Offer, language: String, whole: Boolean, clean: Boolean) {
         val t = Transcriber
         val m = againMark
         if (!whole && m != null) {
@@ -1214,6 +1225,7 @@ class MainActivity : ComponentActivity() {
                 t.id,
                 language,
                 !t.hidden && Speakers.present(t.segments).isNotEmpty(),
+                clean,
             )
         start(uri)
     }

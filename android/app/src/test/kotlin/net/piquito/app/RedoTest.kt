@@ -10,8 +10,12 @@ import org.robolectric.RobolectricTestRunner
 /**
  * Transcribe again's models for a language (Redo), from the list the core ranks (editions.rs,
  * ranked; its own tests hold the order): the model that made the transcript left out, and a model
- * that does not take the language with it; two shown, or down to the one picked. And the ranked
- * list's JSON read as the core writes it, a language a model lacks as null.
+ * that does not take the language with it; two shown, or down to the one picked. With the
+ * Transcript switch, the desktop's rules (app.js, redoStyles and redoModels): offered for the whole
+ * recording where a model for the language writes clean, every model either way but the one that
+ * made the transcript in its own, Clean narrowing the list to those that write it, and the same
+ * model the other way first. And the ranked list's JSON read as the core writes it, a language a
+ * model lacks as null, and a transcript's way as its JSON says it.
  */
 @RunWith(RobolectricTestRunner::class)
 class RedoTest {
@@ -35,6 +39,69 @@ class RedoTest {
             listOf("2b", "norate"),
             Redo.models(listOf(big, norate, v2), "").map { it.name },
         )
+    }
+
+    /** Cohere's write clean (Offer.clean); Parakeet's verbatim alone. */
+    private val writes = { name: String -> name == "2b" || name == "nano" }
+
+    @Test
+    fun theSwitchIsForTheWholeRecordingAndALanguageAModelWritesCleanIn() {
+        assertEquals(true, Redo.styles(all, true, writes))
+        assertEquals(false, Redo.styles(all, false, writes))
+        // Parakeet Ultra alone for the language: no switch
+        assertEquals(false, Redo.styles(listOf(ultra, v2), true, writes))
+    }
+
+    @Test
+    fun theSameWayLeavesOutTheModelThatMadeIt() =
+        assertEquals(
+            listOf("2b", "ultra"),
+            Redo.models(all, "nano", true, false, false, writes).map { it.name },
+        )
+
+    @Test
+    fun cleanFromVerbatimNarrowsTheListAndPutsTheSameModelFirst() =
+        assertEquals(
+            listOf("nano", "2b"),
+            Redo.models(all, "nano", true, true, false, writes).map { it.name },
+        )
+
+    @Test
+    fun verbatimFromCleanOffersEveryModelTheSameOneFirst() =
+        assertEquals(
+            listOf("nano", "2b", "ultra"),
+            Redo.models(all, "nano", true, false, true, writes).map { it.name },
+        )
+
+    @Test
+    fun cleanFromCleanLeavesOutTheModelThatMadeIt() =
+        assertEquals(
+            listOf("2b"),
+            Redo.models(all, "nano", true, true, true, writes).map { it.name },
+        )
+
+    @Test
+    fun aParakeetTranscriptCleanOffersCoheresAlone() =
+        assertEquals(
+            listOf("2b", "nano"),
+            Redo.models(all, "ultra", true, true, false, writes).map { it.name },
+        )
+
+    @Test
+    fun aTranscriptsWayIsItsMadesAskedStyle() {
+        fun made(style: String) =
+            JSONObject("""{"model": "nano", "made": {"asked": {"style": $style}}}""")
+        assertEquals(true, writtenClean(made("\"clean\"")))
+        assertEquals(false, writtenClean(made("null")))
+        assertEquals(false, writtenClean(JSONObject("""{"model": "v2"}""")))
+        val e =
+            Earlier.parse(
+                JSONArray(
+                    """[{"model": "nano", "style": "clean", "finished": 1},
+                    {"model": "nano", "style": null, "finished": 2}]"""
+                )
+            )
+        assertEquals(listOf(true, false), e.map { it.clean })
     }
 
     @Test

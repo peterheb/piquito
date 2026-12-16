@@ -116,13 +116,21 @@ class TranscribeService : Service() {
         Transcriber.again = null
         val chosen = again?.model
         val told = again?.language ?: ""
+        // clean or verbatim, for a model that writes both (engine.rs, style_for): Transcribe
+        // again's switch, else the model menu's choice
+        val clean = again?.clean ?: Models.asksClean(this)
+        val notes = getSystemService(NotificationManager::class.java)
+        // the model loaded, its NPU graph read in and, on a chip of its Hexagon it was not made
+        // for, checked once (Engine.npu), said as loading on the screen and in the notification,
+        // which said Reading the audio until the decoder's first percent
         if (!Transcriber.loaded(this, chosen)) {
             Transcriber.post { step = "loading" }
+            notes.notify(NOTE, note(getString(R.string.status_loading), -1))
             Transcriber.model(this, chosen)
             Transcriber.post { step = "reading" }
+            notes.notify(NOTE, note(getString(R.string.status_reading), -1))
         }
         val handle = Transcriber.model(this, chosen)
-        val notes = getSystemService(NotificationManager::class.java)
         // set by begin, before this thread
         val id = Transcriber.id
         val name = Transcriber.name
@@ -222,7 +230,7 @@ class TranscribeService : Service() {
             val t =
                 if (diarizer == null) {
                     began = SystemClock.elapsedRealtime()
-                    Engine.transcribe(handle, 0L, pfd.fd, name, kept, "", told, false, progress)
+                    Engine.transcribe(handle, 0L, pfd.fd, name, kept, "", told, clean, progress)
                 } else
                     Speakers.with(this, diarizer) { diar ->
                         began = SystemClock.elapsedRealtime()
@@ -235,7 +243,7 @@ class TranscribeService : Service() {
                             kept,
                             voices,
                             told,
-                            false,
+                            clean,
                             progress,
                         )
                     }
@@ -295,10 +303,12 @@ class TranscribeService : Service() {
                     ?: emptyList()
             val json = if (carried) o.toString() else t
             val made = o.getString("model")
+            val wrote = writtenClean(o)
             val said = o.optString("language")
             val unheard = Mark.parse(o.optJSONArray("marks"))
             Transcriber.post {
                 model = made
+                this.clean = wrote
                 language = said
                 marks = unheard
                 segments.clear()
