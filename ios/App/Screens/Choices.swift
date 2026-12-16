@@ -283,6 +283,9 @@ struct LanguagesLine<Control: View>: View {
     let text: String
     /// a control as tall as a chip, its words on the control's middle
     var center = false
+    /// what stands under it: 24, or 16 to a line that belongs with it,
+    /// Transcribe again's Transcript under its language
+    var below = Space.space4
     @ViewBuilder let control: Control
 
     var body: some View {
@@ -292,7 +295,7 @@ struct LanguagesLine<Control: View>: View {
             Spacer(minLength: 0)
             control
         }
-        .padding(.bottom, Space.space4)
+        .padding(.bottom, below)
     }
 }
 

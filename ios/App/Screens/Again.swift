@@ -12,6 +12,14 @@ import SwiftUI
 /// language) and is told to a model that takes one only where the person
 /// chose another: a model left to hear it hears each chunk's own, which a
 /// recording that changes language needs (libpiquito's docs/COHERE.md).
+///
+/// The whole recording may be written the other way too, verbatim or clean,
+/// where a model offered for the language writes both (Transcript, under
+/// the language): it starts on the transcript's own way, and offers every
+/// model in either but the one that made the transcript in its own, so that
+/// the same model the other way is a choice, first in the list. A passage
+/// is heard in the transcript's way, which the rest of it is in (ios.rs,
+/// pkapp_hear_again).
 @MainActor
 enum Again {
     /// The sheet, up from a mark (its passage first) or from the
@@ -21,12 +29,29 @@ enum Again {
         let mark: Unheard?
     }
 
-    /// The models for lang, in the core's order (Core.ranked), not the one
-    /// that made the transcript, each with its offer.
-    static func models(_ lang: String, made: String) -> [(r: Ranked, o: Offer)] {
+    /// The models that transcribe lang, in the core's order (Core.ranked),
+    /// each with its offer (app.js, redoTranscribe).
+    static func transcribing(_ lang: String) -> [(r: Ranked, o: Offer)] {
         Models.shared.ranked([lang])
-            .filter { $0.name != made && $0.dots.first?.n != nil }
+            .filter { $0.dots.first?.n != nil }
             .compactMap { r in Models.shared.offer(r.name).map { (r, $0) } }
+    }
+
+    /// The models offered (app.js, redoModels): of those that transcribe
+    /// the language, those that write the way chosen, but the one that made
+    /// the transcript where that is its own way, the same model the other
+    /// way first. Without the Transcript choice (styles), every one but the
+    /// one that made it.
+    static func offered(
+        _ all: [(r: Ranked, o: Offer)], made: String, styles: Bool, clean: Bool, madeClean: Bool
+    ) -> [(r: Ranked, o: Offer)] {
+        guard styles else { return all.filter { $0.o.name != made } }
+        let same = clean == madeClean
+        var list = all.filter { (!clean || $0.o.entry.clean) && !(same && $0.o.name == made) }
+        if let i = list.firstIndex(where: { $0.o.name == made }), i > 0 {
+            list.insert(list.remove(at: i), at: 0)
+        }
+        return list
     }
 
     /// Every language a catalog model transcribes, by name.
@@ -55,6 +80,8 @@ struct AgainSheet: View {
     /// or English: told to the model only where the person chose another
     @State private var guess = ""
     @State private var whole = false
+    /// the Transcript switch: the whole recording written clean
+    @State private var clean = false
     @State private var pick: String?
     @State private var more = false
     /// the model's download asked for, the run to follow it
@@ -82,7 +109,13 @@ struct AgainSheet: View {
     var body: some View {
         let t = Transcriber.shared
         let made = t.transcript?.model ?? ""
-        let models = Again.models(lang, made: made)
+        let madeClean = t.transcript?.clean == true
+        let all = Again.transcribing(lang)
+        // the Transcript switch: the whole recording, and a model for its
+        // language that writes clean (app.js, redoStyles)
+        let styles = whole && all.contains { $0.o.entry.clean }
+        let models = Again.offered(
+            all, made: made, styles: styles, clean: clean, madeClean: madeClean)
         // the person's pick, else the first here, by the core's order
         let chosen =
             models.first { $0.o.name == pick } ?? models.first { $0.o.have } ?? models.first
@@ -99,12 +132,33 @@ struct AgainSheet: View {
                     // line's is its own): what to hear again, the models
                     // under their heading (8, space-2), the cards 8 apart
                     // and their link 16 under them (space-3), and the note
-                    // with the button 16 under it
-                    LanguagesLine(text: L("redo_language"), center: true) {
+                    // with the button 16 under it.
+                    //
+                    // The way the whole recording is written is a line of
+                    // its own, its name in the language's column, as
+                    // Android's: 16 under the language or, from a mark, under
+                    // This passage | Whole recording, and 24 over the models
+                    // (16.0, 15.0 and 24.7 ink to ink, pkt68 shots, the
+                    // iPhone 16e). It comes with Whole recording, so above
+                    // that switch it would push the switch from under the
+                    // finger that chose it; beside the language's chip, as
+                    // the desktop has it, a phone's segments would be a word
+                    // wide.
+                    let mark = open.mark != nil
+                    LanguagesLine(
+                        text: L("redo_language"), center: true,
+                        below: styles && !mark ? Space.space3 : Space.space4
+                    ) {
                         languageMenu.disabled(going)
                     }
-                    if open.mark != nil {
-                        scope.disabled(going).padding(.bottom, Space.space4)
+                    if mark {
+                        scope.disabled(going)
+                            .padding(.bottom, styles ? Space.space3 : Space.space4)
+                    }
+                    if styles {
+                        LanguagesLine(text: L("models_transcript"), center: true) {
+                            style(made: made).disabled(going)
+                        }
                     }
                     GroupLabel(text: L("redo_models"))
                     VStack(spacing: Space.space2) {
@@ -137,18 +191,14 @@ struct AgainSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, Space.space3)
                     }
-                    Text(
-                        L(
-                            open.mark != nil && !whole ? "redo_kept_now_passage" : "redo_kept_now",
-                            Models.shared.labelOf(made))
-                    )
-                    .pk(PkType.small)
-                    .font(PkType.small.font(14))
-                    .foregroundStyle(Pk.inkMuted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    // the link's line and the note's own make up the rest: 24
-                    // ink to ink from the models' part
-                    .padding(.top, 21)
+                    Text(kept(made: made, styles: styles, madeClean: madeClean))
+                        .pk(PkType.small)
+                        .font(PkType.small.font(14))
+                        .foregroundStyle(Pk.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        // the link's line and the note's own make up the rest: 24
+                        // ink to ink from the models' part
+                        .padding(.top, 21)
                     foot(chosen?.o, dl: dl).padding(.top, Space.space3)
                 }
                 .padding(.horizontal, sheetEdge(size))
@@ -181,6 +231,7 @@ struct AgainSheet: View {
             lang = said
             guess = said
             whole = open.mark == nil
+            clean = madeClean
         }
         // the model here, its download done: the run follows
         .onChange(of: chosen?.o.have == true) { _, have in
@@ -235,6 +286,43 @@ struct AgainSheet: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
+    }
+
+    /// Verbatim or Clean, the same control: choosing the way the transcript
+    /// isn't written puts the model that made it first and picks it, where
+    /// it is offered, the change of mind the choice is for (app.js, the
+    /// data-style click).
+    private func style(made: String) -> some View {
+        Picker(
+            L("models_transcript"),
+            selection: Binding(
+                get: { clean },
+                set: {
+                    clean = $0
+                    more = false
+                    let models = Again.offered(
+                        Again.transcribing(lang), made: made, styles: true, clean: clean,
+                        madeClean: Transcriber.shared.transcript?.clean == true)
+                    if models.contains(where: { $0.o.name == made }) { pick = made }
+                })
+        ) {
+            Text(L("models_verbatim")).tag(false)
+            Text(L("models_clean")).tag(true)
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+        .fixedSize()
+    }
+
+    /// Where the transcript shown goes: kept, as an earlier version, its
+    /// way said where it may be written the other (app.js, renderRedo).
+    private func kept(made: String, styles: Bool, madeClean: Bool) -> String {
+        let name = Models.shared.labelOf(made)
+        if open.mark != nil && !whole { return L("redo_kept_now_passage", name) }
+        if styles, Models.shared.offer(made)?.entry.clean == true {
+            return L(madeClean ? "redo_kept_now_clean" : "redo_kept_now_verbatim", name)
+        }
+        return L("redo_kept_now", name)
     }
 
     /// The button, or what it set going: the download, as far as it got,
@@ -312,8 +400,12 @@ struct AgainSheet: View {
             }
             return
         }
+        // the whole recording: clean where the switch shows and says so
+        // (app.js, redoGo)
+        let styles = Again.transcribing(lang).contains { $0.o.entry.clean }
         dismiss()
-        AppState.shared.transcribeAgain(with: m.name, language: language)
+        AppState.shared.transcribeAgain(
+            with: m.name, language: language, clean: styles && clean)
     }
 }
 
@@ -391,13 +483,13 @@ struct VersionsSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.space2) {
                     version(
-                        Models.shared.labelOf(t.transcript?.model ?? ""),
+                        madeBy(t.transcript?.model ?? "", clean: t.transcript?.clean == true),
                         [L("versions_now")] + t.passages.map(passageLine), on: true
                     ) {}
                     ForEach(order, id: \.self) { n in
                         let v = t.earlier[n]
                         version(
-                            Models.shared.labelOf(v.model),
+                            madeBy(v.model, clean: v.clean),
                             [made(v.finished)] + v.passages.map(passageLine), on: false
                         ) {
                             Task {
@@ -469,6 +561,13 @@ struct VersionsSheet: View {
         Date(timeIntervalSince1970: Double(secs)).formatted(
             .dateTime.day().month(.abbreviated).hour().minute())
     }
+}
+
+/// A version's model, and Clean where it was written so (app.js, madeBy):
+/// two versions of one model may differ in that alone.
+@MainActor func madeBy(_ model: String, clean: Bool) -> String {
+    let name = Models.shared.labelOf(model)
+    return clean ? name + dot + L("models_clean") : name
 }
 
 /// A passage another model heard again in a version, said so (app.js,

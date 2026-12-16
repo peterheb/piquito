@@ -57,6 +57,10 @@ struct ModelView: Decodable, Identifiable {
     let by: String
     /// when it came out, "2026-12-07" (or a month alone), "" where not known
     let released: String
+    /// it writes clean as well as verbatim, Cohere's models (model.rs,
+    /// writes_clean): the model menu's and Transcribe again's Transcript
+    /// choice is offered for it
+    let clean: Bool
     let editions: [EditionInfo]
     /// the edition chosen for this device: "coreml", or "cpu" where the
     /// Neural Engine refused it here

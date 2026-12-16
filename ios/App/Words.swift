@@ -77,6 +77,18 @@ func label(_ key: String) -> String {
     }
 }
 
+/// A catalog model's full name, the model menu's rows (catalog.KEY.full):
+/// "Cohere Transcribe 2 Nano", where the menu's button says "Cohere nano".
+func full(_ key: String) -> String {
+    switch key {
+    case "english": return L("catalog_english_full")
+    case "multilingual": return L("catalog_multilingual_full")
+    case "cohere-nano": return L("catalog_cohere_nano_full")
+    case "cohere": return L("catalog_cohere_full")
+    default: return label(key)
+    }
+}
+
 func about(_ key: String) -> String {
     switch key {
     case "english": return L("catalog_english_about")
