@@ -2386,6 +2386,18 @@
         }
       }
     },
+    "prepare_slow": {
+      "extractionState": "manual",
+      "comment": "a toast, where Core ML ran the model on the processor without saying so (its run took over twice the least it has taken on this device), as an M1 iPad's did until it restarted; the model still works, more slowly; %1$s is the device's kind, \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing on the processor, which is slower. Restarting the %1$@ usually fixes it."
+          }
+        }
+      }
+    },
     "prepare_title": {
       "extractionState": "manual",
       "comment": "the setup screen while Core ML compiles the Neural Engine's encoder, the first time after an install or an update; %1$s is the device's kind, \"iPhone\" or \"iPad\"",

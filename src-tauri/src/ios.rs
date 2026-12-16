@@ -466,14 +466,31 @@ pub extern "C" fn pkapp_free(handle: u64) {
 /// ML model at path (a directory, NAME.mlmodelc), made from the model's own
 /// checkpoint, loaded and run once on silence, so that a device that can't
 /// run it says so here, with Core ML's reason, before any recording; NULL
-/// for the model's own encoder again. {} or {"error"}.
+/// for the model's own encoder again. {"slow"}: whether that run took over
+/// twice the least it has on device (the device's JSON, Editions.device),
+/// Core ML having put the encoder on the CPU (transcribe::ane_slow); or
+/// {"error"}.
 #[unsafe(no_mangle)]
-pub extern "C" fn pkapp_use_ane(handle: u64, path: *const c_char) -> *mut c_char {
+pub extern "C" fn pkapp_use_ane(
+    handle: u64,
+    path: *const c_char,
+    device: *const c_char,
+) -> *mut c_char {
     let path = (!path.is_null()).then(|| PathBuf::from(arg(path)));
+    let device = arg(device);
     answer(|| {
         let l = unsafe { &mut *(handle as usize as *mut Loaded) };
         l.asr.use_ane(path.as_deref())?;
-        Ok(json!({}))
+        let slow = match &path {
+            Some(p) => transcribe::ane_slow(
+                p.parent().unwrap_or(Path::new(".")),
+                &self::device(&device)?.here,
+                p,
+                l.asr.ane_warm_seconds(),
+            ),
+            None => false,
+        };
+        Ok(json!({ "slow": slow }))
     })
 }
 

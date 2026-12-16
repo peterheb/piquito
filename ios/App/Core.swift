@@ -450,15 +450,19 @@ final class Engine: @unchecked Sendable {
     /// The encoder on the Neural Engine: the compiled Core ML model at
     /// encoder (NAME.mlmodelc), loaded and run once, which is where a device
     /// whose Neural Engine can't run it throws, with Core ML's reason; nil
-    /// for the model's own encoder again.
-    func useNeuralEngine(_ encoder: URL?) throws {
+    /// for the model's own encoder again. Whether that run took over twice
+    /// the least it has on this device: Core ML put the encoder on the CPU,
+    /// as an M1 iPad's did on 2026-12-15 until it restarted, saying nothing
+    /// (transcribe::ane_slow).
+    @discardableResult
+    func useNeuralEngine(_ encoder: URL?) throws -> Bool {
+        struct Pace: Decodable { let slow: Bool }
         if let encoder {
-            _ = try encoder.withUnsafeFileSystemRepresentation {
-                try take(pkapp_use_ane(handle, $0), as: Nothing.self)
-            }
-        } else {
-            _ = try take(pkapp_use_ane(handle, nil), as: Nothing.self)
+            return try encoder.withUnsafeFileSystemRepresentation {
+                try take(pkapp_use_ane(handle, $0, Editions.device), as: Pace.self)
+            }.slow
         }
+        return try take(pkapp_use_ane(handle, nil, Editions.device), as: Pace.self).slow
     }
 
     /// What a transcription hears from the core as it goes, on its thread.

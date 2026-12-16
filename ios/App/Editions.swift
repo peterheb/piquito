@@ -69,13 +69,16 @@ enum Editions {
     }
 
     /// A model's engine, as it runs here: its edition, the model file it
-    /// loaded, and whether Core ML refused the encoder just now and the
-    /// whole .pkf's own encoder runs it instead, which a toast says.
+    /// loaded, whether Core ML refused the encoder just now and the
+    /// whole .pkf's own encoder runs it instead, which a toast says, and
+    /// whether Core ML put the encoder on the CPU without a word
+    /// (Engine.useNeuralEngine), which a toast says too.
     struct Loaded {
         let engine: Engine
         let edition: String
         let model: URL
         let refusedNow: Bool
+        var slowNow = false
     }
 
     /// The Neural Engine can't run the model, and its CPU's edition, the
@@ -115,9 +118,11 @@ enum Editions {
                 if refusingForTest {
                     throw CoreError("PIQUITO_REFUSE_NPU=1: a refusal, for a test")
                 }
-                try engine.useNeuralEngine(URL(fileURLWithPath: encoder))
+                let slow = try engine.useNeuralEngine(URL(fileURLWithPath: encoder))
                 UserDefaults.standard.set(ready(v), forKey: "neuralEngineReady." + v.name)
-                return Loaded(engine: engine, edition: r.edition, model: model, refusedNow: false)
+                return Loaded(
+                    engine: engine, edition: r.edition, model: model, refusedNow: false,
+                    slowNow: slow)
             } catch {
                 why = error.localizedDescription
                 if attempt == 1 { Thread.sleep(forTimeInterval: 1) }
