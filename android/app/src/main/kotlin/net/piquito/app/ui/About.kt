@@ -75,7 +75,8 @@ import org.json.JSONObject
  * models, Silero's VAD, and everything else, whose licenses open over About as Privacy does. As the
  * desktop's, the mascot is over the words in a portrait window or one under 600 dp wide, the words
  * as tall as they are and the mascot the rest, and beside them otherwise (app.css, .pk-about). The
- * mascot turns and chirps as the desktop's does (Mascot).
+ * mascot is the desktop's garden, its budgie home and still while a sheet is open over it, as there
+ * (Mascot).
  */
 @Composable
 fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
@@ -93,7 +94,7 @@ fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
             }
         val stage =
             @Composable { mod: Modifier ->
-                Mascot(mod)
+                Mascot(mod, resting = sheet.isNotEmpty())
             }
         if (stacked) {
             // the mascot what the words leave, and 160 dp at the least: a
