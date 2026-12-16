@@ -63,8 +63,9 @@ char *pkapp_load(const char *path);
 void pkapp_free(uint64_t handle);
 
 /* The Core ML encoder at path (NAME.mlmodelc) loaded and run once, or
- * with NULL the model's own encoder again: {} or {"error"} */
-char *pkapp_use_ane(uint64_t handle, const char *path);
+ * with NULL the model's own encoder again; device, the device's JSON:
+ * {"slow"}, whether Core ML put it on the CPU, or {"error"} */
+char *pkapp_use_ane(uint64_t handle, const char *path, const char *device);
 
 /* The recording at path transcribed: its Transcript, {"duration",
  * "complete", "model", "segments"}, and with diar (a pkapp_load_diarizer

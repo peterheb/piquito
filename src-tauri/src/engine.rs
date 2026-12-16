@@ -447,6 +447,7 @@ extern "C" {
         errlen: usize,
     ) -> c_int;
     fn pk_asr_ane_warm(a: *mut RawAsr, err: *mut c_char, errlen: usize) -> c_int;
+    fn pk_asr_ane_warm_seconds(a: *mut RawAsr) -> f64;
 }
 
 // Android's and Windows on Arm's, libpiquito's npu/qnn.c: the encoder on a
@@ -1170,6 +1171,15 @@ impl Asr {
                 .into_owned());
         }
         Ok(())
+    }
+
+    /// The seconds use_ane's run on silence took, its predictions alone
+    /// (pk_asr_ane_warm_seconds): the work of any chunk, which on Core ML's
+    /// CPU takes several times the Neural Engine's (transcribe::ane_slow);
+    /// 0 before one.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    pub fn ane_warm_seconds(&self) -> f64 {
+        unsafe { pk_asr_ane_warm_seconds(self.raw) }
     }
 
     /// The encoder on the phone's NPU (a Snapdragon's Hexagon, through

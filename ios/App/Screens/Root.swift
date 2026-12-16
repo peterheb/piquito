@@ -162,6 +162,13 @@ struct Root: View {
                 Models.shared.news = nil
             }
         }
+        // the model running other than it should, said so
+        .onChange(of: Models.shared.warning, initial: true) {
+            if let w = Models.shared.warning {
+                s.say(w, err: true)
+                Models.shared.warning = nil
+            }
+        }
         // the recording that waited for a model, once there is one
         .onChange(of: s.setup, initial: true) { startWaiting() }
         .onChange(of: s.waiting) { startWaiting() }

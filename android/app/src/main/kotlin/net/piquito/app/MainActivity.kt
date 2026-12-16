@@ -508,9 +508,11 @@ class MainActivity : ComponentActivity() {
                 follow.scroll { animateScrollToItem(item, -info.viewportSize.height / 3) }
             finder.show()
         }
+        // up for 2 s, or a second for each 20 characters of a longer toast,
+        // about the pace it is read at (iOS's AppState.say)
         LaunchedEffect(toast) {
-            if (toast != null) {
-                delay(2000)
+            toast?.let {
+                delay(maxOf(2000L, it.length * 50L))
                 toast = null
             }
         }

@@ -78,6 +78,10 @@ final class Models {
     var copying: Copy?
     /// a word for the screen's toast once a model is in use: "English model ready"
     var news: String?
+    /// the same for what went wrong, with the toast's alert rather than its
+    /// check: the Neural Engine refused the model, or Core ML runs it on the
+    /// CPU (Transcriber.model)
+    var warning: String?
     /// the model that took a retired one's place in the catalog, by name,
     /// while the retired one is in use and it is not here (retire): offered,
     /// on the start screen's line and in Manage models (its row), and

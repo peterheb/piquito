@@ -2274,9 +2274,13 @@ listen("preparing", (e) => {
   toast(t(preparing ? "model.preparing" : "model.prepared"), {
     going: preparing,
   });
-  const f = current();
-  if (f) renderWork();
+  // each file waiting on it, its row and its view, says so
+  for (const f of files) if (f.step === "loading") update(f);
 });
+/* Core ML ran the model on the processor without saying so: its run took
+   over twice the least it has on this Mac (main.rs, neural), until a
+   restart */
+listen("slow_npu", () => toast(t("model.slow_npu"), { err: true }));
 listen("download", async (e) => {
   const s = e.payload;
   // Transcribe again's, in its dialog
@@ -3039,7 +3043,7 @@ function rowBody(f) {
   else if (f.step === "reading")
     status = `<span class="pk-status">${esc(t("status.reading"))}</span>`;
   else if (f.step === "loading")
-    status = `<span class="pk-status">${esc(t(preparing ? preparingKey() : "status.loading"))}</span>`;
+    status = `<span class="pk-status">${esc(t(preparing ? "model.preparing" : "status.loading"))}</span>`;
   else if (f.step === "transcribing") {
     status =
       `<span class="pk-bar pk-mini"><i style="width:${(f.done * 100).toFixed(1)}%"></i></span>` +
@@ -3428,7 +3432,7 @@ function updateRunning(f) {
     f.step === "reading"
       ? t("status.reading")
       : f.step === "loading"
-        ? t(preparing ? preparingKey() : "status.loading")
+        ? t(preparing ? "model.preparing" : "status.loading")
         : going && f.rechecking
           ? t("status.rechecking")
           : going && f.done > 0 && f.pace > 0

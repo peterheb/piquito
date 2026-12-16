@@ -204,6 +204,12 @@ fn heard_dir(app: &AppHandle) -> Result<PathBuf, String> {
 /// theirs, which may be playing.
 static HANDED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// The app, for what is said from where no handle is passed: neural's word
+/// that Core ML put the encoder on the CPU, from any of the places that
+/// load a model.
+#[cfg(target_os = "macos")]
+static APP: std::sync::OnceLock<tauri::AppHandle> = std::sync::OnceLock::new();
+
 fn handed(id: &str) {
     HANDED.lock().unwrap().push(id.to_string());
 }
@@ -550,7 +556,20 @@ fn neural(
         asr.use_ane(Some(encoder))
     };
     match tried {
-        Ok(()) => Ok(true),
+        Ok(()) => {
+            // its run on silence over twice the least it has taken on this
+            // Mac: Core ML put it on the CPU, saying nothing, which a
+            // restart ends (transcribe::ane_slow)
+            let took = asr.ane_warm_seconds();
+            let dir = encoder.parent().unwrap_or(Path::new("."));
+            if transcribe::ane_slow(dir, &editions::Device::this().here, encoder, took) {
+                eprintln!("piquito: the Neural Engine's run took {took:.3} s, over twice its least here: Core ML's CPU");
+                if let Some(app) = APP.get() {
+                    let _ = app.emit("slow_npu", ());
+                }
+            }
+            Ok(true)
+        }
         Err(why) => {
             let _ = asr.use_ane(None);
             model::refuse_npu(encoder, &why);
@@ -3283,6 +3302,8 @@ fn main() {
         })
         .manage(AppState::default())
         .setup(|app| {
+            #[cfg(target_os = "macos")]
+            let _ = APP.set(app.handle().clone());
             // the Mac App Store's copy, in its sandbox: the user's own model
             // file and the recent list's recordings, readable again by
             // their bookmarks (scoped.rs), before anything looks for them

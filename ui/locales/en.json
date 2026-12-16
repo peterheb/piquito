@@ -159,6 +159,7 @@
   "model_file.damaged": "Model file incomplete or damaged",
   "model_file.npu": "This PC's NPU can't run the model",
   "model_file.neural_engine": "This Mac's Neural Engine can't run the model",
+  "model.slow_npu": "Transcribing on the processor, which is slower. Restarting the Mac usually fixes it.",
 
   "setup.title": "Set up transcription",
   "setup.your_langs": "Your languages: {langs}",

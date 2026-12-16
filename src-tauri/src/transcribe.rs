@@ -10,6 +10,7 @@
 
 use crate::engine::{self, Asr, Diar, Done, Model, Span, TWord};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 // A line is a sentence (pk_sentences, core/sentences.c; libpiquito's
@@ -98,6 +99,64 @@ impl Raced {
             .ok()
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default()
+    }
+}
+
+/// Whether the Neural Engine's run of encoder on silence (seconds,
+/// Asr::ane_warm_seconds) took over twice the least it has taken on this
+/// system and app build (here, Device::here): then Core ML has put it on
+/// the CPU. An M1 iPad's did that to the 2B on 2026-12-15 without a word,
+/// until it restarted (6.9x where the Neural Engine gives 21.5x); on the M4
+/// Pro, Core ML's CPU took 2.9 times the Neural Engine's run for nano and
+/// the 2B, whose own runs spread by about 15% (libpiquito's
+/// tools/ane/CLIMB.md, 2026-12-15). The least is kept in ane-pace.json in
+/// dir, the models folder, for each encoder by its name; nothing is kept
+/// of a slow run, so a restart that ends it leaves nothing to undo.
+pub fn ane_slow(dir: &Path, here: &str, encoder: &Path, seconds: f64) -> bool {
+    let name = encoder
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut k = Paced::read(dir);
+    let slow = k.took(here, &name, seconds);
+    if let Ok(text) = serde_json::to_string(&k) {
+        let _ = std::fs::write(dir.join("ane-pace.json"), text);
+    }
+    slow
+}
+
+/// What ane-pace.json keeps: the system and app build the runs were on,
+/// and each encoder's least run, in seconds.
+#[derive(Default, Serialize, Deserialize)]
+struct Paced {
+    here: String,
+    least: BTreeMap<String, f64>,
+}
+
+impl Paced {
+    fn read(dir: &Path) -> Paced {
+        std::fs::read_to_string(dir.join("ane-pace.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default()
+    }
+
+    /// A run of name's, in seconds, here: whether it took over twice the
+    /// least, which it then becomes where it took less.
+    fn took(&mut self, here: &str, name: &str, seconds: f64) -> bool {
+        if seconds <= 0.0 {
+            return false;
+        }
+        if self.here != here {
+            *self = Paced {
+                here: here.to_string(),
+                least: BTreeMap::new(),
+            };
+        }
+        let least = self.least.entry(name.to_string()).or_insert(seconds);
+        let slow = seconds > 2.0 * *least;
+        *least = least.min(seconds);
+        slow
     }
 }
 
@@ -1983,5 +2042,37 @@ mod files {
             speakers(closed),
             speakers(&end)
         );
+    }
+}
+
+#[cfg(test)]
+mod ane_pace_tests {
+    use super::Paced;
+
+    #[test]
+    fn a_run_over_twice_the_least_is_slow_and_kept_out_of_it() {
+        let mut k = Paced::default();
+        // the M4 Pro's 2B: the Neural Engine's first runs, then Core ML's CPU
+        assert!(!k.took("a", "2b.mlmodelc", 0.189));
+        assert!(!k.took("a", "2b.mlmodelc", 0.166));
+        assert!(k.took("a", "2b.mlmodelc", 0.514));
+        assert_eq!(k.least["2b.mlmodelc"], 0.166);
+        // a slow first run is the least until a faster one comes
+        assert!(!k.took("a", "nano.mlmodelc", 0.148));
+        assert!(!k.took("a", "nano.mlmodelc", 0.045));
+        assert!(k.took("a", "nano.mlmodelc", 0.136));
+        // within the Neural Engine's own spread
+        assert!(!k.took("a", "2b.mlmodelc", 0.2));
+        // nothing timed says nothing
+        assert!(!k.took("a", "2b.mlmodelc", 0.0));
+    }
+
+    #[test]
+    fn a_new_system_or_build_starts_again() {
+        let mut k = Paced::default();
+        k.took("a", "2b.mlmodelc", 0.166);
+        assert!(!k.took("b", "2b.mlmodelc", 0.514));
+        assert_eq!(k.here, "b");
+        assert_eq!(k.least.len(), 1);
     }
 }
