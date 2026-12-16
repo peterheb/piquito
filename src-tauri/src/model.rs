@@ -1320,7 +1320,10 @@ pub enum Stop {
 /// Download e into dir, from where a download that stopped left off,
 /// reporting (bytes so far, whether they are all there and being checked)
 /// as it goes; the finished file's path, once its size and SHA-256 are the
-/// published ones.
+/// published ones. The SHA-256 is taken of the bytes as they come, so that
+/// the last byte's arrival leaves a comparison, not a second reading of
+/// the file: being checked is said only of a part that came whole before
+/// (a download stopped in its check), which is read again.
 pub fn download(
     e: &Entry,
     dir: &Path,
@@ -1351,9 +1354,10 @@ pub fn download_file(
     if got > w.bytes {
         got = 0;
     }
-    if got < w.bytes {
-        got = match fetch(w, &part, &mut file, got, ctl, &mut progress) {
-            Ok(got) => got,
+    let digest = if got < w.bytes {
+        let mut hash = Sha256::new();
+        match fetch(w, &part, &mut file, got, ctl, &mut progress, &mut hash) {
+            Ok(_) => hex(hash),
             Err(stop) => {
                 // nothing kept, nothing to leave behind
                 if file.metadata().map(|m| m.len() == 0).unwrap_or(false) {
@@ -1362,11 +1366,12 @@ pub fn download_file(
                 }
                 return Err(stop);
             }
-        };
-    }
-    progress(got, true);
+        }
+    } else {
+        progress(got, true);
+        sha256(&mut file, ctl)?
+    };
     file.sync_all().map_err(write_err)?;
-    let digest = sha256(&mut file, ctl)?;
     drop(file);
     if digest != w.sha256 {
         let _ = fs::remove_file(&part);
@@ -1436,7 +1441,9 @@ fn unmark(path: &Path) {
 }
 
 /// The rest of w into file, which holds its first `got` bytes; how many it
-/// holds once the server has sent them all.
+/// holds once the server has sent them all, and hash the SHA-256 of them
+/// all: of the bytes kept, read once where the server goes on from them,
+/// then of each as it comes.
 fn fetch(
     w: &Wanted,
     part: &Path,
@@ -1444,6 +1451,7 @@ fn fetch(
     mut got: u64,
     ctl: &Ctl,
     progress: &mut impl FnMut(u64, bool),
+    hash: &mut Sha256,
 ) -> Result<u64, Stop> {
     let url = w.url.clone();
     let host = host(&url).to_string();
@@ -1475,7 +1483,7 @@ fn fetch(
         // what the part holds is not the start of this file: start again
         Err(ureq::Error::Status(416, _)) if got > 0 => {
             file.set_len(0).map_err(|err| written(part, err))?;
-            return fetch(w, part, file, 0, ctl, progress);
+            return fetch(w, part, file, 0, ctl, progress, hash);
         }
         Err(ureq::Error::Status(code, r)) => {
             let what = format!("{code} {}", r.status_text());
@@ -1516,6 +1524,21 @@ fn fetch(
         got = 0;
     }
     file.set_len(got).map_err(|err| written(part, err))?;
+    // the bytes kept, into the hash before those to come (a second or two
+    // for a gigabyte, while the download is said to go on: hashing a whole
+    // file after its last byte came stopped the progress between files)
+    *hash = Sha256::new();
+    if got > 0 {
+        file.seek(SeekFrom::Start(0))
+            .map_err(|err| written(part, err))?;
+        let kept = io::copy(&mut (&mut *file).take(got), &mut HashWriter(hash))
+            .map_err(|err| Stop::Hard(Problem::new("download.cant_check").detail(err)))?;
+        if kept != got {
+            return Err(Stop::Hard(
+                Problem::new("download.cant_check").detail(format!("{kept} of {got} bytes")),
+            ));
+        }
+    }
     file.seek(SeekFrom::Start(got))
         .map_err(|err| written(part, err))?;
     let mut body = resp.into_reader();
@@ -1550,6 +1573,7 @@ fn fetch(
         }
         file.write_all(&buf[..k])
             .map_err(|err| written(part, err))?;
+        hash.update(&buf[..k]);
         got += k as u64;
         progress(got, false);
     }
@@ -1559,6 +1583,24 @@ fn fetch(
         )));
     }
     Ok(got)
+}
+
+/// A hash as io::copy's writer: the bytes a part kept, hashed in fetch.
+struct HashWriter<'a>(&'a mut Sha256);
+
+impl Write for HashWriter<'_> {
+    fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        self.0.update(b);
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+/// A SHA-256 in the catalog's form, 64 lowercase hex digits.
+fn hex(hash: Sha256) -> String {
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 pub(crate) fn sha256(file: &mut File, ctl: &Ctl) -> Result<String, Stop> {
@@ -1576,7 +1618,7 @@ pub(crate) fn sha256(file: &mut File, ctl: &Ctl) -> Result<String, Stop> {
         }
         hash.update(&buf[..k]);
     }
-    Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    Ok(hex(hash))
 }
 
 /// A file that could not be written, for the window.
@@ -1939,6 +1981,112 @@ mod tests {
             assert!(old.is_dir() && !new.exists());
         }
         let _ = fs::remove_dir_all(&parent);
+    }
+
+    /// A server of body on 127.0.0.1 for requests requests, each answered
+    /// whole (200) or, asked for a range from n, its rest (206); its URL.
+    fn serve(body: Vec<u8>, requests: usize) -> String {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/x.pkf", l.local_addr().unwrap());
+        std::thread::spawn(move || {
+            for s in l.incoming().take(requests) {
+                let mut s = s.unwrap();
+                let (mut req, mut b) = (Vec::new(), [0u8; 1024]);
+                while !req.windows(4).any(|w| w == b"\r\n\r\n") {
+                    let k = s.read(&mut b).unwrap();
+                    if k == 0 {
+                        break;
+                    }
+                    req.extend_from_slice(&b[..k]);
+                }
+                let from = String::from_utf8_lossy(&req)
+                    .to_lowercase()
+                    .lines()
+                    .find_map(|l| l.strip_prefix("range: bytes=").map(String::from))
+                    .and_then(|r| r.trim_end_matches('-').parse::<usize>().ok());
+                let n = body.len();
+                let head = match from {
+                    Some(f) => format!(
+                        "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes {f}-{}/{n}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        n - 1,
+                        n - f
+                    ),
+                    None => format!("HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n"),
+                };
+                let _ = s.write_all(head.as_bytes());
+                let _ = s.write_all(&body[from.unwrap_or(0)..]);
+            }
+        });
+        url
+    }
+
+    /// A download's SHA-256 is of its bytes as they come, never said to be
+    /// checking (PKT-67: the check of one file stopped the progress before
+    /// the next): fresh, and gone on from a part, whose kept bytes count;
+    /// a kept part that is not the file's start, and a server's other
+    /// bytes, fail it as damaged and leave nothing; a part that came whole
+    /// before is read again, said as checking.
+    #[test]
+    fn a_download_is_checked_as_its_bytes_come() {
+        let data = scratch("as-they-come");
+        let dir = data.join("models");
+        fs::create_dir_all(&dir).unwrap();
+        let body: Vec<u8> = (0..300_000u32).map(|i| (i * 7 % 251) as u8).collect();
+        let sha: &'static str = Box::leak(format!("{:x}", Sha256::digest(&body)).into_boxed_str());
+        let wanted = |url: String| Wanted {
+            name: "x".into(),
+            url,
+            bytes: body.len() as u64,
+            sha256: sha,
+            part: dir.join("x.pkf.part"),
+            dst: dir.join("x.pkf"),
+        };
+        let run = |w: &Wanted| {
+            let mut checking = false;
+            let r = download_file(w, &Ctl::default(), |_, c| checking |= c);
+            (r, checking)
+        };
+        let damaged = |r: Result<PathBuf, Stop>| match r {
+            Err(Stop::Hard(p)) => p.key == "download.damaged",
+            _ => false,
+        };
+        let again = |w: &Wanted| {
+            let _ = fs::remove_file(&w.dst);
+            let _ = fs::remove_file(marker_of(&w.dst));
+        };
+        // fresh
+        let w = wanted(serve(body.clone(), 1));
+        let (r, checking) = run(&w);
+        assert_eq!(fs::read(r.ok().unwrap()).unwrap(), body);
+        assert!(!checking && !w.part.exists());
+        // gone on from a third of it
+        again(&w);
+        fs::write(&w.part, &body[..100_000]).unwrap();
+        let w = wanted(serve(body.clone(), 1));
+        let (r, checking) = run(&w);
+        assert_eq!(fs::read(r.ok().unwrap()).unwrap(), body);
+        assert!(!checking);
+        // a kept part with one bit not the file's
+        again(&w);
+        let mut kept = body[..100_000].to_vec();
+        kept[5] ^= 1;
+        fs::write(&w.part, &kept).unwrap();
+        let w = wanted(serve(body.clone(), 1));
+        assert!(damaged(run(&w).0));
+        assert!(!w.part.exists() && !w.dst.exists());
+        // a server that sends one bit other
+        let mut other = body.clone();
+        other[250_000] ^= 1;
+        let w = wanted(serve(other, 1));
+        assert!(damaged(run(&w).0));
+        assert!(!w.part.exists() && !w.dst.exists());
+        // a part that came whole before: no request, read again
+        fs::write(&w.part, &body).unwrap();
+        let w = wanted(String::new());
+        let (r, checking) = run(&w);
+        assert_eq!(fs::read(r.ok().unwrap()).unwrap(), body);
+        assert!(checking);
+        let _ = fs::remove_dir_all(&data);
     }
 
     #[test]

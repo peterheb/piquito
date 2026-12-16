@@ -14,13 +14,17 @@ struct Setup: View {
         let m = Models.shared
         if let c = m.copying {
             Copying(c: c)
-        } else if let d = Downloads.shared.state {
-            // a page of its own for each download, the speaker models' after
-            // the model's: its bar starts empty, not drawn back from full
+        } else if let raw = Downloads.shared.state {
+            // setup's model and the speaker models after it as one download,
+            // one page, its figure going on where the model's ended
+            // (Downloads.shown); any other a page of its own, its bar
+            // starting empty, not drawn back from full
+            let d = Downloads.shared.shown(raw)
             if d.step == .failed {
                 Failed(d: d)
             } else {
-                Downloading(d: d, waiting: waiting).id(d.name)
+                Downloading(d: d, waiting: waiting)
+                    .id(Downloads.shared.setupModel?.name ?? d.name)
             }
         } else if Transcriber.shared.preparing {
             Preparing()
@@ -367,13 +371,16 @@ private struct Downloading: View {
     let waiting: Int
 
     var body: some View {
-        let name = Models.shared.offers.first { $0.name == d.name }.map { label($0.key) } ?? d.name
+        // the speaker models after setup's model, under its title
+        let of = Downloads.shared.speakers ? Downloads.shared.setupModel?.name : nil
+        let model = of ?? d.name
+        let name = Models.shared.offers.first { $0.name == model }.map { label($0.key) } ?? model
         let done = d.total > 0 ? Double(d.got) / Double(d.total) : 0
         let paused = d.step == .paused
         Screen {
             WordmarkButton()
             Intro(
-                title: Downloads.shared.speakers
+                title: Downloads.shared.speakers && of == nil
                     ? L("download_title_speakers") : L("download_title", name),
                 text: L("download_from", d.name, "models.piquito.net"))
             VStack(spacing: 12) {

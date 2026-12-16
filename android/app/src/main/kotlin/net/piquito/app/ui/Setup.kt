@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.piquito.app.Copy
 import net.piquito.app.Download
+import net.piquito.app.Downloads
 import net.piquito.app.Models
 import net.piquito.app.Offer
 import net.piquito.app.R
@@ -112,7 +113,9 @@ fun Setup(
         download.step == "failed" -> Failed(download, a)
         // a page of its own for each download, the speaker models' after the
         // model's: its bar starts empty, not drawn back from full
-        else -> key(download.name) { Downloading(offers, download, waiting, a) }
+        // setup's model and the speaker models after it one view (Downloads.shown)
+        else ->
+            key(Downloads.setupName ?: download.name) { Downloading(offers, download, waiting, a) }
     }
 }
 
@@ -413,14 +416,18 @@ private fun why(res: Resources, o: Offer, r: Ranked, langs: List<String>): Strin
 private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: SetupActions) {
     val p = pk
     val res = LocalResources.current
-    val label = offers.find { it.name == d.name }?.let { Models.label(res, it.key) } ?: d.name
-    val done = if (d.total > 0) d.got.toDouble() / d.total else 0.0
+    // setup's model and the speaker models after it as one download, under its title
+    val shown = Downloads.shown(LocalContext.current, d)
+    val of = Downloads.setupName?.takeIf { d.name == Speakers.offer?.name }
+    val model = of ?: d.name
+    val label = offers.find { it.name == model }?.let { Models.label(res, it.key) } ?: model
+    val done = if (shown.total > 0) shown.got.toDouble() / shown.total else 0.0
     val paused = d.step == "paused"
     Screen(
         top = {
             WordmarkButton(a.about)
             Intro(
-                if (d.name == Speakers.offer?.name) {
+                if (of == null && d.name == Speakers.offer?.name) {
                     stringResource(R.string.download_title_speakers)
                 } else {
                     stringResource(R.string.download_title, label)
@@ -442,7 +449,7 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
                     // S25's edition; Peter's S25, rc.3)
                     Figure(percent(done))
                     Text(
-                        progress(res, d),
+                        progress(res, shown),
                         style = Type.stamp,
                         color = p.inkMuted,
                         modifier = Modifier.padding(bottom = 4.dp),
@@ -493,9 +500,10 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Failed(d: Download, a: SetupActions) {
+private fun Failed(download: Download, a: SetupActions) {
     val p = pk
     val res = LocalResources.current
+    val d = Downloads.shown(LocalContext.current, download)
     val done = if (d.total > 0) d.got.toDouble() / d.total else 0.0
     Screen(
         top = {

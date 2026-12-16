@@ -2182,11 +2182,29 @@ async function go() {
   }
 }
 
+/* What setup's progress shows of dl: its model and the speaker models
+   after it (speakersNext) as one download, from their bytes together, the
+   speakers' counted on from the model's whole (dl.after), so that the
+   figure goes on where the model's ended rather than starting again under
+   another title (PKT-67) */
+function shownDl() {
+  if (dl.after)
+    return { got: dl.after.bytes + dl.got, total: dl.after.bytes + dl.total };
+  if (!dl.speakers && speakersNext && wantSpeakers())
+    return {
+      got: dl.got + st.diarizer.kept,
+      total: dl.total + st.diarizer.need,
+    };
+  return { got: dl.got, total: dl.total };
+}
+
 function downloadHtml() {
-  const m = st.catalog.find((x) => x.name === dl.name);
-  const title = dl.speakers
-    ? t("download.title_speakers")
-    : t("download.title", { label: m ? labelOf(m) : dl.name });
+  const name = dl.after ? dl.after.name : dl.name;
+  const m = st.catalog.find((x) => x.name === name);
+  const title =
+    dl.speakers && !dl.after
+      ? t("download.title_speakers")
+      : t("download.title", { label: m ? labelOf(m) : name });
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead">${esc(title)}</h1>
       <p class="pk-text">${t("download.from_html", { file: esc(dl.name), host: '<span id="dl-host"></span>' })}</p></div>
@@ -2204,8 +2222,9 @@ function downloadHtml() {
 /* What stopped it in a few words, what it has kept, and the particulars
    folded away */
 function failedHtml() {
+  const shown = shownDl();
   const stopped = dl.got
-    ? t("download.stopped_at", { got: mb(dl.got), total: mb(dl.total) })
+    ? t("download.stopped_at", { got: mb(shown.got), total: mb(shown.total) })
     : t("download.nothing_yet");
   const detail = (dl.problem && dl.problem.detail) || "";
   return `${WORDMARK()}
@@ -2225,7 +2244,8 @@ function failedHtml() {
 
 function updateDownload() {
   const mode = setupMode();
-  const p = dl.total ? dl.got / dl.total : 0;
+  const shown = shownDl();
+  const p = shown.total ? shown.got / shown.total : 0;
   const bar = $("dl-bar");
   bar.firstElementChild.style.width = `${(p * 100).toFixed(1)}%`;
   bar.setAttribute("aria-valuenow", percent(p));
@@ -2240,11 +2260,8 @@ function updateDownload() {
     return;
   }
   $("dl-host").textContent = dl.host || "models.piquito.net";
-  // the share that is here, checking or not: an edition of two files (a
-  // .pkf and its Neural Engine or QNN encoder) is checked after each, and
-  // 100% for the first one's check read as done, then fell back
   $("dl-pct").textContent = `${percent(p)}%`;
-  const sizes = { got: mb(dl.got), total: mb(dl.total) };
+  const sizes = { got: mb(shown.got), total: mb(shown.total) };
   let nums = t("download.progress", sizes);
   if (dl.step === "checking") nums = t("download.checking");
   else if (dl.step === "paused") nums = t("download.progress_paused", sizes);
@@ -2252,7 +2269,7 @@ function updateDownload() {
     nums = t("download.progress_speed", {
       ...sizes,
       speed: num(dl.speed / 1e6, 1),
-      left: timeLeft((dl.total - dl.got) / dl.speed),
+      left: timeLeft((shown.total - shown.got) / dl.speed),
     });
   $("dl-nums").textContent = nums;
   const pause = $("dl-pause");
@@ -2308,14 +2325,17 @@ listen("download", async (e) => {
       dl = {
         name: st.diarizer.name,
         step: "downloading",
-        got: 0,
+        got: st.diarizer.kept,
         total: st.diarizer.need,
-        speed: 0,
+        // the model's last rate, until the speakers' own is known (a
+        // second or more: download.rs), for a time left that holds
+        speed: s.speed,
         host: s.host,
         problem: null,
         retry: false,
         trying: false,
         speakers: true,
+        after: { name: s.name, bytes: s.total },
       };
       setupKey = "";
       renderSetup();
@@ -5444,7 +5464,12 @@ async function diarizerDownload(s) {
       else if (s.problem) toastErr(s.problem);
       return;
     }
-    dl = { ...s, speakers: true };
+    dl = {
+      ...s,
+      speakers: true,
+      after: dl.after,
+      speed: s.speed || (s.step === "downloading" ? dl.speed : 0),
+    };
     if (viewName() === "setup") renderSetup();
     return;
   }
