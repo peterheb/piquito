@@ -6951,13 +6951,12 @@ function loadScript(src) {
   return scripts[src];
 }
 
-/* The mascot's model and viewer, the first time About opens: 22 KB and
-   7 KB of the app's assets, compressed. */
+/* About's scene (mascot.js), the first time About opens: about 20 KB of
+   the app's assets, compressed. */
 function loadMascot() {
   mascotFiles =
     mascotFiles ||
-    loadScript("mascot-model.js")
-      .then(() => loadScript("mascot.js"))
+    loadScript("mascot.js")
       .then(() => {
         mascot = drawMascot($("about-stage"), $("mascot"));
       })

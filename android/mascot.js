@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-/* app/src/main/res/drawable-nodpi/mascot.png: About's mascot as the
-   desktop's About draws it at rest (ui/mascot.js, without motion), rendered
+/* app/src/main/res/drawable-nodpi/mascot.png: About's mascot at rest
+   (android/mascot-voxel.js, the desktop's About through 1.0.0, without
+   motion), rendered
    by Chromium's WebGL 2 on a transparent ground, for the Android app, which
    shows it still. The picture is the scene's own box (mascot.js, draw: 70 x
    1.08 high, rxz x 1.07 either side), so that fitting it into a stage
@@ -50,8 +51,12 @@ const TALL = 1200;
   await page.setContent(`<style>html,body{margin:0;background:transparent}#stage{position:relative}
     canvas{position:absolute;inset:0;width:100%;height:100%;display:block}</style>
     <div id="stage"><canvas id="mascot"></canvas></div>`);
-  await page.addScriptTag({ path: path.join(root, "ui", "mascot-model.js") });
-  await page.addScriptTag({ path: path.join(root, "ui", "mascot.js") });
+  await page.addScriptTag({
+    path: path.join(root, "android", "mascot-model.js"),
+  });
+  await page.addScriptTag({
+    path: path.join(root, "android", "mascot-voxel.js"),
+  });
   const ok = await page.evaluate((tall) => {
     const halfH = 70 * 1.08,
       halfW = MASCOT.rxz * 1.07;

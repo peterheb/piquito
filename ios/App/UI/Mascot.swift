@@ -2,10 +2,10 @@ import MetalKit
 import SwiftUI
 import simd
 
-/// The mascot on About: a budgie of voxels, as the desktop draws it
-/// (ui/mascot.js, which this follows function by function; its WebGL 2 is
+/// The mascot on About: a budgie of voxels, as the desktop drew it through 1.0.0
+/// (android/mascot-voxel.js, which this follows function by function; its WebGL 2 is
 /// Metal here, and the shaders are at the foot of this file). Its model is mascot.json,
-/// the desktop's mascot-model.js without its wrapper (scripts/mascot.py
+/// android/mascot-model.js without its wrapper (scripts/mascot.py
 /// writes both). The first time it is shown it turns once; then it turns
 /// and tilts under a finger, spins on when flung and turns back home 4.5 s
 /// after it is let go, hops and talks at a tap, and glances toward a
@@ -682,7 +682,7 @@ final class MascotStage: MTKView, MTKViewDelegate {
     }
 }
 
-/// The shaders, as the desktop's are (ui/mascot.js): the voxels under a key
+/// The shaders, as android/mascot-voxel.js's are: the voxels under a key
 /// light from the upper left, a weak fill from the right and a sky over a
 /// ground for the ambient, and the shadow on the ground, a soft blob under
 /// the bird on one quad. Compiled when the stage is made, from this text, so

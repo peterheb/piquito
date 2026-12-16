@@ -65,16 +65,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The mascot on About: a budgie of voxels, as the desktop draws it (ui/mascot.js, which this
- * follows function by function, its WebGL 2 here OpenGL ES 3.0 and its shaders the same text) and
- * as iOS does (ios/App/UI/Mascot.swift). Its model is assets/mascot.json, the desktop's
- * mascot-model.js without its wrapper (scripts/mascot.py writes all three). The first time it is
- * shown in a run it turns once; then it turns and tilts under a finger, spins on when flung and
- * turns back home 4.5 s after it is let go, hops and talks at a tap, and glances toward a mouse's
- * pointer (a Googlebook's, or a phone's on a desk). It draws only while something moves. With
- * Remove animations on it neither turns by itself nor hops. Until its voxels are meshed, and where
- * there is no OpenGL ES 3.0, the picture of it at rest (android/mascot.js), which a frame at rest
- * is drawn over.
+ * The mascot on About: a budgie of voxels, as the desktop drew it through 1.0.0
+ * (android/mascot-voxel.js, which this follows function by function, its WebGL 2 here OpenGL ES 3.0
+ * and its shaders the same text) and as iOS does (ios/App/UI/Mascot.swift). Its model is
+ * assets/mascot.json, android/mascot-model.js without its wrapper (scripts/mascot.py writes all
+ * three). The first time it is shown in a run it turns once; then it turns and tilts under a
+ * finger, spins on when flung and turns back home 4.5 s after it is let go, hops and talks at a
+ * tap, and glances toward a mouse's pointer (a Googlebook's, or a phone's on a desk). It draws only
+ * while something moves. With Remove animations on it neither turns by itself nor hops. Until its
+ * voxels are meshed, and where there is no OpenGL ES 3.0, the picture of it at rest
+ * (android/mascot.js), which a frame at rest is drawn over.
  */
 @Composable
 fun Mascot(modifier: Modifier = Modifier) {
@@ -971,7 +971,7 @@ private class Render(
     }
 }
 
-// The shaders, the desktop's text (ui/mascot.js): the voxels under a key light
+// The shaders, android/mascot-voxel.js's text: the voxels under a key light
 // from the upper left, a weak fill from the right and a sky over a ground for
 // the ambient, and the shadow on the ground, a soft blob under the bird on one
 // quad.

@@ -1,5 +1,5 @@
 # made by scripts: formatted by what writes them
-ui/mascot-model.js
+android/mascot-model.js
 ui/notices.js
 ui/tokens.css
 # the design system's own files, as it publishes them

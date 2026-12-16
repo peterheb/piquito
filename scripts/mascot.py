@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """
-ui/mascot-model.js, the voxel model of the mascot on the About view: a budgie
-("little parakeet") with a speech bubble, whose waveform ui/mascot.js
-animates, and a transcript card. No headphones and no microphone: those are
+The voxel model of the phones' About mascot: a budgie ("little parakeet")
+with a speech bubble, whose waveform moves when it talks, and a transcript
+card. The desktop's About drew it too through 1.0.0; it now has a 2D scene
+(ui/mascot.js). It is written three ways: android/mascot-model.js, for
+android/mascot-voxel.js, the WebGL renderer the phones' ports follow and
+android/mascot.js renders the Android still from; and mascot.json, for the
+iOS and Android apps. No headphones and no microphone: those are
 the stock pictures design/README.md rules out.
 
     python3 scripts/mascot.py              # needs numpy
@@ -787,12 +791,12 @@ def generate():
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=os.path.join(root, "ui", "mascot-model.js"))
+    ap.add_argument("--out", default=os.path.join(root, "android", "mascot-model.js"))
     args = ap.parse_args()
     data, voxels = generate()
     js = (
         "/* The mascot's voxels, from scripts/mascot.py: each chunk's cells as runs of\n"
-        "   palette indices, for ui/mascot.js. */\n"
+        "   palette indices, for android/mascot-voxel.js. */\n"
         "const MASCOT = " + json.dumps(data, separators=(",", ":")) + ";\n"
     )
     with open(args.out, "w") as fh:

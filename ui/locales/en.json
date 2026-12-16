@@ -435,7 +435,7 @@
   "save_all.count_later": "{n} x .{ext}, {later} more as they finish",
 
   "about.open": "About Piquito",
-  "about.mascot": "Piquito's mascot, a budgie beside a speech bubble and a transcript. Drag it or use the arrow keys to turn it; click it or press Enter and it chirps.",
+  "about.mascot": "Piquito's mascot, a budgie at its birdhouse in a garden. Click it or press Enter and it chirps. The arrow keys send it to another perch, and the birdhouse, the tree, the daisy and the sky each answer a click.",
   "about.tagline_html": "Speech to text on this computer, with open models.",
   "about.version": "Version {version}\u00a0· {backend}",
   "about.version_store": "Version {version}\u00a0· Microsoft Store\u00a0· {backend}",
