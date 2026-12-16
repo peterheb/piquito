@@ -491,12 +491,15 @@ final class Transcriber {
                 step = .reading
                 Continued.update()
                 let progress = Engine.Progress()
+                // the clock starts with the engine's call (below), as
+                // Android's does, not with the first chunk's audio, which
+                // comes once that chunk is done: a 2 min WAV on the Neural
+                // Engine, whose chunks end together, read 0.17 s and 700x
+                // real time for nano (the 16e, 2026-12-16)
                 let box = TimeBox()
                 // with each chunk while the recording is read (the length the
-                // track gives, the loudness so far) and at the end with its
-                // own: the pace is timed from the first
+                // track gives, the loudness so far) and at the end with its own
                 progress.audio = { duration, fps, peaks in
-                    box.start()
                     Task { @MainActor in
                         self.duration = duration
                         self.fps = fps
@@ -528,14 +531,18 @@ final class Transcriber {
                     var t =
                         try diarizer.map { file in
                             try Speakers.with(file) {
-                                try engine.transcribe(
+                                box.start()
+                                return try engine.transcribe(
                                     url, name: name, diar: $0, language: told, clean: clean,
                                     progress: progress)
                             }
                         }
-                        ?? engine.transcribe(
-                            url, name: name, diar: nil, language: told, clean: clean,
-                            progress: progress)
+                        ?? {
+                            box.start()
+                            return try engine.transcribe(
+                                url, name: name, diar: nil, language: told, clean: clean,
+                                progress: progress)
+                        }()
                     if t.complete {
                         let item = RecentItem(
                             id: id, path: path, name: name, duration: t.duration,
@@ -631,7 +638,7 @@ final class Transcriber {
     }
 }
 
-/// When a transcription's audio was read, for the seconds it spent
+/// When a transcription began, at the engine's call, for the seconds it spent
 /// transcribing, on the work's thread.
 private final class TimeBox: @unchecked Sendable {
     private let lock = NSLock()
