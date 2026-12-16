@@ -70,7 +70,9 @@ if (-not (Test-Path $model)) {
 } elseif ($npu -and (Test-Path "$npu")) {
     $model = "$npu".Trim()
 }
-$on = if ($cpu) { @('--cpu') } else { @() }
+# an array whatever the answer: an if statement unrolls a one-element
+# array, and @on would then splat '--cpu' a character at a time
+$on = @(if ($cpu) { '--cpu' })
 $files = $chapters | ForEach-Object { Join-Path $Dir $_.Name }
 # each transcript scored against the reference beside this script (alicebench.sh says how)
 $ref = Join-Path $PSScriptRoot 'alicebench\ref'
