@@ -183,6 +183,25 @@ enum JSONValue: Codable, Equatable {
         case .object(let o): try c.encode(o)
         }
     }
+
+    /// An object's value at key; nil for anything else.
+    subscript(key: String) -> JSONValue? {
+        if case .object(let o) = self { return o[key] }
+        return nil
+    }
+
+    var string: String? {
+        if case .string(let s) = self { return s }
+        return nil
+    }
+}
+
+extension Transcript {
+    /// Whether it was written clean, as its model was asked (format.rs,
+    /// Asked's style, "clean"; null for the model's own, verbatim): a
+    /// passage heard again is too, so that one transcript is one style
+    /// (recent.rs, Transcript::clean).
+    var clean: Bool { made?["asked"]?["style"]?.string == "clean" }
 }
 
 enum Core {

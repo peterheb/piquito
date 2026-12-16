@@ -28,6 +28,12 @@ final class AppState {
 
     /// Share's choice: each sentence's time before it in .txt and .md
     var times: Bool { didSet { UserDefaults.standard.set(times, forKey: "times") } }
+    /// The model menu's Transcript choice: new transcripts written clean,
+    /// without "uh", "um" and repeated words, by a model that writes both
+    /// ways (engine.rs, style_for); one choice for every such model, and
+    /// verbatim to begin with, as a transcript is the words said unless
+    /// someone asks for less (model.rs, Prefs::clean).
+    var clean: Bool { didSet { UserDefaults.standard.set(clean, forKey: "clean") } }
     /// the strip's choice of how times are written
     var base: Timebase {
         didSet {
@@ -77,6 +83,7 @@ final class AppState {
     private init() {
         let d = UserDefaults.standard
         times = d.bool(forKey: "times")
+        clean = d.bool(forKey: "clean")
         base = Timebase(
             frames: d.bool(forKey: "frames"), fps: d.object(forKey: "fps") as? Double ?? 24,
             videoRate: d.object(forKey: "video_rate") as? Bool ?? true)
@@ -137,8 +144,9 @@ final class AppState {
     /// recording transcribed with the catalog model name, for that run
     /// alone, the transcript kept as an earlier version of the new one. Its
     /// recording as the list finds it, where it was opened from there; told
-    /// language unless "".
-    func transcribeAgain(with name: String, language: String = "") {
+    /// language unless "", and written clean or verbatim as the sheet's
+    /// Transcript switch says, whatever the model menu's choice.
+    func transcribeAgain(with name: String, language: String = "", clean: Bool) {
         let t = Transcriber.shared
         guard !t.running else { return }
         var url = t.url
@@ -156,7 +164,7 @@ final class AppState {
         renaming = nil
         Player.shared.release()
         finder.clear()
-        t.start(url, again: name, told: language)
+        t.start(url, again: name, told: language, clean: clean)
     }
 
     /// A recording sent to Piquito from another app: Open in, or the share

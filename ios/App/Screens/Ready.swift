@@ -403,8 +403,11 @@ private struct LiveRow: View {
         let pct = percent(t.done)
         let (status, ink): (String, Color) = {
             switch t.step {
-            case .loading: return (L("status_loading"), Pk.inkMuted)
-            case .reading: return (L("status_reading"), Pk.inkMuted)
+            // while Core ML compiles the model's encoder, that (Transcriber.preparing)
+            case .loading:
+                return (L(t.preparing ? "status_preparing" : "status_loading"), Pk.inkMuted)
+            case .reading:
+                return (L(t.preparing ? "status_preparing" : "status_reading"), Pk.inkMuted)
             case .transcribing: return (L("status_transcribing", pct), Pk.inkMuted)
             case .stopped: return (L("status_stopped_at", pct), Pk.inkMuted)
             case .done: return (L("status_done"), Pk.ok)

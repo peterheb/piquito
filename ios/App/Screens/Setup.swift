@@ -570,53 +570,62 @@ private struct Preparing: View {
 }
 
 /// The model in use on the start screen's top edge, a ghost button whose
-/// menu is the desktop's (app.js, modelMenu): each catalog model for what
-/// it is for and whether it is here, the one in use checked; a model file
-/// of one's own while it is in use; Open a model file; and Manage models.
-/// A model that is not here is downloaded.
+/// menu is the desktop's (app.js, modelMenu): what the model in use is
+/// asked, the models here to choose from, and Manage models. First,
+/// Transcript, Verbatim or Clean, where the model in use writes both ways
+/// (the catalog's clean, model.rs): one choice for every such model,
+/// verbatim to begin with (AppState.clean). Then each model here by its
+/// full name, the one in use checked, and a model file of one's own while
+/// it is in use. What each model is for, the others to download and Open a
+/// model file are Manage models' (Add a model), where there is room to say
+/// so.
 struct ModelMenu: View {
     var body: some View {
         let m = Models.shared
+        let s = AppState.shared
         let title =
             m.own.map { m.labelOf($0.path) } ?? m.offers.first { $0.name == m.model }.map {
                 label($0.key)
             } ?? ""
+        // the catalog model in use; a file of one's own is none's here, since
+        // one that is a catalog model's .pkf byte for byte is taken in as
+        // that model (Models.open), so its Transcript choice isn't offered
+        let using = m.own == nil ? m.model.flatMap { m.offer($0) } : nil
         Menu {
-            ForEach(m.offers) { o in
-                let on = m.own == nil && o.name == m.model
-                // a toggle, as the speakers' menu has (Who, WhoItems): the
-                // chosen one's check in the menu's own column, at every text
-                // size; a checkmark label indented it 36 pt, and at AX sizes
-                // iOS drops a label's icon, which left none chosen (the iOS
-                // sweep, 2026-12-07)
-                Toggle(
-                    isOn: Binding(
-                        get: { on },
-                        set: { _ in
-                            guard !on else { return }
-                            if o.have {
+            if using?.entry.clean == true {
+                Section(L("models_transcript")) {
+                    style(L("models_verbatim"), clean: false, on: !s.clean)
+                    style(L("models_clean"), clean: true, on: s.clean)
+                }
+            }
+            Section {
+                // the models here, and the one in use even where it isn't:
+                // a retired model in use shows as its successor's row
+                ForEach(m.offers.filter { $0.have || (m.own == nil && $0.name == m.model) }) { o in
+                    let on = m.own == nil && o.name == m.model
+                    // a toggle, as the speakers' menu has (Who, WhoItems): the
+                    // chosen one's check in the menu's own column, at every
+                    // text size; a checkmark label indented it 36 pt, and at
+                    // AX sizes iOS drops a label's icon, which left none
+                    // chosen (the iOS sweep, 2026-12-07)
+                    Toggle(
+                        full(o.key),
+                        isOn: Binding(
+                            get: { on },
+                            set: { _ in
+                                guard !on, o.have else { return }
                                 Models.shared.use(o.name)
                                 Transcriber.shared.prepare()
                                 AppState.shared.say(L("models_using", label(o.key)))
-                            } else {
-                                Downloads.shared.start(o)
-                            }
-                        })
-                ) {
-                    Text(label(o.key))
-                    // a retired model in use is its successor's row, and is here
-                    Text(
-                        about(o.key) + dot
-                            + (o.have || (on && o.name == m.successor)
-                                ? L("models_downloaded") : sizeText(o.bytes)))
+                            }))
+                }
+                if let own = m.own {
+                    Toggle(m.labelOf(own.path), isOn: .constant(true))
                 }
             }
-            if let own = m.own {
-                Toggle(m.labelOf(own.path), isOn: .constant(true))
+            Section {
+                Button(L("models_manage")) { AppState.shared.managing = true }
             }
-            Divider()
-            Button(L("models_open_file")) { AppState.shared.pick = .model }
-            Button(L("models_manage")) { AppState.shared.managing = true }
         } label: {
             HStack(spacing: 6) {
                 Text(title).font(PkType.ui.font(14)).lineLimit(2)
@@ -630,5 +639,19 @@ struct ModelMenu: View {
         // cap in): the chevron's ink on the column's edge, as the desktop's (the
         // layout audit: at -12 it stood 3.5 in)
         .padding(.trailing, -15.5)
+    }
+
+    /// Verbatim or Clean, a toggle as the models are; a choice that changes
+    /// it says what it does.
+    private func style(_ text: String, clean: Bool, on: Bool) -> some View {
+        Toggle(
+            text,
+            isOn: Binding(
+                get: { on },
+                set: { _ in
+                    guard !on else { return }
+                    AppState.shared.clean = clean
+                    AppState.shared.say(L(clean ? "models_clean_on" : "models_verbatim_on"))
+                }))
     }
 }
