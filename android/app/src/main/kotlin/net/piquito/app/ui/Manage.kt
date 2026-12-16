@@ -57,7 +57,7 @@ import net.piquito.app.Ranked
 import net.piquito.app.Speakers
 import net.piquito.app.jobLine
 import net.piquito.app.jobStopped
-import net.piquito.app.mb
+import net.piquito.app.mbIn
 import net.piquito.app.numberInUnitOf
 
 /** What Manage models does with what it is asked. */
@@ -711,11 +711,13 @@ private fun offerLine(
     if (d != null) {
         val got = minOf(d.got, bytes)
         return when (d.step) {
+            // Try again once: on the bar in a job of two or more, which goes on with this one
+            // and then the rest, as the row's Stop is the bar's there
             "failed",
             "paused" ->
                 Offering(
-                    res.getString(R.string.download_stopped_at, mb(got), mb(bytes)),
-                    res.getString(R.string.download_try_again),
+                    res.getString(R.string.download_stopped_at, mbIn(res, got), mbIn(res, bytes)),
+                    res.getString(R.string.download_try_again).takeUnless { job.several },
                     a.retry,
                 )
             "checking" -> Offering(res.getString(R.string.download_checking))
@@ -779,10 +781,10 @@ private fun OfferLine(line: Offering, modifier: Modifier = Modifier) {
 /**
  * Over the list (app.js, updatesBar): Update all, with what the updates come to, where two or more
  * models have newer files; while a job of two or more goes, its one figure and Stop; where its one
- * under way stopped, how far it had got and Try again. Update all stays while one update goes
- * alone, which it then joins the rest to, where app.js's goes until the job ends: gone, the list
- * rose by the bar's 56 dp under a finger on its way to a second Update, which on the S24 came down
- * on Add a model (2026-12-16).
+ * under way stopped, how far it had got and Try again, the job's one (its row says where, with
+ * none). Update all stays while one update goes alone, which it then joins the rest to: gone, the
+ * list rose by the bar's 56 dp under a finger on its way to a second Update, which on the S24 came
+ * down on Add a model (2026-12-16).
  */
 private fun updatesBar(
     res: Resources,

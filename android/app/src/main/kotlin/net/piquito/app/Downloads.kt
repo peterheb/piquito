@@ -908,12 +908,12 @@ object Downloads {
  * else gigabytes to a tenth, "0.4 GB of 3.3 GB" and not "382 MB of 3.3 GB".
  */
 fun inUnitOf(res: Resources, bytes: Long, total: Long): String =
-    if (total < 1_000_000_000L) res.getString(R.string.setup_size, mb(bytes))
+    if (total < 1_000_000_000L) res.getString(R.string.setup_size, mbIn(res, bytes))
     else res.getString(R.string.setup_size_gb, tenths(res, bytes))
 
 /** The number alone of inUnitOf, for words that give the unit once: "382 of 479 MB". */
 fun numberInUnitOf(res: Resources, bytes: Long, total: Long): String =
-    if (total < 1_000_000_000L) mb(bytes) else tenths(res, bytes)
+    if (total < 1_000_000_000L) mbIn(res, bytes) else tenths(res, bytes)
 
 /** Gigabytes to a tenth, in the screen's locale's digits. */
 private fun tenths(res: Resources, bytes: Long): String =
@@ -949,6 +949,14 @@ fun jobStopped(res: Resources, q: Queue, d: Download?): String {
 
 /** Megabytes as the desktop counts them, a million bytes, whole (app.js, mb). */
 fun mb(bytes: Long): String = (bytes / 1e6).roundToLong().toString()
+
+/**
+ * mb's megabytes in the screen's locale's digits and grouping, as app.js's num(mb(b)) writes them:
+ * "2,186" in English, "2.186" in German, where mb's "2186" is no one's way of writing it (the 2B's
+ * stopped update on the S24, "Stopped at 10 of 2186 MB", 2026-12-16).
+ */
+fun mbIn(res: Resources, bytes: Long): String =
+    String.format(res.configuration.locales[0], "%,d", (bytes / 1e6).roundToLong())
 
 /** The fraction done, as a whole percent, down (app.js, percent). */
 fun percent(x: Double): Int = (x.coerceIn(0.0, 1.0) * 100).toInt()

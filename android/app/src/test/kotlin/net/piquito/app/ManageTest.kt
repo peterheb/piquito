@@ -297,7 +297,24 @@ class ManageTest {
         )
         compose.onNodeWithText("Stopped at 0.4\u00a0GB of 1.1\u00a0GB").assertExists()
         compose.onNodeWithText("Stopped at 382 of 479\u00a0MB").assertExists()
-        compose.onAllNodesWithText("Try again").onFirst().performClick()
+        // the bar's Try again, the job's one: the row says where, with none
+        compose.onAllNodesWithText("Try again").assertCountEquals(1)
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf("retry"), asked)
+    }
+
+    @Test
+    fun aJobOfOneStoppedHasTryAgainOnItsRow() {
+        val big = offer("v2", "english", true, update = 2_186_342_916)
+        show(
+            listOf(big, offer("v3", "multilingual", true)),
+            download = downloading("v2", 10_000_000, 2_186_342_916, step = "failed"),
+            job = Queue().with(item(big)),
+        )
+        // the locale's grouping, as every size: 2,186 and never 2186
+        compose.onNodeWithText("Stopped at 10 of 2,186\u00a0MB").assertExists()
+        compose.onAllNodesWithText("Try again").assertCountEquals(1)
+        compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf("retry"), asked)
     }
 
