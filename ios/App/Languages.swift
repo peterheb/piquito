@@ -51,6 +51,23 @@ func sizeText(_ bytes: Int64) -> String {
     return L("setup_size", mb(bytes))
 }
 
+/// A size in the unit total's has, so that two read alike: "0.4 GB of
+/// 3.3 GB", not "382 MB of 3.3 GB" (app.js, inUnitOf).
+func sizeText(_ bytes: Int64, unitOf total: Int64) -> String {
+    total >= 1_000_000_000
+        ? L("setup_size_gb", sizeNumber(bytes, unitOf: total))
+        : L("setup_size", sizeNumber(bytes, unitOf: total))
+}
+
+/// The same without its unit, for words that give the unit once, after
+/// the total: "Updating · 82 of 118 MB", "0.4 of 1.8 GB" (Android's
+/// numberInUnitOf).
+func sizeNumber(_ bytes: Int64, unitOf total: Int64) -> String {
+    total >= 1_000_000_000
+        ? (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1)))
+        : megabytes(bytes)
+}
+
 /// Language names as a list in the screen's words: "English and Spanish".
 func languageList(_ codes: [String]) -> String {
     ListFormatter.localizedString(byJoining: codes.map(languageName))

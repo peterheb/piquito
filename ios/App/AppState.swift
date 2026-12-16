@@ -98,12 +98,14 @@ final class AppState {
         // the speaker model's download is the work screen's (Downloads.speakers)
         // but for the one setup's first model brings (Downloads.withSetup),
         // a retired model's successor's, which comes while the retired one
-        // transcribes (Models.retire), and Transcribe again's, its sheet's
+        // transcribes (Models.retire), a model here's, Manage models'
+        // (Downloads.faster), and Transcribe again's, its sheet's
         // (Downloads.only)
         return !Models.shared.ready
             || (Downloads.shared.state != nil
                 && (!Downloads.shared.speakers || Downloads.shared.withSetup)
                 && Downloads.shared.state?.name != Models.shared.successor
+                && !Downloads.shared.faster
                 && Downloads.shared.only == nil)
             || Models.shared.copying != nil || Transcriber.shared.preparing
     }
