@@ -102,6 +102,9 @@ final class Transcriber {
     /// the model file the engine loaded, for Core.ran
     private var loadedModel: URL?
     private var loading: Task<Engine, Error>?
+    /// an update put in place outside a load (settleIfFree), which a load
+    /// waits for, so that none loads a model while its files are replaced
+    private var settling: Task<Void, Never>?
 
     private init() {}
 
@@ -227,8 +230,48 @@ final class Transcriber {
     /// The model in use loaded now, ahead of the first recording: Core ML
     /// compiles a Neural Engine edition's encoder the first time, which the
     /// setup screen says while it lasts.
+    /// Not while a transcription runs, whose engine a load would sit beside,
+    /// two models in memory, and whose files an update waiting would replace
+    /// under it (model): the next transcription loads it then.
     func prepare() {
+        guard !running else { return }
         Task { _ = try? await model() }
+    }
+
+    /// An update of name that checked put in place now (Core.settle), where
+    /// no engine holds name's files: another model is loaded or none, and
+    /// none is loading. Manage models then shows the new file's size alone,
+    /// where until name's next load it showed the old file's and the new
+    /// one's together (958 MB for nano's 479 on the Galaxy S24 Ultra, by the
+    /// same rule, 2026-12-16), and the old file's room comes back. The model
+    /// loaded keeps its update waiting until its next load (model).
+    func settleIfFree(_ name: String) async {
+        guard loadedName != name, loading == nil, settling == nil, Core.pending(name) else {
+            return
+        }
+        let task = Task.detached(priority: .userInitiated) {
+            do {
+                try Core.settle(name)
+                trace("\(name): the update in place, the model not loaded")
+            } catch {
+                // as model's: the old files stay, and settle is tried at the next load
+                trace("\(name): the update not put in place: \(error.localizedDescription)")
+            }
+        }
+        settling = task
+        await task.value
+        settling = nil
+    }
+
+    /// At launch: the updates a run before left waiting, of models no engine
+    /// holds, put in place (settleIfFree) once the load under way is done,
+    /// and the list read again: an update of the model loaded waits for its
+    /// next load, which may not come before the app ends.
+    func settleWaiting() async {
+        if let loading { _ = try? await loading.value }
+        let names = Models.shared.offers.map(\.name).filter { Core.pending($0) }
+        for name in names { await settleIfFree(name) }
+        if !names.isEmpty { Models.shared.refresh() }
     }
 
     /// The model in use prepared now where Core ML has yet to compile its
@@ -251,6 +294,7 @@ final class Transcriber {
     /// the slim file was, the transcription stops with why, and the setup
     /// screen offers the whole file, which downloads only when asked.
     private func model() async throws -> Engine {
+        if let settling { await settling.value }
         guard let use = Models.shared.usable() else { throw CoreError(L("no_model")) }
         let key: String
         switch use {
@@ -331,6 +375,7 @@ final class Transcriber {
     /// (model). It runs as the core says it runs here, on the Neural Engine
     /// where its edition is that one's, as every load does (Editions.engine).
     private func engine(named name: String) async throws -> Engine {
+        if let settling { await settling.value }
         if let engine, loadedName == name { return engine }
         if let loading { _ = try? await loading.value }
         engine = nil

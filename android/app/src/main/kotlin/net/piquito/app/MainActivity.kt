@@ -258,6 +258,7 @@ class MainActivity : ComponentActivity() {
         // first frame shows the sizes of the edition the phone runs
         Editions.ask(this, 1000)
         Models.refresh(this)
+        Transcriber.settleWaiting(this)
         Speakers.load(this)
         Voices.load(this)
         Models.start(this)
