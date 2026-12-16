@@ -1,10 +1,18 @@
 package net.piquito.app.ui
 
+import android.os.SystemClock
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlinx.coroutines.delay
 
 /*
  * How Piquito writes a time, as the desktop's window does (ui/app.js,
@@ -34,6 +42,36 @@ fun hms(s: Double, len: Double = 36000.0): String {
 fun stamp(s: Double, len: Double = 36000.0): String {
     val cs = Math.round(maxOf(0.0, s) * 100)
     return hms(cs / 100.0, len) + "." + two(cs % 100)
+}
+
+/**
+ * The seconds of work before the pace is shown while a recording transcribes, and before loading
+ * the model, which has no progress of its own, counts its time (ui/app.js, STEADY, which has the
+ * measurements). The pace counts from the work's start the wait for the first chunk, so a short
+ * run's rose from well under its end to it: 160x at Ultra's first chunk of Alice's chapter 1 and
+ * 470x at its end, on the M4 Pro. Held to 3 s, the S24 (nano, the CPU, chapter 12) showed 40.2x
+ * first, at 22%. Under 3 s a load is quick enough to need no count.
+ */
+const val STEADY = 3.0
+
+/**
+ * A step's text with its time so far once that passes STEADY, "Loading the model · 0:07"
+ * (ui/app.js, counted), so that a long load is seen to go on, where a spinner looks the same
+ * whether anything is happening or not. since is SystemClock.elapsedRealtime at the step's start, 0
+ * for none; the count goes up at each whole second from it.
+ */
+@Composable
+fun counted(text: String, since: Long): String {
+    var gone by remember(since) { mutableLongStateOf(0L) }
+    LaunchedEffect(since) {
+        if (since <= 0L) return@LaunchedEffect
+        while (true) {
+            val ms = SystemClock.elapsedRealtime() - since
+            gone = ms / 1000
+            delay(1000 - ms % 1000)
+        }
+    }
+    return if (since > 0L && gone >= STEADY) text + DOT + clock(gone.toDouble()) else text
 }
 
 /** m:ss, or h:mm:ss from an hour (ui/app.js, clock). */

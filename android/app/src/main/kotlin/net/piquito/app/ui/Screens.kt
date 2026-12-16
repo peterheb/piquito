@@ -377,7 +377,14 @@ private fun Drop(a: ReadyActions, modifier: Modifier) {
  * A transcript open beside the side, as its row there says it (LiveRow): how far it has got, by the
  * desktop's steps.
  */
-class Opened(val id: String, val name: String, val step: String, val done: Double) {
+class Opened(
+    val id: String,
+    val name: String,
+    val step: String,
+    val done: Double,
+    /** while it loads the model, when that began, for its count (counted) */
+    val since: Long = 0L,
+) {
     val running: Boolean
         get() = step == "loading" || step == "reading" || step == "transcribing"
 }
@@ -785,7 +792,7 @@ private fun LiveRow(o: Opened) {
     val pct = (o.done * 100).toInt()
     val (status, ink) =
         when (o.step) {
-            "loading" -> stringResource(R.string.status_loading) to p.inkMuted
+            "loading" -> counted(stringResource(R.string.status_loading), o.since) to p.inkMuted
             "reading" ->
                 (if (o.done > 0) stringResource(R.string.status_reading_at, pct)
                 else stringResource(R.string.status_reading)) to p.inkMuted
@@ -941,6 +948,8 @@ fun Work(
     locate: (() -> Unit)?,
     stats: String?,
     pace: String?,
+    /** While it loads the model, when that began, for its count (counted); 0 for none. */
+    since: Long = 0L,
     /**
      * Under a finished transcript's name, its language ("English"), or the model's name where none
      * was heard; the menu of Transcribe again and Earlier versions (iOS: Made)
@@ -1069,7 +1078,8 @@ fun Work(
                                     else R.string.voices_recognizing
                                 )
                             review -> base.at(position)
-                            step == "loading" -> stringResource(R.string.status_loading)
+                            step == "loading" ->
+                                counted(stringResource(R.string.status_loading), since)
                             step == "reading" && read > 0 ->
                                 stringResource(R.string.status_reading_at, (read * 100).toInt())
                             step == "reading" -> stringResource(R.string.status_reading)

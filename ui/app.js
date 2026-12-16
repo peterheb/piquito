@@ -240,6 +240,52 @@ function paceNow(f) {
 function realTime(audio, secs) {
   return t("time.real_time", { x: num(audio / secs, 1) });
 }
+/* The seconds of work before the pace is shown while a file transcribes,
+   and before a step that has no progress of its own (loading, preparing)
+   counts its time. The pace counts from the work's start the wait for the
+   first chunk, which comes back only once its audio is read and has been
+   through the whole model. Chapter 1 of Alice (10:40) on the M4 Pro, the
+   model loaded and the file read as main.rs reads it, WAV, AAC or MP3:
+   Ultra's first chunk after 0.15 to 0.19 s, its pace 160x to 200x there
+   and 470x at the end, 1.4 s in; 2B's after 0.29 to 0.43 s, 70x to 100x
+   rising to 193x at 3.3 s. A run as short shows its whole run's pace when
+   it ends; a longer one, at those runs' rates, shows its first within
+   about 5% of where it settles. Under 3 s a load is quick enough to need
+   no count. Android's and iOS's are the same. */
+const STEADY = 3;
+/* A step's text with its time so far once that passes STEADY: "Preparing
+   the model · 0:07", so that a long load is seen to go on, where a spinner
+   looks the same whether anything is happening or not. */
+function counted(text, since) {
+  const secs = since ? (performance.now() - since) / 1000 : 0;
+  // whole seconds gone, as a timer counts, not rounded: a tick a little
+  // after 3.5 s would otherwise read 0:04 with 0:03 never shown
+  return secs >= STEADY ? `${text}${DOT}${clock(Math.floor(secs))}` : text;
+}
+/* A file loading its model: "Loading the model", or "Preparing the model"
+   while one is made ready for the Neural Engine or NPU, counted from the
+   later of the file's step and the preparing's change, so that the count
+   starts again with each */
+function loadingText(f) {
+  return counted(
+    t(preparing ? "model.preparing" : "status.loading"),
+    Math.max(f.loadingSince || 0, preparedAt),
+  );
+}
+/* While a file loads, its row and its view say the time now, and again at
+   each whole second of its count, as a timer goes (Android's counted and
+   iOS's Transcriber.tick the same) */
+let loadTick = null;
+function tickLoading() {
+  clearTimeout(loadTick);
+  loadTick = null;
+  const loading = files.filter((f) => f.step === "loading");
+  for (const f of loading) update(f);
+  if (!loading.length) return;
+  const f = loading[0],
+    ms = performance.now() - Math.max(f.loadingSince || 0, preparedAt);
+  loadTick = setTimeout(tickLoading, 1000 - (ms % 1000));
+}
 function timeLeft(s) {
   if (!(s >= 0) || !isFinite(s)) return "";
   if (s < 50)
@@ -2502,14 +2548,17 @@ function updateDownload() {
 /* a model just downloaded being made ready for this computer's Neural
    Engine or NPU (main.rs, ready): said, and a transcription waiting on it
    says so in place of loading */
-let preparing = false;
+let preparing = false,
+  preparedAt = 0;
 listen("preparing", (e) => {
+  if (preparing !== !!e.payload) preparedAt = performance.now();
   preparing = !!e.payload;
   toast(t(preparing ? "model.preparing" : "model.prepared"), {
     going: preparing,
   });
-  // each file waiting on it, its row and its view, says so
-  for (const f of files) if (f.step === "loading") update(f);
+  // each file waiting on it, its row and its view, says so, its count
+  // starting again
+  tickLoading();
 });
 /* Core ML ran the model on the processor without saying so: its run took
    over twice the least it has on this Mac (main.rs, neural), until a
@@ -3073,7 +3122,10 @@ listen("job", (e) => {
     return update(f);
   }
   f.rechecking = false;
+  if (j.step === "loading" && f.step !== "loading")
+    f.loadingSince = performance.now();
   f.step = j.step;
+  if (j.step === "loading") tickLoading();
   // whether this run finds the speakers as it goes, as the event with the
   // outline says (main.rs, JobEvent)
   if (j.step === "reading") {
@@ -3295,7 +3347,7 @@ function rowBody(f) {
   else if (f.step === "reading")
     status = `<span class="pk-status">${esc(t("status.reading"))}</span>`;
   else if (f.step === "loading")
-    status = `<span class="pk-status">${esc(t(preparing ? "model.preparing" : "status.loading"))}</span>`;
+    status = `<span class="pk-status pk-num">${esc(loadingText(f))}</span>`;
   else if (f.step === "transcribing") {
     status =
       `<span class="pk-bar pk-mini"><i style="width:${(f.done * 100).toFixed(1)}%"></i></span>` +
@@ -3397,7 +3449,8 @@ function batchPace() {
       audio += f.done * f.duration;
       secs += f.transcribed;
     }
-  return secs > 0 ? realTime(audio, secs) : "";
+  // from STEADY seconds of work, as a file's (updateRunning)
+  return secs >= STEADY ? realTime(audio, secs) : "";
 }
 
 $("queue").addEventListener("click", (e) => {
@@ -3684,10 +3737,10 @@ function updateRunning(f) {
     f.step === "reading"
       ? t("status.reading")
       : f.step === "loading"
-        ? t(preparing ? "model.preparing" : "status.loading")
+        ? loadingText(f)
         : going && f.rechecking
           ? t("status.rechecking")
-          : going && f.done > 0 && f.pace > 0
+          : going && f.done > 0 && f.pace > 0 && f.transcribed >= STEADY
             ? realTime(f.pace, 1)
             : "";
   $("prog").title = going && f.eta > 0 ? timeLeft(f.eta) : "";

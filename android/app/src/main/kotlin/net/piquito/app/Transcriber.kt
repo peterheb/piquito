@@ -104,6 +104,11 @@ object Transcriber {
     /** The seconds spent transcribing so far, for the pace. */
     var transcribed by mutableStateOf(0.0)
     /**
+     * When loading the model began (SystemClock.elapsedRealtime), for its count on the screen
+     * (ui/Times.kt, counted); 0 when it is not loading.
+     */
+    var since by mutableStateOf(0L)
+    /**
      * The pace now, seconds of audio a second over about the last PACE seconds (lately), while it
      * transcribes; the finished transcript's is the whole run's (transcribed). The whole run's,
      * while it ran, was slow to show a change: speakers turned off partway, at 20x after 15x, read
@@ -232,6 +237,7 @@ object Transcriber {
         segments.clear()
         error = null
         transcribed = 0.0
+        since = 0L
         pace = 0.0
         lately.clear()
         transcript = null

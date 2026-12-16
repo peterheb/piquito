@@ -322,14 +322,16 @@ struct Work: View {
         AppState.shared.finder.follow(hits, position: time, jump: true)
     }
 
-    /// At work, the strip's time's place: the step, then the pace; while
-    /// Core ML compiles the model's encoder, that (Transcriber.preparing).
+    /// At work, the strip's time's place: the step, then the pace from
+    /// steady seconds of work; while Core ML compiles the model's encoder,
+    /// that (Transcriber.preparing). Loading and preparing count their time
+    /// from steady seconds (Transcriber.counted).
     private var left: String {
         let t = Transcriber.shared
         switch t.step {
-        case .loading: return L(t.preparing ? "status_preparing" : "status_loading")
-        case .reading: return L(t.preparing ? "status_preparing" : "status_reading")
-        case .transcribing where t.done > 0 && t.pace > 0:
+        case .loading: return t.counted(L(t.preparing ? "status_preparing" : "status_loading"))
+        case .reading: return t.preparing ? t.counted(L("status_preparing")) : L("status_reading")
+        case .transcribing where t.done > 0 && t.pace > 0 && t.transcribed >= steady:
             return L("real_time", String(format: "%.1f", locale: .current, t.pace))
         default: return ""
         }

@@ -7,6 +7,17 @@ import UIKit
 /// done, stopped or error; or a transcript of the recent list, opened
 /// again, done. The work runs off the main thread and tells the state on
 /// it, where the screen reads it.
+/// The seconds of work before the pace is shown while a recording
+/// transcribes, and before a step that has no progress of its own (loading
+/// or preparing the model) counts its time (app.js, STEADY, which has the
+/// measurements). The pace counts from the work's start the wait for the
+/// first chunk, so a short run's rose from well under its end to it: 160x at
+/// Ultra's first chunk of Alice's chapter 1 and 470x at its end, on the M4
+/// Pro. Held to 3 s, the iPhone 16e (2B, chapter 12) showed 79.9x first, at
+/// 33%, and 75x to 80x after. Under 3 s a load is quick enough to need no
+/// count.
+let steady = 3.0
+
 @MainActor @Observable
 final class Transcriber {
     static let shared = Transcriber()
@@ -18,7 +29,14 @@ final class Transcriber {
     /// the recording it reads
     private(set) var url: URL?
     private(set) var name = ""
-    private(set) var step = Step.none
+    private(set) var step = Step.none {
+        didSet {
+            if step == .loading && oldValue != .loading {
+                loadingSince = Date()
+                tick()
+            }
+        }
+    }
     /// the fraction of the audio transcribed
     private(set) var done = 0.0
     /// the audio's length in seconds, once it is read
@@ -92,7 +110,67 @@ final class Transcriber {
     /// 16e for one downloaded in Transcribe again's sheet; the setup
     /// screen's, or a run's status where it would say Loading or Reading
     /// (status_preparing)
-    private(set) var preparing = false
+    private(set) var preparing = false {
+        didSet {
+            if preparing != oldValue {
+                preparedAt = Date()
+                tick()
+            }
+        }
+    }
+    /// when the run's loading began, and when preparing last began or
+    /// ended, for the count on a step with no progress of its own (counted):
+    /// it starts again with each, as the desktop's (app.js, loadingText)
+    private var loadingSince: Date?
+    private var preparedAt: Date?
+    /// the time now, set at each whole second of the count while it loads
+    /// or prepares, so that what says the count is drawn again
+    private var beat = Date()
+    private var ticking: Task<Void, Never>?
+
+    /// The count's start for the step shown: Loading or Preparing the
+    /// model from the later of loading's start and preparing's change;
+    /// Preparing while the audio is read from preparing's change; nil for
+    /// a step with progress of its own.
+    private var countFrom: Date? {
+        if step == .loading {
+            return [loadingSince, preparedAt].compactMap { $0 }.max()
+        }
+        return preparing ? preparedAt : nil
+    }
+
+    /// A step's text with its time so far once that passes steady:
+    /// "Preparing the model · 0:07" (app.js, counted), so that a long load
+    /// is seen to go on, where a spinner looks the same whether anything is
+    /// happening or not.
+    func counted(_ text: String) -> String {
+        let c = count
+        return c.isEmpty ? text : text + dot + c
+    }
+
+    /// The time the step shown has taken, "0:07", once that passes steady;
+    /// "" before then, or for a step with progress of its own. Whole
+    /// seconds gone, as a timer counts.
+    var count: String {
+        guard let from = countFrom else { return "" }
+        let secs = beat.timeIntervalSince(from).rounded(.down)
+        return secs >= steady ? clock(secs) : ""
+    }
+
+    /// Once a second while it loads or prepares, at each whole second of
+    /// the count, beat set to now.
+    private func tick() {
+        guard ticking == nil else { return }
+        ticking = Task { [weak self] in
+            while let self, let from = self.countFrom {
+                self.beat = Date()
+                let gone = self.beat.timeIntervalSince(from)
+                let next = 1 - gone.truncatingRemainder(dividingBy: 1)
+                try? await Task.sleep(for: .seconds(max(next, 0.05)))
+            }
+            self?.ticking = nil
+        }
+    }
 
     var running: Bool { step == .loading || step == .reading || step == .transcribing }
 
