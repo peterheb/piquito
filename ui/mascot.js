@@ -3,7 +3,10 @@
    Pure 2D Canvas, zero external dependencies, with the entry point About
    calls, in the app (ui/app.js, loadMascot) and on piquito.net, which
    serves this same file (about.astro): drawMascot(stage, canvas, options)
-   -> { show, hide }.
+   -> { show, hide }. The stage frames the garden; where the page lays the
+   canvas out larger than its stage (piquito.net's About, across its whole
+   head band), the meadow, its hill and its grass run on to the canvas's
+   edges, while the sky, the bug and the bird keep to the stage's part.
 
    Uses Piquito's design tokens (tokens.json): night-navy ink, muted dashed
    trails, soft color-mix washes on surface, and warm beak orange. Adapts
@@ -163,7 +166,18 @@ function drawMascot(stage, canvas, options = {}) {
   /* --------------------------------------------------------- world geometry -- */
 
   function groundY(x) {
-    return 212 + Math.sin((x - 170) * 0.0085) * 3.0 + Math.cos(x * 0.021) * 1.3;
+    const y =
+      212 + Math.sin((x - 170) * 0.0085) * 3.0 + Math.cos(x * 0.021) * 1.3;
+    // Past the garden's left (where nothing stands: the first tuft is at
+    // x = -72, the tree at 80), a canvas larger than its stage rolls the
+    // meadow in low swells; x is tested first, so the calls made before S
+    // exists, all at x >= 64, never read it.
+    return x < -40 && S.cam.wide ? y - swell(x) : y;
+  }
+  // 11 units high, about 600 apart, eased in over the 180 left of x = -40
+  function swell(x) {
+    const t = clamp((-40 - x) / 180, 0, 1);
+    return 11 * t * t * (3 - 2 * t) * (0.5 - 0.5 * Math.cos((x + 40) * 0.0105));
   }
 
   // The tree is drawn about x = 80 (TREE_X0); TREE.x and the points below are
@@ -302,8 +316,13 @@ function drawMascot(stage, canvas, options = {}) {
       visRight: 420,
       visTop: 0,
       visBottom: 250,
+      actLeft: 0,
+      actRight: 420,
+      wide: false,
       skyLift: 0,
     },
+    // The stage's box within the canvas, in canvas pixels (resize())
+    frame: null,
 
     // Environment physics
     breeze: 0,
@@ -432,7 +451,7 @@ function drawMascot(stage, canvas, options = {}) {
     const dest = PERCHES[destKey];
     if (!dest) return;
 
-    const startX = fromLeft ? Math.max(S.cam.visLeft + 18, 22) : b.x;
+    const startX = fromLeft ? Math.max(S.cam.actLeft + 18, 22) : b.x;
     const startY = fromLeft ? 158 : b.y - 12;
     const endX = dest.x;
     const endY = dest.y - 11;
@@ -672,8 +691,8 @@ function drawMascot(stage, canvas, options = {}) {
     bug.holdTimer = 0;
     bug.targetX = clamp(
       bug.x + Math.cos(ang) * 110,
-      S.cam.visLeft + 44,
-      S.cam.visRight - 44,
+      S.cam.actLeft + 44,
+      S.cam.actRight - 44,
     );
     bug.targetY = clamp(
       bug.y + Math.sin(ang) * 65 - 20,
@@ -696,7 +715,7 @@ function drawMascot(stage, canvas, options = {}) {
   function availablePerches() {
     const keys = [];
     for (const [k, p] of Object.entries(PERCHES)) {
-      if (p.x >= S.cam.visLeft + 26 && p.x <= S.cam.visRight - 26) {
+      if (p.x >= S.cam.actLeft + 26 && p.x <= S.cam.actRight - 26) {
         keys.push(k);
       }
     }
@@ -819,8 +838,8 @@ function drawMascot(stage, canvas, options = {}) {
 
     // 2. Drifting clouds
     const wrapMargin = 84;
-    const spanLeft = S.cam.visLeft - wrapMargin;
-    const spanRight = S.cam.visRight + wrapMargin;
+    const spanLeft = S.cam.actLeft - wrapMargin;
+    const spanRight = S.cam.actRight + wrapMargin;
     for (const c of S.clouds) {
       c.x += (c.speed + S.breeze * 7) * dt;
       if (c.x > spanRight) c.x = spanLeft;
@@ -841,8 +860,8 @@ function drawMascot(stage, canvas, options = {}) {
       bug.holdTimer -= dt;
       if (bug.holdTimer <= 0) {
         const r = rand();
-        const left = S.cam.visLeft + 36;
-        const right = S.cam.visRight - 36;
+        const left = S.cam.actLeft + 36;
+        const right = S.cam.actRight - 36;
         const top = S.cam.visTop + 34;
         if (r < 0.36) {
           const fl = FLOWERS[rand() < 0.7 ? 0 : 1];
@@ -1256,7 +1275,12 @@ function drawMascot(stage, canvas, options = {}) {
     if (b && b.perch === "branch" && b.state !== "fly") b.x += step;
   }
 
-  function computeCamera(w, h) {
+  function computeCamera(cw, ch) {
+    // The view is chosen for the stage's box (f); the canvas around it, if
+    // the page made it larger, only shows more of the world.
+    const f = S.frame || { x: 0, y: 0, w: cw, h: ch };
+    const w = f.w;
+    const h = f.h;
     const aspect = w / Math.max(1, h);
     let scale, cx, groundScreenY;
     let treeDx = 0;
@@ -1285,15 +1309,31 @@ function drawMascot(stage, canvas, options = {}) {
     }
     placeTree(treeDx);
 
-    const ox = w * 0.5 - cx * scale;
-    const oy = groundScreenY - 212 * scale;
+    const ox = f.x + w * 0.5 - cx * scale;
+    const oy = f.y + groundScreenY - 212 * scale;
     const visLeft = -ox / scale;
-    const visRight = (w - ox) / scale;
+    const visRight = (cw - ox) / scale;
     const visTop = -oy / scale;
-    const visBottom = (h - oy) / scale;
-    const skyLift = clamp(-visTop * 0.42, 0, 56);
+    const visBottom = (ch - oy) / scale;
+    // the stage's part of the world, all of it unless the canvas is larger
+    const actLeft = (f.x - ox) / scale;
+    const actRight = (f.x + w - ox) / scale;
+    const skyLift = clamp(((oy - f.y) / scale) * 0.42, 0, 56);
+    const wide = f.w < cw - 1 || f.h < ch - 1;
 
-    S.cam = { scale, ox, oy, visLeft, visRight, visTop, visBottom, skyLift };
+    S.cam = {
+      scale,
+      ox,
+      oy,
+      visLeft,
+      visRight,
+      visTop,
+      visBottom,
+      actLeft,
+      actRight,
+      wide,
+      skyLift,
+    };
   }
 
   function screenToWorld(clientX, clientY) {
@@ -1354,7 +1394,7 @@ function drawMascot(stage, canvas, options = {}) {
       for (const st of STARS) {
         const sx = st.x;
         const sy = st.y - S.cam.skyLift * 0.85;
-        if (sx < S.cam.visLeft - 12 || sx > S.cam.visRight + 12) continue;
+        if (sx < S.cam.actLeft - 12 || sx > S.cam.actRight + 12) continue;
         const tw =
           0.45 + 0.55 * (0.5 + 0.5 * Math.sin(S.t * st.speed + st.phase));
         ctx.save();
@@ -1419,7 +1459,18 @@ function drawMascot(stage, canvas, options = {}) {
     // Drifting hand-drawn clouds
     for (const c of S.clouds) {
       const cy = c.y - S.cam.skyLift * (c.variant === 0 ? 0.55 : 0.8);
+      ctx.save();
+      // On a canvas larger than its stage, the clouds' span ends in view,
+      // so a cloud fades in at its left end and out at its right.
+      if (S.cam.wide) {
+        const span = 84;
+        ctx.globalAlpha = Math.min(
+          clamp((c.x - (S.cam.actLeft - span)) / 70, 0, 1),
+          clamp((S.cam.actRight + span - c.x) / 70, 0, 1),
+        );
+      }
       drawCloud(c.x, cy, c.scale, c.variant);
+      ctx.restore();
     }
   }
 
@@ -1525,6 +1576,80 @@ function drawMascot(stage, canvas, options = {}) {
       ctx.stroke();
       ctx.restore();
     }
+
+    if (S.cam.wide) drawLongMeadow(left, right);
+  }
+
+  // A canvas larger than its stage shows the meadow far past the garden:
+  // tufts on as GRASS_TUFTS leave off, spaced by a fixed hash of their
+  // number (the seeded rand() would shift every later draw of the scene),
+  // and now and then a small flower, smaller than the garden's daisies.
+  function hash01(k) {
+    const v = Math.sin(k * 127.1 + 311.7) * 43758.5453;
+    return v - Math.floor(v);
+  }
+  function drawLongMeadow(left, right) {
+    const sway = S.breeze * 3.2;
+    for (const dir of [-1, 1]) {
+      let x = dir < 0 ? -108 : 548;
+      for (let k = 1; dir < 0 ? x > left : x < right; k++) {
+        const h = hash01(k * dir);
+        const gy = groundY(x);
+        const wave = sway + Math.sin(S.t * 1.4 + h * 6.3) * 0.8;
+        if (k % 5 === 3) {
+          drawSmallFlower(x, gy, h, wave);
+        } else {
+          const sc = 0.68 + 0.22 * hash01(k * dir + 0.5);
+          ctx.save();
+          ctx.translate(x, gy + 0.5);
+          ctx.scale(sc, sc);
+          strokeStyle(P.ink, 1.12);
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.quadraticCurveTo(-2 + wave * 0.5, -5, -4.5 + wave, -9.2);
+          ctx.moveTo(1.5, 0);
+          ctx.quadraticCurveTo(2 + wave * 0.6, -6, 3.5 + wave, -10.5);
+          if (h > 0.45) {
+            ctx.moveTo(3, 0);
+            ctx.quadraticCurveTo(5 + wave * 0.5, -4, 7.2 + wave * 0.8, -7.2);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        x += dir * (40 + 46 * h);
+      }
+    }
+  }
+  function drawSmallFlower(x, gy, h, wave) {
+    const height = 13 + 7 * h;
+    const tipX = wave * 0.9 + (h - 0.5) * 4;
+    const tipY = -height;
+    ctx.save();
+    ctx.translate(x, gy + 0.5);
+    strokeStyle(P.ink, 1.1);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(tipX * 0.2, tipY * 0.55, tipX, tipY);
+    ctx.stroke();
+    drawLeaf(tipX * 0.12, tipY * 0.4, h > 0.5 ? -0.5 : Math.PI + 0.5, 0.55);
+    ctx.translate(tipX, tipY);
+    ctx.fillStyle = h > 0.5 ? P.petalSmall : P.petalMain;
+    strokeStyle(P.ink, 1.0);
+    for (let i = 0; i < 5; i++) {
+      ctx.save();
+      ctx.rotate((i / 5) * Math.PI * 2 - Math.PI / 2 + h);
+      ctx.beginPath();
+      ctx.ellipse(4.1, 0, 2.6, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.1, 0, Math.PI * 2);
+    ctx.fillStyle = P.flowerCenter;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
   }
 
   /* ------------------------------------------------- drawing: storybook tree -- */
@@ -2287,7 +2412,7 @@ function drawMascot(stage, canvas, options = {}) {
     const fade = u > 0.72 ? 1 - smoothstep((u - 0.72) / 0.28) : 1;
     const rise = u * 9;
 
-    const bx = clamp(cb.x, S.cam.visLeft + 26, S.cam.visRight - 26);
+    const bx = clamp(cb.x, S.cam.actLeft + 26, S.cam.actRight - 26);
     const by = clamp(cb.y - rise, S.cam.visTop + 20, 178);
 
     ctx.save();
@@ -2440,12 +2565,25 @@ function drawMascot(stage, canvas, options = {}) {
 
   function resize() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(1, Math.round(stage.clientWidth * dpr));
-    const h = Math.max(1, Math.round(stage.clientHeight * dpr));
+    // The canvas's own box: its stage's in the app, which lays it over the
+    // stage, and the head band's on piquito.net's About
+    const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+    const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
     }
+    const c = canvas.getBoundingClientRect();
+    const st = stage.getBoundingClientRect();
+    S.frame =
+      st.width < c.width - 1 || st.height < c.height - 1
+        ? {
+            x: (st.left - c.left) * dpr,
+            y: (st.top - c.top) * dpr,
+            w: st.width * dpr,
+            h: st.height * dpr,
+          }
+        : null;
     draw();
   }
 
@@ -2646,6 +2784,7 @@ function drawMascot(stage, canvas, options = {}) {
     show() {
       shown = true;
       ro.observe(stage);
+      ro.observe(canvas);
       addEventListener("pointermove", onPointerMove, { passive: true });
       document.documentElement.addEventListener("pointerleave", onPointerLeave);
       resize();
