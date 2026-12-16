@@ -21,6 +21,10 @@ let dot = "\u{00A0}· "
 /// Megabytes as the desktop counts them, a million bytes, whole (app.js, mb).
 func mb(_ bytes: Int64) -> String { String(Int64((Double(bytes) / 1e6).rounded())) }
 
+/// The same with the locale's grouping, as a row of Manage models says
+/// them: "Stopped at 10 of 2,186 MB" (app.js, num(mb())).
+func megabytes(_ bytes: Int64) -> String { Int64((Double(bytes) / 1e6).rounded()).formatted() }
+
 /// The fraction done, as a whole percent, down (app.js, percent).
 func percent(_ x: Double) -> Int { Int(min(max(x, 0), 1) * 100) }
 
