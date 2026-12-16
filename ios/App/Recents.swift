@@ -28,21 +28,27 @@ struct Passage: Decodable, Hashable {
 }
 
 /// An earlier version of a transcript, as the list gives it to choose
-/// among (recent.rs, Shown): its model, when it was made, and the passages
+/// among (recent.rs, Shown): its model, the style it was asked ("clean",
+/// "verbatim", nil for its model's own), when it was made, and the passages
 /// another model heard again in it.
 struct Earlier: Decodable, Hashable {
     let model: String
+    var style: String?
     let finished: UInt64
     var passages: [Passage] = []
 
-    enum Keys: String, CodingKey { case model, finished, passages }
+    enum Keys: String, CodingKey { case model, style, finished, passages }
 
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: Keys.self)
         model = try c.decode(String.self, forKey: .model)
+        style = try c.decodeIfPresent(String.self, forKey: .style)
         finished = try c.decode(UInt64.self, forKey: .finished)
         passages = try c.decodeIfPresent([Passage].self, forKey: .passages) ?? []
     }
+
+    /// written clean, as Transcript.clean tells the one shown
+    var clean: Bool { style == "clean" }
 }
 
 /// A transcript of the list opened again: its item, its loudness and its

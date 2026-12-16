@@ -58,6 +58,8 @@
     <string name="status_loading">Loading the model</string>
     <string name="status_reading">Reading the audio</string>
     <string name="status_reading_at">Reading the audio %1$d%%</string>
+    <!-- while the model is made ready for this device's Neural Engine, its first time there (the desktop's model.preparing) -->
+    <string name="status_preparing">Preparing the model</string>
     <string name="follow_back">Back to the playhead, %1$s</string>
     <string name="status_transcribing">Transcribing %1$d%%</string>
     <string name="status_stopped_at">Stopped at %1$d%%</string>
@@ -100,7 +102,8 @@
     <!-- About (about.*); the strings in CDATA are HTML, as the desktop's
          *_html are, for AnnotatedString.fromHtml -->
     <string name="about_open">About Piquito</string>
-    <string name="about_mascot">Piquito\'s mascot, a budgie beside a speech bubble and a transcript</string>
+    <!-- about.mascot, a phone's taps for its clicks and without its keys -->
+    <string name="about_mascot">Piquito\'s mascot, a budgie at its birdhouse in a garden. Tap it and it chirps, and the birdhouse, the tree, the daisy and the sky each answer a tap.</string>
     <!-- the name's sound in one piece, a word joiner (&#8288;) after each of
          its hyphens: the desktop's broke "pick-a-" from "tito" at one width
          (the layout audit, 2026-11-01). Its space can still break: at twice
@@ -174,6 +177,11 @@
     <string name="catalog_cohere_nano_about">14 languages, including Chinese and Japanese</string>
     <string name="catalog_cohere">Cohere 2B</string>
     <string name="catalog_cohere_about">14 languages, more accurate than nano</string>
+    <!-- each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's -->
+    <string name="catalog_english_full">Parakeet TDT 0.6B v2</string>
+    <string name="catalog_multilingual_full">Parakeet Ultra</string>
+    <string name="catalog_cohere_nano_full">Cohere Transcribe 2 Nano</string>
+    <string name="catalog_cohere_full">Cohere Transcribe 2 (2B)</string>
     <!-- Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12 -->
     <string name="mark_gap">No words for %1$s of speech</string><!-- mark.gap -->
     <string name="mark_sparse">Few words for %1$s of speech</string><!-- mark.sparse -->
@@ -196,6 +204,9 @@
     <!-- the sheet's note: the model that made the transcript, then what happens to it -->
     <!-- Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version -->
     <string name="redo_kept_now">The current version, from %1$s, is kept in Earlier versions.</string>
+    <!-- the same, where the Transcript switch is offered: the way the current version was written (redo.kept_verbatim, redo.kept_clean) -->
+    <string name="redo_kept_now_verbatim">The current version, from %1$s, verbatim, is kept in Earlier versions.</string>
+    <string name="redo_kept_now_clean">The current version, from %1$s, clean, is kept in Earlier versions.</string>
     <string name="redo_kept_now_passage">Only this passage changes. The current version, from %1$s, is kept in Earlier versions.</string>
     <string name="redo_go">Transcribe</string><!-- redo.go -->
     <string name="redo_download_go">Download and transcribe</string><!-- redo.download_go -->
@@ -214,6 +225,12 @@
     <!-- once Parakeet Ultra has taken v3's place; %1$s is its name in the menu, "Parakeet Ultra" (models.replaced) -->
     <string name="models_replaced">%1$s replaces Parakeet v3</string>
     <string name="models_manage">Manage models…</string>
+    <!-- the model menu's first group, for a model that writes both ways: Transcript, then Verbatim (every "uh" and repeat) or Clean (without them); the toast after a choice says what it does (models.transcript, models.verbatim, models.clean, models.verbatim_on, models.clean_on) -->
+    <string name="models_transcript">Transcript</string>
+    <string name="models_verbatim">Verbatim</string>
+    <string name="models_clean">Clean</string>
+    <string name="models_verbatim_on">New transcripts keep “uh”, “um” and repeated words</string>
+    <string name="models_clean_on">New transcripts leave out “uh”, “um” and repeated words</string>
     <!-- Manage models (manage.*), which the desktop's Store edition has
          where the others show the folder; the Android-only ones say so -->
     <string name="manage_title">Manage models</string>

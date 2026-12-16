@@ -806,6 +806,9 @@ pub struct Caps {
     pub tells_language: bool,
     pub word_times: bool,
     pub fast_mode: bool,
+    /// The ways it writes, a bit 1 << s for each pk_style s: Cohere's
+    /// verbatim and clean, Parakeet's verbatim alone.
+    pub styles: i32,
     pub time_step_s: f64,
     pub chunk_s: f64,
     pub max_chunk_s: f64,
@@ -872,6 +875,7 @@ impl Model {
             tells_language: c.tells_language != 0,
             word_times: c.word_times != 0,
             fast_mode: c.fast_mode != 0,
+            styles: c.styles,
             time_step_s: c.time_step_s,
             chunk_s: c.chunk_s,
             max_chunk_s: c.max_chunk_s,
@@ -962,12 +966,26 @@ pub struct Asking {
 pub const STYLE_VERBATIM: i32 = 1;
 pub const STYLE_CLEAN: i32 = 2;
 
+/// The style a model is asked for (pk_ask's): clean where the person chose
+/// it and the model writes it, else the model's own, which is verbatim for
+/// every model the catalog has. Its own is asked as piquito-c asks it
+/// unless told --clean, so that the two write the same JSON ("style":
+/// null, the_apps_json_is_piquito_cs) and a transcript's "clean" is the
+/// one mark of the other way.
+pub fn style_for(caps: &Caps, clean: bool) -> i32 {
+    if clean && caps.styles >> STYLE_CLEAN & 1 != 0 {
+        STYLE_CLEAN
+    } else {
+        0
+    }
+}
+
 /// A transcriber: its own working memory and thread pool, one caller at a time.
 pub struct Asr {
     raw: *mut RawAsr,
-    /// The model's defaults with the language a person chose (set_language),
-    /// and that language's code, which opts points into; None: the defaults.
-    opts: Option<(Opts, CString)>,
+    /// The model's defaults with what a person chose (set_ask), and the
+    /// language's code, which opts points into; None: the defaults.
+    opts: Option<(Opts, Option<CString>)>,
 }
 
 unsafe impl Send for Asr {}
@@ -982,27 +1000,32 @@ impl Asr {
         Ok(Asr { raw, opts: None })
     }
 
-    /// The language the next runs are told is spoken, a code of model's own
-    /// ("de"), where its model takes one (Caps::takes_language) and has that
-    /// language; anything else, and None, leaves the model to hear it, as
-    /// it does unasked. The transcriber is model's: this asks it the model's
-    /// defaults (pk_transcribe_defaults), the language put in them.
-    pub fn set_language(&mut self, model: &Model, language: Option<&str>) {
+    /// What the next runs are told: the language spoken, a code of model's
+    /// own ("de"), where its model takes one (Caps::takes_language) and has
+    /// that language, anything else and None leaving the model to hear it,
+    /// as it does unasked; and the style, clean where the person chose it
+    /// (style_for). The transcriber is model's: this asks it the model's
+    /// defaults (pk_transcribe_defaults), these put in them. Set before
+    /// every run, so that what one was told is never the next one's.
+    pub fn set_ask(&mut self, model: &Model, language: Option<&str>, clean: bool) {
         let caps = model.caps();
-        self.opts = language
+        let code = language
             .filter(|l| caps.takes_language && caps.languages.iter().any(|x| x == l))
-            .and_then(|l| CString::new(l).ok())
-            .map(|code| {
-                let mut o: Opts = unsafe { std::mem::zeroed() };
-                unsafe { pk_transcribe_defaults(model.raw(), &mut o) };
-                o.ask.language = code.as_ptr();
-                (o, code)
-            });
+            .and_then(|l| CString::new(l).ok());
+        let style = style_for(&caps, clean);
+        self.opts = (code.is_some() || style != 0).then(|| {
+            let mut o: Opts = unsafe { std::mem::zeroed() };
+            unsafe { pk_transcribe_defaults(model.raw(), &mut o) };
+            // the code's bytes are on the heap, where they stay as it moves
+            o.ask.language = code.as_ref().map_or(std::ptr::null(), |c| c.as_ptr());
+            o.ask.style = style;
+            (o, code)
+        });
     }
 
     /// What the next runs of model are asked (pk_transcribe_opts): the
-    /// model's defaults (pk_transcribe_defaults), with the language
-    /// set_language told it, the one thing the app asks.
+    /// model's defaults (pk_transcribe_defaults), with the language and
+    /// style set_ask told it, the things the app asks.
     pub fn asking(&self, model: &Model) -> Asking {
         let mut o: Opts = unsafe { std::mem::zeroed() };
         match &self.opts {
@@ -1021,7 +1044,8 @@ impl Asr {
             language: self
                 .opts
                 .as_ref()
-                .map(|(_, code)| code.to_string_lossy().into_owned()),
+                .and_then(|(_, code)| code.as_ref())
+                .map(|code| code.to_string_lossy().into_owned()),
             style: o.ask.style,
         }
     }

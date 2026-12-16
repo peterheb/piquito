@@ -140,7 +140,7 @@ The Windows script does the same with three differences. It scrolls through WebV
 - Show real transcripts of audio that may be published. Never put the app in a device mock-up, or shrink it until it's unreadable.
 - No stock microphones, headphones or AI brains.
 - The exceptions are two budgies:
-  - The mascot: a voxel budgie beside a speech bubble whose waveform moves when it talks, and a transcript card, drawn in WebGL (`ui/mascot.js`, from `scripts/mascot.py`). It belongs to the About pages, the app's and the site's, and nowhere else.
+  - The mascot: a hand-drawn garden in the budgie in flight's line style, where the budgie visits its birdhouse, a tree and a daisy. The apps' About and the site's draw the same scene (`ui/mascot.js`, which the site copies, and its native ports `Mascot.kt` and `Mascot.swift`). It belongs to the About pages and nowhere else.
   - The budgie in flight: a line drawing of the same bird on a dashed trail with a loop or two (the site's `components/Flight.astro`). On the site it is beside the home page's "Made for regular people", where the column is wide enough, and in the heads of Privacy (flying home to its birdhouse), Download (coming down to the page) and the 404 (flying off), where the head is wide enough to hold it beside its words. In the apps it is on the start screen while the recent list is empty, in the list's place (`ui/index.html`, `.pk-empty-bird`; Android's and iOS's `EmptyBird`), so that the drop zone is where it will be once there are transcripts; it gives way to the list once there is one, and is left out where the window is too short for it. It is drawn in the theme's inks with round strokes like the icons, its body `plume` mixed into the ground, its beak `beak`, and it never moves. It is for warmth on pages that have room, never beside a control or across words, and one to a page at most; a page's own bird says something about the page.
 
 ## Motion
@@ -151,7 +151,7 @@ Motion in Piquito follows the audio or answers a hand. Nothing moves to decorate
   - Progress moves along the waveform, and the transcript appears as each part finishes.
   - In playback the playhead moves, the playing word is underlined, and the transcript scrolls to keep the playing sentence in view.
   - A spinner beside the file's name marks a file at work until its progress shows, and one beside a batch's title while none of its rows moves. Then the progress says it, and nothing turns through a long job: on a Pi 5 the spinner's frames took three quarters of a core from the transcription.
-  - The mascot turns and hops when it's dragged or clicked.
+  - The budgie in About's garden flies between its perches and chirps when the scene is clicked or tapped, or on the desktop when the arrow keys are pressed; the birdhouse, the tree, the daisy and the sky each answer a click or tap.
 - Controls answer hover and press with the tint (see Color), and press moves a button 1 px.
 - The site has no animation beyond that: a link's arrow moves 3 px on hover.
 - With `prefers-reduced-motion`, transitions are off, the spinner stays still, playback's scroll jumps instead of gliding, and the mascot stays put.

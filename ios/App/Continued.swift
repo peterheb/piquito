@@ -43,8 +43,8 @@ enum Continued {
         if tr.running {
             let step: String
             switch tr.step {
-            case .loading: step = L("status_loading")
-            case .reading: step = L("status_reading")
+            case .loading: step = L(tr.preparing ? "status_preparing" : "status_loading")
+            case .reading: step = L(tr.preparing ? "status_preparing" : "status_reading")
             default: step = L("status_transcribing", percent(tr.done))
             }
             return (tr.name, step, tr.done)

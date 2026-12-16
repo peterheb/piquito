@@ -523,9 +523,11 @@ function modelLabel(long) {
   return long ? `${labelOf(m)}${DOT}${m.name}` : labelOf(m);
 }
 
-/* a catalog model's name and what it transcribes, in the window's words */
+/* a catalog model's name and what it transcribes, in the window's words;
+   and its full name, the model menu's (Cohere Transcribe 2 Nano) */
 const labelOf = (m) => t(`catalog.${m.key}`);
 const aboutOf = (m) => t(`catalog.${m.key}.about`);
+const fullOf = (m) => t(`catalog.${m.key}.full`);
 const entryOf = (name) => st.catalog.find((m) => m.name === name);
 
 /* A model's name as the window gives it, by its catalog name: the
@@ -601,43 +603,47 @@ const langsOf = (m) =>
     .map((c) => ({ c, n: langName(c) }))
     .sort((a, b) => a.n.localeCompare(b.n));
 
-/* Each model as what it is for and whether it is here: "25 European
-   languages", and Downloaded, in green, or its download's size. Its file's
-   name is its tooltip, with a model of several's languages. Downloaded has
-   no check of its own: the menu's check is the model in use. A retired
-   model in use is its successor's row (main.rs, status), and is here. A
-   file of the person's own in use is a row of its own, named as the
-   header names it, its path under that. */
+/* The model menu: what the model in use is asked, the models here to
+   choose from, and Manage models. Each model by its full name, its file's
+   name its tooltip; the check is the model in use. A retired model in use
+   is its successor's row (main.rs, status), and is here. A file of the
+   person's own in use is a row of its own, named as the header names it,
+   its path under that. */
 function modelMenu(anchor, keys) {
-  const items = st.catalog.map((m) => {
-    const on = !st.model_file && st.model === m.name;
-    const state =
-      m.have || (on && m.name === st.upgrade)
-        ? `<span class="pk-have">${esc(t("models.downloaded"))}</span>`
-        : esc(sizeOf(m.bytes));
-    const title =
-      m.languages.length > 1
-        ? `${m.name}: ${langsOf(m)
-            .map((x) => x.n)
-            .join(", ")}`
-        : m.name;
-    return (
-      `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${on}" data-model="${m.name}" title="${esc(title)}">` +
-      `<span>${esc(labelOf(m))}</span><small class="pk-sub">${esc(aboutOf(m))}${DOT}${state}</small>${on ? ICON.check : ""}</button>`
+  const using = st.model_file ? st.model_file_is : st.model;
+  const row = (attrs, label, on) =>
+    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${on}" ${attrs}><span>${esc(label)}</span>${on ? ICON.check : ""}</button>`;
+  const sep = `<div class="pk-menu-sep" aria-hidden="true"></div>`;
+  const items = [];
+  // the Transcript choice, where the model in use writes both ways (the
+  // catalog's clean, model.rs): one choice for every such model, verbatim
+  // to begin with (model.rs, Prefs::clean)
+  if (entryOf(using)?.clean) {
+    items.push(
+      `<div class="pk-menu-head" role="presentation">${esc(t("models.transcript"))}</div>` +
+        row('data-clean="0"', t("models.verbatim"), !prefs.clean) +
+        row('data-clean="1"', t("models.clean"), !!prefs.clean) +
+        sep,
     );
-  });
+  }
+  // the models here: a menu of what can be chosen now. What each is for,
+  // the others to download and a model file of the person's own are
+  // Manage models' (openManage), where there is room to say so.
+  for (const m of st.catalog) {
+    const on = !st.model_file && st.model === m.name;
+    if (m.have || on)
+      items.push(
+        row(`data-model="${m.name}" title="${esc(m.name)}"`, fullOf(m), on),
+      );
+  }
   if (st.model_file) {
     items.push(
       `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="true" data-model="">` +
         `<span>${esc(ownLabel())}</span><small title="${esc(st.model_file)}">${esc(st.model_file)}</small>${ICON.check}</button>`,
     );
   }
-  // Manage models in every edition: each model's size and Delete, what
-  // this build offers for each, and where the models are (its foot), beside
-  // Open a model file, the two that open a window.
   items.push(
-    `<div class="pk-menu-sep" aria-hidden="true"></div>` +
-      `<button class="pk-mi" type="button" role="menuitem" data-own="1"><span>${esc(t("models.open_file"))}</span></button>` +
+    sep +
       `<button class="pk-mi" type="button" role="menuitem" data-manage="1"><span>${esc(t("models.manage"))}</span></button>`,
   );
   openMenu(anchor, keys, items.join(""), "down right", (m) => {
@@ -645,7 +651,12 @@ function modelMenu(anchor, keys) {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
       closeMenu();
-      if (b.dataset.own) return useOwnFile();
+      if (b.dataset.clean) {
+        const clean = b.dataset.clean === "1";
+        if (clean === !!prefs.clean) return;
+        await setPref("clean", clean);
+        return toast(t(clean ? "models.clean_on" : "models.verbatim_on"));
+      }
       if (b.dataset.manage) {
         // the models folder as it is now, not at the last status: an NPU
         // run deletes the whole .pkf (editions::ran), and status puts a
@@ -1587,20 +1598,49 @@ $("manage-back").onclick = () => closeManage();
    From a mark, the dialog starts on its passage alone (This passage): the
    words there heard again by the model chosen and put in place of the
    transcript's, the rest as it was (main.rs, transcribe_passage); Whole
-   recording runs the file again. */
-let redo = null; // { f, from, mark, whole, lang, guess, ranked, pick, more, dl, busy }
+   recording runs the file again.
+
+   The whole recording may be written the other way too, verbatim or
+   clean, where a model offered for the language writes both (Transcript,
+   on the language's line): it starts on the transcript's own way, and
+   offers every model in either but the one that made the transcript in
+   its own, so that the same model the other way is a choice, first in
+   the list. A passage is heard in the transcript's way, which the rest of
+   it is in (main.rs, rehear). */
+let redo = null; // { f, from, mark, whole, lang, guess, clean, ranked, pick, more, dl, busy }
+
+/* a transcript written clean, as its model was asked (format.rs, Made) */
+const cleanOf = (f) => f.made?.asked?.style === "clean";
 
 const redoLangs = () =>
   [...new Set(st.catalog.flatMap((m) => m.languages))]
     .map((c) => ({ c, n: langName(c) }))
     .sort((a, b) => a.n.localeCompare(b.n));
 
-/* the models offered for redo's language, in the ranked order: those that
-   transcribe it, but the one that made the transcript */
-const redoModels = () =>
-  (redo.ranked || []).filter(
-    (r) => r.name !== redo.f.model && r.dots[0][1] != null && entryOf(r.name),
+/* the models that transcribe redo's language, in the ranked order */
+const redoTranscribe = () =>
+  (redo.ranked || []).filter((r) => r.dots[0][1] != null && entryOf(r.name));
+
+/* whether the dialog offers the Transcript choice: the whole recording,
+   and a model for its language that writes clean */
+const redoStyles = () =>
+  redo.whole && redoTranscribe().some((r) => entryOf(r.name).clean);
+
+/* the models offered: those that transcribe redo's language and write the
+   way chosen, but the one that made the transcript where that is its own
+   way; the same model the other way first */
+function redoModels() {
+  const f = redo.f;
+  if (!redoStyles()) return redoTranscribe().filter((r) => r.name !== f.model);
+  const same = redo.clean === cleanOf(f);
+  const list = redoTranscribe().filter(
+    (r) =>
+      (!redo.clean || entryOf(r.name).clean) && !(same && r.name === f.model),
   );
+  const own = list.findIndex((r) => r.name === f.model);
+  if (own > 0) list.unshift(...list.splice(own, 1));
+  return list;
+}
 
 /* the list for redo's language, asked for, and drawn when it comes */
 async function redoRank() {
@@ -1622,6 +1662,7 @@ async function openRedo(f, from, mark) {
     whole: !mark,
     lang: said,
     guess: said,
+    clean: cleanOf(f),
     ranked: null,
     pick: null,
     more: false,
@@ -1679,14 +1720,29 @@ function renderRedo() {
       esc(t("redo.passage", { range: "⁣" })).replace("⁣", range) +
       `</button><button type="button" role="radio" aria-checked="${redo.whole}" data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
     : "";
-  // where the transcript there now goes: kept, as an earlier version
+  // the way the whole recording is written, beside its language
+  const styles = redoStyles();
+  const style = styles
+    ? `<span class="pk-small pk-redo-style-label" id="redo-style-label">${esc(t("models.transcript"))}</span>` +
+      `<div class="pk-switch pk-redo-style" role="radiogroup" aria-labelledby="redo-style-label">` +
+      `<button type="button" role="radio" aria-checked="${!redo.clean}" data-style="verbatim"${going ? " disabled" : ""}>${esc(t("models.verbatim"))}</button>` +
+      `<button type="button" role="radio" aria-checked="${redo.clean}" data-style="clean"${going ? " disabled" : ""}>${esc(t("models.clean"))}</button></div>`
+    : "";
+  // where the transcript there now goes: kept, as an earlier version, its
+  // way said where it may be written the other
   const made = f.model ? nameOfModel(f.model) : "";
-  const kept = made
-    ? t(redo.whole ? "redo.kept" : "redo.kept_passage", { model: made })
-    : t(redo.whole ? "redo.kept_any" : "redo.kept_passage_any");
+  const kept = !made
+    ? t(redo.whole ? "redo.kept_any" : "redo.kept_passage_any")
+    : !redo.whole
+      ? t("redo.kept_passage", { model: made })
+      : styles && entryOf(f.model)?.clean
+        ? t(cleanOf(f) ? "redo.kept_clean" : "redo.kept_verbatim", {
+            model: made,
+          })
+        : t("redo.kept", { model: made });
   $("redo-body").innerHTML =
     `<div class="pk-redo-lang"><span class="pk-small" id="redo-lang-label">${esc(t("redo.language"))}</span>` +
-    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langName(lang))}${ICON.down}</button></div>` +
+    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langName(lang))}${ICON.down}</button>${style}</div>` +
     scope +
     `<h3 class="pk-gl" id="redo-models-label">${esc(t("redo.models"))}</h3>` +
     `<div class="pk-cards" role="radiogroup" aria-labelledby="redo-models-label">` +
@@ -1727,6 +1783,18 @@ $("redo").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b) return;
   if (b.id === "redo-lang") return redoLangMenu(b, !e.detail);
+  if (b.dataset.style) {
+    redo.clean = b.dataset.style === "clean";
+    // the same model the other way, where it is offered: the change of
+    // mind the choice is for
+    if (redoModels().some((r) => r.name === redo.f.model))
+      redo.pick = redo.f.model;
+    redo.more = false;
+    renderRedo();
+    return $("redo-body")
+      .querySelector(`[data-style="${b.dataset.style}"]`)
+      ?.focus({ preventScroll: true });
+  }
   if (b.dataset.scope) {
     redo.whole = b.dataset.scope === "whole";
     renderRedo();
@@ -1800,6 +1868,7 @@ async function redoGo() {
     return;
   }
   const { f, lang, guess } = redo;
+  const clean = redoStyles() && redo.clean;
   redo.dl = null;
   if (!redo.whole) return redoPassage(m, lang !== guess ? lang : null);
   // the whole recording is read from its original (main.rs, job), which
@@ -1816,6 +1885,7 @@ async function redoGo() {
     language: lang !== guess ? lang : null,
     keep: true,
     speakers: spkShown(f),
+    clean,
   };
   again(f);
 }
@@ -1894,19 +1964,26 @@ const heardAgain = (passages) =>
     }),
   );
 
+/* a version's model, and Clean where it was written so (recent.rs, Shown):
+   two versions of one model may differ in that alone */
+const madeBy = (model, clean) =>
+  clean
+    ? `${nameOfModel(model)}${DOT}${t("models.clean")}`
+    : nameOfModel(model);
+
 function versionsMenu(anchor, keys) {
   const f = current();
   if (!f || !f.earlier || !f.earlier.length) return;
   const items = [
     `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="true" data-n="-1">` +
-      `<span>${esc(nameOfModel(f.model))}</span><small class="pk-sub">${esc([t("versions.now"), ...heardAgain(f.passages)].join(DOT))}</small>${ICON.check}</button>`,
+      `<span>${esc(madeBy(f.model, cleanOf(f)))}</span><small class="pk-sub">${esc([t("versions.now"), ...heardAgain(f.passages)].join(DOT))}</small>${ICON.check}</button>`,
     ...f.earlier
       .map((v, n) => ({ v, n }))
       .sort((a, b) => b.v.finished - a.v.finished)
       .map(
         ({ v, n }) =>
           `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="false" data-n="${n}">` +
-          `<span>${esc(nameOfModel(v.model))}</span><small class="pk-sub">${esc([madeWhen(v.finished), ...heardAgain(v.passages)].join(DOT))}</small></button>`,
+          `<span>${esc(madeBy(v.model, v.style === "clean"))}</span><small class="pk-sub">${esc([madeWhen(v.finished), ...heardAgain(v.passages)].join(DOT))}</small></button>`,
       ),
   ];
   openMenu(anchor, keys, items.join(""), "down", (m) => {
@@ -3436,7 +3513,7 @@ function updateHead(f, mode) {
   const versions = review && f.recentId && f.earlier && f.earlier.length > 0;
   $("made").hidden = !versions;
   if (versions) {
-    $("made").innerHTML = `${esc(nameOfModel(f.model))}${ICON.down}`;
+    $("made").innerHTML = `${esc(madeBy(f.model, cleanOf(f)))}${ICON.down}`;
     $("made").title = t("versions.tip");
   }
   placeFind();
@@ -3630,7 +3707,8 @@ function renderTranscript(f, mode) {
 
 /* What a transcript cost, after its last row and quiet: the model, the
    transcription's time and its pace (the model here because the pace means
-   little without it, nano and 2B being some 3x apart). A transcript from before that was kept says what it
+   little without it, nano and 2B being some 3x apart), and Clean where it
+   was written so. A transcript from before that was kept says what it
    took in all. */
 function statsHtml(f) {
   if (!f.took || !f.segments.length) return "";
@@ -3644,7 +3722,8 @@ function statsHtml(f) {
           pace: realTime(f.duration, f.transcribed),
         })
       : t("stats.took", { time: secs(f.took) });
-  return `<p class="pk-stats">${esc(line)}</p>`;
+  const clean = cleanOf(f) ? `${DOT}${t("models.clean")}` : "";
+  return `<p class="pk-stats">${esc(line + clean)}</p>`;
 }
 
 /* While transcribing, the newest segment is current and its last word is
@@ -6980,13 +7059,12 @@ function loadScript(src) {
   return scripts[src];
 }
 
-/* The mascot's model and viewer, the first time About opens: 22 KB and
-   7 KB of the app's assets, compressed. */
+/* About's scene (mascot.js), the first time About opens: about 20 KB of
+   the app's assets, compressed. */
 function loadMascot() {
   mascotFiles =
     mascotFiles ||
-    loadScript("mascot-model.js")
-      .then(() => loadScript("mascot.js"))
+    loadScript("mascot.js")
       .then(() => {
         mascot = drawMascot($("about-stage"), $("mascot"));
       })

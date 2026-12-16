@@ -110,7 +110,8 @@ object Engine {
      * whose, the diarizer heard in the same pass, and the speakers' stretches with them. With
      * voices, the recent list's folder (Recents.data), a complete transcript's speakers are cut for
      * hear; "" keeps none. language, unless "", is told to a model that takes one (Transcribe
-     * again); "" has each chunk heard in its own.
+     * again); "" has each chunk heard in its own. clean asks a model that writes both ways for a
+     * clean transcript (engine.rs, style_for).
      */
     @JvmStatic
     external fun transcribe(
@@ -121,6 +122,7 @@ object Engine {
         kept: Kept?,
         voices: String,
         language: String,
+        clean: Boolean,
         progress: Progress,
     ): String
 

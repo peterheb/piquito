@@ -322,12 +322,13 @@ struct Work: View {
         AppState.shared.finder.follow(hits, position: time, jump: true)
     }
 
-    /// At work, the strip's time's place: the step, then the pace.
+    /// At work, the strip's time's place: the step, then the pace; while
+    /// Core ML compiles the model's encoder, that (Transcriber.preparing).
     private var left: String {
         let t = Transcriber.shared
         switch t.step {
-        case .loading: return L("status_loading")
-        case .reading: return L("status_reading")
+        case .loading: return L(t.preparing ? "status_preparing" : "status_loading")
+        case .reading: return L(t.preparing ? "status_preparing" : "status_reading")
         case .transcribing where t.done > 0 && t.pace > 0:
             return L("real_time", String(format: "%.1f", locale: .current, t.pace))
         default: return ""
@@ -342,12 +343,15 @@ struct Work: View {
         return nil
     }
 
+    /// What the transcript cost, and Clean where it was written so (app.js,
+    /// statsHtml).
     private func stats(_ review: Bool) -> String? {
         let t = Transcriber.shared
         guard review && !t.segments.isEmpty && t.transcribed > 0 else { return nil }
-        return L(
+        let line = L(
             "stats_transcribed", took(t.transcribed), pace(t.done * t.duration, t.transcribed),
             Models.shared.labelOf(t.transcript?.model ?? ""))
+        return t.transcript?.clean == true ? line + dot + L("models_clean") : line
     }
 }
 
@@ -452,7 +456,9 @@ private struct Made: View {
         let s = AppState.shared
         let only = Models.shared.offer(model)?.entry.languages
         let lang = !t.language.isEmpty ? t.language : (only?.count == 1 ? only![0] : "")
-        let words = lang.isEmpty ? Models.shared.labelOf(model) : languageName(lang)
+        let words =
+            lang.isEmpty
+            ? madeBy(model, clean: t.transcript?.clean == true) : languageName(lang)
         Menu {
             Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
             if !t.earlier.isEmpty {

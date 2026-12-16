@@ -2,6 +2,7 @@ package net.piquito.app
 
 import java.util.Locale
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * A passage where the model likely failed (transcribe.rs, Mark): from start to end, with unheard
@@ -57,9 +58,16 @@ class Passage(val start: Double, val end: Double, val model: String) {
 
 /**
  * An earlier version of a transcript, as the screens list them (recent.rs, Shown): its model, when
- * it finished, in seconds since 1970, and its passages heard again.
+ * it finished, in seconds since 1970, its passages heard again, and whether it was written clean
+ * (Shown's style "clean"; null, a model's own, is verbatim): two versions of one model may differ
+ * in that alone.
  */
-class Earlier(val model: String, val finished: Long, val passages: List<Passage>) {
+class Earlier(
+    val model: String,
+    val finished: Long,
+    val passages: List<Passage>,
+    val clean: Boolean = false,
+) {
     companion object {
         fun parse(a: JSONArray?): List<Earlier> =
             if (a == null) emptyList()
@@ -70,23 +78,69 @@ class Earlier(val model: String, val finished: Long, val passages: List<Passage>
                         o.getString("model"),
                         o.optLong("finished"),
                         Passage.parse(o.optJSONArray("passages")),
+                        o.optString("style") == "clean",
                     )
                 }
     }
 }
 
 /**
+ * Whether a transcript was written clean, from its JSON (format.rs, Made): its model asked for
+ * "style": "clean". null is a model's own, which is verbatim for every model the catalog has.
+ */
+fun writtenClean(transcript: JSONObject): Boolean =
+    transcript.optJSONObject("made")?.optJSONObject("asked")?.optString("style") == "clean"
+
+/**
  * Transcribe again (the desktop's ui/app.js, redo): the models for a transcript's language, as the
  * core ranks them (Models.ranked), less the model that made it, and the languages to choose from.
  * Pure, for the sheet (ui/Again.kt) and its tests.
+ *
+ * The whole recording may be written the other way too, verbatim or clean, where a model offered
+ * for the language writes both (the Transcript switch): the sheet starts on the transcript's own
+ * way, and offers every model in either but the one that made the transcript in its own, so that
+ * the same model the other way is a choice, first in the list. A passage is heard in the
+ * transcript's way, which the rest of it is in (android.rs, hearAgain).
  */
 object Redo {
     /**
-     * Of ranked, the models of the catalog offered for lang (its dots not null), not made, the
-     * model that made the transcript: the core's order, the recommended one first.
+     * Of ranked, the models of the catalog that transcribe lang (its dots not null), in the core's
+     * order, the recommended one first (app.js, redoTranscribe).
      */
-    fun models(ranked: List<Ranked>, made: String): List<Ranked> = ranked.filter { r ->
-        r.name != made && r.dots.firstOrNull()?.second != null
+    fun transcribe(ranked: List<Ranked>): List<Ranked> = ranked.filter { r ->
+        r.dots.firstOrNull()?.second != null
+    }
+
+    /**
+     * Whether the sheet offers the Transcript switch: for the whole recording, and a model for the
+     * language that writes clean (writes, Offer.clean; app.js, redoStyles).
+     */
+    fun styles(ranked: List<Ranked>, whole: Boolean, writes: (String) -> Boolean): Boolean =
+        whole && transcribe(ranked).any { writes(it.name) }
+
+    /**
+     * The models offered (app.js, redoModels): those that transcribe lang, but made, the model that
+     * made the transcript. Where the switch is offered (styles), those that write the way chosen
+     * (clean, against madeClean, the transcript's), made left out only where that is its own way,
+     * and put first where it is not: the change of mind the switch is for.
+     */
+    fun models(
+        ranked: List<Ranked>,
+        made: String,
+        styles: Boolean = false,
+        clean: Boolean = false,
+        madeClean: Boolean = false,
+        writes: (String) -> Boolean = { false },
+    ): List<Ranked> {
+        val all = transcribe(ranked)
+        if (!styles) return all.filter { it.name != made }
+        val same = clean == madeClean
+        val list =
+            all.filter { r -> (!clean || writes(r.name)) && !(same && r.name == made) }
+                .toMutableList()
+        val own = list.indexOfFirst { it.name == made }
+        if (own > 0) list.add(0, list.removeAt(own))
+        return list
     }
 
     /**

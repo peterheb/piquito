@@ -162,17 +162,27 @@ pub struct Version {
 #[derive(Clone, Serialize)]
 pub struct Shown {
     pub model: String,
+    /// "clean" or "verbatim" where its model was asked (format::Asked's
+    /// style), None for a model's own
+    pub style: Option<String>,
     pub finished: u64,
     pub passages: Vec<Passage>,
 }
 
 impl Transcript {
+    /// Whether it was written clean (format::Asked's style): a passage heard
+    /// again is, so that one transcript is one style.
+    pub fn clean(&self) -> bool {
+        self.made.as_ref().and_then(|m| m.asked.style.as_deref()) == Some("clean")
+    }
+
     /// Its earlier versions, as the window lists them.
     pub fn shown(&self) -> Vec<Shown> {
         self.versions
             .iter()
             .map(|v| Shown {
                 model: v.model.clone(),
+                style: v.made.as_ref().and_then(|m| m.asked.style.clone()),
                 finished: v.finished,
                 passages: v.passages.clone(),
             })

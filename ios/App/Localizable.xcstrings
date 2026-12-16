@@ -71,11 +71,12 @@
     },
     "about_mascot": {
       "extractionState": "manual",
+      "comment": "about.mascot, a phone's taps for its clicks and without its keys",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Piquito's mascot, a budgie beside a speech bubble and a transcript"
+            "value": "Piquito's mascot, a budgie at its birdhouse in a garden. Tap it and it chirps, and the birdhouse, the tree, the daisy and the sky each answer a tap."
           }
         }
       }
@@ -272,6 +273,17 @@
         }
       }
     },
+    "catalog_cohere_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere Transcribe 2 (2B)"
+          }
+        }
+      }
+    },
     "catalog_cohere_nano": {
       "extractionState": "manual",
       "localizations": {
@@ -290,6 +302,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "14 languages, including Chinese and Japanese"
+          }
+        }
+      }
+    },
+    "catalog_cohere_nano_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere Transcribe 2 Nano"
           }
         }
       }
@@ -317,6 +340,18 @@
         }
       }
     },
+    "catalog_english_full": {
+      "extractionState": "manual",
+      "comment": "each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet TDT 0.6B v2"
+          }
+        }
+      }
+    },
     "catalog_multilingual": {
       "extractionState": "manual",
       "localizations": {
@@ -335,6 +370,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "24 European languages"
+          }
+        }
+      }
+    },
+    "catalog_multilingual_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet Ultra"
           }
         }
       }
@@ -1700,6 +1746,28 @@
         }
       }
     },
+    "models_clean": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clean"
+          }
+        }
+      }
+    },
+    "models_clean_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New transcripts leave out “uh”, “um” and repeated words"
+          }
+        }
+      }
+    },
     "models_downloaded": {
       "extractionState": "manual",
       "localizations": {
@@ -1952,6 +2020,18 @@
         }
       }
     },
+    "models_transcript": {
+      "extractionState": "manual",
+      "comment": "the model menu's first group, for a model that writes both ways: Transcript, then Verbatim (every \"uh\" and repeat) or Clean (without them); the toast after a choice says what it does (models.transcript, models.verbatim, models.clean, models.verbatim_on, models.clean_on)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcript"
+          }
+        }
+      }
+    },
     "models_using": {
       "extractionState": "manual",
       "localizations": {
@@ -1970,6 +2050,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "Using %1$@"
+          }
+        }
+      }
+    },
+    "models_verbatim": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verbatim"
+          }
+        }
+      }
+    },
+    "models_verbatim_on": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New transcripts keep “uh”, “um” and repeated words"
           }
         }
       }
@@ -2798,6 +2900,17 @@
         }
       }
     },
+    "redo_kept_now_clean": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current version, from %1$@, clean, is kept in Earlier versions."
+          }
+        }
+      }
+    },
     "redo_kept_now_passage": {
       "extractionState": "manual",
       "localizations": {
@@ -2805,6 +2918,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only this passage changes. The current version, from %1$@, is kept in Earlier versions."
+          }
+        }
+      }
+    },
+    "redo_kept_now_verbatim": {
+      "extractionState": "manual",
+      "comment": "the same, where the Transcript switch is offered: the way the current version was written (redo.kept_verbatim, redo.kept_clean)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current version, from %1$@, verbatim, is kept in Earlier versions."
           }
         }
       }
@@ -3766,6 +3891,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading the model"
+          }
+        }
+      }
+    },
+    "status_preparing": {
+      "extractionState": "manual",
+      "comment": "while the model is made ready for this device's Neural Engine, its first time there (the desktop's model.preparing)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the model"
           }
         }
       }

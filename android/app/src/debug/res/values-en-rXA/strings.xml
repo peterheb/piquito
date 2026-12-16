@@ -53,6 +53,7 @@
     <string name="status_loading">[Łőąďįńg țhę mőďęł ····· ··]</string>
     <string name="status_reading">[Řęąďįńg țhę ąűďįő ····· ··]</string>
     <string name="status_reading_at">[Řęąďįńg țhę ąűďįő %1$d%% ····· ··]</string>
+    <string name="status_preparing">[Přępąřįńg țhę mőďęł ····· ···]</string>
     <string name="follow_back">[Bąčk țő țhę płąýhęąď, %1$s ······]</string>
     <string name="status_transcribing">[Țřąńșčřįbįńg %1$d%% ·····]</string>
     <string name="status_stopped_at">[Șțőppęď ąț %1$d%% ····]</string>
@@ -82,7 +83,7 @@
     <string name="play_locate">[Łőčąțę… ····]</string>
     <string name="play_not_it">[Țhąț\'ș ńőț țhę fįłę țřąńșčřįbęď: įțș șįżę įș ďįffęřęńț ····· ····· ·]</string>
     <string name="about_open">[Ąbőűț Pįqűįțő ·····]</string>
-    <string name="about_mascot">[Pįqűįțő\'ș mąșčőț, ą bűďgįę bęșįďę ą șpęęčh bűbbłę ąńď ą țřąńșčřįpț ····· ····· ·····]</string>
+    <string name="about_mascot">[Pįqűįțő\'ș mąșčőț, ą bűďgįę ąț įțș bįřďhőűșę įń ą gąřďęń. Țąp įț ąńď įț čhįřpș, ąńď țhę bįřďhőűșę, țhę țřęę, țhę ďąįșý ąńď țhę șký ęąčh ąńșwęř ą țąp. ····· ····· ····· ····· ····· ····· ······]</string>
     <string name="about_tagline">[Șpęęčh țő țęxț őń țhįș ďęvįčę, wįțh őpęń mőďęłș. ····· ····· ·····]</string>
     <string name="about_version">[Vęřșįőń %1$s&#160;· %2$s ····· ·]</string>
     <string name="about_copyright"><![CDATA[[Čőpýřįghț (č) 2026 Pęțęř Hębęřț, űńďęř țhę <a href="https://github.com/peterheb/piquito/blob/main/LICENSE">MĮȚ łįčęńșę</a> ····· ····· ··]]]></string>
@@ -134,6 +135,10 @@
     <string name="catalog_cohere_nano_about">[14 łąńgűągęș, įńčłűďįńg Čhįńęșę ąńď Jąpąńęșę ····· ····· ···]</string>
     <string name="catalog_cohere">[Čőhęřę 2B ······]</string>
     <string name="catalog_cohere_about">[14 łąńgűągęș, mőřę ąččűřąțę țhąń ńąńő ····· ······]</string>
+    <string name="catalog_english_full">[Pąřąkęęț ȚĎȚ 0.6B v2 ····· ···]</string>
+    <string name="catalog_multilingual_full">[Pąřąkęęț Űłțřą ······]</string>
+    <string name="catalog_cohere_nano_full">[Čőhęřę Țřąńșčřįbę 2 Ńąńő ····· ·]</string>
+    <string name="catalog_cohere_full">[Čőhęřę Țřąńșčřįbę 2 (2B) ····· ·]</string>
     <string name="mark_gap">[Ńő wőřďș főř %1$s őf șpęęčh ····· ·]</string>
     <string name="mark_sparse">[Fęw wőřďș főř %1$s őf șpęęčh ····· ·]</string>
     <string name="mark_loop">[Řępęąțęď wőřďș főř %1$s ····· ···]</string>
@@ -148,6 +153,8 @@
     <string name="redo_more">[Șhőw %1$d mőřę ····· ·]</string>
     <string name="redo_none">[Ńő őțhęř mőďęł hęřę țřąńșčřįbęș %1$s. ····· ·····]</string>
     <string name="redo_kept_now">[Țhę čűřřęńț vęřșįőń, fřőm %1$s, įș kępț įń Ęąřłįęř vęřșįőńș. ····· ····· ··]</string>
+    <string name="redo_kept_now_verbatim">[Țhę čűřřęńț vęřșįőń, fřőm %1$s, vęřbąțįm, įș kępț įń Ęąřłįęř vęřșįőńș. ····· ····· ·····]</string>
+    <string name="redo_kept_now_clean">[Țhę čűřřęńț vęřșįőń, fřőm %1$s, čłęąń, įș kępț įń Ęąřłįęř vęřșįőńș. ····· ····· ····]</string>
     <string name="redo_kept_now_passage">[Őńłý țhįș pąșșągę čhąńgęș. Țhę čűřřęńț vęřșįőń, fřőm %1$s, įș kępț įń Ęąřłįęř vęřșįőńș. ····· ····· ····· ····]</string>
     <string name="redo_go">[Țřąńșčřįbę ····· ·]</string>
     <string name="redo_download_go">[Ďőwńłőąď ąńď țřąńșčřįbę ····· ·]</string>
@@ -163,6 +170,11 @@
     <string name="models_ready">[%1$s mőďęł řęąďý ·····]</string>
     <string name="models_replaced">[%1$s řępłąčęș Pąřąkęęț v3 ······]</string>
     <string name="models_manage">[Mąńągę mőďęłș… ······]</string>
+    <string name="models_transcript">[Țřąńșčřįpț ····· ·]</string>
+    <string name="models_verbatim">[Vęřbąțįm ·····]</string>
+    <string name="models_clean">[Čłęąń ··]</string>
+    <string name="models_verbatim_on">[Ńęw țřąńșčřįpțș kęęp “űh”, “űm” ąńď řępęąțęď wőřďș ····· ····· ·····]</string>
+    <string name="models_clean_on">[Ńęw țřąńșčřįpțș łęąvę őűț “űh”, “űm” ąńď řępęąțęď wőřďș ····· ····· ··]</string>
     <string name="manage_title">[Mąńągę mőďęłș ·····]</string>
     <string name="models_langs_title">[Ýőűř łąńgűągęș ······]</string>
     <string name="models_kept_phone">[Őń țhįș phőńę ·····]</string>

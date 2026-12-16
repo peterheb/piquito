@@ -52,11 +52,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import net.piquito.app.Copy
@@ -700,19 +697,24 @@ private fun Bar(done: Double, stopped: Boolean, label: String) {
 
 /**
  * The model in use on the start screen's top edge, a ghost button whose menu is the desktop's
- * (app.js, modelMenu): each catalog model for what it is for and whether it is here, Downloaded in
- * green or its download's size, the one in use checked; a model file of one's own while it is in
- * use; Open a model file; and Manage models, where what they take is deleted (Manage), as the
- * desktop's Store edition has it in place of Show in File Explorer: the app's storage is no folder
- * the person can open. A model that is not here is downloaded.
+ * (app.js, modelMenu): what the model in use is asked, the models here to choose from, and Manage
+ * models. First the Transcript choice, Verbatim or Clean, where the model in use writes both
+ * (Offer.clean), one choice for every such model (Models.clean). Then each model here, and the one
+ * in use, by its full name, the one in use checked; a model file of one's own while it is in use.
+ * Then Manage models, where what each is for, the others to download and Open a model file are
+ * (Manage, AddModel), with room to say so, and where what they take is deleted, as the desktop's
+ * Store edition has it in place of Show in File Explorer: the app's storage is no folder the person
+ * can open.
  */
 @Composable
 fun ModelButton(
     offers: List<Offer>,
     model: String?,
     own: String?,
+    /** the Transcript choice (Models.clean) */
+    clean: Boolean,
     onPick: (Offer) -> Unit,
-    onOwnFile: () -> Unit,
+    onClean: (Boolean) -> Unit,
     onManage: () -> Unit,
 ) {
     val p = pk
@@ -721,6 +723,10 @@ fun ModelButton(
     val label = own ?: offers.find { it.name == model }?.let { Models.label(res, it.key) } ?: ""
     val check =
         @Composable { Icon(Icons.check, null, tint = p.ink, modifier = Modifier.size(16.dp)) }
+    // what the model in use writes: a file of one's own is never a known
+    // catalog model here, as the desktop's may be (model_file_is), since a
+    // byte-for-byte copy of one becomes that model as it comes in (Models.take)
+    val writesClean = own == null && offers.find { it.name == model }?.clean == true
     // its chevron's ink on the column's edge, as the desktop's
     // (#ready-model): its padding, 12, outside it, and the 3.3 dp the ink
     // stands in the chevron's 16 dp box (Feather's down, from 5 of 24 with
@@ -739,24 +745,29 @@ fun ModelButton(
         // the menu's end on the button's, not on the box it hangs past (it
         // stood 15.3 dp in from the button's on rc.3)
         Menu(open, { open = false }, shift = hang) {
+            if (writesClean) {
+                MenuHead(stringResource(R.string.models_transcript))
+                for (c in listOf(false, true)) Item(
+                    stringResource(if (c) R.string.models_clean else R.string.models_verbatim),
+                    null,
+                    hint = if (c == clean) check else null,
+                    selected = c == clean,
+                ) {
+                    open = false
+                    if (c != clean) onClean(c)
+                }
+                MenuLine()
+            }
+            // the models here: a menu of what can be chosen now. A retired
+            // model in use is its successor's row (Models.model), and is here.
             for (o in offers) {
                 val on = own == null && o.name == model
-                val note = buildAnnotatedString {
-                    append(Models.about(res, o.key))
-                    append(DOT)
-                    // a retired model in use is its successor's row, and is here
-                    if (o.have || (on && o.name == Models.successor))
-                        withStyle(SpanStyle(color = p.ok)) {
-                            append(res.getString(R.string.models_downloaded))
-                        }
-                    else append(sizeOf(res, o.bytes))
-                }
+                if (!o.have && !on) continue
                 Item(
-                    Models.label(res, o.key),
+                    Models.full(res, o.key),
                     null,
                     hint = if (on) check else null,
                     selected = on,
-                    note = note,
                 ) {
                     open = false
                     if (!on) onPick(o)
@@ -764,10 +775,6 @@ fun ModelButton(
             }
             if (own != null) Item(own, null, hint = check, selected = true) { open = false }
             MenuLine()
-            Item(stringResource(R.string.models_open_file), null) {
-                open = false
-                onOwnFile()
-            }
             Item(stringResource(R.string.models_manage), null) {
                 open = false
                 onManage()
