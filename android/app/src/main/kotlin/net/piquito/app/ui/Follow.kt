@@ -1,6 +1,7 @@
 package net.piquito.app.ui
 
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -58,6 +59,32 @@ class Follow(val list: LazyListState) {
      * which cuts that scroll short, is followed as for a reader still with it.
      */
     private var chasing = -1
+
+    /**
+     * The reader at the transcript's end as the list was last drawn with the rows it has: its last
+     * row within three of their end, or no rows yet (drawn). The live transcript's end is followed
+     * from it, as the desktop's (app.js, appendSegs), for rows that came since. Read from the list
+     * as it is drawn with new rows, which is drawn before the follow sees them, it was the reader
+     * there only while the rows came a few at a time: a first chunk of 16 rows left a list at its
+     * top that followed where they came one or two at a time (the tablet upright, Earnest act 1).
+     */
+    var atEnd = true
+        private set
+
+    /** The rows the list was drawn with last (drawn). */
+    private var drawnRows = -1
+
+    /**
+     * The list drawn: where the reader is, from a drawing with the rows it had before (atEnd), not
+     * one with rows just come or in a scroll of ours, which say nothing of where the reader is.
+     */
+    fun drawn(info: LazyListLayoutInfo) {
+        val n = info.totalItemsCount
+        val last = info.visibleItemsInfo.lastOrNull()?.index
+        if (n == 0) atEnd = true
+        else if (n == drawnRows && ours == 0) atEnd = last == null || last >= n - 3
+        drawnRows = n
+    }
 
     /** A finger on the list, or the fling it left: the reader moving it. */
     val hands: Boolean

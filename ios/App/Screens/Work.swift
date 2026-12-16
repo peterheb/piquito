@@ -819,6 +819,15 @@ private struct Rows: View {
     /// what moves the list: a hand (tracking, interacting, a fling's
     /// decelerating), an animated scroll of ours, or nothing
     @State private var phase: ScrollPhase = .idle
+    /// whether a live list follows its end: the reader left it there when
+    /// their own scroll last ended, or never moved it. Measured then and
+    /// never during a follow of ours, which the rows outrun: on the Neural
+    /// Engine a chunk comes about every 0.1 s and the animated scroll takes
+    /// longer, so the rows in sight at the next chunk were still short of
+    /// the end and the follow stopped at the first rows (the 16e, Earnest
+    /// act 1, 2026-12-16), as Android's Follow.drawn leaves out the app's
+    /// own scrolls
+    @State private var atEnd = true
     /// a row a follow scrolled to, until it shows: a far scroll in a lazy
     /// list lands by the heights of the rows not yet drawn, and can stop a
     /// row or more short of it; tried again once the list is still
@@ -999,8 +1008,12 @@ private struct Rows: View {
             } action: { _, h in
                 drawn.height = h
             }
-            .onScrollPhaseChange { _, now in
+            .onScrollPhaseChange { was, now in
                 phase = now
+                if now == .idle && (was == .tracking || was == .interacting || was == .decelerating)
+                {
+                    atEnd = (seen.last ?? -1) >= rows.count - 4
+                }
                 if hands {
                     chasing = nil
                     back = nil
@@ -1071,10 +1084,16 @@ private struct Rows: View {
                 }
             }
             .onChange(of: f.only) { keep(list, playing: current) }
-            // the transcript's end followed as it comes, for a reader who is there
+            // the transcript's end followed as it comes, for a reader who left
+            // it there (atEnd) and has no hand on the list, at once as the
+            // desktop's (app.js, appendSegs): animated, a chunk every 0.1 s
+            // cut each scroll short, and the phases of ours read as a fling's
+            // (hands); a new run starts there
             .onChange(of: t.segments.count) { _, n in
-                if t.running && n > 0 && (seen.last ?? 0) >= n - 4 && !hands {
-                    withAnimation { list.scrollTo(n - 1, anchor: .bottom) }
+                if n == 0 {
+                    atEnd = true
+                } else if t.running && atEnd && !hands {
+                    list.scrollTo(n - 1, anchor: .bottom)
                 }
             }
             // finished, it starts at its top
