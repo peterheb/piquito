@@ -215,12 +215,11 @@ impl Job {
             before += w.bytes;
         }
         self.before.store(0, Ordering::Relaxed);
-        // a new Neural Engine encoder out of its archive, said as the check
-        // is, in the while it takes (seconds); one that replaces an encoder
-        // waits for it to be let go (editions::settle)
+        // a new Neural Engine encoder out of its archive (v2's 547 MB in
+        // 0.24 s on the M4 Pro, 2026-11-08), said as the download is, at
+        // its end, not as a step of its own (PKT-67); one that replaces an
+        // encoder waits for it to be let go (editions::settle)
         if editions::pending(dir, e) {
-            self.set(|s| s.step = "checking");
-            tell(&self.state());
             if let Err(why) = editions::settle_new(dir, e) {
                 self.set(|s| {
                     (s.step, s.speed, s.retry, s.trying) = ("failed", 0.0, false, false);

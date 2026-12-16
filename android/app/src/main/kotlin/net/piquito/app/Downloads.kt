@@ -60,6 +60,15 @@ class Download(
     val going: Boolean
         get() = step == "downloading" || step == "checking" || (step == "failed" && retry)
 
+    /**
+     * This with before's rate where its own is not known yet (0 for a second or more after a
+     * download begins: download.rs), so that the time left holds from one download to the next
+     * (PKT-67).
+     */
+    fun rateFrom(before: Download?): Download =
+        if (speed > 0 || step != "downloading" || before?.step != "downloading") this
+        else Download(name, step, got, total, before.speed, host, problem, retry, trying)
+
     companion object {
         fun parse(json: String): Download {
             val o = JSONObject(json)
@@ -187,6 +196,47 @@ object Downloads {
         private set
 
     /**
+     * Setup's model, its name and its bytes, while the speaker models that follow it download
+     * (withSetup): what the screen and the notification show of their download counts it (shown).
+     */
+    private var setupModel by mutableStateOf<Pair<String, Long>?>(null)
+
+    /** The name of setup's model, while the speaker models that follow it download. */
+    val setupName: String?
+        get() = setupModel?.first
+
+    /**
+     * d as the setup screen and the notification show it: setup's model and the speaker models
+     * after it (THEN) as one download, from their bytes together, the speaker models' counted on
+     * from the model's whole, so that the figure goes on where the model's ended rather than
+     * starting again under another title (PKT-67).
+     */
+    fun shown(context: Context, d: Download): Download {
+        val spk = Speakers.offer
+        val first = setupModel
+        val (more, extra) =
+            when {
+                first != null && d.name == spk?.name -> first.second to first.second
+                spk != null &&
+                    !spk.have &&
+                    d.name != spk.name &&
+                    prefs(context).getBoolean(THEN, false) -> spk.kept to spk.bytes
+                else -> return d
+            }
+        return Download(
+            d.name,
+            d.step,
+            d.got + more,
+            d.total + extra,
+            d.speed,
+            d.host,
+            d.problem,
+            d.retry,
+            d.trying,
+        )
+    }
+
+    /**
      * The speaker models after the model downloading, in the job or service that download has: the
      * setup screen's first model brings them (start, speakers), so that the Speakers switch does
      * not stop a first transcript for a download of its own (Peter on his S25, 2026-12-06). One job
@@ -301,6 +351,7 @@ object Downloads {
             prefs(context).edit().remove(ONLY).apply()
         }
         withSetup = false
+        setupModel = null
         if (Engine.cancelDownload(Models.dir(context).path, name, files)) return
         cancelJob(context)
         state = null
@@ -442,13 +493,17 @@ object Downloads {
                             main.post {
                                 state =
                                     when (d.step) {
-                                        "done" -> after
+                                        "done" -> after?.rateFrom(state)
                                         "cancelled" -> null
-                                        else -> d
+                                        else -> d.rateFrom(state)
                                     }
                                 // setup's page holds from the model's end until the
-                                // speaker models are here
-                                if (d.step == "done") withSetup = after != null
+                                // speaker models are here, their download counted on
+                                // from the model's (shown)
+                                if (d.step == "done") {
+                                    withSetup = after != null
+                                    setupModel = if (after != null) name to d.total else null
+                                }
                             }
                             // Android drops a notification's updates past a few a
                             // second; one that has ended has none, its job's or its
@@ -519,8 +574,11 @@ object Downloads {
      * The download's notification: the model's, how far it has got, and the way back to the app,
      * where its controls are.
      */
-    fun note(context: Context, name: String, d: Download?): Notification {
+    fun note(context: Context, name: String, download: Download?): Notification {
         val res = context.resources
+        val d = download?.let { shown(context, it) }
+        // the speaker models after setup's model, under its title (shown)
+        val of = setupName?.takeIf { name == Speakers.offer?.name }
         context
             .getSystemService(NotificationManager::class.java)
             .createNotificationChannel(
@@ -537,12 +595,14 @@ object Downloads {
                 Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
+        val model = of ?: name
         val key =
-            Models.offers.find { it.name == name }?.key
-                ?: Models.catalog(context).find { it.name == name }?.key
+            Models.offers.find { it.name == model }?.key
+                ?: Models.catalog(context).find { it.name == model }?.key
                 ?: ""
         val title =
-            if (name == Speakers.offer?.name) res.getString(R.string.download_title_speakers)
+            if (of == null && name == Speakers.offer?.name)
+                res.getString(R.string.download_title_speakers)
             else res.getString(R.string.download_title, Models.label(res, key))
         val b =
             Notification.Builder(context, CHANNEL)

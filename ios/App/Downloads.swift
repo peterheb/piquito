@@ -45,8 +45,19 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     }()
 
     private struct Job {
-        let progress: @Sendable (Int64) -> Void
         let done: CheckedContinuation<URL, Error>
+    }
+
+    /// Hears each file's bytes so far, every file of a download's from its
+    /// begin (file, bytes), on URLSession's queue: a file's bytes went
+    /// unheard until its turn to be waited for came, so that the progress
+    /// stood still while the file before was checked and then jumped
+    /// (PKT-67).
+    private var hear: (@Sendable (String, Int64) -> Void)?
+
+    /// hear(file, bytes) from now on, for every file's transfer
+    func listen(_ hear: @escaping @Sendable (String, Int64) -> Void) {
+        lock.withLock { self.hear = hear }
     }
 
     private let lock = NSLock()
@@ -99,9 +110,8 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     }
 
     /// p's transfer waited for (begin): the file it brought, held for the
-    /// core to check (Core.land). progress hears its bytes so far, on
-    /// URLSession's queue.
-    func fetch(_ p: Part, progress: @escaping @Sendable (Int64) -> Void) async throws -> URL {
+    /// core to check (Core.land); its bytes so far are listen's.
+    func fetch(_ p: Part) async throws -> URL {
         try await withCheckedThrowingContinuation { done in
             lock.lock()
             defer { lock.unlock() }
@@ -112,7 +122,7 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
             } else if let error = failed.removeValue(forKey: p.file) {
                 done.resume(throwing: error)
             } else {
-                jobs[p.file] = Job(progress: progress, done: done)
+                jobs[p.file] = Job(done: done)
             }
         }
     }
@@ -194,9 +204,9 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     ) {
         guard let t = standing(downloadTask), t.current else { return }
         lock.lock()
-        let j = jobs[t.file]
+        let h = hear
         lock.unlock()
-        j?.progress(totalBytesWritten)
+        h?(t.file, totalBytesWritten)
     }
 
     func urlSession(
@@ -310,6 +320,34 @@ final class Downloads {
     /// starts later is the work screen's.
     private(set) var withSetup = false
 
+    /// Setup's model, its name and its bytes, while the speaker models that
+    /// follow it download (withSetup): what the screen shows of their
+    /// download counts it (shown).
+    private(set) var setupModel: (name: String, bytes: Int64)?
+    /// What a stopped download of the speaker models kept, when setup's
+    /// model began, for shown
+    private var thenKept: Int64 = 0
+
+    /// d as the setup screen shows it: setup's model and the speaker models
+    /// after it (downloadThenSpeakers) as one download, from their bytes
+    /// together, the speaker models' counted on from the model's whole, so
+    /// that the figure goes on where the model's ended rather than starting
+    /// again under another title (PKT-67).
+    func shown(_ d: DownloadState) -> DownloadState {
+        var s = d
+        let spk = Speakers.shared.offer
+        if let first = setupModel, d.name == spk?.name {
+            s.got += first.bytes
+            s.total += first.bytes
+        } else if let spk, !spk.have, d.name != spk.name, only != d.name,
+            UserDefaults.standard.bool(forKey: "downloadThenSpeakers")
+        {
+            s.got += thenKept
+            s.total += spk.bytes
+        }
+        return s
+    }
+
     /// Whether the phone has a path to the internet. The background session
     /// holds a transfer until there is one and tells the app nothing
     /// (taskIsWaitingForConnectivity is never sent to a background session),
@@ -369,7 +407,10 @@ final class Downloads {
         pausing = false
         UserDefaults.standard.set(o.name, forKey: "downloading")
         UserDefaults.standard.set(false, forKey: "downloadPaused")
-        state = DownloadState(name: o.name, step: .downloading, got: kept(o), total: o.bytes)
+        // after setup's model, its rate until theirs is known (heard)
+        state = DownloadState(
+            name: o.name, step: .downloading, got: kept(o), total: o.bytes,
+            speed: withSetup ? state?.speed ?? 0 : 0)
         work = Task { await run(o.name, first: false) }
     }
 
@@ -386,6 +427,7 @@ final class Downloads {
         }
         self.only = only ? o.name : nil
         if let speakers { UserDefaults.standard.set(speakers, forKey: "downloadThenSpeakers") }
+        thenKept = Speakers.shared.offer.map { kept($0) } ?? 0
         pausing = false
         UserDefaults.standard.set(o.name, forKey: "downloading")
         UserDefaults.standard.set(false, forKey: "downloadPaused")
@@ -440,6 +482,7 @@ final class Downloads {
         forget(name)
         UserDefaults.standard.removeObject(forKey: "downloadThenSpeakers")
         withSetup = false
+        setupModel = nil
         state = nil
         only = nil
         Models.shared.refresh()
@@ -474,29 +517,41 @@ final class Downloads {
         }
         var delay: Double = 2
         speedometer = Speed()
+        let sizes = Dictionary(parts.map { ($0.file, $0.bytes) }, uniquingKeysWith: { a, _ in a })
+        Downloader.shared.listen { file, n in
+            Task { @MainActor in self.heard(file, min(n, sizes[file] ?? n)) }
+        }
         for p in parts {
             while true {
                 do {
                     await Downloader.shared.begin(parts.filter { !landed.contains($0.file) })
-                    let held = try await Downloader.shared.fetch(p) { n in
-                        Task { @MainActor in self.heard(p, n) }
-                    }
+                    let held = try await Downloader.shared.fetch(p)
                     // iOS's time to finish, where the transfer ended while the app was away
                     let time = BackgroundTime("model " + p.file)
                     defer { time.end() }
-                    // the file whole while it is checked, its last bytes
-                    // heard or not
+                    // the file whole, its last bytes heard or not; checked
+                    // (Core.land) while the next file's transfer, begun
+                    // with it, goes on and is heard: the download is one
+                    // progress, Pause and Stop there all along, with no
+                    // step for the check (PKT-67)
                     got[p.file] = p.bytes
                     state?.got = got.values.reduce(0, +)
-                    state?.step = .checking
                     _ = try await Task.detached(priority: .userInitiated) {
                         spk != nil
                             ? try Core.landDiarizer(file: p.file, got: held)
                             : try Core.land(name, file: p.file, got: held)
                     }.value
                     landed.insert(p.file)
-                    got[p.file] = p.bytes
                     delay = 2
+                    // paused or stopped while it was checked: the next
+                    // file's transfer is not begun again
+                    if pausing || Task.isCancelled {
+                        if state != nil {
+                            state?.step = .paused
+                            state?.speed = 0
+                        }
+                        return
+                    }
                     break
                 } catch {
                     if pausing || Task.isCancelled {
@@ -538,16 +593,17 @@ final class Downloads {
                 Models.shared.news = L("speakers_ready")
             }
             withSetup = false
+            setupModel = nil
             return
         }
         // a Neural Engine encoder that replaces none unpacked now (v2's 547
         // MB archive in 0.24 s on the M4 Pro, 2026-11-08); one that replaces
         // the encoder in use waits for the transcriber to let go of it
-        // (Core.settle)
+        // (Core.settle); said as the download is, at its end, not as a
+        // step of its own (PKT-67)
         do {
             let time = BackgroundTime("model " + name)
             defer { time.end() }
-            state?.step = .checking
             try await Task.detached(priority: .userInitiated) { try Core.settleNew(name) }.value
         } catch {
             state?.step = .failed
@@ -563,10 +619,14 @@ final class Downloads {
         let then =
             only != name && UserDefaults.standard.bool(forKey: "downloadThenSpeakers")
             ? Speakers.shared.offer.flatMap { $0.have ? nil : $0 } : nil
+        let total = state?.total ?? 0
         state = then.map {
-            DownloadState(name: $0.name, step: .downloading, got: kept($0), total: $0.bytes)
+            DownloadState(
+                name: $0.name, step: .downloading, got: kept($0), total: $0.bytes,
+                speed: state?.speed ?? 0)
         }
         withSetup = then != nil
+        setupModel = then.map { _ in (name, total) }
         // in use once it is here, as the desktop's (main.rs, download_model);
         // the Neural Engine's edition or an update for a model here leaves the
         // one in use as it is
@@ -596,12 +656,16 @@ final class Downloads {
     }
 
     /// A file's bytes so far, and the download's with them.
-    private func heard(_ p: Part, _ n: Int64) {
-        guard var s = state, !pausing else { return }
-        got[p.file] = n
+    private func heard(_ file: String, _ n: Int64) {
+        guard var s = state, !pausing, got[file] != nil else { return }
+        got[file] = n
         let all = got.values.reduce(0, +)
         s.got = all
-        s.speed = speedometer.add(all)
+        // a rate not known yet (half a second or more into a download)
+        // keeps the one before, so that the time left holds from setup's
+        // model to the speaker models (PKT-67)
+        let rate = speedometer.add(all)
+        if rate > 0 { s.speed = rate }
         s.step = .downloading
         s.problem = nil
         s.retry = false

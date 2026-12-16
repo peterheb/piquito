@@ -106,7 +106,12 @@ for the rest (an HTTP range request); after a lost connection it tries again
 by itself, 2 s later and then twice as long each time, 30 s at most. On the
 phones a download held for a network says "Waiting for a connection". Each
 file is checked against the size and SHA-256 the catalog holds before it is
-used. A `.pkf` already on the device can be used instead (Manage models, or
+used: the hash is taken as the bytes come (a resumed download's kept bytes
+read once first), so the check is a comparison at the last byte, not a step
+the window shows; iOS, whose transfers are URLSession's, checks each file
+while the next one's transfer goes on. Several files, and setup's model with
+the speaker models after it, show as one download, one figure from their
+bytes together, Pause and Cancel there throughout. A `.pkf` already on the device can be used instead (Manage models, or
 double-clicked on the desktop); model files are a type of their own with an
 icon on every desktop system (`src-tauri/windows/hooks.nsh`, the app's
 Info.plist, `src-tauri/linux`).

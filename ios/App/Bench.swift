@@ -50,13 +50,18 @@
             var before: Int64 = 0
             for p in parts {
                 let base = before
-                await Downloader.shared.begin([p])
-                let held = try await Downloader.shared.fetch(p) { got in
+                let file = p.file
+                // the bench's in place of a download's (Downloads.run sets its
+                // own as it starts)
+                Downloader.shared.listen { f, got in
+                    guard f == file else { return }
                     Task { @MainActor in
                         self.line[v.name] =
                             "Downloading \(self.mb(base + got)) of \(self.mb(total)) MB"
                     }
                 }
+                await Downloader.shared.begin([p])
+                let held = try await Downloader.shared.fetch(p)
                 line[v.name] = "Checking \(p.file)…"
                 let name = v.name
                 _ = try await Task.detached(priority: .userInitiated) {
