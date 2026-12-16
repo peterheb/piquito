@@ -392,6 +392,46 @@ object Transcriber {
         free()
     }
 
+    /**
+     * An update of name that checked put in place now (Engine.settle), where the model loaded is
+     * another or none: Manage models then shows the new file's size alone, where until name's next
+     * load it showed the old file's and the new one's together (958 MB for nano's 479, the Galaxy
+     * S24 Ultra, 2026-12-16), and the old file's room comes back. The model loaded keeps its update
+     * waiting until its next load (model), a transcription maybe running on it. On the download's
+     * thread; synchronized with model, so neither loads name while the other puts it in place.
+     */
+    @Synchronized
+    fun settleIdle(context: Context, name: String) {
+        val dir = Models.dir(context).path
+        if (!Engine.pending(dir, name)) return
+        val files = Models.catalog(context).find { it.name == name }?.files ?: return
+        val held = loadedFrom.takeIf { handle != 0L }
+        if (held != null && files.any { it.path == held }) return
+        try {
+            Engine.settle(dir, name)
+            Log.i(TAG, "$name: the update in place, the model not loaded")
+        } catch (e: IOException) {
+            // as model's: the old file stays, and settle is tried at the next load
+            Log.w(TAG, "$name: the update not put in place: ${e.message}")
+        }
+    }
+
+    /**
+     * At launch: the updates a run before left waiting, of models no engine holds, put in place
+     * (settleIdle) off the main thread, and the list read again: an update of the model loaded
+     * waits for its next load, which may not come before the process ends.
+     */
+    fun settleWaiting(context: Context) {
+        val app = context.applicationContext
+        val dir = Models.dir(app).path
+        val names = Models.offers.map { it.name }.filter { Engine.pending(dir, it) }
+        if (names.isEmpty()) return
+        thread(name = "settle") {
+            names.forEach { settleIdle(app, it) }
+            main.post { Models.refresh(app) }
+        }
+    }
+
     private fun free() {
         Engine.free(handle)
         handle = 0L

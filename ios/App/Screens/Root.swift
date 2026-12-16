@@ -189,6 +189,7 @@ struct Root: View {
             Voices.shared.refresh()
             Downloads.shared.resumeAfterLaunch()
             Transcriber.shared.prepareIfNew()
+            await Transcriber.shared.settleWaiting()
             #if DEBUG
                 debugArguments()
             #endif

@@ -782,6 +782,8 @@ object Downloads {
             // in use once it checks, as the desktop's (main.rs, download_model)
             if (!faster && !speakers) Models.use(app, name)
             Log.i(TAG, "downloaded $name: $files")
+            // an update of a model no engine holds, in place now (Transcriber.settleIdle)
+            if (!speakers) Transcriber.settleIdle(app, name)
         }
         // Manage models' job: this one done, and how many it held once this was its last
         val job = if (path.isNotEmpty()) finish(name) else null

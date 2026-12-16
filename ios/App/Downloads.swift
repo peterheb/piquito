@@ -833,6 +833,9 @@ final class Downloads {
             arrived(name)
             return
         }
+        // an update of a model no engine holds, in place now, before the
+        // list is read again (Transcriber.settleIfFree)
+        await Transcriber.shared.settleIfFree(name)
         if first && !upgrade { Models.shared.use(name) } else { Models.shared.refresh() }
         if !upgrade, then == nil, !many, let o = Models.shared.offer(name) {
             Models.shared.news = L("models_ready", label(o.key))
