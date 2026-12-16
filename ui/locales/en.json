@@ -167,7 +167,6 @@
     "other": "{n} models updated"
   },
   "upgrade.not_now": "Not now",
-  "upgrade.busy": "Another download is in progress",
   "offers.better": "Parakeet Ultra, more accurate than Parakeet v3, is available.",
   "offers.faster": "The {label} model can run faster on this Mac.",
   "offers.faster_pc": "The {label} model can run faster on this PC.",

@@ -496,16 +496,6 @@ function upgrade() {
     $("upgrade-text").textContent =
       all.length === 1 ? all[0].text : t("offers.several", { n: all.length });
 }
-const upgradeOffer = () =>
-  (st.upgrade && st.catalog.find((x) => x.name === st.upgrade)) || null;
-
-function getUpgrade() {
-  const m = upgradeOffer();
-  if (!m) return;
-  if (dl) return toast(t("upgrade.busy"), { err: true });
-  startDownload(m);
-  upgrade();
-}
 
 const current = () => files.find((f) => f.id === sel) || null;
 const waiting = () => files.filter((f) => f.step === "waiting").length;
@@ -1169,13 +1159,17 @@ function renderManage() {
   // which the set's row offers
   if (d && !d.have && d.need < d.bytes) {
     used += d.bytes - d.need;
-    if (!d.kept && spkBusy !== "downloading")
+    if ((!d.kept || enc?.name === d.name) && spkBusy !== "downloading")
       spk.push(
         `<li><div class="pk-mrow is-part is-plain">` +
           `<span class="pk-name">${esc(t("manage.speakers"))}</span><span class="pk-stamp">${esc(sizeOf(d.bytes))}</span>` +
           `<span class="pk-mrow-acts">${moreBtn(d.name, t("manage.speakers"))}</span>` +
-          `<span class="pk-mrow-line"><span class="pk-small">${esc(t("manage.speakers_more", { size: sizeOf(d.need) }))}</span>` +
-          `<button class="pk-btn pk-btn-sm" type="button" data-speakers-get="1">${esc(t("manage.update_get"))}</button></span></div></li>`,
+          (jobLine(d.name, "manage.updating_row") ||
+            rowLine(
+              t("manage.speakers_more", { size: sizeOf(d.need) }),
+              rowBtn('data-speakers-get="1"', "manage.update_get"),
+            )) +
+          `</div></li>`,
       );
   }
   if (d && d.kept && spkBusy !== "downloading") {
@@ -1298,14 +1292,27 @@ let job = [];
 const queued = (name) => job.find((j) => j.name === name && !j.done);
 const jobBar = () => job.length > 1;
 
+/* What name's download in the job comes to, 0 where nothing is offered:
+   a model's newer files or the NPU's edition, a retired model's successor
+   whole, or the speaker models still to come. Each joins the one job: the
+   speakers' or the successor's asked for while an update downloaded failed
+   as busy, the backend's one download at a time (download.rs). */
+function jobBytes(name) {
+  const d = st.diarizer;
+  if (d && name === d.name) return d.have ? 0 : d.need;
+  const m = entryOf(name);
+  if (!m) return 0;
+  return m.faster || m.update || (name === st.upgrade && !m.have ? m.bytes : 0);
+}
+const isSpeakers = (name) => !!st.diarizer && name === st.diarizer.name;
+
 /* name's download asked for: started where none is under way (or the one
    under way stopped, which this goes on with), else after those before it */
 function getEncoder(name) {
-  const m = entryOf(name);
-  if (!m || !(m.faster || m.update)) return;
+  const bytes = jobBytes(name);
+  if (!bytes) return;
   if (!enc) job = [];
-  if (!job.some((j) => j.name === name))
-    job.push({ name, bytes: m.faster || m.update, done: false });
+  if (!job.some((j) => j.name === name)) job.push({ name, bytes, done: false });
   if (!enc || enc.step === "failed") nextEncoder();
   else renderManage();
 }
@@ -1327,7 +1334,8 @@ async function nextEncoder() {
   enc = { name: j.name, step: "downloading", got: 0, total: j.bytes };
   renderManage();
   try {
-    await invoke("download_model", { name: j.name });
+    if (isSpeakers(j.name)) await invoke("download_diarizer");
+    else await invoke("download_model", { name: j.name });
   } catch (e) {
     enc = null;
     job = [];
@@ -1352,6 +1360,40 @@ const inUnitOf = (b, total) =>
     ? t("models.size_gb", { gb: num(b / 1e9, 1) })
     : t("models.size_mb", { mb: num(mb(b)) });
 
+/* A row's line: words, and a small button where there is one */
+const rowLine = (text, button) =>
+  `<span class="pk-mrow-line"><span class="pk-small">${esc(text)}</span>${button || ""}</span>`;
+const rowBtn = (attr, words) =>
+  `<button class="pk-btn pk-btn-sm" type="button" ${attr}>${esc(t(words))}</button>`;
+
+/* The line of who's download in the job, on its row: under way (in going's
+   words), stopped, or waiting its turn; "" where it isn't in the job. Stop
+   and Try again are the row's where the job is this one alone, else the
+   bar's, which says the job as one (updatesBar). */
+function jobLine(who, going) {
+  const e = enc && enc.name === who ? enc : null;
+  const j = queued(who);
+  const bytes = j ? j.bytes : jobBytes(who);
+  if (e) {
+    const sizes = {
+      got: num(mb(Math.min(e.got || 0, bytes))),
+      total: num(mb(bytes)),
+    };
+    if (e.step === "failed")
+      return rowLine(
+        t("download.stopped_at", sizes),
+        jobBar() ? "" : rowBtn(`data-encoder="${who}"`, "download.try_again"),
+      );
+    if (e.step === "checking") return rowLine(t("download.checking"));
+    return rowLine(
+      t(going, sizes),
+      jobBar() ? "" : rowBtn('data-encoder-cancel="1"', "download.stop"),
+    );
+  }
+  if (j) return rowLine(t("manage.waiting_row", { size: sizeOf(bytes) }));
+  return "";
+}
+
 /* What Manage models offers for a model here, on its own row (the
    approved PKT-69 review: the rows below the list repeated each model's
    name under a title and a button that both said Update): its newer files
@@ -1360,30 +1402,20 @@ const inUnitOf = (b, total) =>
    retired model in use, its successor; and how the one asked for goes.
    Each only when asked for. */
 function offerLine(m) {
-  const e = enc && enc.name === m.name ? enc : null;
-  const j = queued(m.name);
-  const bytes = j ? j.bytes : m.faster || m.update;
-  const line = (text, button) =>
-    `<span class="pk-mrow-line"><span class="pk-small">${esc(text)}</span>${button || ""}</span>`;
-  const btn = (attr, words) =>
-    `<button class="pk-btn pk-btn-sm" type="button" ${attr}>${esc(t(words))}</button>`;
-  if (e) {
-    const sizes = {
-      got: num(mb(Math.min(e.got || 0, bytes))),
-      total: num(mb(bytes)),
-    };
-    if (e.step === "failed")
-      return line(
-        t("download.stopped_at", sizes),
-        btn(`data-encoder="${m.name}"`, "download.try_again"),
-      );
-    if (e.step === "checking") return line(t("download.checking"));
-    return line(
-      t(m.update ? "manage.updating_row" : "manage.getting_row", sizes),
-      jobBar() ? "" : btn('data-encoder-cancel="1"', "download.stop"),
-    );
-  }
-  if (j) return line(t("manage.waiting_row", { size: sizeOf(bytes) }));
+  // a retired model in use (st.upgrade names its successor): offered on
+  // its row even after Not now, and downloaded in the job as its own
+  const up =
+    !m.faster && !m.update && st.upgrade && st.model === m.name
+      ? entryOf(st.upgrade)
+      : null;
+  const who = up ? up.name : m.name;
+  const going = jobLine(
+    who,
+    m.update ? "manage.updating_row" : "manage.getting_row",
+  );
+  if (going) return going;
+  const line = rowLine,
+    btn = rowBtn;
   if (m.update)
     return line(
       t("manage.update_row", { size: sizeOf(m.update) }),
@@ -1396,9 +1428,6 @@ function offerLine(m) {
       }),
       btn(`data-encoder="${m.name}"`, "manage.get"),
     );
-  // a retired model in use (st.upgrade names its successor): offered on
-  // its row even after Not now
-  const up = st.upgrade && st.model === m.name && entryOf(st.upgrade);
   if (
     up &&
     !up.have &&
@@ -1439,8 +1468,10 @@ function updatesBar() {
     }
     return `<div class="pk-upall" role="status"><span class="pk-ui">${esc(text)}</span>${button}</div>`;
   }
+  // also while one downloads alone: gone, it took the list up 56 dp under
+  // a finger going to the next row's Update (the S24)
   const ups = st.catalog.filter((m) => m.update);
-  if (ups.length < 2 || enc) return "";
+  if (ups.length < 2) return "";
   const size = sizeOf(ups.reduce((a, m) => a + m.update, 0));
   return (
     `<div class="pk-upall"><span class="pk-ui">${esc(t("manage.updates_all", { n: ups.length, size }))}</span>` +
@@ -1658,19 +1689,13 @@ $("manage-body").onclick = async (e) => {
   }
   if (e.target.closest("[data-upgrade]")) {
     e.preventDefault();
-    getUpgrade();
-    renderManage();
+    getEncoder(st.upgrade);
+    upgrade();
   }
   if (e.target.closest("[data-speakers-get]")) {
     e.preventDefault();
-    try {
-      await invoke("download_diarizer");
-      spkBusy = "downloading";
-      renderManage();
-      focusManage();
-    } catch (err) {
-      toastErr(err);
-    }
+    getEncoder(st.diarizer.name);
+    focusManage();
   }
 };
 $("manage-foot").onclick = async (e) => {
@@ -2488,8 +2513,8 @@ listen("download", async (e) => {
   if (redo && redo.dl && s.name === redo.dl.name) return redoDownload(s);
   // a model chosen for a language in Manage models, in its row
   if (pickDl && s.name === pickDl.name) return pickDownload(s);
-  if (st.diarizer && s.name === st.diarizer.name) return diarizerDownload(s);
-  // Faster's or Update's, for Manage models' rows: done, the next the job
+  // Manage models' job (Faster's, Update's, the successor's, the speaker
+  // models'), before the speaker models' own: done, the next the job
   // holds; Stop ends the job
   if (enc && enc.name === s.name) {
     const over = s.step === "done" || s.step === "cancelled";
@@ -2499,6 +2524,7 @@ listen("download", async (e) => {
     const next = s.step === "done" && job.some((x) => !x.done);
     const n = job.length;
     if (over) await refresh();
+    if (over && isSpeakers(s.name)) updateReadySpk();
     if (next) return nextEncoder();
     if (over) job = [];
     if (!$("manage").hidden) renderManage();
@@ -2507,11 +2533,14 @@ listen("download", async (e) => {
       toast(
         n > 1
           ? t("manage.updated_all", { n })
-          : t("models.ready", { label: m ? labelOf(m) : s.name }),
+          : isSpeakers(s.name)
+            ? t("speakers.ready")
+            : t("models.ready", { label: m ? labelOf(m) : s.name }),
       );
     }
     return;
   }
+  if (st.diarizer && s.name === st.diarizer.name) return diarizerDownload(s);
   if (s.step === "done" || s.step === "cancelled") {
     // the first model in: the speaker model next, the setup still up, so
     // that the files waiting are transcribed with their speakers
