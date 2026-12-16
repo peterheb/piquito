@@ -947,13 +947,10 @@ fun jobStopped(res: Resources, q: Queue, d: Download?): String {
     )
 }
 
-/** Megabytes as the desktop counts them, a million bytes, whole (app.js, mb). */
-fun mb(bytes: Long): String = (bytes / 1e6).roundToLong().toString()
-
 /**
- * mb's megabytes in the screen's locale's digits and grouping, as app.js's num(mb(b)) writes them:
- * "2,186" in English, "2.186" in German, where mb's "2186" is no one's way of writing it (the 2B's
- * stopped update on the S24, "Stopped at 10 of 2186 MB", 2026-12-16).
+ * Megabytes as the desktop counts them, a million bytes, whole, in the screen's locale's digits and
+ * grouping, as app.js's num(mb(b)) writes them: "2,186" in English, "2.186" in German, where bare
+ * digits gave the 2B's stopped update on the S24 as "Stopped at 10 of 2186 MB" (2026-12-16).
  */
 fun mbIn(res: Resources, bytes: Long): String =
     String.format(res.configuration.locales[0], "%,d", (bytes / 1e6).roundToLong())
@@ -966,8 +963,8 @@ fun percent(x: Double): Int = (x.coerceIn(0.0, 1.0) * 100).toInt()
  * 12.3 MB/s · about 30 s left".
  */
 fun progress(res: Resources, d: Download): String {
-    val got = mb(d.got)
-    val total = mb(d.total)
+    val got = mbIn(res, d.got)
+    val total = mbIn(res, d.total)
     return when {
         d.step == "checking" -> res.getString(R.string.download_checking)
         d.step == "paused" -> res.getString(R.string.download_progress_paused, got, total)

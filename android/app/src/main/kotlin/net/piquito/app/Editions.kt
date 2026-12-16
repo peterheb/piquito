@@ -199,7 +199,7 @@ object Editions {
                 R.string.npu_cpu_get_tablet,
                 R.string.npu_cpu_get_computer,
             ),
-            mb(bytes),
+            mbIn(context.resources, bytes),
         )
 
     private const val TAG = "piquito"

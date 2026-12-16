@@ -970,8 +970,14 @@ class MainActivity : ComponentActivity() {
                         getString(R.string.speakers_ask_title),
                         // after an update of the app that added to the set: what is missing, in
                         // words that hold whatever the set holds
-                        if (offer.some) getString(R.string.speakers_ask_more, mb(offer.bytes))
-                        else getString(R.string.speakers_ask_about, mb(offer.bytes), Speakers.MOST),
+                        if (offer.some)
+                            getString(R.string.speakers_ask_more, mbIn(resources, offer.bytes))
+                        else
+                            getString(
+                                R.string.speakers_ask_about,
+                                mbIn(resources, offer.bytes),
+                                Speakers.MOST,
+                            ),
                         getString(R.string.speakers_download),
                         onYes = {
                             askSpeakers = null
