@@ -129,16 +129,33 @@
   "manage.ask_speakers_part_text": "[Fřęęș {size}. Țhę ďőwńłőąď șțąřțș ővęř. ····· ·····]",
   "manage.speakers_busy": "[Țhę șpęąkęř mőďęłș ąřę įń űșę. ····· ···]",
   "manage.cant_delete": "[Čőűłďń'ț ďęłęțę țhę mőďęł ····· ·]",
-  "manage.faster": "[Fąșțęř őń țhįș Mąč ····· ··]",
-  "manage.faster_text": "[{label} őń țhę Ńęűřął Ęńgįńę · {size} ····· ·]",
-  "manage.faster_pc": "[Fąșțęř őń țhįș PČ ····· ··]",
-  "manage.faster_pc_text": "[{label} őń țhę ŃPŰ · {size} ······]",
   "manage.get": "[Ďőwńłőąď ·····]",
-  "manage.update": "[Űpďąțę ···]",
-  "manage.update_text": "[{label} mőďęł · {size} ······]",
   "manage.update_get": "[Űpďąțę ···]",
-  "manage.better": "[Pąřąkęęț Űłțřą ······]",
-  "manage.better_text": "[Mőřę ąččűřąțę țhąń Pąřąkęęț v3 · {size} ····· ·····]",
+  "manage.update_row": "[Ą ńęwęř vęřșįőń įș ąvąįłąbłę · {size} ····· ····]",
+  "manage.updating_row": "[Űpďąțįńg · {got} őf {total} MB ····· ··]",
+  "manage.getting_row": "[Ďőwńłőąďįńg · {got} őf {total} MB ······]",
+  "manage.waiting_row": "[Wąįțįńg · {size} ····· ·]",
+  "manage.faster_row": "[Fąșțęř őń țhę Ńęűřął Ęńgįńę · {size} ····· ···]",
+  "manage.faster_pc_row": "[Fąșțęř őń țhįș PČ'ș ŃPŰ · {size} ····· ··]",
+  "manage.better_row": "[{label} įș mőřę ąččűřąțę · {size} ····· ···]",
+  "manage.updates_all": {
+    "one": "[{n} mőďęł hąș ą ńęwęř vęřșįőń · {size} ····· ···]",
+    "other": "[{n} mőďęłș hąvę ńęwęř vęřșįőńș · {size} ····· ···]"
+  },
+  "manage.update_all": "[Űpďąțę ąłł ····· ·]",
+  "manage.updating_all": {
+    "one": "[Űpďąțįńg {n} mőďęł · {got} őf {total} ······]",
+    "other": "[Űpďąțįńg {n} mőďęłș · {got} őf {total} ····· ·]"
+  },
+  "manage.updating_all_left": {
+    "one": "[Űpďąțįńg {n} mőďęł · {got} őf {total} · {left} ····· ·]",
+    "other": "[Űpďąțįńg {n} mőďęłș · {got} őf {total} · {left} ····· ··]"
+  },
+  "manage.updates_stopped": "[Șțőppęď ąț {got} őf {total} ······]",
+  "manage.updated_all": {
+    "one": "[{n} mőďęł űpďąțęď ······]",
+    "other": "[{n} mőďęłș űpďąțęď ······]"
+  },
   "upgrade.not_now": "[Ńőț ńőw ····]",
   "upgrade.busy": "[Ąńőțhęř ďőwńłőąď įș įń přőgřęșș ····· ····]",
   "offers.better": "[Pąřąkęęț Űłțřą, mőřę ąččűřąțę țhąń Pąřąkęęț v3, įș ąvąįłąbłę. ····· ····· ····]",
@@ -188,6 +205,7 @@
   "download.pause": "[Pąűșę ··]",
   "download.resume": "[Řęșűmę ···]",
   "download.cancel": "[Čąńčęł ···]",
+  "download.stop": "[Șțőp ·]",
   "download.progress": "[{got} őf {total} MB ····]",
   "download.progress_paused": "[{got} őf {total} MB · pąűșęď ····· ·]",
   "download.progress_speed": "[{got} őf {total} MB · {speed} MB/ș · {left} ····· ··]",

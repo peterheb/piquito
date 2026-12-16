@@ -1125,6 +1125,7 @@ function renderManage() {
         `<span class="pk-stamp">${esc(sizeOf(m.bytes))}</span>` +
         `<span class="pk-mrow-acts">${acts}</span>` +
         `<span class="pk-mrow-sub" id="${id}">${sub}</span>` +
+        (d ? "" : offerLine(m)) +
         (manageOpen.has(m.name) ? detailsHtml(m) : "") +
         `</label></li>`
       );
@@ -1150,28 +1151,6 @@ function renderManage() {
         `<span class="pk-mrow-sub pk-small">${esc(t("manage.paused", got))}</span></div></li>`,
     );
   }
-  // what Manage models offers under a model that runs here
-  // (editions::offer, docs/EDITIONS.md): Faster, the NPU's edition where
-  // the CPU's runs, on a Mac its Neural Engine's and on Windows on Arm the
-  // PC's NPU's, as Android offers its NPU's; Update, the catalog's newer
-  // files for the edition that runs; a retired model's successor, offered
-  // here even after Not now. Each only when asked for.
-  const offered = [];
-  for (const m of st.catalog) {
-    if (m.faster || m.update) offered.push(offerRow(m));
-    if (
-      m.name === st.upgrade &&
-      !m.have &&
-      !m.partial &&
-      !(dl && dl.name === m.name) &&
-      !(pickDl && pickDl.name === m.name)
-    )
-      offered.push(
-        `<li><div class="pk-kept-text"><span class="pk-ui" id="offer-upgrade">${esc(t("manage.better"))}</span>` +
-          `<small class="pk-small">${esc(t("manage.better_text", { size: sizeOf(m.bytes) }))}</small></div>` +
-          `<button class="pk-btn" type="button" data-upgrade="1" aria-describedby="offer-upgrade">${esc(t("manage.get"))}</button></li>`,
-      );
-  }
   // the speaker models, a set, in the same folder and the same total, and
   // what a download of them that stopped kept; one under way is the
   // switch's to show
@@ -1186,14 +1165,17 @@ function renderManage() {
     );
   }
   // some of the set here and not all, after an update of the app that
-  // added a model to it: Speakers is off until the rest is downloaded
+  // added a model to it: Speakers is off until the rest is downloaded,
+  // which the set's row offers
   if (d && !d.have && d.need < d.bytes) {
     used += d.bytes - d.need;
     if (!d.kept && spkBusy !== "downloading")
-      offered.push(
-        `<li><div class="pk-kept-text"><span class="pk-ui" id="offer-speakers">${esc(t("manage.speakers"))}</span>` +
-          `<small class="pk-small">${esc(t("manage.speakers_more", { size: sizeOf(d.need) }))}</small></div>` +
-          `<button class="pk-btn" type="button" data-speakers-get="1" aria-describedby="offer-speakers">${esc(t("manage.update_get"))}</button></li>`,
+      spk.push(
+        `<li><div class="pk-mrow is-part is-plain">` +
+          `<span class="pk-name">${esc(t("manage.speakers"))}</span><span class="pk-stamp">${esc(sizeOf(d.bytes))}</span>` +
+          `<span class="pk-mrow-acts">${moreBtn(d.name, t("manage.speakers"))}</span>` +
+          `<span class="pk-mrow-line"><span class="pk-small">${esc(t("manage.speakers_more", { size: sizeOf(d.need) }))}</span>` +
+          `<button class="pk-btn pk-btn-sm" type="button" data-speakers-get="1">${esc(t("manage.update_get"))}</button></span></div></li>`,
       );
   }
   if (d && d.kept && spkBusy !== "downloading") {
@@ -1208,11 +1190,11 @@ function renderManage() {
   }
   $("manage-body").innerHTML =
     langsHtml("manage", "setup.your_langs") +
+    updatesBar() +
     `<h3 class="pk-gl" id="here-label">${esc(t("manage.here"))}</h3>` +
     (rows.length
       ? `<ul class="pk-mlist" role="radiogroup" aria-labelledby="here-label">${rows.join("")}</ul>`
       : `<p class="pk-small">${esc(t("manage.none"))}</p>`) +
-    (offered.length ? `<ul class="pk-kept">${offered.join("")}</ul>` : "") +
     `<button class="pk-btn pk-btn-ghost pk-add" type="button" data-add="1">${ICON.plus}<span>${esc(t("manage.add"))}</span></button>` +
     (spk.length
       ? `<h3 class="pk-gl">${esc(t("manage.speakers_group"))}</h3><ul class="pk-mlist">${spk.join("")}</ul>`
@@ -1301,52 +1283,169 @@ function renderAdd() {
   $("manage-foot").hidden = false;
 }
 
-/* Faster's or Update's download, in its row alone: a model's first
-   download (dl) is the setup screen's. */
+/* Faster's or Update's download under way (download.rs keeps one at a
+   time): a model's first download (dl) is the setup screen's. */
 let enc = null;
+/* The updates and Faster editions asked for, in order, each with the
+   bytes it was offered at, and whether it is done: the one under way is
+   enc's, the rest wait their turn. Before, a second Update while one ran
+   failed as busy and dropped the first one's progress from the list, so
+   that several updates (three after 1.0.0: nano, 2B and Ultra) were
+   pressed one at a time, each after the last had finished. The job's
+   bar says them as one download; it ends when the last is done, or at
+   Stop. */
+let job = [];
+const queued = (name) => job.find((j) => j.name === name && !j.done);
+const jobBar = () => job.length > 1;
 
-function offerRow(m) {
-  const id = `offer-${m.key}`;
-  const bytes = m.faster || m.update;
-  const e = enc && enc.name === m.name ? enc : null;
-  const sizes = { got: num(mb(e ? e.got : 0)), total: num(mb(bytes)) };
-  const what = { label: labelOf(m), size: sizeOf(bytes) };
-  const sub = !e
-    ? m.update
-      ? t("manage.update_text", what)
-      : t(isWin() ? "manage.faster_pc_text" : "manage.faster_text", what)
-    : e.step === "checking"
-      ? t("download.checking")
-      : e.step === "failed"
-        ? t("download.stopped_at", sizes)
-        : t("download.progress", sizes);
-  const going = e && e.step !== "failed";
-  const button = going
-    ? `<button class="pk-btn" type="button" data-encoder-cancel="1" aria-describedby="${id}">${esc(t("download.cancel"))}</button>`
-    : `<button class="pk-btn" type="button" data-encoder="${m.name}" aria-describedby="${id}">${esc(t(e ? "download.try_again" : m.update ? "manage.update_get" : "manage.get"))}</button>`;
-  const title = m.update
-    ? "manage.update"
-    : isWin()
-      ? "manage.faster_pc"
-      : "manage.faster";
-  return (
-    `<li><div class="pk-kept-text"><span class="pk-ui" id="${id}">${esc(t(title))}</span><small class="pk-small">${esc(sub)}</small></div>` +
-    `${button}</li>`
-  );
+/* name's download asked for: started where none is under way (or the one
+   under way stopped, which this goes on with), else after those before it */
+function getEncoder(name) {
+  const m = entryOf(name);
+  if (!m || !(m.faster || m.update)) return;
+  if (!enc) job = [];
+  if (!job.some((j) => j.name === name))
+    job.push({ name, bytes: m.faster || m.update, done: false });
+  if (!enc || enc.step === "failed") nextEncoder();
+  else renderManage();
 }
-
-async function getEncoder(name) {
-  const m = st.catalog.find((x) => x.name === name);
-  if (!m) return;
-  enc = { name, step: "downloading", got: 0, total: m.faster || m.update };
+/* Update all: every model's newer files, one after another */
+function updateAll() {
+  if (!enc) job = [];
+  for (const m of st.catalog)
+    if (m.update && !job.some((j) => j.name === m.name))
+      job.push({ name: m.name, bytes: m.update, done: false });
+  if (!enc || enc.step === "failed") nextEncoder();
+  else renderManage();
+}
+async function nextEncoder() {
+  const j = job.find((x) => !x.done);
+  if (!j) {
+    job = [];
+    return renderManage();
+  }
+  enc = { name: j.name, step: "downloading", got: 0, total: j.bytes };
   renderManage();
   try {
-    await invoke("download_model", { name });
+    await invoke("download_model", { name: j.name });
   } catch (e) {
     enc = null;
+    job = [];
     renderManage();
     toastErr(e);
   }
+}
+/* the job's figure: the bytes done and in all, the one under way's rate */
+function jobSizes() {
+  const total = job.reduce((a, j) => a + j.bytes, 0);
+  const got =
+    job.reduce((a, j) => a + (j.done ? j.bytes : 0), 0) +
+    (enc && queued(enc.name)
+      ? Math.min(enc.got || 0, queued(enc.name).bytes)
+      : 0);
+  return { got, total };
+}
+/* the job's bytes in its total's unit: "0.4 GB of 3.3 GB", not "382 MB of
+   3.3 GB" */
+const inUnitOf = (b, total) =>
+  total >= 1e9
+    ? t("models.size_gb", { gb: num(b / 1e9, 1) })
+    : t("models.size_mb", { mb: num(mb(b)) });
+
+/* What Manage models offers for a model here, on its own row (the
+   approved PKT-69 review: the rows below the list repeated each model's
+   name under a title and a button that both said Update): its newer files
+   (editions::offer), the NPU's edition where the CPU's runs (Faster: on a
+   Mac its Neural Engine's, on Windows on Arm the PC's NPU's), or, for a
+   retired model in use, its successor; and how the one asked for goes.
+   Each only when asked for. */
+function offerLine(m) {
+  const e = enc && enc.name === m.name ? enc : null;
+  const j = queued(m.name);
+  const bytes = j ? j.bytes : m.faster || m.update;
+  const line = (text, button) =>
+    `<span class="pk-mrow-line"><span class="pk-small">${esc(text)}</span>${button || ""}</span>`;
+  const btn = (attr, words) =>
+    `<button class="pk-btn pk-btn-sm" type="button" ${attr}>${esc(t(words))}</button>`;
+  if (e) {
+    const sizes = {
+      got: num(mb(Math.min(e.got || 0, bytes))),
+      total: num(mb(bytes)),
+    };
+    if (e.step === "failed")
+      return line(
+        t("download.stopped_at", sizes),
+        btn(`data-encoder="${m.name}"`, "download.try_again"),
+      );
+    if (e.step === "checking") return line(t("download.checking"));
+    return line(
+      t(m.update ? "manage.updating_row" : "manage.getting_row", sizes),
+      jobBar() ? "" : btn('data-encoder-cancel="1"', "download.stop"),
+    );
+  }
+  if (j) return line(t("manage.waiting_row", { size: sizeOf(bytes) }));
+  if (m.update)
+    return line(
+      t("manage.update_row", { size: sizeOf(m.update) }),
+      btn(`data-encoder="${m.name}"`, "manage.update_get"),
+    );
+  if (m.faster)
+    return line(
+      t(isWin() ? "manage.faster_pc_row" : "manage.faster_row", {
+        size: sizeOf(m.faster),
+      }),
+      btn(`data-encoder="${m.name}"`, "manage.get"),
+    );
+  // a retired model in use (st.upgrade names its successor): offered on
+  // its row even after Not now
+  const up = st.upgrade && st.model === m.name && entryOf(st.upgrade);
+  if (
+    up &&
+    !up.have &&
+    !up.partial &&
+    !(dl && dl.name === up.name) &&
+    !(pickDl && pickDl.name === up.name)
+  )
+    return line(
+      t("manage.better_row", { label: labelOf(up), size: sizeOf(up.bytes) }),
+      btn('data-upgrade="1"', "manage.get"),
+    );
+  return "";
+}
+
+/* Over the list: Update all with what the updates come to, where there
+   are two or more; while a job of two or more goes, its one figure and
+   Stop; stopped, where it stopped and Try again. */
+function updatesBar() {
+  if (jobBar() && enc) {
+    const { got, total } = jobSizes();
+    const n = job.length;
+    let text, button;
+    if (enc.step === "failed") {
+      text = t("manage.updates_stopped", {
+        got: inUnitOf(got, total),
+        total: inUnitOf(total, total),
+      });
+      button = `<button class="pk-btn" type="button" data-encoder="${enc.name}">${esc(t("download.try_again"))}</button>`;
+    } else {
+      const left = enc.speed > 0 ? timeLeft((total - got) / enc.speed) : "";
+      text = t(left ? "manage.updating_all_left" : "manage.updating_all", {
+        n,
+        got: inUnitOf(got, total),
+        total: inUnitOf(total, total),
+        left,
+      });
+      button = `<button class="pk-btn" type="button" data-encoder-cancel="1">${esc(t("download.stop"))}</button>`;
+    }
+    return `<div class="pk-upall" role="status"><span class="pk-ui">${esc(text)}</span>${button}</div>`;
+  }
+  const ups = st.catalog.filter((m) => m.update);
+  if (ups.length < 2 || enc) return "";
+  const size = sizeOf(ups.reduce((a, m) => a + m.update, 0));
+  return (
+    `<div class="pk-upall"><span class="pk-ui">${esc(t("manage.updates_all", { n: ups.length, size }))}</span>` +
+    `<button class="pk-btn" type="button" data-update-all="1">${esc(t("manage.update_all"))}</button></div>`
+  );
 }
 
 /* While a transcription runs, the Deletes of the model in use and of the
@@ -1548,14 +1647,22 @@ $("manage-body").onclick = async (e) => {
     return addModel(pickDl.name);
   }
   const g = e.target.closest("[data-encoder]");
-  if (g) getEncoder(g.dataset.encoder);
-  if (e.target.closest("[data-encoder-cancel]"))
+  if (g) {
+    e.preventDefault();
+    getEncoder(g.dataset.encoder);
+  }
+  if (e.target.closest("[data-update-all]")) updateAll();
+  if (e.target.closest("[data-encoder-cancel]")) {
+    e.preventDefault();
     invoke("cancel_download").catch(toastErr);
+  }
   if (e.target.closest("[data-upgrade]")) {
+    e.preventDefault();
     getUpgrade();
     renderManage();
   }
   if (e.target.closest("[data-speakers-get]")) {
+    e.preventDefault();
     try {
       await invoke("download_diarizer");
       spkBusy = "downloading";
@@ -2382,15 +2489,26 @@ listen("download", async (e) => {
   // a model chosen for a language in Manage models, in its row
   if (pickDl && s.name === pickDl.name) return pickDownload(s);
   if (st.diarizer && s.name === st.diarizer.name) return diarizerDownload(s);
-  // Faster's or Update's, for Manage models' row
+  // Faster's or Update's, for Manage models' rows: done, the next the job
+  // holds; Stop ends the job
   if (enc && enc.name === s.name) {
     const over = s.step === "done" || s.step === "cancelled";
     enc = over ? null : s;
+    const j = queued(s.name);
+    if (s.step === "done" && j) j.done = true;
+    const next = s.step === "done" && job.some((x) => !x.done);
+    const n = job.length;
     if (over) await refresh();
+    if (next) return nextEncoder();
+    if (over) job = [];
     if (!$("manage").hidden) renderManage();
     if (s.step === "done") {
-      const m = st.catalog.find((x) => x.name === s.name);
-      toast(t("models.ready", { label: m ? labelOf(m) : s.name }));
+      const m = entryOf(s.name);
+      toast(
+        n > 1
+          ? t("manage.updated_all", { n })
+          : t("models.ready", { label: m ? labelOf(m) : s.name }),
+      );
     }
     return;
   }

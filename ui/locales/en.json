@@ -139,16 +139,33 @@
   "manage.ask_speakers_part_text": "Frees {size}. The download starts over.",
   "manage.speakers_busy": "The speaker models are in use.",
   "manage.cant_delete": "Couldn't delete the model",
-  "manage.faster": "Faster on this Mac",
-  "manage.faster_text": "{label} on the Neural Engine\u00a0· {size}",
-  "manage.faster_pc": "Faster on this PC",
-  "manage.faster_pc_text": "{label} on the NPU\u00a0· {size}",
   "manage.get": "Download",
-  "manage.update": "Update",
-  "manage.update_text": "{label} model\u00a0· {size}",
   "manage.update_get": "Update",
-  "manage.better": "Parakeet Ultra",
-  "manage.better_text": "More accurate than Parakeet v3\u00a0· {size}",
+  "manage.update_row": "A newer version is available\u00a0· {size}",
+  "manage.updating_row": "Updating\u00a0· {got} of {total}\u00a0MB",
+  "manage.getting_row": "Downloading\u00a0· {got} of {total}\u00a0MB",
+  "manage.waiting_row": "Waiting\u00a0· {size}",
+  "manage.faster_row": "Faster on the Neural Engine\u00a0· {size}",
+  "manage.faster_pc_row": "Faster on this PC's NPU\u00a0· {size}",
+  "manage.better_row": "{label} is more accurate\u00a0· {size}",
+  "manage.updates_all": {
+    "one": "{n} model has a newer version\u00a0· {size}",
+    "other": "{n} models have newer versions\u00a0· {size}"
+  },
+  "manage.update_all": "Update all",
+  "manage.updating_all": {
+    "one": "Updating {n} model\u00a0· {got} of {total}",
+    "other": "Updating {n} models\u00a0· {got} of {total}"
+  },
+  "manage.updating_all_left": {
+    "one": "Updating {n} model\u00a0· {got} of {total}\u00a0· {left}",
+    "other": "Updating {n} models\u00a0· {got} of {total}\u00a0· {left}"
+  },
+  "manage.updates_stopped": "Stopped at {got} of {total}",
+  "manage.updated_all": {
+    "one": "{n} model updated",
+    "other": "{n} models updated"
+  },
   "upgrade.not_now": "Not now",
   "upgrade.busy": "Another download is in progress",
   "offers.better": "Parakeet Ultra, more accurate than Parakeet v3, is available.",
@@ -198,6 +215,7 @@
   "download.pause": "Pause",
   "download.resume": "Resume",
   "download.cancel": "Cancel",
+  "download.stop": "Stop",
   "download.progress": "{got} of {total}\u00a0MB",
   "download.progress_paused": "{got} of {total}\u00a0MB\u00a0· paused",
   "download.progress_speed": "{got} of {total}\u00a0MB\u00a0· {speed}\u00a0MB/s\u00a0· {left}",
