@@ -63,6 +63,13 @@ const CORE: &[&str] = &[
     "cohere_encoder.c",
     "cohere_decoder.c",
     "cohere_align.c",
+    // Qwen3-ASR and its forced aligner, a third recognizer pk_asr hosts
+    // (core/qwen.h); no catalog entry offers its files, but asr.c and
+    // gpu.c reach it, so it is in every build
+    "qwen.c",
+    "qwen_encoder.c",
+    "qwen_decoder.c",
+    "qwen_text.c",
 ];
 
 /// A function in the instructions a backend's assembly names for itself,
@@ -770,11 +777,11 @@ fn main() {
     // as PTX (gpu/kernels_ptx.h), Vulkan's shaders as SPIR-V
     // (gpu/shaders_spv.h).
     if os == "linux" || os == "windows" {
-        for f in ["cu_device.c", "cu_parakeet.c", "cu_diar.c", "cu_cohere.c"] {
+        for f in ["cu_device.c", "cu_parakeet.c", "cu_diar.c", "cu_cohere.c", "cu_qwen.c"] {
             core.file(root.join("gpu").join(f));
         }
         core.define("PK_CUDA", None);
-        for f in ["vk_device.c", "vk_parakeet.c", "vk_diar.c", "vk_cohere.c"] {
+        for f in ["vk_device.c", "vk_parakeet.c", "vk_diar.c", "vk_cohere.c", "vk_qwen.c"] {
             core.file(root.join("gpu").join(f));
         }
         core.define("PK_VULKAN", None);
