@@ -143,7 +143,7 @@ fn run(cmd: Cmd) -> Result<i32, String> {
             Ok(0)
         }
         Cmd::Models => models(),
-        Cmd::Download { name, cpu, to } => fetch(&name, cpu || !model::neural(), to),
+        Cmd::Download { name, cpu, to } => fetch(&name, cpu, to),
         Cmd::Transcribe(o) => transcribe_all(&o),
         Cmd::Bench(o) => bench_all(&o),
     }
@@ -1183,6 +1183,16 @@ fn fetch(m: &str, cpu: bool, to: Option<PathBuf>) -> Result<i32, String> {
     let npu = (!cfg!(target_os = "macos") && !cpu)
         .then(|| editions::choose(e, editions::Device::this(), &editions::Refusals::read(&dir)))
         .filter(|ed| ed.npu());
+    // a Snapdragon whose NPU didn't answer (QNN's libraries not beside
+    // piquito-cli, or the NPU asleep) gets the whole model, and is told
+    #[cfg(all(windows, target_arch = "aarch64"))]
+    {
+        let npus = e.editions.iter().any(|ed| ed.npu());
+        if npu.is_none() && !cpu && npus && model::chip().is_none() {
+            let why = no_npu_here();
+            eprintln!("piquito-cli: {why}, so this downloads the model for the CPU");
+        }
+    }
     if let Some(ed) = npu {
         let parts = [Some(&ed.model), ed.encoder.as_ref()];
         let missing: Vec<&model::Part> = parts
@@ -1204,6 +1214,9 @@ fn fetch(m: &str, cpu: bool, to: Option<PathBuf>) -> Result<i32, String> {
         println!("{}", dir.join(ed.model.file).display());
         return Ok(0);
     }
+    // the Neural Engine's edition only on a Mac whose chip runs one
+    // (model::neural); anywhere else, the whole model
+    let cpu = cpu || !model::neural();
     let ne = e.coreml();
     let here = if cpu {
         current(e.whole())
@@ -1249,10 +1262,10 @@ fn fetch(m: &str, cpu: bool, to: Option<PathBuf>) -> Result<i32, String> {
 }
 
 /// Why no graph for this PC's NPU is beside the model file at path, in
-/// dir, in plain words (encoder, on Windows on Arm): not downloaded yet,
-/// where the catalog has one that runs here and download fetches it; one
-/// whose check failed on this PC (editions::Refusals); or none in the
-/// catalog for this NPU.
+/// dir, in plain words (encoder, on Windows on Arm): no NPU that answered
+/// here; not downloaded yet, where the catalog has one that runs here and
+/// download fetches it; one whose check failed on this PC
+/// (editions::Refusals); or none in the catalog for this NPU.
 #[cfg_attr(not(all(windows, target_arch = "aarch64")), allow(dead_code))]
 fn no_graph(dir: &Path, path: &Path) -> String {
     let e = model::CATALOG.iter().find(|e| {
@@ -1262,6 +1275,9 @@ fn no_graph(dir: &Path, path: &Path) -> String {
     let Some(e) = e else {
         return format!("no graph for this PC's NPU is beside {}", path.display());
     };
+    if model::chip().is_none() {
+        return no_npu_here();
+    }
     let d = editions::Device::this();
     if editions::choose(e, d, &editions::Refusals::read(dir)).npu() {
         format!(
@@ -1280,6 +1296,15 @@ fn no_graph(dir: &Path, path: &Path) -> String {
     } else {
         format!("the catalog has no graph of {} for this PC's NPU", e.name)
     }
+}
+
+/// No NPU answered here (model::chip): QNN's libraries aren't beside
+/// piquito-cli, or the NPU is asleep (x2elite in Modern Standby,
+/// 2026-12-16). Not "no graph in the catalog", which a Snapdragon whose
+/// graphs the catalog has would otherwise be told.
+#[cfg_attr(not(all(windows, target_arch = "aarch64")), allow(dead_code))]
+fn no_npu_here() -> String {
+    "no NPU answered on this PC (PIQUITO_QNN_LOG=1 says why)".to_string()
 }
 
 /// The Core ML encoder out of its archive (model::unpack_encoder), saying so.
