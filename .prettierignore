@@ -13,7 +13,6 @@ android/app/src/test/resources/
 # Xcode's, notices.py's and mascot.py's
 ios/App/Assets.xcassets/
 ios/App/notices.json
-ios/App/mascot.json
 android/app/src/main/assets/mascot.json
 # android/notices.py's
 android/app/src/main/assets/notices.json

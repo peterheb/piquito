@@ -7,8 +7,8 @@ import SwiftUI
 /// everything else, whose licenses do. As the desktop's, the mascot is over the words in
 /// a portrait window or one under 600 wide, the words as tall as they are
 /// and the mascot the rest, 160 at the least; and beside them otherwise
-/// (app.css, .pk-about). The mascot turns and chirps as the desktop's does
-/// (Mascot).
+/// (app.css, .pk-about). The mascot is the desktop's garden, its budgie
+/// answering taps as the desktop's does clicks (Mascot).
 struct About: View {
     enum Sheet: String, Identifiable {
         case privacy, models, notices
