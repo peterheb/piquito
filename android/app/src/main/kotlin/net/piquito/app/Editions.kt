@@ -108,7 +108,8 @@ object Editions {
     @Synchronized
     fun libs(context: Context): String {
         val native = context.applicationInfo.nativeLibraryDir
-        if (Build.VERSION.SDK_INT < 31 || Build.SOC_MANUFACTURER != "QTI") return native
+        if (Build.VERSION.SDK_INT < 31 || !Build.SOC_MANUFACTURER.equals("QTI", ignoreCase = true))
+            return native
         val dir = File(context.codeCacheDir, "qnn")
         val stamp = File(dir, "here")
         val h = here(context)
