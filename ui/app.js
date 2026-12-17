@@ -3701,15 +3701,8 @@ function updateHead(f, mode) {
   $("save-as").hidden = !review;
   $("save-as").innerHTML = `${esc(t("save.as"))}${ICON.down}`;
   $("save-as").disabled = !has;
-  // not for a file gone from its place (added again from where it is now,
-  // it is a new row) or one that is not media: neither can go better
-  $("again").hidden = !(
-    f.step === "stopped" ||
-    (f.step === "error" &&
-      !["decode.not_found", "decode.not_media"].includes(
-        f.problem && f.problem.key,
-      ))
-  );
+  // a failure has its own, under what to do about it (failHtml)
+  $("again").hidden = f.step !== "stopped";
   $("again").title =
     f.step === "stopped"
       ? t("status.stopped_at", { pct: percent(f.done) })
@@ -3889,13 +3882,9 @@ function renderTranscript(f, mode) {
   curSeg = curWord = null;
   watchRows(mode === "review" ? f.segments : []);
   if (mode === "running") markLive();
-  let msg = "",
-    err = false;
+  let msg = "";
   if (mode === "waiting") msg = t("status.waiting");
-  else if (mode === "error") {
-    msg = failure(f);
-    err = true;
-  } else if (mode === "review" && !f.segments.length)
+  else if (mode === "review" && !f.segments.length)
     msg = t(
       f.step === "stopped" ? "status.no_speech_stopped" : "status.no_speech",
     );
@@ -3903,15 +3892,109 @@ function renderTranscript(f, mode) {
   // tooltip was all that told it from a whole one
   else if (mode === "review" && f.step === "stopped")
     msg = t("status.stopped_at", { pct: percent(f.done) });
-  // a failure as a download's is told: the alert before its words, and the
-  // particulars folded away under them
-  $("msg").innerHTML = err ? `${ICON.alert}${esc(msg)}` : esc(msg);
+  $("msg").textContent = msg;
   $("msg").hidden = !msg;
-  $("msg").classList.toggle("pk-err", err);
-  const detail = err ? detailOf(f) : "";
-  $("msg-details").hidden = !detail;
-  $("msg-detail").textContent = detail;
+  // drawn once, so that Details stays open and is not read out again while
+  // the screen is drawn over
+  const fail = mode === "error" ? failHtml(f) : "";
+  if ($("fail")._html !== fail) $("fail").innerHTML = $("fail")._html = fail;
+  $("fail").hidden = !fail;
 }
+
+/* Where the guide says what opens a file the OS can't */
+const OPENING = "https://piquito.net/guide/files#when-a-file-wont-open";
+
+/* What to do about a file that could not be read, under the words for what
+   happened: why, in a sentence; the command that installs ffmpeg and where
+   Piquito looked for it, where ffmpeg would open the file and the app could
+   run it; or a link to the guide. Nothing for what the headline covers. */
+function remedyFor(p) {
+  const key = p && p.key;
+  const install = {
+    say: t(isMac() ? "fail.paste_mac" : "fail.paste_windows"),
+    command: isMac() ? "brew install ffmpeg" : "winget install Gyan.FFmpeg",
+    looked: isMac() ? t("fail.looked_mac_html") : esc(t("fail.looked_windows")),
+  };
+  switch (key) {
+    case "decode.install_ffmpeg":
+      return {
+        why: esc(
+          t(isMac() ? "fail.install_mac" : "fail.install_windows", p.args),
+        ),
+        ...install,
+      };
+    case "decode.cant_open":
+      return sandboxed()
+        ? { why: esc(t("fail.damaged_mac_store")), formats: true }
+        : { why: esc(t("fail.damaged")), ...install };
+    case "decode.needs_media_foundation":
+      return { why: esc(t("fail.media_foundation")), ...install };
+    case "decode.unsupported_mac":
+      return { why: esc(t("fail.unsupported_mac")), formats: true };
+    case "decode.ffmpeg_failed":
+      return { why: esc(t("fail.ffmpeg_failed")) };
+    case "decode.cant_start_ffmpeg":
+      return { why: t("fail.cant_start_html", { path: esc(p.args.path) }) };
+    case "decode.not_media":
+      return { why: esc(t("fail.not_media")) };
+  }
+  return {};
+}
+
+/* Whether the same file could go better: not one gone from its place (added
+   again from where it is now, it is a new row), one that is not media, or
+   one only a copy in another format would open */
+const canRetry = (f) =>
+  !["decode.not_found", "decode.not_media"].includes(
+    f.problem && f.problem.key,
+  ) && !remedyFor(f.problem).formats;
+
+/* A file's failure, as a download's is told: what happened as the screen's
+   heading, then what to do, and the particulars folded away, but where the
+   OS can't open the file, since its "Cannot Open" adds nothing */
+function failHtml(f) {
+  const r = remedyFor(f.problem);
+  const link = (key) =>
+    `<a class="pk-linkbtn" href="${OPENING}">${esc(t(key))}</a>`;
+  const detail = r.command || r.formats ? "" : detailOf(f);
+  return (
+    `<div class="pk-intro"><h2 class="pk-lead">${ICON.alert}<span>${esc(failure(f))}</span></h2>` +
+    (r.why ? `<p class="pk-text">${r.why}</p>` : "") +
+    (r.formats ? link("fail.formats") : "") +
+    `</div>` +
+    (r.command
+      ? `<div class="pk-fail-do"><p class="pk-text">${esc(r.say)}</p>` +
+        `<div class="pk-cmd"><code id="fail-cmd">${esc(r.command)}</code>` +
+        `<button class="pk-btn pk-btn-ground" type="button" data-act="copy">${ICON.copy}${esc(t("fail.copy"))}</button></div>` +
+        `${link("fail.other_ways")}</div><p class="pk-small">${r.looked}</p>`
+      : "") +
+    (detail
+      ? `<details class="pk-details"><summary class="pk-ui">${ICON.down}${esc(t("work.details"))}</summary><p class="pk-stamp">${esc(detail)}</p></details>`
+      : "") +
+    (canRetry(f)
+      ? `<button class="pk-btn pk-btn-primary pk-btn-lg" type="button" data-act="again">${esc(t("download.try_again"))}</button>`
+      : "")
+  );
+}
+$("fail").addEventListener("auxclick", (e) => {
+  if (e.target.closest("a[href]")) e.preventDefault();
+});
+$("fail").onclick = async (e) => {
+  const a = e.target.closest("a[href]");
+  if (a) {
+    e.preventDefault();
+    return invoke("open_link", { url: a.href }).catch(toastErr);
+  }
+  const b = e.target.closest("[data-act]");
+  if (!b) return;
+  if (b.dataset.act === "again") return current() && again(current());
+  try {
+    await navigator.clipboard.writeText($("fail-cmd").textContent);
+    toast(t("copy.done"));
+  } catch (err) {
+    toast(t("copy.failed"), { err: true, detail: String(err) });
+  }
+};
 
 /* What a transcript cost, after its last row and quiet: the model, the
    transcription's time and its pace (the model here because the pace means
@@ -7798,7 +7881,6 @@ async function start() {
   // the question's buttons where the system's own dialogs put Cancel: first
   // on macOS and in GNOME's (Ubuntu's, the .deb's), last on Windows
   if (isMac() || isLinux()) $("ask-btns").prepend($("ask-no"));
-  $("msg-sum").innerHTML = `${ICON.down}${esc(t("work.details"))}`;
   $("find-box").title = tip(t("find.tip"), "F");
   $("find-prev").innerHTML = ICON.up;
   $("find-prev").title = keyTip(

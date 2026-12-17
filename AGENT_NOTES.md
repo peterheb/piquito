@@ -38,9 +38,19 @@ the system's media library:
 On macOS and Windows a file the OS cannot read is handed to ffmpeg when
 ffmpeg is installed: on the PATH, or where a package manager puts it, since an
 app opened from Finder or the Start menu may not have a terminal's PATH. On
-Windows that is WinGet's, Scoop's and Chocolatey's folders; on a Mac
-`/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin` and `~/.local/bin`.
-The Mac App Store's copy is sandboxed and never runs ffmpeg.
+Windows that is the PATH as the registry has it now, and WinGet's, Scoop's and
+Chocolatey's folders; on a Mac `/opt/homebrew/bin`, `/usr/local/bin`,
+`/opt/local/bin` and `~/.local/bin`. The Mac App Store's copy is sandboxed:
+macOS refuses to start a program the user installed (EPERM, macOS 27.0). The
+Microsoft Store's copy has full trust and runs ffmpeg as the setup program's
+does (Windows 11 on Arm, 2026-12-17).
+
+A file that can't be opened says which of these it was (`decode.rs`,
+`no_ffmpeg` and `cant_start`; the window's words and remedies, `app.js`,
+`remedyFor`): no ffmpeg, where the OS has no reader for the format, which it is
+asked (AVFoundation's list of types, Media Foundation's registered readers) and
+named by; a format the OS reads, so the file may be damaged; ffmpeg found but
+unable to start; ffmpeg run and failed.
 `PIQUITO_DECODER=ffmpeg` uses ffmpeg for everything, `PIQUITO_DECODER=os` the
 OS alone.
 

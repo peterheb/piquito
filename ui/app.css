@@ -1426,15 +1426,83 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
-.pk-msg-details {
-  margin: 12px 24px 0;
-  max-width: 712px;
-}
-.pk-msg.pk-err {
+/* A file that could not be transcribed (app.js, failHtml), in the narrow
+   column on the transcript's edge. 24 px between its parts as the eye sees
+   it: each margin is that less the half-leading of the words beside it. */
+.pk-fail {
+  /* padding, not margin, so that a focus ring is not cut where it scrolls,
+     as it does in a short window and under Windows' larger text sizes */
+  padding: 32px 24px 24px;
+  max-width: calc(var(--column-narrow) + 48px);
+  overflow-y: auto;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+}
+/* the room an empty transcript would keep */
+.pk-fail:not([hidden]) ~ .pk-transcript {
+  display: none;
+}
+.pk-fail .pk-lead {
+  display: flex;
+  gap: 10px;
+}
+/* the icon on the heading's first line: 24 px in its 32.5 */
+.pk-fail .pk-lead .pk-ico {
+  width: 24px;
+  height: 24px;
+  margin-top: 4px;
   color: var(--err);
+}
+.pk-fail code {
+  font-family: var(--font-mono);
+  font-size: 0.93em;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.pk-fail .pk-linkbtn {
+  align-self: flex-start;
+  margin-top: -1px;
+}
+.pk-fail-do {
+  align-self: stretch;
+  margin-top: 17px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+/* Copy goes under a command too long to stand beside it: at 200% text the
+   command is whole on its line, where it broke into four */
+.pk-cmd {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding: 8px 8px 8px 14px;
+  background: var(--sunk);
+  border-radius: var(--radius-ui);
+}
+.pk-cmd code {
+  font-size: 15px;
+  line-height: 20px;
+}
+.pk-fail > .pk-small {
+  margin-top: 18px;
+}
+.pk-fail > .pk-small + .pk-btn {
+  margin-top: 21px;
+}
+.pk-fail > .pk-details {
+  align-self: stretch;
+  margin-top: 20px;
+}
+.pk-fail > .pk-details + .pk-btn {
+  margin-top: 24px;
+}
+.pk-fail > .pk-intro + .pk-btn {
+  margin-top: 20px;
 }
 
 /* ----------------------------------------------------------------- batch -- */
@@ -3194,10 +3262,13 @@ html:not([data-chrome="win"]) .pk-head > #stop {
     margin-left: 16px;
     margin-right: 16px;
   }
-  .pk-msg,
-  .pk-msg-details {
+  .pk-msg {
     margin-left: 16px;
     margin-right: 16px;
+  }
+  .pk-fail {
+    padding-left: 16px;
+    padding-right: 16px;
   }
   .pk-transcript {
     padding: 0 16px;
