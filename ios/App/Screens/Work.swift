@@ -1301,7 +1301,7 @@ private struct SegRow: View, Equatable {
     let lit: Speakers.Joined?
     let first: Bool
     /// with Only matches, the first of a run of the rows shown, which stands
-    /// apart as a turn does
+    /// apart, further than a turn does
     let apart: Bool
     let onTime: () -> Void
 
@@ -1367,10 +1367,11 @@ private struct SegRow: View, Equatable {
         .modifier(ChangeSpeaker(menu: alone))
         .accessibilityElement(children: .combine)
         .accessibilityAction(named: L("play_from", base.at(s.start))) { if review { onTime() } }
-        // a turn 16 under the one before (app.css, .pk-seg.pk-turn): with the
-        // rows' 6, sentences 12 apart and turns 28; with Only matches, a run
-        // of the rows shown the same
-        .padding(.top, (turn != nil || apart) && !first ? 16 : 0)
+        // a turn 8 under the one before (app.css, .pk-seg.pk-turn): with the
+        // rows' 6, sentences 12 apart and turns 20 (at 16, a run of one-line
+        // turns stood further apart than its lines were tall); with Only
+        // matches, a run of the rows shown 16, for the rows left out between
+        .padding(.top, first ? 0 : apart ? 16 : turn != nil ? 8 : 0)
     }
 
     private func times(_ t: Speakers.Turn) -> String { "\(base.at(t.start))–\(base.at(t.end))" }

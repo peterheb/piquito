@@ -1886,7 +1886,8 @@ private fun SegRow(
     dialog: Boolean,
     first: Boolean,
     /**
-     * with Only matches, the first of a run of the rows shown, which stands apart as a turn does
+     * with Only matches, the first of a run of the rows shown, which stands apart, further than a
+     * turn does
      */
     apart: Boolean,
     onTime: () -> Unit,
@@ -1935,10 +1936,14 @@ private fun SegRow(
                         }
                 else Modifier
             )
-    // a turn 16 dp under the one before (app.css, .pk-seg.pk-turn): with the
-    // rows' 6 dp, sentences 12 apart and turns 28 (at 8, a
-    // touch loose)
-    val gap = if ((turn != null || apart) && !first) Modifier.padding(top = 16.dp) else Modifier
+    // a turn 8 dp under the one before (app.css, .pk-seg.pk-turn): with the
+    // rows' 6 dp, sentences 12 apart and turns 20 (at 16, a run of one-line
+    // turns stood further apart than its lines were tall); with Only
+    // matches, a run of the rows shown 16, for the rows left out between
+    val gap =
+        if (first) Modifier
+        else if (apart) Modifier.padding(top = 16.dp)
+        else if (turn != null) Modifier.padding(top = 8.dp) else Modifier
     // its turn's line in the middle of the gutter, past the row's 16 dp and
     // the times; with the time over the text, in the room before it, 5 dp
     // in, as the desktop's narrow window has it
