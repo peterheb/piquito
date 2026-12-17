@@ -174,7 +174,7 @@
             type="button"
             data-t-aria-label="nav.back"
           ></button>
-          <h1 class="pk-ui pk-cut" id="title"></h1>
+          <h1 class="pk-ui pk-cut" id="title" tabindex="-1"></h1>
           <!-- the model that made the transcript shown, where Transcribe
                again kept an earlier one: its menu switches between them
                (app.js, versionsMenu) -->
@@ -349,7 +349,12 @@
         <!-- a file that could not be transcribed: what happened, what to do
              (app.js, failHtml) -->
         <div class="pk-fail" id="fail" role="alert" hidden></div>
-        <div class="pk-transcript" id="transcript"></div>
+        <div
+          class="pk-transcript"
+          id="transcript"
+          role="region"
+          data-t-aria-label="transcript.label"
+        ></div>
         <!-- back to the row playing, for a reader who has scrolled away from
          it (app.js, nowBtn) -->
         <div class="pk-now">
@@ -371,7 +376,7 @@
             type="button"
             data-t-aria-label="nav.back"
           ></button>
-          <h1 class="pk-ui" id="batch-title"></h1>
+          <h1 class="pk-ui" id="batch-title" tabindex="-1"></h1>
           <span
             class="pk-spin"
             id="batch-spin"
@@ -714,6 +719,8 @@
       </button>
     </div>
     <div class="pk-toast" id="toast" role="status" hidden></div>
+    <!-- what a screen reader is told as a transcription goes (app.js, tell) -->
+    <p class="pk-sr" id="say" role="status"></p>
     <audio id="audio" preload="auto"></audio>
   </body>
 </html>

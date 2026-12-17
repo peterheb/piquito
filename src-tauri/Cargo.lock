@@ -2527,6 +2527,7 @@ dependencies = [
  "claxon",
  "dirs",
  "jni 0.22.4",
+ "objc2",
  "serde",
  "serde_json",
  "sha2",
