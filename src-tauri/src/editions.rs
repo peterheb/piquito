@@ -47,8 +47,9 @@ pub enum Runtime {
     CoreMl { macos: (u32, u32), ios: (u32, u32) },
     /// One Snapdragon's Hexagon, the chip in QNN's words for it
     /// (soc,arch,vtcm,dlbc,signed: pk_qnn_chip), on these systems
-    /// (std::env::consts::OS): a phone never takes a PC's graph of its
-    /// Hexagon, nor a PC a phone's.
+    /// (std::env::consts::OS), those its graph has run on. Any chip of
+    /// that Hexagon with as much VTCM takes it there, phone or PC: the X
+    /// Elite's graph runs on the Googlebook's Android and an S23's.
     Qnn {
         chip: &'static str,
         systems: &'static [&'static str],
