@@ -124,10 +124,17 @@ class TranscribeService : Service() {
         // for, checked once (Engine.npu), said as loading on the screen and in the notification,
         // which said Reading the audio until the decoder's first percent
         if (!Transcriber.loaded(this, chosen)) {
-            Transcriber.post { step = "loading" }
+            val loading = SystemClock.elapsedRealtime()
+            Transcriber.post {
+                step = "loading"
+                since = loading
+            }
             notes.notify(NOTE, note(getString(R.string.status_loading), -1))
             Transcriber.model(this, chosen)
-            Transcriber.post { step = "reading" }
+            Transcriber.post {
+                step = "reading"
+                since = 0L
+            }
             notes.notify(NOTE, note(getString(R.string.status_reading), -1))
         }
         val handle = Transcriber.model(this, chosen)

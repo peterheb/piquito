@@ -569,7 +569,16 @@ private struct Preparing: View {
         Screen {
             WordmarkButton()
             Intro(title: L("prepare_title", deviceKind), text: L("prepare_why"))
-            Spinner().scaleEffect(2).padding(.top, 16).padding(.leading, 8)
+            // and from steady seconds the time it has taken, 15 to 20 s on
+            // an iPhone 16e (Transcriber.preparing), so that the compile is
+            // seen to go on (Transcriber.count); 20 apart, the spinner drawn
+            // 7 past its 14 at twice its size
+            HStack(spacing: 20) {
+                Spinner().scaleEffect(2)
+                Text(Transcriber.shared.count)
+                    .font(PkType.body.font(15)).monospacedDigit().foregroundStyle(Pk.inkMuted)
+            }
+            .padding(.top, 16).padding(.leading, 8)
         } foot: {
             EmptyView()
         }

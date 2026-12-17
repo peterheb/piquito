@@ -777,11 +777,23 @@ fn main() {
     // as PTX (gpu/kernels_ptx.h), Vulkan's shaders as SPIR-V
     // (gpu/shaders_spv.h).
     if os == "linux" || os == "windows" {
-        for f in ["cu_device.c", "cu_parakeet.c", "cu_diar.c", "cu_cohere.c", "cu_qwen.c"] {
+        for f in [
+            "cu_device.c",
+            "cu_parakeet.c",
+            "cu_diar.c",
+            "cu_cohere.c",
+            "cu_qwen.c",
+        ] {
             core.file(root.join("gpu").join(f));
         }
         core.define("PK_CUDA", None);
-        for f in ["vk_device.c", "vk_parakeet.c", "vk_diar.c", "vk_cohere.c", "vk_qwen.c"] {
+        for f in [
+            "vk_device.c",
+            "vk_parakeet.c",
+            "vk_diar.c",
+            "vk_cohere.c",
+            "vk_qwen.c",
+        ] {
             core.file(root.join("gpu").join(f));
         }
         core.define("PK_VULKAN", None);

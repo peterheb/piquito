@@ -79,6 +79,7 @@ import net.piquito.app.ui.Opened
 import net.piquito.app.ui.PiquitoTheme
 import net.piquito.app.ui.Ready
 import net.piquito.app.ui.ReadyActions
+import net.piquito.app.ui.STEADY
 import net.piquito.app.ui.SavedSpeakers
 import net.piquito.app.ui.Setup
 import net.piquito.app.ui.SetupActions
@@ -666,13 +667,20 @@ class MainActivity : ComponentActivity() {
                                     ?: t.model.substringAfterLast('/').substringBeforeLast('.'),
                             ) + if (t.clean) DOT + getString(R.string.models_clean) else ""
                         else null,
+                    // from STEADY seconds of work (Times.kt), as the desktop's (app.js)
                     pace =
-                        if (t.step == "transcribing" && t.done > 0 && t.pace > 0)
+                        if (
+                            t.step == "transcribing" &&
+                                t.done > 0 &&
+                                t.pace > 0 &&
+                                t.transcribed >= STEADY
+                        )
                             getString(
                                 R.string.real_time,
                                 String.format(Locale.getDefault(), "%.1f", t.pace),
                             )
                         else null,
+                    since = t.since,
                     times = times,
                     playable = Player.ready,
                     playing = Player.playing,
@@ -922,6 +930,7 @@ class MainActivity : ComponentActivity() {
                                 t.name,
                                 t.step,
                                 if (t.step == "reading") t.read else t.done,
+                                t.since,
                             ),
                         model,
                         work,
