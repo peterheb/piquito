@@ -36,8 +36,13 @@ the system's media library:
 - **Linux:** ffmpeg, which the .deb depends on.
 
 On macOS and Windows a file the OS cannot read is handed to ffmpeg when
-ffmpeg is on the PATH. `PIQUITO_DECODER=ffmpeg` uses ffmpeg for everything,
-`PIQUITO_DECODER=os` the OS alone.
+ffmpeg is installed: on the PATH, or where a package manager puts it, since an
+app opened from Finder or the Start menu may not have a terminal's PATH. On
+Windows that is WinGet's, Scoop's and Chocolatey's folders; on a Mac
+`/opt/homebrew/bin`, `/usr/local/bin`, `/opt/local/bin` and `~/.local/bin`.
+The Mac App Store's copy is sandboxed and never runs ffmpeg.
+`PIQUITO_DECODER=ffmpeg` uses ffmpeg for everything, `PIQUITO_DECODER=os` the
+OS alone.
 
 One minute of speech in each format below, made by
 `scripts/media-matrix.sh` and transcribed by `scripts/media-check.sh`, on
@@ -65,7 +70,7 @@ macOS 27.0.1 (M4 Pro), Windows 11 Pro 26200 (Core 3 304) and Ubuntu 26.04
 | An MP3 named .m4a                                                         |   –   |     ✓      |     ✓      |
 | An M4A cut off halfway                                                    |   –   | first half | first half |
 
-AIFF on Windows is the core's own reader's. With ffmpeg on the PATH, every
+AIFF on Windows is the core's own reader's. With ffmpeg installed, every
 file reads on every system. A file with several audio tracks gives its
 first, as all three decoders take it.
 

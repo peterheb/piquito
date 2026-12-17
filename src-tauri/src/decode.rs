@@ -6,7 +6,7 @@
 //! Windows, whose Media Foundation has no AIFF reader, reads a Mac's AIFF.
 //! Everything else goes to the media libraries macOS and Windows already
 //! have (AVFoundation, Media Foundation: native/decode_*.{m,c}), and when
-//! the OS cannot read a file and ffmpeg is on the PATH, ffmpeg tries it;
+//! the OS cannot read a file and ffmpeg is installed, ffmpeg tries it;
 //! Linux has no one media library, so there ffmpeg reads everything but
 //! WAV and AIFF. PIQUITO_DECODER=ffmpeg
 //! uses ffmpeg alone; PIQUITO_DECODER=os the OS alone.
@@ -911,7 +911,6 @@ impl Drop for Mix {
     }
 }
 
-/// ffmpeg on the PATH, if it is there.
 /// An MP4, M4A or QuickTime file, the containers with edit lists that
 /// Media Foundation reads (and the only ones whose frame rate it reads right).
 fn mp4_family(path: &Path) -> bool {
@@ -1001,9 +1000,12 @@ fn flac_length(b: &[u8]) -> Option<(u32, u64)> {
     (rate > 0 && total > 0).then_some((rate, total))
 }
 
-/// ffmpeg, from the PATH, or on Windows where WinGet, Scoop and Chocolatey
-/// put it: an app started from the Start menu has the environment Explorer
-/// started with, which a terminal's PATH may have outgrown.
+/// ffmpeg, from the PATH, or where a package manager puts it, since an app
+/// may not have a terminal's PATH. On Windows one started from the Start menu
+/// has the environment Explorer started with, which PATH may have outgrown.
+/// On a Mac one started from Finder or the Dock has
+/// /usr/bin:/bin:/usr/sbin:/sbin and nothing a shell's profile adds, so
+/// neither Homebrew's ffmpeg nor any other is ever on it.
 fn ffmpeg() -> Option<PathBuf> {
     // a sandboxed Mac app (the Mac App Store's copy) can start no program
     // of the user's: it reads what AVFoundation reads
@@ -1027,6 +1029,16 @@ fn ffmpeg() -> Option<PathBuf> {
             if let Some(base) = env::var_os(var) {
                 dirs.push(PathBuf::from(base).join(sub));
             }
+        }
+    }
+    if cfg!(target_os = "macos") {
+        // Homebrew's on Apple silicon, then on Intel (and where a build
+        // installed by hand goes), and MacPorts'
+        for dir in ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"] {
+            dirs.push(PathBuf::from(dir));
+        }
+        if let Some(home) = env::var_os("HOME") {
+            dirs.push(PathBuf::from(home).join(".local/bin"));
         }
     }
     dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file())
