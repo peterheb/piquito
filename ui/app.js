@@ -5506,18 +5506,28 @@ $("find-clear").onclick = (e) => {
 };
 /* The search let go, and the keys out of the field, so that Space plays
    again: to the line of the match it was on, or Tab's line of the
-   transcript; to nothing while there are no lines to go to (rove) */
+   transcript, or the first line in sight, whichever is in sight once the
+   search has let the transcript go back where the reader was (Only
+   matches' place rule, applyOnly); never a scroll of its own, which took
+   the reader from there to the match (the UI harness's alice12-only-esc,
+   2026-12-17). To nothing while there are no lines to go to (rove). */
 function letFindGo() {
   const hit = hitAt >= 0 && hits[hitAt] ? rowEl(hits[hitAt].i) : null,
     f = current();
   clearFind();
-  if (!f || modeOf(f) !== "review") return $("find").blur();
-  rove();
-  const line =
-    (hit && hit.querySelector(".pk-seg-t")) ||
-    $("transcript").querySelector('.pk-seg-t[tabindex="0"]');
-  if (!toLine(line && line.getClientRects().length ? line : null))
-    $("find").blur();
+  $("find").blur();
+  if (!f || modeOf(f) !== "review") return;
+  requestAnimationFrame(() => {
+    rove();
+    const seen = (b) =>
+      b && b.getClientRects().length && inSight(b) ? b : null;
+    const line =
+      seen(hit && hit.querySelector(".pk-seg-t")) ||
+      seen($("transcript").querySelector('.pk-seg-t[tabindex="0"]')) ||
+      [...$("transcript").getElementsByClassName("pk-seg-t")].find(seen);
+    if (line && !$("find").contains(document.activeElement))
+      line.focus({ preventScroll: true });
+  });
 }
 /* a tick: its match, and the playhead there. A click on the lane takes the
    tick nearest it within 16 px, as Android's lane does: ticks are 9 px
