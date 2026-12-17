@@ -849,6 +849,10 @@ fn main() {
     for lib in system {
         println!("cargo:rustc-link-lib={lib}");
     }
+    // which formats AVFoundation opens (native/decode_macos.m), the Mac's alone
+    if os == "macos" {
+        println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
+    }
     // clang's runtime on the Mac, for npu/ane.m's @available(macOS 15.0):
     // under a deployment target of 15 it is a call to compiler-rt's
     // __isPlatformVersionAtLeast, which clang links into a program of its

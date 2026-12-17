@@ -6,7 +6,7 @@
 //! Windows, whose Media Foundation has no AIFF reader, reads a Mac's AIFF.
 //! Everything else goes to the media libraries macOS and Windows already
 //! have (AVFoundation, Media Foundation: native/decode_*.{m,c}), and when
-//! the OS cannot read a file and ffmpeg is on the PATH, ffmpeg tries it;
+//! the OS cannot read a file and ffmpeg is installed, ffmpeg tries it;
 //! Linux has no one media library, so there ffmpeg reads everything but
 //! WAV and AIFF. PIQUITO_DECODER=ffmpeg
 //! uses ffmpeg alone; PIQUITO_DECODER=os the OS alone.
@@ -43,6 +43,9 @@ pub enum DecodeError {
     /// It could not be read: what happened, as the catalog's key
     /// (strings.rs), and what said so.
     Unreadable(&'static str, String),
+    /// The same, where the words take values of their own: a format's name,
+    /// ffmpeg's path.
+    Worded(Problem),
     /// The reader was told to stop before the end (decode_fd's read, or
     /// decode_into's recording cancelled).
     Stopped,
@@ -63,6 +66,7 @@ impl DecodeError {
         match self {
             DecodeError::NoAudio => Problem::new("decode.no_audio"),
             DecodeError::Unreadable(key, detail) => Problem::new(key).detail(detail),
+            DecodeError::Worded(p) => p.clone(),
             // a stop the app asked for, which it says as a stop, never as
             // a problem (android.rs, transcribe)
             DecodeError::Stopped => Problem::new("problem.unexpected").detail("stopped"),
@@ -126,18 +130,11 @@ pub fn decode(path: &Path) -> Result<Vec<f32>, DecodeError> {
         Err(DecodeError::Stopped) => Err(DecodeError::Stopped),
         Err(DecodeError::Unreadable(why, detail)) => match (forced.as_str(), ffmpeg()) {
             ("os", _) => Err(DecodeError::Unreadable(why, detail)),
-            // where ffmpeg can be had: an iPhone or an iPad has none to install
-            (_, None)
-                if why == UNREADABLE && !cfg!(target_os = "ios") && !crate::scoped::sandboxed() =>
-            {
-                Err(DecodeError::Unreadable(
-                    "decode.unreadable_try_ffmpeg",
-                    detail,
-                ))
-            }
-            (_, None) => Err(DecodeError::Unreadable(why, detail)),
+            (_, None) => Err(no_ffmpeg(path, why, detail)),
             (_, Some(ff)) => decode_ffmpeg(&ff, path),
         },
+        // decode_os words nothing itself
+        Err(e) => Err(e),
     }
 }
 
@@ -200,11 +197,7 @@ fn fill_apple(path: &Path, into: &Growing) -> Result<(), DecodeError> {
             },
             Err(DecodeError::Unreadable(why, detail)) if forced != "os" => match ffmpeg() {
                 Some(ff) => push_whole(into, decode_ffmpeg(&ff, path)),
-                None if why == UNREADABLE => Err(DecodeError::Unreadable(
-                    "decode.unreadable_try_ffmpeg",
-                    detail,
-                )),
-                None => Err(DecodeError::Unreadable(why, detail)),
+                None => Err(no_ffmpeg(path, why, detail)),
             },
             r => r,
         }
@@ -911,7 +904,6 @@ impl Drop for Mix {
     }
 }
 
-/// ffmpeg on the PATH, if it is there.
 /// An MP4, M4A or QuickTime file, the containers with edit lists that
 /// Media Foundation reads (and the only ones whose frame rate it reads right).
 fn mp4_family(path: &Path) -> bool {
@@ -1001,9 +993,153 @@ fn flac_length(b: &[u8]) -> Option<(u32, u64)> {
     (rate > 0 && total > 0).then_some((rate, total))
 }
 
-/// ffmpeg, from the PATH, or on Windows where WinGet, Scoop and Chocolatey
-/// put it: an app started from the Start menu has the environment Explorer
-/// started with, which a terminal's PATH may have outgrown.
+/// What to say of a file the OS could not read, with no ffmpeg to try: that
+/// the OS has no reader for its format, by name, where it says so, since then
+/// the file is likely whole and ffmpeg reads it; else that it can't be
+/// opened, the format being one the OS reads. The Mac App Store's copy,
+/// which can't run ffmpeg, has words of its own for the first. Why the OS
+/// could not read it, in its words, goes along as the particulars.
+fn no_ffmpeg(path: &Path, why: &'static str, detail: String) -> DecodeError {
+    // an iPhone has no ffmpeg to install, and no Media Foundation has its
+    // own words
+    if cfg!(target_os = "ios") || why != UNREADABLE {
+        return DecodeError::Unreadable(why, detail);
+    }
+    let Some(format) = unsupported(path) else {
+        return DecodeError::Unreadable("decode.cant_open", detail);
+    };
+    let p = if crate::scoped::sandboxed() {
+        Problem::new("decode.unsupported_mac")
+    } else {
+        Problem::new("decode.install_ffmpeg")
+    };
+    DecodeError::Worded(p.with("format", format).detail(detail))
+}
+
+/// The format of a file by its extension, as it is published, if it is one
+/// the app offers to open and the OS has no reader for. Asked of the OS
+/// rather than listed here, since it changes with the OS's version.
+fn unsupported(path: &Path) -> Option<String> {
+    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
+    (MEDIA.contains(&ext.as_str()) && !os_reads(&ext)).then(|| format_name(&ext))
+}
+
+fn format_name(ext: &str) -> String {
+    match ext {
+        "webm" => "WebM".into(),
+        "ogg" => "Ogg".into(),
+        "opus" => "Opus".into(),
+        _ => ext.to_ascii_uppercase(),
+    }
+}
+
+/// Whether the OS has a reader for files named .ext: AVFoundation's list of
+/// the types it opens (native/decode_macos.m), or Media Foundation's readers
+/// as the registry has them.
+#[cfg(target_os = "macos")]
+fn os_reads(ext: &str) -> bool {
+    extern "C" {
+        fn pkapp_os_reads(ext: *const c_char) -> c_int;
+    }
+    CString::new(ext).is_ok_and(|e| unsafe { pkapp_os_reads(e.as_ptr()) } != 0)
+}
+
+#[cfg(target_os = "windows")]
+fn os_reads(ext: &str) -> bool {
+    reg::has(&format!(
+        r"SOFTWARE\Microsoft\Windows Media Foundation\ByteStreamHandlers\.{ext}"
+    ))
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn os_reads(_ext: &str) -> bool {
+    true
+}
+
+/// The registry, through advapi32 itself, as editions.rs reads it.
+#[cfg(windows)]
+mod reg {
+    use std::ffi::{c_void, OsString};
+    use std::os::windows::ffi::OsStringExt;
+    use std::ptr::null_mut;
+
+    type Hkey = *mut c_void;
+    // (HKEY)(LONG)0x8000000N, sign-extended
+    const HKCU: Hkey = 0x8000_0001u32 as i32 as isize as Hkey;
+    const HKLM: Hkey = 0x8000_0002u32 as i32 as isize as Hkey;
+    const KEY_READ: u32 = 0x2_0019;
+    // a REG_EXPAND_SZ too, its %NAMES% filled in, which is what asking for
+    // a REG_SZ means to RegGetValueW
+    const RRF_RT_REG_SZ: u32 = 0x2;
+
+    #[link(name = "advapi32")]
+    extern "system" {
+        fn RegOpenKeyExW(key: Hkey, sub: *const u16, opts: u32, sam: u32, out: *mut Hkey) -> i32;
+        fn RegGetValueW(
+            key: Hkey,
+            sub: *const u16,
+            value: *const u16,
+            flags: u32,
+            kind: *mut u32,
+            data: *mut c_void,
+            len: *mut u32,
+        ) -> i32;
+        fn RegCloseKey(key: Hkey) -> i32;
+    }
+
+    fn wide(s: &str) -> Vec<u16> {
+        s.encode_utf16().chain([0]).collect()
+    }
+
+    /// Whether HKEY_LOCAL_MACHINE has the key sub.
+    pub fn has(sub: &str) -> bool {
+        let mut key: Hkey = null_mut();
+        if unsafe { RegOpenKeyExW(HKLM, wide(sub).as_ptr(), 0, KEY_READ, &mut key) } != 0 {
+            return false;
+        }
+        unsafe { RegCloseKey(key) };
+        true
+    }
+
+    /// The PATH as it is saved now, the user's and then the system's, which
+    /// a process started before a change doesn't have.
+    pub fn paths() -> Vec<OsString> {
+        let system = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
+        [(HKCU, "Environment"), (HKLM, system)]
+            .into_iter()
+            .filter_map(|(key, sub)| {
+                // 32,767 characters is the longest a variable can be
+                let mut buf = vec![0u16; 32_768];
+                let mut len = (buf.len() * 2) as u32;
+                let r = unsafe {
+                    RegGetValueW(
+                        key,
+                        wide(sub).as_ptr(),
+                        wide("Path").as_ptr(),
+                        RRF_RT_REG_SZ,
+                        null_mut(),
+                        buf.as_mut_ptr() as *mut c_void,
+                        &mut len,
+                    )
+                };
+                let n = buf.iter().position(|&c| c == 0)?;
+                (r == 0).then(|| OsString::from_wide(&buf[..n]))
+            })
+            .collect()
+    }
+}
+
+/// Where Homebrew puts ffmpeg on Apple silicon, then on Intel (and where a
+/// build installed by hand goes), and MacPorts. The window names these, and
+/// ~/.local/bin (fail.looked_mac_html).
+const MAC_DIRS: &[&str] = &["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"];
+
+/// ffmpeg, from the PATH, or where a package manager puts it, since an app
+/// may not have a terminal's PATH. On Windows one started from the Start menu
+/// has the environment Explorer started with, which PATH may have outgrown.
+/// On a Mac one started from Finder or the Dock has
+/// /usr/bin:/bin:/usr/sbin:/sbin and nothing a shell's profile adds, so
+/// neither Homebrew's ffmpeg nor any other is ever on it.
 fn ffmpeg() -> Option<PathBuf> {
     // a sandboxed Mac app (the Mac App Store's copy) can start no program
     // of the user's: it reads what AVFoundation reads
@@ -1018,6 +1154,14 @@ fn ffmpeg() -> Option<PathBuf> {
     let mut dirs: Vec<PathBuf> = env::var_os("PATH")
         .map(|p| env::split_paths(&p).collect())
         .unwrap_or_default();
+    // the PATH as it is now: winget puts a link in its Links folder only where
+    // it may make one, as an administrator or in developer mode, and adds
+    // ffmpeg's own folder to the user's PATH otherwise, which an app already
+    // running never sees (winget 1.30, Windows 11, 2026-12-17)
+    #[cfg(windows)]
+    for p in reg::paths() {
+        dirs.extend(env::split_paths(&p));
+    }
     if cfg!(windows) {
         for (var, sub) in [
             ("LOCALAPPDATA", r"Microsoft\WinGet\Links"),
@@ -1027,6 +1171,12 @@ fn ffmpeg() -> Option<PathBuf> {
             if let Some(base) = env::var_os(var) {
                 dirs.push(PathBuf::from(base).join(sub));
             }
+        }
+    }
+    if cfg!(target_os = "macos") {
+        dirs.extend(MAC_DIRS.iter().map(PathBuf::from));
+        if let Some(home) = env::var_os("HOME") {
+            dirs.push(PathBuf::from(home).join(".local/bin"));
         }
     }
     dirs.into_iter().map(|d| d.join(name)).find(|p| p.is_file())
@@ -1046,7 +1196,48 @@ fn ffmpeg_command(ffmpeg: &Path) -> Command {
     c
 }
 
+/// An ffmpeg that is there but can't run: built for another processor, or
+/// missing a library, as Homebrew's is when an update has taken one away.
+/// Reinstalling it is the remedy, not another file.
+fn cant_start(ffmpeg: &Path, why: &str) -> DecodeError {
+    DecodeError::Worded(
+        Problem::new("decode.cant_start_ffmpeg")
+            .with("path", ffmpeg.to_string_lossy())
+            .detail(why),
+    )
+}
+
+/// Whether ffmpeg ended before any code of its own ran, which the loader or
+/// the system said and not ffmpeg.
+fn never_ran(status: &std::process::ExitStatus, stderr: &str) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        // the Mac's loader names itself ("dyld[4242]: Library not loaded");
+        // Linux's exits with 127; and Gatekeeper kills what it won't run
+        // without a word
+        stderr.starts_with("dyld")
+            || status.code() == Some(127)
+            || (status.signal() == Some(9) && stderr.is_empty())
+    }
+    #[cfg(windows)]
+    {
+        let _ = stderr;
+        // STATUS_DLL_NOT_FOUND, STATUS_ENTRYPOINT_NOT_FOUND and
+        // STATUS_INVALID_IMAGE_FORMAT
+        status
+            .code()
+            .is_some_and(|c| [0xc000_0135, 0xc000_0139, 0xc000_007b].contains(&(c as u32)))
+    }
+}
+
 fn decode_ffmpeg(ffmpeg: &Path, path: &Path) -> Result<Vec<f32>, DecodeError> {
+    let failed = |why: &str| {
+        DecodeError::Unreadable(
+            "decode.ffmpeg_failed",
+            format!("{}\n{why}", ffmpeg.display()),
+        )
+    };
     let mut child = ffmpeg_command(ffmpeg)
         .args(["-nostdin", "-hide_banner", "-loglevel", "error", "-i"])
         .arg(path)
@@ -1066,7 +1257,7 @@ fn decode_ffmpeg(ffmpeg: &Path, path: &Path) -> Result<Vec<f32>, DecodeError> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| DecodeError::Unreadable("decode.cant_start_ffmpeg", e.to_string()))?;
+        .map_err(|e| cant_start(ffmpeg, &e.to_string()))?;
     // read on its own, so that a file ffmpeg complains about at length cannot
     // fill the pipe and stop it while its samples are being read
     let mut stderr = child.stderr.take().unwrap();
@@ -1078,11 +1269,23 @@ fn decode_ffmpeg(ffmpeg: &Path, path: &Path) -> Result<Vec<f32>, DecodeError> {
     let mut out = child.stdout.take().unwrap();
     let read = wav_format(&mut out).map(|f| read_samples(&mut out, &f));
     drop(out);
-    let status = child
-        .wait()
-        .map_err(|e| DecodeError::Unreadable(UNREADABLE, e.to_string()))?;
+    let status = child.wait().map_err(|e| failed(&e.to_string()))?;
     let stderr = said.join().unwrap_or_default();
     if !status.success() {
+        if never_ran(&status, &stderr) {
+            // dyld's first lines say which library; the rest is every place
+            // it looked
+            let said = stderr.lines().take(3).collect::<Vec<_>>().join("\n");
+            return Err(cant_start(
+                ffmpeg,
+                if said.is_empty() {
+                    status.to_string()
+                } else {
+                    said
+                }
+                .trim(),
+            ));
+        }
         if stderr.contains("matches no streams") || stderr.contains("does not contain any stream") {
             return Err(DecodeError::NoAudio);
         }
@@ -1101,15 +1304,10 @@ fn decode_ffmpeg(ffmpeg: &Path, path: &Path) -> Result<Vec<f32>, DecodeError> {
         if opening && (why.contains("Invalid data") || why.ends_with("Invalid argument")) {
             return Err(DecodeError::Unreadable(NOT_MEDIA, String::new()));
         }
-        return Err(DecodeError::Unreadable(UNREADABLE, why.into()));
+        return Err(failed(why));
     }
-    read.unwrap_or_else(|| {
-        Err(DecodeError::Unreadable(
-            UNREADABLE,
-            "ffmpeg returned no audio".into(),
-        ))
-    })
-    .map(|x| mp3_cut(path, x, crate::mp3::Reader::Ffmpeg))
+    read.unwrap_or_else(|| Err(failed("ffmpeg returned no audio")))
+        .map(|x| mp3_cut(path, x, crate::mp3::Reader::Ffmpeg))
 }
 
 /// The format of the float WAV ffmpeg writes, read up to its samples. A
@@ -1364,9 +1562,11 @@ fn decode_os(path: &Path) -> Result<Vec<f32>, DecodeError> {
             Ok(x)
         }
         -1 => Err(DecodeError::NoAudio),
+        // the window says what to install; this is for piquito-cli
         -3 => Err(DecodeError::Unreadable(
             "decode.needs_media_foundation",
-            String::new(),
+            "this Windows has no Media Foundation: install the Media Feature Pack, or ffmpeg"
+                .into(),
         )),
         _ => Err(DecodeError::Unreadable(
             UNREADABLE,
@@ -1488,6 +1688,64 @@ mod tests {
             }
         }
         eprintln!("{seen} files the same");
+    }
+
+    /// A format is named as it is published, and only where the OS has no
+    /// reader for it: WebM and Matroska have none on a Mac up to macOS 27,
+    /// nor Ogg and CAF on Windows 11.
+    #[test]
+    fn formats_the_os_has_no_reader_for() {
+        let of = |f: &str| unsupported(Path::new(f));
+        for f in ["a.mp3", "a.M4A", "a.mp4", "a.mov", "a.flac", "a.xyz", "a"] {
+            assert_eq!(of(f), None, "{f}");
+        }
+        #[cfg(target_os = "macos")]
+        for (f, name) in [("a.webm", "WebM"), ("a.MKV", "MKV"), ("b.c.wma", "WMA")] {
+            assert_eq!(of(f).as_deref(), Some(name), "{f}");
+        }
+        #[cfg(target_os = "windows")]
+        for (f, name) in [("a.ogg", "Ogg"), ("a.OPUS", "Opus"), ("b.c.caf", "CAF")] {
+            assert_eq!(of(f).as_deref(), Some(name), "{f}");
+        }
+    }
+
+    /// The folders the window says it looked in are the ones ffmpeg() looks in.
+    #[test]
+    fn the_window_names_where_it_looked() {
+        let said = crate::strings::t("fail.looked_mac_html");
+        for dir in MAC_DIRS.iter().chain(&["~/.local/bin"]) {
+            assert!(said.contains(&format!("<code>{dir}</code>")), "{dir}");
+        }
+    }
+
+    /// An ffmpeg that can't run is said as one, and one that runs and can't
+    /// read the file as that: stand-ins that end as each does.
+    #[cfg(unix)]
+    #[test]
+    fn ffmpeg_that_cannot_run_and_one_that_fails() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("piquito-ffmpeg-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let said = |script: &str| {
+            let ff = dir.join("ffmpeg");
+            std::fs::write(&ff, format!("#!/bin/sh\n{script}\n")).unwrap();
+            std::fs::set_permissions(&ff, std::fs::Permissions::from_mode(0o755)).unwrap();
+            decode_ffmpeg(&ff, Path::new("a.webm"))
+                .unwrap_err()
+                .problem()
+        };
+        let p = said("echo 'dyld[1]: Library not loaded: /opt/x.dylib' >&2; kill -6 $$");
+        assert_eq!(p.key, "decode.cant_start_ffmpeg");
+        assert!(p.args["path"].ends_with("/ffmpeg"));
+        assert!(p.detail.contains("/opt/x.dylib"), "{}", p.detail);
+        assert_eq!(said("kill -9 $$").key, "decode.cant_start_ffmpeg");
+        let p = said("echo 'Error opening input files: End of file' >&2; exit 1");
+        assert_eq!(p.key, "decode.ffmpeg_failed");
+        assert!(p.detail.ends_with("End of file"), "{}", p.detail);
+        assert_eq!(said("exit 0").key, "decode.ffmpeg_failed");
+        let p = decode_ffmpeg(&dir.join("none"), Path::new("a.webm")).unwrap_err();
+        assert_eq!(p.problem().key, "decode.cant_start_ffmpeg");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

@@ -21,6 +21,27 @@
 
 #include "mix.h"
 
+#if TARGET_OS_OSX
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+/* 1 if AVFoundation opens files named .ext, by its own list of the types it
+ * opens, else 0: for the words of one it could not (decode.rs,
+ * unsupported). A container on the list may still hold a codec macOS lacks. */
+int pkapp_os_reads(const char *ext) {
+    @autoreleasepool {
+        UTType *type = [UTType typeWithFilenameExtension:@(ext)];
+        if (!type)
+            return 0;
+        if (@available(macOS 26.0, *))
+            return [AVURLAsset.audiovisualContentTypes containsObject:type];
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+        return [[AVURLAsset audiovisualTypes] containsObject:type.identifier];
+#pragma clang diagnostic pop
+    }
+}
+#endif
+
 static int fail(char *err, size_t errlen, NSError *e, const char *what) {
     snprintf(err, errlen, "%s", e ? e.localizedDescription.UTF8String : what);
     return -2;
