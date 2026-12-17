@@ -67,7 +67,7 @@
 
   "fail.install_mac": "macOS doesn't support {format}, but Piquito can open it with ffmpeg, a free converter.",
   "fail.install_windows": "Windows doesn't support {format}, but Piquito can open it with ffmpeg, a free converter.",
-  "fail.unsupported_mac": "Convert the file to MP3 or MP4, then open that copy. Piquito can't use ffmpeg here, because apps from the Mac App Store can't run programs you've installed.",
+  "fail.unsupported_mac": "Convert the file to MP3 or MP4, then open that copy. Piquito can't use ffmpeg here because, for security, Apple doesn't let Mac App Store apps run other programs you've installed.",
   "fail.damaged": "It may be damaged. If it plays in other apps, installing ffmpeg may help.",
   "fail.damaged_mac_store": "It may be damaged. If it plays in other apps, convert it to MP3 or MP4, then open that copy.",
   "fail.ffmpeg_failed": "It may be damaged or incomplete.",
