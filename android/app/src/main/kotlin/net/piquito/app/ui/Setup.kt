@@ -450,10 +450,13 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
                 Spread(
                     bottom = true,
                     widest = {
-                        // measured and never placed, nor read out
+                        // measured and never placed, nor read out; from the
+                        // totals the line shows, the speaker models' or a
+                        // job's with the model's, which can have a digit more
+                        // than its own (Copilot's review of PR #26)
                         Row(Modifier.clearAndSetSemantics {}) {
                             Figure(100)
-                            Text(widestProgress(res, d), style = Type.stamp)
+                            Text(widestProgress(res, shown), style = Type.stamp)
                         }
                     },
                 ) {
