@@ -404,6 +404,8 @@
   "mark.loop": "Repeated words for {time}",
   "mark.try": "Try another model…",
   "redo.open": "Transcribe again…",
+  "work.language_label": "Language: {name}",
+  "work.model_label": "Model: {name}",
   "redo.title": "Transcribe again",
   "redo.language": "Language",
   "redo.models": "Model",

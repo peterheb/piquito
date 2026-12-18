@@ -1438,6 +1438,28 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-strip-wrap {
   padding: 0 24px;
 }
+/* The strip, the speakers' line, the note and the message under it
+   (app.js, fitLift): in the column as though not wrapped, but in a short
+   window, where in review they would leave the rows less room than they
+   take, over the transcript's top. There the transcript starts at their
+   top under them (a margin under them as tall as they are, less), keeps
+   their room as padding over its first row, so that nothing moves, and
+   they go up with its rows as it scrolls, cut at their own top; they stop
+   with Find at the top where Find is on the speakers' line. 8 px under
+   them over the rows that scroll under, as over the first. */
+.pk-lift {
+  display: contents;
+}
+.pk-main.is-short > .pk-lift {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 1;
+  padding-bottom: var(--space-2);
+  background: var(--ground);
+  transform: translateY(calc(-1 * var(--lifted, 0px)));
+  clip-path: inset(var(--lifted, 0px) 0 0 0);
+}
 /* 8 px over the first row, under the line under the strip, the strip or
    the message alike, a margin outside the scroll: inside it, a transcript
    scrolled down ran up against the line (Peter's screenshot, 2026-10-22).
@@ -1465,8 +1487,18 @@ html:not([data-chrome="win"]) .pk-head > #stop {
      headless. */
   contain: strict;
 }
+.pk-msg-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-3) 24px 0;
+}
+.pk-msg-row:not(:has(:not([hidden]))) {
+  display: none;
+}
 .pk-msg {
-  margin: 16px 24px 0;
+  margin: 0;
   max-width: 712px;
   font: 400 15px/1.5 var(--font-sans);
   color: var(--ink-muted);
@@ -3312,7 +3344,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
     margin-left: 16px;
     margin-right: 16px;
   }
-  .pk-msg {
+  .pk-msg-row {
     margin-left: 16px;
     margin-right: 16px;
   }
