@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -650,6 +651,9 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = about) { about = false }
         BackHandler(enabled = adding) { adding = false }
 
+        // Clear's question, held here for both layouts (ReadyActions.asking) and saved with the
+        // activity, which a fold makes anew
+        var askingClear by rememberSaveable { mutableStateOf(false) }
         val readyActions =
             ReadyActions(
                 choose = { open.launch(MEDIA) },
@@ -678,6 +682,8 @@ class MainActivity : ComponentActivity() {
                 offer = Models.notice(this@MainActivity),
                 manage = { managing = true },
                 notNow = { Models.notNow(this@MainActivity) },
+                asking = askingClear,
+                ask = { askingClear = it },
             )
         val model =
             @Composable {
