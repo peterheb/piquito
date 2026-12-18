@@ -3100,7 +3100,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-stats {
   --times-w: calc(var(--time-chars) * 7.8px);
 }
-/* 6 px over and under each row: sentences 12 apart, a turn's 16 more
+/* 6 px over and under each row: sentences 12 apart, a turn's 8 more
    (.pk-turn). At 8, each sentence stood apart as a paragraph of its own,
    which read a touch loose */
 .pk-seg {
@@ -3826,7 +3826,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    times and the text, so that a turn reads as a paragraph of its own and
    its name, at its top, says whose; it starts and ends 8 px inside the
    turn's first and last rows, 2 px inside their text, and turns stand
-   16 px apart (.pk-turn). In
+   8 px further apart than sentences (.pk-turn). In
    the middle of the gutter, 21.5 px from the times and from the text: 4 px
    from the text, the line and its button sat crowded against it beside the
    times' wide gutter, and in the middle it stands as far from every file's
@@ -3918,8 +3918,14 @@ html:not([data-chrome="win"]) .pk-head > #stop {
     margin: -2px 0 -2px 8px;
   }
 }
+/* 8 more than between sentences, 20 in all: at 16 (28), a run of one-line
+   turns, a back-and-forth, stood further apart than its lines were tall,
+   each speaker's line a dash on its own (Peter, 2026-12-17: "a little
+   large, especially noticeable when there are one-line utterances"); at 4
+   a turn's end read as one more sentence (ytca.json's 1:07:41, the three
+   gaps side by side, turn-gap-1217.js in the UI harness) */
 .pk-seg.pk-turn {
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
 }
 /* a passage where the model likely failed, between the rows (app.js,
    passageHtml): its time in the times' column and a dashed rule either side
@@ -3971,8 +3977,9 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   display: none;
 }
 /* Only matches (app.js, applyOnly): each run of the rows shown stands
-   apart as a turn does, 16 px, its line ending 8 px inside its first and
-   last rows, and the first row shown at the top */
+   apart, 16 px, more than a turn's 8, for the rows left out between; its
+   line ends 8 px inside its first and last rows as a turn's does, and the
+   first row shown is at the top */
 .pk-transcript.is-only .pk-seg.pk-gap {
   margin-top: var(--space-3);
 }
