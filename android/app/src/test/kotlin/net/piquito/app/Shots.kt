@@ -484,16 +484,27 @@ class Shots {
 
     private val askClear = {
         compose.onNodeWithText("Clear").performClick()
-        compose.onNode(isDialog())
+        // the question must be up: without it the shot was the list alone, and passed
+        compose.onNode(isDialog()).assertExists()
     }
 
-    @Test
-    fun recentClear() =
-        shot("recent-clear", false, act = askClear) { Ready(recent, readyActions, models) }
+    /**
+     * Ready with Clear's question held as the activity holds it (ReadyActions.asking): with the
+     * defaults Clear asks for it and nothing keeps the answer, so no question shows.
+     */
+    private val asking =
+        @Composable {
+            var up by remember { mutableStateOf(false) }
+            Ready(
+                recent,
+                ReadyActions({}, {}, {}, {}, {}, asking = up, ask = { up = it }),
+                models,
+            )
+        }
 
-    @Test
-    fun recentClearDark() =
-        shot("recent-clear", true, act = askClear) { Ready(recent, readyActions, models) }
+    @Test fun recentClear() = shot("recent-clear", false, act = askClear) { asking() }
+
+    @Test fun recentClearDark() = shot("recent-clear", true, act = askClear) { asking() }
 
     private val modelMenu = {
         compose.onNodeWithText("Parakeet v2").performClick()
