@@ -1806,7 +1806,7 @@ $("manage-back").onclick = () => closeManage();
 /* Transcribe again (the approved review's): the file's whole recording
    again with another model, for that run alone, the app's own model
    staying as it was; the transcript now kept as an earlier version of the
-   new one, which the name's menu switches back to (versionsMenu), as the
+   new one, which the name's menu switches back to (nameMenu), as the
    line above the button says. The language is the transcript's words'
    (main.rs, language), and is told to a model that takes one only where
    the person chose another: a model left to hear it hears each chunk's
@@ -2196,26 +2196,26 @@ const madeBy = (model, clean) =>
     ? `${nameOfModel(model)}${DOT}${t("models.clean")}`
     : nameOfModel(model);
 
-function versionsMenu(anchor, keys) {
+/* Beside a finished transcript's name, its menu: Transcribe again, and
+   under it the versions Transcribe again kept, the one shown checked, to
+   switch between (the phones' Made, whose Earlier versions is a sheet of
+   its own). Transcribe again was a button in the header, the widest there,
+   between Copy and Save as, for something done seldom: at 480 px it put
+   Save as past the window's edge, and it left the name less room. */
+function nameMenu(anchor, keys) {
   const f = current();
-  if (!f || !f.earlier || !f.earlier.length) return;
-  const items = [
-    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="true" data-n="-1">` +
-      `<span>${esc(madeBy(f.model, cleanOf(f)))}</span><small class="pk-sub">${esc([t("versions.now"), ...heardAgain(f.passages)].join(DOT))}</small>${ICON.check}</button>`,
-    ...f.earlier
-      .map((v, n) => ({ v, n }))
-      .sort((a, b) => b.v.finished - a.v.finished)
-      .map(
-        ({ v, n }) =>
-          `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="false" data-n="${n}">` +
-          `<span>${esc(madeBy(v.model, v.style === "clean"))}</span><small class="pk-sub">${esc([madeWhen(v.finished), ...heardAgain(v.passages)].join(DOT))}</small></button>`,
-      ),
-  ];
+  if (!f || !f.recentId) return;
+  const again = `<button class="pk-mi" type="button" role="menuitem" data-again="1"><span>${esc(t("redo.open"))}</span></button>`;
+  const kept = f.earlier && f.earlier.length ? versionItems(f) : [];
+  const items = kept.length
+    ? [again, `<div class="pk-menu-sep" aria-hidden="true"></div>`, ...kept]
+    : [again];
   openMenu(anchor, keys, items.join(""), "down", (m) => {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
       closeMenu();
+      if (b.dataset.again) return openRedo(f, anchor);
       const n = Number(b.dataset.n);
       if (n < 0) return;
       try {
@@ -2231,9 +2231,24 @@ function versionsMenu(anchor, keys) {
     };
   });
 }
-$("made").onclick = (e) => versionsMenu(e.currentTarget, !e.detail);
-$("redo-open").onclick = (e) =>
-  current() && openRedo(current(), e.currentTarget);
+
+/* the versions of f, the one shown first and checked, then the others,
+   newest first */
+function versionItems(f) {
+  return [
+    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="true" data-n="-1">` +
+      `<span>${esc(madeBy(f.model, cleanOf(f)))}</span><small class="pk-sub">${esc([t("versions.now"), ...heardAgain(f.passages)].join(DOT))}</small>${ICON.check}</button>`,
+    ...f.earlier
+      .map((v, n) => ({ v, n }))
+      .sort((a, b) => b.v.finished - a.v.finished)
+      .map(
+        ({ v, n }) =>
+          `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="false" data-n="${n}">` +
+          `<span>${esc(madeBy(v.model, v.style === "clean"))}</span><small class="pk-sub">${esc([madeWhen(v.finished), ...heardAgain(v.passages)].join(DOT))}</small></button>`,
+      ),
+  ];
+}
+$("made").onclick = (e) => nameMenu(e.currentTarget, !e.detail);
 $("upgrade-yes").onclick = async () => {
   await refresh().catch(toastErr);
   openManage($("upgrade-yes"));
@@ -3773,16 +3788,7 @@ function placeFind() {
     line = $("spk-line"),
     nameLine = $("head-name"),
     cs = getComputedStyle(head),
-    shown = [
-      "back",
-      "made",
-      "spk",
-      "copy",
-      "redo-open",
-      "again",
-      "save-as",
-      "stop",
-    ]
+    shown = ["back", "made", "spk", "copy", "again", "save-as", "stop"]
       .map($)
       .filter((b) => b.offsetWidth > 0),
     gap = parseFloat(cs.columnGap) || 10,
@@ -3863,14 +3869,26 @@ function updateHead(f, mode) {
       ? t("status.stopped_at", { pct: percent(f.done) })
       : "";
   $("stop").hidden = mode !== "running";
-  // Transcribe again, for a transcript on the recent list, whose recording
-  // the app has (main.rs, Again); and the versions it kept
-  $("redo-open").hidden = !(review && f.step === "done" && f.recentId);
-  const versions = review && f.recentId && f.earlier && f.earlier.length > 0;
-  $("made").hidden = !versions;
-  if (versions) {
-    $("made").innerHTML = `${esc(madeBy(f.model, cleanOf(f)))}${ICON.down}`;
-    $("made").title = t("versions.tip");
+  // the name's menu, Transcribe again and the versions it kept, for a
+  // transcript on the recent list, whose recording the app has (main.rs,
+  // Again): it reads the transcript's language, the likeliest cause of a
+  // bad transcript and the first choice Transcribe again offers, or the
+  // model where it is not known (the phones' Made)
+  const made = $("made");
+  made.hidden = !(review && f.step === "done" && f.recentId);
+  if (!made.hidden) {
+    const one = entryOf(f.model)?.languages;
+    const lang = f.language || (one && one.length === 1 ? one[0] : "");
+    const words = lang ? langName(lang) : nameOfModel(f.model);
+    made.innerHTML = `${esc(words)}${ICON.down}`;
+    made.setAttribute(
+      "aria-label",
+      t(lang ? "work.language_label" : "work.model_label", { name: words }),
+    );
+    made.title =
+      f.earlier && f.earlier.length
+        ? `${t("redo.open")}${DOT}${t("versions.tip")}`
+        : t("redo.open");
   }
   placeFind();
 }
