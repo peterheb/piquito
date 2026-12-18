@@ -3925,6 +3925,18 @@ function liftTo(y) {
   lifted.cover = lifted.h - up;
   $("lift").style.setProperty("--lifted", `${up}px`);
   $("transcript").style.scrollPaddingTop = `${lifted.cover}px`;
+  // a menu of theirs, speed's or a time's, goes with its button, and closes
+  // where the button has gone up out of sight, as a menu does where what
+  // holds its button scrolls (the document's scroll, which the transcript's
+  // scroll, not holding the button, passes by; Copilot's review of PR #27)
+  if (menuFor && $("lift").contains(menuFor)) {
+    if (
+      menuFor.getBoundingClientRect().bottom <=
+      $("transcript").getBoundingClientRect().top
+    )
+      closeMenu();
+    else placeMenu();
+  }
 }
 $("transcript").addEventListener("scroll", (e) => liftTo(e.target.scrollTop), {
   passive: true,
@@ -3943,8 +3955,8 @@ $("lift").addEventListener(
 );
 // A control in them reached by Tab where they have gone up out of sight,
 // play's or the speakers', brings them down over the rows as far as it, 8
-// px under their top, until the focus leaves them; the rows stay where the
-// reader had them. A control clicked was in sight.
+// px under their top; the rows stay where the reader had them. A control
+// clicked was in sight.
 $("lift").addEventListener("focusin", (e) => {
   if (!lifted) return;
   const hid =
@@ -3954,8 +3966,17 @@ $("lift").addEventListener("focusin", (e) => {
   lifted.cap = Math.max(0, lifted.up - hid - 8);
   liftTo($("transcript").scrollTop);
 });
-$("lift").addEventListener("focusout", (e) => {
-  if (!lifted || $("lift").contains(e.relatedTarget)) return;
+// until the focus is somewhere else than in them or in a menu of theirs
+// opened from the keys: on its way into the menu, outside them, it took
+// them up again under it (Copilot's review of PR #27)
+document.addEventListener("focusin", (e) => {
+  if (
+    !lifted ||
+    lifted.cap == null ||
+    $("lift").contains(e.target) ||
+    ($("menu").contains(e.target) && $("lift").contains(menuFor))
+  )
+    return;
   lifted.cap = null;
   liftTo($("transcript").scrollTop);
 });
@@ -5090,8 +5111,10 @@ function nowBtn() {
     !curSeg.hidden
   ) {
     const r = curSeg.getBoundingClientRect(),
-      box = $("transcript").getBoundingClientRect();
-    away = r.bottom <= box.top ? -1 : r.top >= box.bottom ? 1 : 0;
+      box = $("transcript").getBoundingClientRect(),
+      // under the strip, where it is over the rows' top (fitLift)
+      top = box.top + (lifted ? lifted.cover : 0);
+    away = r.bottom <= top ? -1 : r.top >= box.bottom ? 1 : 0;
   }
   if (!away) {
     b.hidden = true;
