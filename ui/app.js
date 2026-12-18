@@ -4996,6 +4996,8 @@ function at(list, t) {
 function placeOf(row, stays = null) {
   const tr = $("transcript"),
     box = tr.getBoundingClientRect(),
+    // under the strip, where it is over the rows' top, as inSight has it
+    top = box.top + (lifted ? lifted.cover : 0),
     rows = tr.getElementsByClassName("pk-seg");
   let el = row && row.isConnected && !row.hidden && inSight(row) ? row : null;
   if (!el) {
@@ -5006,14 +5008,14 @@ function placeOf(row, stays = null) {
       let hi = rows.length;
       while (i < hi) {
         const mid = (i + hi) >> 1;
-        if (rows[mid].getBoundingClientRect().bottom <= box.top) i = mid + 1;
+        if (rows[mid].getBoundingClientRect().bottom <= top) i = mid + 1;
         else hi = mid;
       }
     }
     for (; i < rows.length; i++) {
       const r = rows[i],
         b = r.getBoundingClientRect();
-      if (r.hidden || b.bottom <= box.top) continue;
+      if (r.hidden || b.bottom <= top) continue;
       if (b.top >= box.bottom) break;
       if (!stays || stays(i)) {
         el = r;
