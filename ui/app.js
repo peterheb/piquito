@@ -3788,7 +3788,7 @@ function placeFind() {
     line = $("spk-line"),
     nameLine = $("head-name"),
     cs = getComputedStyle(head),
-    shown = ["back", "made", "spk", "copy", "again", "save-as", "stop"]
+    shown = ["back", "made", "spk", "copy", "save-as", "stop"]
       .map($)
       .filter((b) => b.offsetWidth > 0),
     gap = parseFloat(cs.columnGap) || 10,
@@ -3799,11 +3799,14 @@ function placeFind() {
           "--caption",
         ),
       ) || 0,
-    // the buttons with the name under them: a gap between each two, one more
-    // at the space that pushes them apart, and Back's arrow on the edge
+    // the buttons with the name under them, and its menu with it: a gap
+    // between each two, one more at the space that pushes them apart, and
+    // Back's arrow on the edge. Counted with them, the menu, on every
+    // finished transcript, put the buttons under Windows' at 480 px.
+    beside = shown.filter((b) => b.id !== "made"),
     alone =
-      shown.reduce((n, b) => n + b.offsetWidth, 0) +
-      gap * shown.length +
+      beside.reduce((n, b) => n + b.offsetWidth, 0) +
+      gap * beside.length +
       (parseFloat(getComputedStyle($("back")).marginLeft) || 0);
   // the row under the caption buttons where its buttons alone do not fit
   // beside them (app.css, data-head-under)
@@ -3845,6 +3848,130 @@ function placeFind() {
 }
 new ResizeObserver(placeFind).observe($("head"));
 
+/* The strip, the speakers' line, the note and the message under it over
+   the transcript's top in a short window, going up with its rows (app.css,
+   .pk-lift): in review, with rows, where in the column they would leave
+   the rows less room than they take, or less than ROWS_FLOOR, the floor
+   the phones keep the rows as they make room for the keyboard (Screens.kt,
+   makeRoom). At 480x480 with speakers the rows had 164 px under their 196,
+   two rows; going up as far as Find, they give the rows 306. Measured in
+   the column each time, the transcript's first row where it was there: its
+   top under them, by a margin under them, and their room as padding over
+   the row. While they are over it, the rows' place in sight starts under
+   them: the playing row followed and a match gone to (scrollIntoView,
+   scroll-padding), a row in sight (inSight). The phones keep the strip in
+   sight as it plays; here, in a window this short, the rows following it
+   take it up with them, and Space, or a scroll back, still reaches it. */
+const ROWS_FLOOR = 160;
+// while they are over the transcript: how far they go up, how tall they
+// are, how far they are up and how much of the rows' box they cover, and
+// how far up they may be while a control in them has the focus (focusin)
+let lifted = null; // { most, h, up, cover, cap }
+function fitLift() {
+  const el = $("lift"),
+    main = el.parentElement,
+    tr = $("transcript"),
+    y = tr.scrollTop;
+  main.classList.remove("is-short");
+  el.style.marginBottom = tr.style.paddingTop = tr.style.scrollPaddingTop = "";
+  el.style.removeProperty("--lifted");
+  // a control's hold on them kept across a fit (focusin)
+  const lifted0 = lifted;
+  lifted = null;
+  // the rows' room read only in review: while a file is transcribed its
+  // rows are drawn again and again, and a read lays them out each time
+  const rows =
+    !$("work").hidden &&
+    mainKey.split(" ")[1] === "review" &&
+    tr.querySelector(".pk-seg")
+      ? tr.clientHeight
+      : 0;
+  if (rows > 0) {
+    const row = tr.getBoundingClientRect().top;
+    main.classList.add("is-short");
+    const top = el.getBoundingClientRect().top,
+      room = row - top;
+    if (rows >= Math.max(ROWS_FLOOR, room)) main.classList.remove("is-short");
+    else {
+      const find = $("find-row"),
+        h = el.offsetHeight;
+      el.style.marginBottom = `${top - tr.getBoundingClientRect().top}px`;
+      tr.style.paddingTop = `${room}px`;
+      lifted = {
+        h,
+        // as far as 8 px over Find, on the speakers' line; else all the way
+        most:
+          find.parentElement === $("spk-line") && find.offsetHeight
+            ? Math.max(0, find.getBoundingClientRect().top - top - 8)
+            : h,
+        up: 0,
+        cover: h,
+        cap: lifted0 && lifted0.cap != null ? lifted0.cap : null,
+      };
+    }
+  }
+  // A place in the rows is the same scrollTop in the column and under them
+  // (the transcript and its padding grow alike), so it is put back: WebKit,
+  // between the two, kept the rows' place one way and not the other, 266 px
+  // lost at each of the strip's frames as a found speaker's line grew under
+  // the waveform, until Find's match was out of sight (the desktop sweep).
+  if (tr.scrollTop !== y) tr.scrollTop = y;
+  liftTo(tr.scrollTop);
+}
+function liftTo(y) {
+  if (!lifted) return;
+  const up = Math.min(Math.max(y, 0), lifted.most, lifted.cap ?? Infinity);
+  lifted.up = up;
+  lifted.cover = lifted.h - up;
+  $("lift").style.setProperty("--lifted", `${up}px`);
+  $("transcript").style.scrollPaddingTop = `${lifted.cover}px`;
+}
+$("transcript").addEventListener("scroll", (e) => liftTo(e.target.scrollTop), {
+  passive: true,
+});
+// a wheel or a trackpad over them scrolls the rows they are over
+$("lift").addEventListener(
+  "wheel",
+  (e) => {
+    if (!lifted || !e.deltaY) return;
+    e.preventDefault();
+    const line = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+    $("transcript").scrollBy({ top: e.deltaY * line });
+    onlyMoved();
+  },
+  { passive: false },
+);
+// A control in them reached by Tab where they have gone up out of sight,
+// play's or the speakers', brings them down over the rows as far as it, 8
+// px under their top, until the focus leaves them; the rows stay where the
+// reader had them. A control clicked was in sight.
+$("lift").addEventListener("focusin", (e) => {
+  if (!lifted) return;
+  const hid =
+    $("transcript").getBoundingClientRect().top -
+    e.target.getBoundingClientRect().top;
+  if (hid <= 0) return;
+  lifted.cap = Math.max(0, lifted.up - hid - 8);
+  liftTo($("transcript").scrollTop);
+});
+$("lift").addEventListener("focusout", (e) => {
+  if (!lifted || $("lift").contains(e.relatedTarget)) return;
+  lifted.cap = null;
+  liftTo($("transcript").scrollTop);
+});
+{
+  const watch = new ResizeObserver(() => fitLift());
+  for (const id of [
+    "head",
+    "head-name",
+    "strip-wrap",
+    "spk-line",
+    "recognized",
+  ])
+    watch.observe($(id));
+  watch.observe($("lift").parentElement);
+}
+
 function updateHead(f, mode) {
   const review = mode === "review",
     has = f.segments.length > 0;
@@ -3862,12 +3989,9 @@ function updateHead(f, mode) {
   $("save-as").hidden = !review;
   $("save-as").innerHTML = `${esc(t("save.as"))}${ICON.down}`;
   $("save-as").disabled = !has;
-  // a failure has its own, under what to do about it (failHtml)
+  // beside "Stopped at 42%" (renderTranscript); a failure has its own,
+  // under what to do about it (failHtml)
   $("again").hidden = f.step !== "stopped";
-  $("again").title =
-    f.step === "stopped"
-      ? t("status.stopped_at", { pct: percent(f.done) })
-      : "";
   $("stop").hidden = mode !== "running";
   // the name's menu, Transcribe again and the versions it kept, for a
   // transcript on the recent list, whose recording the app has (main.rs,
@@ -4072,6 +4196,7 @@ function renderTranscript(f, mode) {
   const fail = mode === "error" ? failHtml(f) : "";
   if ($("fail")._html !== fail) $("fail").innerHTML = $("fail")._html = fail;
   $("fail").hidden = !fail;
+  fitLift();
 }
 
 /* Where the guide says what opens a file the OS can't */
@@ -4823,7 +4948,8 @@ function tick() {
 function inSight(el) {
   const r = el.getBoundingClientRect(),
     box = $("transcript").getBoundingClientRect();
-  return r.bottom > box.top && r.top < box.bottom;
+  // under the strip, where it is over the rows' top (fitLift)
+  return r.bottom > box.top + (lifted ? lifted.cover : 0) && r.top < box.bottom;
 }
 
 /* last index whose start is at or before t, or -1 */

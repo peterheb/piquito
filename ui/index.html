@@ -251,13 +251,6 @@
             hidden
           ></button>
           <button class="pk-btn pk-btn-ico" id="copy" type="button"></button>
-          <!-- Start again before Save as: the primary at the right end, as on every screen -->
-          <button
-            class="pk-btn"
-            id="again"
-            type="button"
-            data-t="work.again"
-          ></button>
           <button
             class="pk-btn"
             id="save-as"
@@ -275,73 +268,91 @@
         <!-- the name, where beside the header's buttons it would keep under
              160 px (app.js, placeFind) -->
         <div class="pk-head-name" id="head-name" hidden></div>
-        <div class="pk-strip-wrap" id="strip-wrap">
-          <div class="pk-strip" id="strip">
-            <!-- play, and under it playback's speed, on the line of the times -->
-            <div class="pk-transport" id="transport">
-              <button class="pk-play" id="play" type="button"></button>
-              <button
-                class="pk-tstamp pk-speed"
-                id="speed"
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded="false"
-              ></button>
-            </div>
-            <!-- the progress in play's place, so that the waveform keeps its pixels -->
-            <div class="pk-prog" id="prog">
-              <span class="pk-pct" id="pct"></span>
-            </div>
-            <!-- the waveform the strip's width, a tick under it for each match of a search, and the times below -->
-            <div class="pk-lane">
-              <!-- the speaker bar, above the waveform, with speakers shown -->
-              <div
-                class="pk-spkbar"
-                id="spk-bar"
-                role="img"
-                data-t-aria-label="speakers.bar"
-              ></div>
-              <button class="pk-wavebtn" id="wavebtn" type="button">
-                <span class="pk-wave" id="wave"></span>
-              </button>
-              <div class="pk-ticks" id="ticks" aria-hidden="true"></div>
-              <div class="pk-times">
+        <!-- the strip, the speakers' line, what a recognized name's mark
+             means and a message over the words: as they are in a window
+             of room, and in a short one over the transcript's top, going
+             up as it scrolls (app.js, fitLift) -->
+        <div class="pk-lift" id="lift">
+          <div class="pk-strip-wrap" id="strip-wrap">
+            <div class="pk-strip" id="strip">
+              <!-- play, and under it playback's speed, on the line of the times -->
+              <div class="pk-transport" id="transport">
+                <button class="pk-play" id="play" type="button"></button>
                 <button
-                  class="pk-tstamp pk-timebtn"
-                  id="time"
+                  class="pk-tstamp pk-speed"
+                  id="speed"
                   type="button"
                   aria-haspopup="menu"
                   aria-expanded="false"
-                ></button
-                ><span class="pk-vol" id="vol-box"
-                  ><button class="pk-volbtn" id="mute" type="button"></button
-                  ><input
-                    class="pk-vol-range"
-                    id="vol"
-                    type="range"
-                    min="0"
-                    max="1"
-                    step="0.05"
-                    data-t-aria-label="volume.label" /></span
-                ><span class="pk-tstamp" id="pace"></span
-                ><span class="pk-tstamp" id="dur"></span>
+                ></button>
+              </div>
+              <!-- the progress in play's place, so that the waveform keeps its pixels -->
+              <div class="pk-prog" id="prog">
+                <span class="pk-pct" id="pct"></span>
+              </div>
+              <!-- the waveform the strip's width, a tick under it for each match of a search, and the times below -->
+              <div class="pk-lane">
+                <!-- the speaker bar, above the waveform, with speakers shown -->
+                <div
+                  class="pk-spkbar"
+                  id="spk-bar"
+                  role="img"
+                  data-t-aria-label="speakers.bar"
+                ></div>
+                <button class="pk-wavebtn" id="wavebtn" type="button">
+                  <span class="pk-wave" id="wave"></span>
+                </button>
+                <div class="pk-ticks" id="ticks" aria-hidden="true"></div>
+                <div class="pk-times">
+                  <button
+                    class="pk-tstamp pk-timebtn"
+                    id="time"
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                  ></button
+                  ><span class="pk-vol" id="vol-box"
+                    ><button class="pk-volbtn" id="mute" type="button"></button
+                    ><input
+                      class="pk-vol-range"
+                      id="vol"
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      data-t-aria-label="volume.label" /></span
+                  ><span class="pk-tstamp" id="pace"></span
+                  ><span class="pk-tstamp" id="dur"></span>
+                </div>
               </div>
             </div>
           </div>
+          <!-- each speaker's name, which finds their turns, where the
+               speakers' menu keeps them here (app.js, updateSpeakers); and
+               Find, where the header hasn't the room for it (placeFind) -->
+          <div class="pk-spk-line" id="spk-line">
+            <div class="pk-names" id="chips" hidden></div>
+          </div>
+          <!-- what a recognized name's mark means, until Got it, once
+               (app.js, voicesShown) -->
+          <div class="pk-recognized" id="recognized" hidden></div>
+          <!-- a message over the words, and beside "Stopped at 42%" Start
+               again, which was in the header: there, at 480 px, it put
+               Save as on a row of its own, and the header was three
+               lines with the name (the desktop sweep, 2026-12-18) -->
+          <div class="pk-msg-row">
+            <p class="pk-msg" id="msg" role="status"></p>
+            <button
+              class="pk-btn"
+              id="again"
+              type="button"
+              data-t="work.again"
+            ></button>
+          </div>
+          <!-- a file that could not be transcribed: what happened, what to do
+               (app.js, failHtml) -->
+          <div class="pk-fail" id="fail" role="alert" hidden></div>
         </div>
-        <!-- each speaker's name, which finds their turns, where the
-             speakers' menu keeps them here (app.js, updateSpeakers); and
-             Find, where the header hasn't the room for it (placeFind) -->
-        <div class="pk-spk-line" id="spk-line">
-          <div class="pk-names" id="chips" hidden></div>
-        </div>
-        <!-- what a recognized name's mark means, until Got it, once
-             (app.js, voicesShown) -->
-        <div class="pk-recognized" id="recognized" hidden></div>
-        <p class="pk-msg" id="msg" role="status"></p>
-        <!-- a file that could not be transcribed: what happened, what to do
-             (app.js, failHtml) -->
-        <div class="pk-fail" id="fail" role="alert" hidden></div>
         <div
           class="pk-transcript"
           id="transcript"
