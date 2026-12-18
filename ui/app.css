@@ -1410,6 +1410,18 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-grow {
   flex: 1;
 }
+/* the work screen's buttons where one row does not hold them: those that
+   don't fit go to a row under it, at its right end, as a phone moves a
+   control it has no room for, 16 under the row as Find's rows wrap. At the
+   window's least, 480, Save as lay 60 px past its edge once Transcribe
+   again… joined the row, and in the pseudo-language Transcribe again…
+   with it (the desktop sweep, 2026-12-18); the name has moved under them
+   by then (app.js, placeFind) */
+#head {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--space-3);
+}
 .pk-strip-wrap {
   padding: 0 24px;
 }
