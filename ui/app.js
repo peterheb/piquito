@@ -2554,11 +2554,13 @@ function failedHtml() {
 }
 
 /* The figures under the percentage from the start where at their widest
-   (the total for what has come, 88.8 MB/s and 99 minutes left, beside
-   100%) they would not stand beside it: beside it, they went under it as
-   the speed and time left came, and back as they went (the Android sweep,
-   2026-12-07). Measured on one line in place, and put back before it is
-   drawn (app.css, .is-measuring) */
+   (the total for what has come, three figures of speed and of minutes
+   left, 888.8 MB/s and 999 min, beside 100%) they would not stand beside
+   it: beside it, they went under it as the speed and time left came, and
+   back as they went (the Android sweep, 2026-12-07). A gigabit line passes
+   100 MB/s and a slow one 100 minutes (Copilot's review of PR #26); the
+   stamp's figures are of one width. Measured on one line in place, and put
+   back before it is drawn (app.css, .is-measuring) */
 function fitDl() {
   const s = $("dl-spread");
   if (!s?.dataset.widest) return;
@@ -2609,8 +2611,8 @@ function updateDownload() {
   const widest = t("download.progress_speed", {
     got: sizes.total,
     total: sizes.total,
-    speed: num(88.8, 1),
-    left: timeLeft(99 * 60),
+    speed: num(888.8, 1),
+    left: timeLeft(999 * 60),
   });
   if ($("dl-spread").dataset.widest !== widest) {
     $("dl-spread").dataset.widest = widest;

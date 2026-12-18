@@ -852,7 +852,7 @@ class Shots {
         }
 
     // before its speed is known: the line where it will be with it (Spread, widest), under the
-    // figure on a phone and beside it on a tablet
+    // figure on a phone and on a tablet's 640 dp column, where its widest doesn't fit beside it
     @Test
     fun downloadingStart() =
         shot("downloading-start", false) { setupScreen(download("downloading", 2_000_000)) }

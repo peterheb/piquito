@@ -434,14 +434,17 @@ private struct Downloading: View {
         }
     }
 
-    /// The line at its widest for this download: its total for what has
-    /// come, 88.8 MB/s and 99 minutes left, which Spread lays out by so that
-    /// the line doesn't move as it changes.
+    /// The line at its widest for this download, which Spread lays out by so
+    /// that the line doesn't move as it changes: its total for what has come,
+    /// three figures of speed and of minutes left (888.8 MB/s, 999 min), in
+    /// the stamp's figures of one width. A gigabit line passes 100 MB/s and a
+    /// slow one 100 minutes (Copilot's review of PR #26); past 999 minutes
+    /// the line may still go under.
     private func widestLine(_ d: DownloadState) -> String {
         let total = mb(d.total)
         return L(
             "download_progress_speed", total, total,
-            String(format: "%.1f", locale: Locale.current, 88.8), timeLeft(99 * 60))
+            String(format: "%.1f", locale: Locale.current, 888.8), timeLeft(999 * 60))
     }
 
     /// How far a download has got, in the desktop's words (app.js,
