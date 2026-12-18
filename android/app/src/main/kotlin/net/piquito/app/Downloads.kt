@@ -983,6 +983,24 @@ fun progress(res: Resources, d: Download): String {
     }
 }
 
+/**
+ * The line at its widest for this download, which Spread lays out by so that the line doesn't move
+ * as it changes: its total for what has come, three figures of speed and of minutes left (888.8
+ * MB/s, 999 min), in the stamp's figures of one width. A gigabit line passes 100 MB/s and a slow
+ * one 100 minutes (Copilot's review of PR #26); past 999 minutes the line may still go under.
+ */
+fun widestProgress(res: Resources, d: Download): String {
+    val total = mbIn(res, d.total)
+    val speed = String.format(Locale.getDefault(), "%.1f", 888.8)
+    return res.getString(
+        R.string.download_progress_speed,
+        total,
+        total,
+        speed,
+        timeLeft(res, 999 * 60.0),
+    )
+}
+
 /** About how long is left, to 5 s under a minute, else to the minute (app.js, timeLeft). */
 fun timeLeft(res: Resources, s: Double): String =
     when {

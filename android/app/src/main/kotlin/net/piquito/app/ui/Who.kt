@@ -587,13 +587,22 @@ private fun Limit(tall: Dp) {
 }
 
 /**
+ * A name as a turn shows it: a zero-width space after each hyphen, where a line may break. Android
+ * breaks after a hyphen only by hyphenation (minikin's WordBreaker drops the break; Compose's
+ * Hyphens.None turns hyphenation off), so at 2.0x text "Vanderbilt-Ashworthington", longer than the
+ * line, broke as "Vanderbilt-Ashworthingto / n" (the Android sweep, 2026-12-07). Hyphenation would
+ * break every long word of the transcript too, which the desktop and iOS do not.
+ */
+fun shownName(name: String): String = name.replace("-", "-\u200B")
+
+/**
  * A turn's name opening its first sentence's text (app.css, .pk-speaker): the name bold with a
  * colon, as the saved files have it ("Speaker 1: ..."), a link that opens Who's speaking. Peter's
  * pick of three (2026-11-14): over the row the name read as a heading of its own. No mark before
  * it: the turn's line beside it is in its speaker's colour (TurnLine). A recognized name has its
  * mark after the colon (SPARK, the text's inline content; sparkInline), at the speaker's first turn
- * alone. The sentence's own text starts at the length this returns; the name and its colon are
- * name.length + 1 from the start.
+ * alone. The sentence's own text starts at the length this returns; the name as shown and its colon
+ * (shownName) are shownName(name).length + 1 from the start.
  */
 fun AnnotatedString.Builder.speakerName(
     name: String,
@@ -608,7 +617,9 @@ fun AnnotatedString.Builder.speakerName(
     onClick: () -> Unit,
 ): Int {
     withLink(LinkAnnotation.Clickable("speaker", styles) { onClick() }) {
-        withStyle(SpanStyle(fontWeight = FontWeight.W700, color = color)) { append("$name:") }
+        withStyle(SpanStyle(fontWeight = FontWeight.W700, color = color)) {
+            append("${shownName(name)}:")
+        }
     }
     if (recognized != null) {
         // the mark 4 after the colon, as the desktop's (.pk-recd-w)

@@ -22,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -45,6 +46,9 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasurePolicy
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -479,7 +483,18 @@ private fun Time(text: String, base: Timebase, now: Double, onBase: (Timebase) -
         onBase(b)
         open = false
     }
-    Box {
+    // Material's menu, where it fits neither from the time's start nor its end, lies flush with
+    // the window's edge, its margin there 0 (DropdownMenuPositionProvider, material3 1.4): on a
+    // 411 dp phone the 357 dp menu touched the left edge (the Android sweep, 2026-12-18). Where
+    // the menu at its widest would pass the window's 16 dp edge from the time's start, it starts
+    // that far further back, on the page's edge at the least
+    var left by remember { mutableIntStateOf(0) }
+    val d = LocalDensity.current
+    val window = LocalConfiguration.current.screenWidthDp.dp
+    val widest = minOf(480.dp, window - 32.dp)
+    val start = with(d) { left.toDp() }
+    val back = if (start + widest > window - 16.dp) window - 16.dp - widest - start else 0.dp
+    Box(Modifier.onGloballyPositioned { left = it.boundsInWindow().left.roundToInt() }) {
         Text(
             text,
             style = Tstamp,
@@ -506,7 +521,7 @@ private fun Time(text: String, base: Timebase, now: Double, onBase: (Timebase) -
                     }
                     .padding(6.dp),
         )
-        Menu(open, { open = false }, gap = 12.dp, wide = true) {
+        Menu(open, { open = false }, gap = 12.dp, wide = true, shift = back) {
             val check =
                 @Composable {
                     Icon(Icons.check, null, tint = p.ink, modifier = Modifier.size(16.dp))

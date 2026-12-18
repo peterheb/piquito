@@ -46,6 +46,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
@@ -69,6 +70,7 @@ import net.piquito.app.Speakers
 import net.piquito.app.mbIn
 import net.piquito.app.percent
 import net.piquito.app.progress
+import net.piquito.app.widestProgress
 import net.piquito.app.words
 
 /** What the setup screen does with what it is asked. */
@@ -181,19 +183,24 @@ private fun Intro(title: String, text: String? = null) {
 /**
  * Two things on a line, one at its start and one at its end, 16 dp apart at the least, else the
  * second under the first (.pk-spread, which wraps); on a line, their middles level, or their feet
- * where bottom is.
+ * where bottom is. Where widest is given, the two at their widest (drawn by it, never shown) decide
+ * it: a download's line, beside its figure, went under it as the speed and time left came, and back
+ * as they went (the Android sweep, 2026-12-07).
  */
 @Composable
 private fun Spread(
     bottom: Boolean = false,
     modifier: Modifier = Modifier,
+    widest: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    Layout(content, modifier.fillMaxWidth()) { ms, c ->
+    Layout(listOf(content, widest), modifier.fillMaxWidth()) { (ms, wide), c ->
         val gap = 16.dp.roundToPx()
-        val ps = ms.map { it.measure(c.copy(minWidth = 0, minHeight = 0)) }
+        val free = c.copy(minWidth = 0, minHeight = 0)
+        val ps = ms.map { it.measure(free) }
+        val most = wide.map { it.measure(free) }.sumOf { it.width }
         val w = c.maxWidth
-        if (ps.size < 2 || ps.sumOf { it.width } + gap <= w) {
+        if (ps.size < 2 || maxOf(ps.sumOf { it.width }, most) + gap <= w) {
             val h = ps.maxOfOrNull { it.height } ?: 0
             layout(w, h) {
                 ps.forEachIndexed { i, p ->
@@ -440,7 +447,16 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
                 Modifier.padding(top = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Spread(bottom = true) {
+                Spread(
+                    bottom = true,
+                    widest = {
+                        // measured and never placed, nor read out
+                        Row(Modifier.clearAndSetSemantics {}) {
+                            Figure(100)
+                            Text(widestProgress(res, d), style = Type.stamp)
+                        }
+                    },
+                ) {
                     // how much has come, while a file is checked as well: an
                     // edition's first file checked read 100% before the next
                     // took it back to its share (nano's slim .pkf, 27% of the

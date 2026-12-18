@@ -1126,17 +1126,23 @@ fun Work(
                             .padding(start = edge, end = edge, top = 5.dp),
                     why = why,
                     locate = locate,
+                    // its place from the run's start, the bar drawn once the recording's length
+                    // is known, as iOS's and the desktop's (Strip.swift; app.js, barShown): given
+                    // only then, it came as the waveform first drew, which drew 18 dp taller and
+                    // shrank to make room for it (the Android sweep, 2026-12-07)
                     bar =
-                        if (spk.place && duration > 0)
+                        if (spk.place)
                             ({ m ->
-                                SpeakerBar(
-                                    spk.bar,
-                                    duration,
-                                    spk.upto,
-                                    m,
-                                    finding = spk.heard != null,
-                                    exact = find.who != 0 && spk.heard == null,
-                                )
+                                if (duration > 0)
+                                    SpeakerBar(
+                                        spk.bar,
+                                        duration,
+                                        spk.upto,
+                                        m,
+                                        finding = spk.heard != null,
+                                        exact = find.who != 0 && spk.heard == null,
+                                    )
+                                else Spacer(m.fillMaxWidth().height(10.dp))
                             })
                         else null,
                 )
@@ -2052,8 +2058,8 @@ private fun Sentence(
     val editable = spk.editable
     // a recognized name's mark after it, at its speaker's first turn (SpeakersView.marked)
     val recd = turn != null && name != null && turn.from in spk.marked
-    // the name and its colon, from the text's start
-    val named = name?.let { it.length + 1 } ?: 0
+    // the name as shown and its colon, from the text's start (speakerName)
+    val named = name?.let { shownName(it).length + 1 } ?: 0
     // the sentence's own text after the name, where one opens it: lead
     // characters on, for the search's marks and the word playing
     val recdWords = stringResource(R.string.voices_recd)

@@ -244,8 +244,11 @@ struct Manage: View {
                         .font(PkType.small.font(14))
                         .foregroundStyle(Pk.inkMuted)
                 } else if !r.note.isEmpty {
+                    // in figures of one width, as Again's: a download's sizes, proportional,
+                    // moved the line's end at each update (the Android sweep, 2026-12-07)
                     Text(r.note)
                         .pk(PkType.small)
+                        .monospacedDigit()
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
                 }

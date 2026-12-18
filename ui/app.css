@@ -885,6 +885,19 @@ h1[tabindex="-1"]:focus {
 .pk-dl .pk-stamp {
   white-space: normal;
 }
+/* under it from the start where at their widest they would not stand
+   beside it (app.js, fitDl), measured on one line */
+.pk-dl .pk-spread.is-under {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.pk-dl .pk-spread.is-measuring {
+  flex-wrap: nowrap;
+}
+.pk-dl .pk-spread.is-measuring > * {
+  flex: none;
+  white-space: nowrap;
+}
 .pk-bar {
   height: 6px;
   background: var(--sunk);
@@ -1409,6 +1422,18 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 .pk-grow {
   flex: 1;
+}
+/* the work screen's buttons where one row does not hold them: those that
+   don't fit go to a row under it, at its right end, as a phone moves a
+   control it has no room for, 16 under the row as Find's rows wrap. At the
+   window's least, 480, Save as lay 60 px past its edge once Transcribe
+   again… joined the row, and in the pseudo-language Transcribe again…
+   with it (the desktop sweep, 2026-12-18); the name has moved under them
+   by then (app.js, placeFind) */
+#head {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  row-gap: var(--space-3);
 }
 .pk-strip-wrap {
   padding: 0 24px;
@@ -2561,6 +2586,9 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   align-items: center;
   gap: 4px 12px;
   font: 400 14px/1.45 var(--font-sans);
+  /* figures of one width: a download's sizes, proportional, moved the
+     line's end at each update (the Android sweep, 2026-12-07) */
+  font-variant-numeric: tabular-nums;
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }

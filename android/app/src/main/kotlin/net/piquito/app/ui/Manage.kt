@@ -584,7 +584,14 @@ private fun Line(
                     )
             }
             if (r.ranked != null) LanguageDots(r.ranked, tag = false)
-            else if (r.note.isNotEmpty()) Text(r.note, style = Type.small, color = p.inkMuted)
+            // in figures of one width, as Again's: a download's sizes, proportional, moved
+            // the line's end at each update (the Android sweep, 2026-12-07)
+            else if (r.note.isNotEmpty())
+                Text(
+                    r.note,
+                    style = Type.small.copy(fontFeatureSettings = "tnum"),
+                    color = p.inkMuted,
+                )
             // under the menu's corner too, its button's end 14 from the row's edge, as a
             // download's button's (app.css, .pk-mrow-line: the name's column to the row's end)
             r.line?.let {

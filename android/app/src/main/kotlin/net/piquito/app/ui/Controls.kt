@@ -657,7 +657,11 @@ fun Menu(
     onDismiss: () -> Unit,
     gap: Dp = 6.dp,
     wide: Boolean = false,
-    /** How far its button is drawn past its box (offset), toward the end: its edge the button's. */
+    /**
+     * How far toward the end it starts from its anchor's start: its button drawn past its box
+     * (offset), its edge the button's; or back, less than 0, where from the anchor it would pass
+     * the window's edge (Strip, Time).
+     */
     shift: Dp = 0.dp,
     content: @Composable () -> Unit,
 ) {
