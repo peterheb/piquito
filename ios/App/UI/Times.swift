@@ -91,3 +91,29 @@ struct Timebase: Equatable {
     func at(_ t: Double) -> String { frames ? timecode(t, rate) : stamp(t, duration) }
     func length() -> String { frames ? timecode(duration, rate) : hms(duration, duration) }
 }
+
+/// A time as VoiceOver says it, in whole seconds and the person's language:
+/// "1 minute, 23 seconds" (Foundation's units, written out), where hh:mm:ss
+/// could be read as a time of day; a part that is 0 left out, but for 0
+/// seconds (Android's spoken, Times.kt).
+func spoken(_ s: Double) -> String {
+    let t = max(0, s.rounded(.down))
+    return (t > 0 ? Spoken.words.string(from: t) : nil) ?? Spoken.zero.string(from: 0) ?? ""
+}
+
+private enum Spoken {
+    static let words: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .full
+        f.allowedUnits = [.hour, .minute, .second]
+        f.zeroFormattingBehavior = .dropAll
+        return f
+    }()
+    static let zero: DateComponentsFormatter = {
+        let f = DateComponentsFormatter()
+        f.unitsStyle = .full
+        f.allowedUnits = [.second]
+        f.zeroFormattingBehavior = .default
+        return f
+    }()
+}

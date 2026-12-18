@@ -1,5 +1,8 @@
 package net.piquito.app.ui
 
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -152,4 +155,23 @@ data class Timebase(
     fun at(t: Double) = if (frames) timecode(t, rate) else stamp(t, duration)
 
     fun length() = if (frames) timecode(duration, rate) else hms(duration, duration)
+}
+
+/**
+ * A time as a screen reader says it, in whole seconds and the person's language: "1 minute, 23
+ * seconds" (ICU's units, written out), where hh:mm:ss could be read as a time of day. A part that
+ * is 0 is left out, but for 0 seconds.
+ */
+fun spoken(seconds: Double): String {
+    val s = seconds.coerceAtLeast(0.0).toLong()
+    val parts =
+        listOf(
+                Measure(s / 3600, MeasureUnit.HOUR),
+                Measure(s / 60 % 60, MeasureUnit.MINUTE),
+                Measure(s % 60, MeasureUnit.SECOND),
+            )
+            .filter { it.number.toLong() != 0L }
+            .ifEmpty { listOf(Measure(0, MeasureUnit.SECOND)) }
+    return MeasureFormat.getInstance(Locale.getDefault(), MeasureFormat.FormatWidth.WIDE)
+        .formatMeasures(*parts.toTypedArray())
 }

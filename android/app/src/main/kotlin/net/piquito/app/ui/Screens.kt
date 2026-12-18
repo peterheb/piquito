@@ -101,6 +101,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -174,7 +175,9 @@ private fun OfferLine(text: String, onManage: () -> Unit, onNotNow: () -> Unit) 
             color = pk.inkMuted,
             modifier = Modifier.padding(vertical = 2.dp),
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        // side by side while both fit, Not now under Manage models… where they don't (iOS's
+        // broke Manage models… over two lines at AX3, the text-size sweep 2026-12-17)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LinkButton(stringResource(R.string.models_manage), onManage)
             LinkButton(stringResource(R.string.upgrade_not_now), onNotNow)
         }
@@ -668,6 +671,8 @@ private fun RecentRow(
     val remove = stringResource(R.string.recent_remove, r.name)
     val length = hms(r.duration, r.duration)
     val date = whenDone(r.finished)
+    // its length in words to TalkBack, which read its texts' digits and dot
+    val said = stringResource(R.string.recent_row, r.name, spoken(r.duration), date)
     // the row's hover is its box's, which holds the × too: on the × the row
     // would lose it, and the × with it
     Box(
@@ -694,6 +699,7 @@ private fun RecentRow(
                     del
                 }
                 .semantics {
+                    contentDescription = said
                     customActions =
                         listOf(
                             CustomAccessibilityAction(remove) {
@@ -954,7 +960,8 @@ fun Work(
      * Under a finished transcript's name, its language ("English"), or the model's name where none
      * was heard; the menu of Transcribe again and Earlier versions (iOS: Made)
      */
-    made: String? = null,
+    /** under its name: the words, and what a screen reader says of them */
+    made: Pair<String, String>? = null,
     times: Boolean,
     playable: Boolean,
     playing: Boolean,
@@ -1041,7 +1048,7 @@ fun Work(
                                 // chunk (Spinner)
                                 if (running && !(step == "transcribing" && done > 0)) Spinner()
                             }
-                            if (review && made != null) Made(made, a)
+                            if (review && made != null) Made(made.first, made.second, a)
                         }
                     },
                     modifier =
@@ -1435,15 +1442,15 @@ private fun SpeakersLine(
  * likeliest bad transcript and this menu mends it; the model is in the stats under the transcript.
  */
 @Composable
-private fun Made(words: String, a: WorkActions) {
+private fun Made(words: String, said: String, a: WorkActions) {
     val again = a.again ?: return
     val p = pk
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
             Modifier.heightIn(min = 28.dp)
-                .clickable(role = Role.Button) { open = true }
-                .semantics { contentDescription = words },
+                .clickable(role = Role.DropdownList) { open = true }
+                .semantics { contentDescription = said },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -1911,9 +1918,12 @@ private fun SegRow(
     // the time the tap is, so whether there was one is taken as the finger
     // comes down, before the text's own gestures see it.
     val selecting = remember { booleanArrayOf(false) }
+    // a turn's first line a heading, so that TalkBack's headings go speaker to speaker
+    // through a long transcript, where it went line by line
     val box =
         Modifier.widthIn(max = 716.dp)
             .fillMaxWidth()
+            .then(if (turn != null) Modifier.semantics { heading() } else Modifier)
             .background(if (now) p.surface else Color.Transparent, Corner)
             .then(
                 if (review)

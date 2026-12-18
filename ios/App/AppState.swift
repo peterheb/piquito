@@ -238,12 +238,12 @@ final class AppState {
     }
 
     /// An edit of the speakers done, said in a toast whose Undo takes it
-    /// back, for 6 s, as Android's.
+    /// back, for as long as undoWait says.
     func offerUndo(_ text: String, _ before: Speakers.Before) {
         undo = (text, before)
         last = undo
         Task {
-            try? await Task.sleep(for: .seconds(6))
+            try? await Task.sleep(for: undoWait())
             if undo?.text == text { undo = nil }
         }
     }

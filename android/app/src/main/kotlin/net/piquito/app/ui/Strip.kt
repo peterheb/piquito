@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -247,12 +248,39 @@ fun Strip(
             // the waveform does (app.css, #strip.spk .pk-wavebtn); the bar in its top 10 dp, 8
             // over the waveform, fading in and out as the waveform gives its place and takes it
             // back (app.css, .pk-spkbar)
+            // to a screen reader the waveform is the playhead's slider, Playback position, which a
+            // swipe moves 5 seconds (the desktop's arrows on it, app.js); drawn as it is. Its place
+            // is said in words, and while the audio plays in steps of 10 seconds, so that one
+            // resting on it is not read a new time each second.
+            val heard = if (playing) floor(position / 10) * 10 else position
+            val placeLabel = stringResource(R.string.wave_position)
+            val placeSaid = stringResource(R.string.wave_at, spoken(heard), spoken(duration))
+            val placed =
+                if (!review || duration <= 0) Modifier
+                else
+                    Modifier.semantics {
+                        contentDescription = placeLabel
+                        stateDescription = placeSaid
+                        progressBarRangeInfo =
+                            ProgressBarRangeInfo(
+                                heard.toFloat().coerceIn(0f, duration.toFloat()),
+                                0f..duration.toFloat(),
+                                // TalkBack's swipe moves a step, a range over steps + 1
+                                (duration / 5).toInt().coerceAtLeast(1) - 1,
+                            )
+                        if (playable)
+                            setProgress { v ->
+                                seek((v / duration).coerceIn(0.0, 1.0))
+                                true
+                            }
+                    }
             Box {
                 Waveform(
                     peaks,
                     at,
                     duration,
                     Modifier.testTag("wave")
+                        .then(placed)
                         .alpha(if (review && !playable && !silent) 0.45f else 1f)
                         .then(
                             if (review)
@@ -467,7 +495,11 @@ private fun Time(text: String, base: Timebase, now: Double, onBase: (Timebase) -
                     .control(
                         CornerSm,
                         onTerm = true,
-                        label = stringResource(R.string.times_tip),
+                        // its time in words, and what a tap does after it: its label was
+                        // "Seconds or frames", and never the time (iOS's, which Apple's
+                        // accessibility audit found its digits not human-readable as)
+                        label = spoken(now),
+                        action = stringResource(R.string.times_action),
                         held = open,
                     ) {
                         open = true

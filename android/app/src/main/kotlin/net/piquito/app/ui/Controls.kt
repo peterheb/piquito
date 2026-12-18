@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -46,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -68,11 +70,15 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -125,6 +131,12 @@ fun Modifier.control(
     label: String? = null,
     held: Boolean = false,
     onLongClick: (() -> Unit)? = null,
+    /**
+     * What a tap does, for TalkBack's "Double-tap to …", where the control's own words name it and
+     * a label would replace them: the time keeps its time and says that a tap chooses seconds or
+     * frames.
+     */
+    action: String? = null,
     onClick: () -> Unit,
 ): Modifier {
     val source = remember { MutableInteractionSource() }
@@ -149,12 +161,20 @@ fun Modifier.control(
         .hoverable(source, enabled)
         .then(
             if (onLongClick == null)
-                Modifier.clickable(source, null, enabled, role = role, onClick = onClick)
+                Modifier.clickable(
+                    source,
+                    null,
+                    enabled,
+                    onClickLabel = action,
+                    role = role,
+                    onClick = onClick,
+                )
             else
                 Modifier.combinedClickable(
                     source,
                     null,
                     enabled,
+                    onClickLabel = action,
                     role = role,
                     onLongClick = onLongClick,
                     onClick = onClick,
@@ -245,6 +265,9 @@ fun PkButton(
     file: Boolean = false,
     held: Boolean = false,
     small: Boolean = false,
+    /** what a screen reader says in its words' place, where they need saying what they are */
+    label: String? = null,
+    role: Role = Role.Button,
 ) {
     val p = pk
     val fill =
@@ -263,7 +286,15 @@ fun PkButton(
     Row(
         modifier
             .alpha(if (enabled) 1f else 0.45f)
-            .control(Corner, fill, enabled = enabled, held = held, onClick = onClick)
+            .control(
+                Corner,
+                fill,
+                enabled = enabled,
+                role = role,
+                label = label,
+                held = held,
+                onClick = onClick,
+            )
             .heightIn(
                 min =
                     when {
@@ -604,6 +635,8 @@ fun Toast(text: String, modifier: Modifier = Modifier) {
         color = p.termInk,
         modifier =
             modifier
+                // read by TalkBack as it appears, as a snackbar is: a toast said nothing to one
+                .semantics { liveRegion = LiveRegionMode.Polite }
                 .widthIn(max = 420.dp)
                 .background(p.term, Corner)
                 .border(1.dp, p.toastEdge, Corner)
@@ -769,7 +802,9 @@ fun KeyCap(key: String) {
 fun Check(text: String, checked: Boolean, onChange: (Boolean) -> Unit) {
     val p = pk
     Row(
+        // its state to TalkBack: a checkbox's role without one read neither checked nor not
         Modifier.control(CornerSm, role = Role.Checkbox) { onChange(!checked) }
+            .semantics { toggleableState = ToggleableState(checked) }
             .fillMaxWidth()
             // 48 dp at the least, as Item, its box still on its words' first line
             .heightIn(min = 48.dp)
@@ -838,9 +873,9 @@ fun <T> Rates(
 ) {
     val p = pk
     FlowRow(
-        Modifier.padding(start = 10.dp, end = 10.dp, top = top, bottom = 8.dp).semantics {
-            contentDescription = label
-        },
+        Modifier.padding(start = 10.dp, end = 10.dp, top = top, bottom = 8.dp)
+            .semantics { contentDescription = label }
+            .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -858,10 +893,37 @@ fun <T> Rates(
                         fontFeatureSettings = "tnum",
                     ),
                 color = if (on) p.ground else p.ink,
+                // one of a group, the one chosen selected (it was a button with no state)
                 modifier =
-                    Modifier.control(CornerSm, if (on) p.ink else p.surface) { onPick(value) }
+                    Modifier.control(
+                            CornerSm,
+                            if (on) p.ink else p.surface,
+                            role = Role.RadioButton,
+                        ) {
+                            onPick(value)
+                        }
+                        .semantics { selected = on }
                         .padding(horizontal = 7.dp, vertical = 4.dp),
             )
         }
+    }
+}
+
+/**
+ * Words said to a screen reader that the screen does not show as they happen: a transcription's
+ * start, its quarters and its end (the desktop's, app.js, say). A live region of a pixel, made anew
+ * for each (n), which TalkBack reads as it appears, as it reads a snackbar; the caller lets it go
+ * after a while, so that someone moving through the screen does not meet it there.
+ */
+@Composable
+fun Said(said: Pair<Int, String>?, modifier: Modifier = Modifier) {
+    if (said == null) return
+    key(said.first) {
+        Box(
+            modifier.size(1.dp).semantics {
+                liveRegion = LiveRegionMode.Polite
+                contentDescription = said.second
+            }
+        )
     }
 }

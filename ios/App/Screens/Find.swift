@@ -291,6 +291,13 @@ struct FindField: View {
                 .font(PkType.ui.font(14))
                 .foregroundStyle(Pk.ink)
                 .focused($typing)
+                // Cmd+F with a keyboard to the field, as the desktop's
+                .background {
+                    Button("") { typing = true }
+                        .keyboardShortcut("f", modifiers: .command)
+                        .hidden()
+                        .accessibilityHidden(true)
+                }
                 .onChange(of: typing, initial: true) { _, now in finder.typing = now }
                 .onDisappear { finder.typing = false }
                 .submitLabel(.search)

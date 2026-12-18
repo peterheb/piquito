@@ -99,6 +99,9 @@ struct Strip: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!player.ready)
+                    // Space with a keyboard, as the desktop's (app.js); a
+                    // field being typed in keeps its spaces
+                    .keyboardShortcut(.space, modifiers: [])
                     .accessibilityLabel(
                         L(waited ? "play_preparing" : player.playing ? "pause" : "play")
                     )
@@ -128,6 +131,20 @@ struct Strip: View {
                         min(max(v.location.x / max(g.size.width, 1), 0), 1)
                     }
                     Waveform(peaks: t.peaks, seconds: duration, at: at, height: wave)
+                        // to VoiceOver the waveform is the playhead's slider,
+                        // Playback position, which a swipe up or down moves 5
+                        // seconds (the desktop's arrows on it, app.js); drawn
+                        // as it is. VoiceOver reads its value as it lands on
+                        // it and after a swipe, not as the audio plays.
+                        .accessibilityElement()
+                        .accessibilityLabel(L("wave_position"))
+                        .accessibilityValue(L("wave_at", spoken(player.position), spoken(duration)))
+                        .accessibilityAdjustableAction { d in
+                            guard player.ready, duration > 0 else { return }
+                            let step = d == .increment ? 5.0 : d == .decrement ? -5.0 : 0
+                            seek(min(max((player.position + step) / duration, 0), 1))
+                        }
+                        .accessibilityHidden(!review || silent || duration <= 0)
                         .opacity(review && !player.ready && !silent ? 0.45 : 1)
                         // the bar's place, a drag on which moves the playhead
                         // as one on the waveform does (app.css, #strip.spk)
@@ -482,6 +499,11 @@ private struct TimeMenu: View {
                 .contentShape(Rectangle().inset(by: -8))
         }
         .padding(-6)
-        .accessibilityLabel(L("times_tip"))
+        // its time in words, and after it what it is for: its label was
+        // "Seconds or frames", and never the time; the time's digits, which
+        // Apple's accessibility audit found not human-readable, are on the
+        // screen
+        .accessibilityLabel(spoken(now))
+        .accessibilityHint(L("times_tip"))
     }
 }

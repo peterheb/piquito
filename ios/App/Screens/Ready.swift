@@ -128,13 +128,23 @@ private struct OfferLine: View {
                 .pk(PkType.small)
                 .foregroundStyle(Pk.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 4) {
-                LinkButton(text: L("models_manage")) { AppState.shared.managing = true }
-                LinkButton(text: L("upgrade_not_now")) { Models.shared.notNow() }
+            // side by side while both fit whole, and one over the other where
+            // they don't: at AX3 on the iPhone 17e Manage models… broke over
+            // two lines beside Not now (the text-size sweep, 2026-12-17)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 4) { links }
+                VStack(alignment: .leading, spacing: 0) { links }
             }
             .padding(.leading, -4)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var links: some View {
+        LinkButton(text: L("models_manage")) { AppState.shared.managing = true }
+            .fixedSize()
+        LinkButton(text: L("upgrade_not_now")) { Models.shared.notNow() }
+            .fixedSize()
     }
 }
 
@@ -143,7 +153,7 @@ struct Ready: View {
     @State private var zone: CGFloat = 330
 
     var body: some View {
-        let listed = !Recents.shared.items.isEmpty
+        let listed = !Recents.shared.shown.isEmpty
         GeometryReader { g in
             // where the window, less the top row and the zone, leaves the list
             // less than three rows and its heading, the column scrolls whole,
@@ -213,8 +223,8 @@ struct Side: View {
                         .disabled(t.running)
                     TellApart(spread: true)
                 }
-                if !Recents.shared.items.isEmpty
-                    || (open && !Recents.shared.items.contains { $0.id == t.id })
+                if !Recents.shared.shown.isEmpty
+                    || (open && !Recents.shared.shown.contains { $0.id == t.id })
                 {
                     RecentList(scrolls: true, open: open ? t.id : nil, side: true)
                 }
@@ -222,7 +232,7 @@ struct Side: View {
                 // the top row its own, so that it is in the middle of it as
                 // Android's and the desktop's are: beside the Spacer it had
                 // half of it
-                if !open && Recents.shared.items.isEmpty {
+                if !open && Recents.shared.shown.isEmpty {
                     EmptyBird().frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     Spacer(minLength: 0)
@@ -258,7 +268,7 @@ private struct RecentList: View {
     @State private var asking = false
 
     var body: some View {
-        let items = Recents.shared.items
+        let items = Recents.shared.shown
         let t = Transcriber.shared
         let live = side && open != nil && !items.contains { $0.id == open }
         VStack(spacing: 4) {
@@ -377,6 +387,9 @@ private struct RecentRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // its length in words: its texts together read "00:10,  · Dec 13",
+        // digits and a dot (Apple's accessibility audit's tree, 2026-12-17)
+        .accessibilityLabel(L("recent_row", r.name, spoken(r.duration), date))
         .accessibilityAddTraits(current ? .isSelected : [])
         .contextMenu {
             Button(role: .destructive) {
@@ -391,7 +404,7 @@ private struct RecentRow: View {
 
     private func forget() {
         if current { AppState.shared.leave() }
-        Recents.shared.forget(r.id)
+        Recents.shared.part(r.id)
     }
 }
 

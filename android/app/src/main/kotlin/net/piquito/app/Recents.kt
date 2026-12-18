@@ -376,8 +376,40 @@ object Recents {
         release(context, items)
     }
 
+    /**
+     * A transcript deleted whose Undo is offered (MainActivity's toast): off the list shown, and
+     * still in the data, its copy and its access kept, until the toast goes (letGo) or the app does
+     * (MainActivity.onStop). A slip of a long press or a key had nothing to take it back (the
+     * desktop's, app.js, forget).
+     */
+    var parting by mutableStateOf<Item?>(null)
+        private set
+
+    /** The list as the screen shows it: without the one parting. */
+    val shown: List<Item>
+        get() = parting?.let { p -> items.filter { it.id != p.id } } ?: items
+
+    /** Transcript id deleted with an Undo, and the one parting before it gone for good. */
+    fun part(context: Context, id: String) {
+        letGo(context)
+        parting = items.find { it.id == id }
+    }
+
+    /** The one parting back on the list: Undo. */
+    fun keep() {
+        parting = null
+    }
+
+    /** The one parting, if one is, gone for good. */
+    fun letGo(context: Context) {
+        val p = parting ?: return
+        parting = null
+        forget(context, p.id)
+    }
+
     /** The list emptied, once the person says so (app.js, askClear), and the copies with it. */
     fun clear(context: Context) {
+        parting = null
         Engine.clearRecent(data(context))
         items = emptyList()
         copies(context).deleteRecursively()
