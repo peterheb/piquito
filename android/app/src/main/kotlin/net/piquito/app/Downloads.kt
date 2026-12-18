@@ -983,6 +983,22 @@ fun progress(res: Resources, d: Download): String {
     }
 }
 
+/**
+ * The line at its widest for this download: its total for what has come, a speed of 88.8 MB/s and
+ * 99 minutes left, which Spread lays out by so that the line doesn't move as it changes.
+ */
+fun widestProgress(res: Resources, d: Download): String {
+    val total = mbIn(res, d.total)
+    val speed = String.format(Locale.getDefault(), "%.1f", 88.8)
+    return res.getString(
+        R.string.download_progress_speed,
+        total,
+        total,
+        speed,
+        timeLeft(res, 99 * 60.0),
+    )
+}
+
 /** About how long is left, to 5 s under a minute, else to the minute (app.js, timeLeft). */
 fun timeLeft(res: Resources, s: Double): String =
     when {

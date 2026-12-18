@@ -851,6 +851,24 @@ class Shots {
             setupScreen(download("downloading", 262_144_000, 11.8e6), waiting = 1)
         }
 
+    // before its speed is known: the line where it will be with it (Spread, widest), under the
+    // figure on a phone and beside it on a tablet
+    @Test
+    fun downloadingStart() =
+        shot("downloading-start", false) { setupScreen(download("downloading", 2_000_000)) }
+
+    @Test
+    fun downloadingStartWide() =
+        shot("downloading-start-wide", false, wide = true) {
+            setupScreen(download("downloading", 2_000_000))
+        }
+
+    @Test
+    fun downloadingWide() =
+        shot("downloading-wide", false, wide = true) {
+            setupScreen(download("downloading", 262_144_000, 11.8e6))
+        }
+
     @Test
     fun downloadPaused() =
         shot("download-paused", false) { setupScreen(download("paused", 262_144_000)) }

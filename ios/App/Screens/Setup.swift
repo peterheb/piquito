@@ -340,17 +340,31 @@ private struct Bar: View {
 }
 
 /// A figure and the words beside it, their feet level, or the words under
-/// the figure where the line hasn't room (.pk-spread).
+/// the figure where the line hasn't room (.pk-spread). Where widest is given,
+/// a download's line at its widest beside 100% decides it, never shown: the
+/// line, beside its figure, went under it as the speed and time left came,
+/// and back as they went (the Android sweep, 2026-12-07).
 private struct Spread<A: View, B: View>: View {
+    var widest: String? = nil
     @ViewBuilder let a: A
     @ViewBuilder let b: B
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(alignment: .bottom) {
-                a
-                Spacer(minLength: 16)
-                b
+            ZStack {
+                if let widest {
+                    HStack(spacing: 16) {
+                        Figure(percent: 100)
+                        Text(verbatim: widest).font(PkType.stamp.font(13))
+                    }
+                    .hidden()
+                    .accessibilityHidden(true)
+                }
+                HStack(alignment: .bottom) {
+                    a
+                    Spacer(minLength: 16)
+                    b
+                }
             }
             VStack(alignment: .leading, spacing: 16) {
                 a
@@ -384,7 +398,7 @@ private struct Downloading: View {
                     ? L("download_title_speakers") : L("download_title", name),
                 text: L("download_from", d.name, "models.piquito.net"))
             VStack(spacing: 12) {
-                Spread {
+                Spread(widest: widestLine(d)) {
                     // how much has come, while a file is checked as well: an
                     // edition's first file checked read 100% before the next
                     // took it back to its share (nano's slim .pkf, 30% of the
@@ -418,6 +432,16 @@ private struct Downloading: View {
                 }
             }
         }
+    }
+
+    /// The line at its widest for this download: its total for what has
+    /// come, 88.8 MB/s and 99 minutes left, which Spread lays out by so that
+    /// the line doesn't move as it changes.
+    private func widestLine(_ d: DownloadState) -> String {
+        let total = mb(d.total)
+        return L(
+            "download_progress_speed", total, total,
+            String(format: "%.1f", locale: Locale.current, 88.8), timeLeft(99 * 60))
     }
 
     /// How far a download has got, in the desktop's words (app.js,

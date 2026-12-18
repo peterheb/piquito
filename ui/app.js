@@ -2520,7 +2520,7 @@ function downloadHtml() {
     <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(title)}</h1>
       <p class="pk-text">${t("download.from_html", { file: esc(dl.name), host: '<span id="dl-host"></span>' })}</p></div>
     <div class="pk-dl">
-      <div class="pk-spread"><span class="pk-figure" id="dl-pct"></span><span class="pk-stamp" id="dl-nums"></span></div>
+      <div class="pk-spread" id="dl-spread"><span class="pk-figure" id="dl-pct"></span><span class="pk-stamp" id="dl-nums"></span></div>
       <div class="pk-bar" id="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t("download.bar"))}"><i></i></div>
     </div>
     <div class="pk-foot-row">
@@ -2553,6 +2553,29 @@ function failedHtml() {
     </div>`;
 }
 
+/* The figures under the percentage from the start where at their widest
+   (the total for what has come, 88.8 MB/s and 99 minutes left, beside
+   100%) they would not stand beside it: beside it, they went under it as
+   the speed and time left came, and back as they went (the Android sweep,
+   2026-12-07). Measured on one line in place, and put back before it is
+   drawn (app.css, .is-measuring) */
+function fitDl() {
+  const s = $("dl-spread");
+  if (!s?.dataset.widest) return;
+  const pct = $("dl-pct"),
+    nums = $("dl-nums"),
+    was = [pct.textContent, nums.textContent];
+  s.classList.remove("is-under");
+  s.classList.add("is-measuring");
+  pct.textContent = "100%";
+  nums.textContent = s.dataset.widest;
+  const under = s.scrollWidth > s.clientWidth;
+  s.classList.remove("is-measuring");
+  [pct.textContent, nums.textContent] = was;
+  s.classList.toggle("is-under", under);
+}
+addEventListener("resize", fitDl);
+
 function updateDownload() {
   const mode = setupMode();
   const shown = shownDl();
@@ -2583,6 +2606,16 @@ function updateDownload() {
       left: timeLeft((shown.total - shown.got) / dl.speed),
     });
   $("dl-nums").textContent = nums;
+  const widest = t("download.progress_speed", {
+    got: sizes.total,
+    total: sizes.total,
+    speed: num(88.8, 1),
+    left: timeLeft(99 * 60),
+  });
+  if ($("dl-spread").dataset.widest !== widest) {
+    $("dl-spread").dataset.widest = widest;
+    fitDl();
+  }
   const pause = $("dl-pause");
   pause.textContent = t(
     dl.step === "paused" ? "download.resume" : "download.pause",
