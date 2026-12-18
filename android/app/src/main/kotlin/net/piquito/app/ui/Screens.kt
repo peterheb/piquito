@@ -63,7 +63,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -153,6 +152,13 @@ class ReadyActions(
     /** The line's Manage models…, where each is downloaded, and its Not now (Models.notNow). */
     val manage: () -> Unit = {},
     val notNow: () -> Unit = {},
+    /**
+     * Whether Clear's question is up, and its setter: the activity's, which both layouts share, so
+     * that a foldable's fold or unfold, which swaps Ready and Side, keeps it up (each layout's own
+     * dropped it).
+     */
+    val asking: Boolean = false,
+    val ask: (Boolean) -> Unit = {},
 )
 
 /**
@@ -257,7 +263,6 @@ private fun TellApartRow(
  */
 @Composable
 fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> Unit) {
-    var asking by rememberSaveable { mutableStateOf(false) }
     val listed = recent.isNotEmpty()
     // the top row's height and the zone's, as they were last laid out
     var top by remember { mutableIntStateOf(0) }
@@ -297,7 +302,7 @@ fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> 
                 Recent(
                     recent,
                     a,
-                    onClear = { asking = true },
+                    onClear = { a.ask(true) },
                     scrolls = !short,
                     if (short) Modifier else Modifier.weight(1f),
                 )
@@ -307,13 +312,13 @@ fun Ready(recent: List<Recents.Item>, a: ReadyActions, model: @Composable () -> 
             else if (!short) EmptyBird(Modifier.weight(1f).fillMaxWidth(), 400.dp, 0.72f)
         }
     }
-    if (asking)
+    if (a.asking)
         AskClear(
             onClear = {
-                asking = false
+                a.ask(false)
                 a.clear()
             },
-            onCancel = { asking = false },
+            onCancel = { a.ask(false) },
         )
 }
 
@@ -411,7 +416,6 @@ fun Side(
     work: @Composable () -> Unit,
 ) {
     val p = pk
-    var asking by rememberSaveable { mutableStateOf(false) }
     val running = open?.running == true
     val live = open?.takeIf { o -> recent.none { it.id == o.id } }
     Row(Modifier.fillMaxSize()) {
@@ -451,7 +455,7 @@ fun Side(
                 Recent(
                     recent,
                     a,
-                    onClear = { asking = true },
+                    onClear = { a.ask(true) },
                     scrolls = true,
                     Modifier.weight(1f),
                     top = 0.dp,
@@ -474,13 +478,13 @@ fun Side(
             else work()
         }
     }
-    if (asking)
+    if (a.asking)
         AskClear(
             onClear = {
-                asking = false
+                a.ask(false)
                 a.clear()
             },
-            onCancel = { asking = false },
+            onCancel = { a.ask(false) },
         )
 }
 
