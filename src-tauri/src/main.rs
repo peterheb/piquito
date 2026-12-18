@@ -70,6 +70,9 @@ struct AppState {
     /// the lock is held for both, so that none falls between.
     opened: Mutex<Vec<String>>,
     page_ready: AtomicBool,
+    /// Transcripts off the recent list whose Undo is still offered: deleted
+    /// when it goes, or as the app quits if that is first (forget_recent).
+    parting: Mutex<Vec<String>>,
     /// On Linux, the server the player's audio comes from, from the first
     /// file played (serve.rs).
     #[cfg(target_os = "linux")]
@@ -2177,7 +2180,9 @@ async fn reload_audio(app: AppHandle, id: String) -> Result<String, Problem> {
 /// Empty the recent list, once the user says so: the window asks (app.js,
 /// askClear), since the system's dialog can't make Cancel its default.
 #[tauri::command]
-fn clear_recent(app: AppHandle) -> Result<(), Problem> {
+fn clear_recent(app: AppHandle, state: State<'_, AppState>) -> Result<(), Problem> {
+    // those whose Undo was offered go with the rest
+    state.parting.lock().unwrap().clear();
     let data = data_dir()?;
     let dir = audio_dir(&app)?;
     let heard = heard_dir(&app)?;
@@ -2295,16 +2300,41 @@ async fn pick_folder(app: AppHandle) -> Result<Option<String>, Problem> {
 }
 
 /// One transcript off the recent list, with its audio in the cache; the
-/// file it was made from is not touched.
+/// file it was made from is not touched. `later`, while the window offers
+/// its Undo: only noted, to be deleted as the app quits if the window has
+/// not asked again by then, or taken back (keep_recent). Quit within those
+/// seconds, it had come back on the list the next time.
 #[tauri::command]
-fn forget_recent(app: AppHandle, id: String) -> Result<(), Problem> {
-    let data = data_dir()?;
-    recent::remove(&data, &id)?;
-    if let Ok(dir) = audio_dir(&app) {
-        let _ = fs::remove_file(audio::wav_in(&dir, &id));
+fn forget_recent(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    later: Option<bool>,
+) -> Result<(), Problem> {
+    let mut parting = state.parting.lock().unwrap();
+    parting.retain(|p| p != &id);
+    if later == Some(true) {
+        parting.push(id);
+        return Ok(());
     }
-    if let Ok(heard) = heard_dir(&app) {
-        audiocache::remove(&heard, &id);
+    drop(parting);
+    forget(&app, &id)
+}
+
+/// A transcript off the recent list kept after all: its Undo.
+#[tauri::command]
+fn keep_recent(state: State<'_, AppState>, id: String) {
+    state.parting.lock().unwrap().retain(|p| p != &id);
+}
+
+fn forget(app: &AppHandle, id: &str) -> Result<(), Problem> {
+    let data = data_dir()?;
+    recent::remove(&data, id)?;
+    if let Ok(dir) = audio_dir(app) {
+        let _ = fs::remove_file(audio::wav_in(&dir, id));
+    }
+    if let Ok(heard) = heard_dir(app) {
+        audiocache::remove(&heard, id);
     }
     voices::prune(&data);
     Ok(())
@@ -3185,6 +3215,24 @@ fn tame_webview(window: &tauri::WebviewWindow) {
     });
 }
 
+/// Tab to every control and link, as on Windows and Linux. WebKit's own
+/// rule is macOS's Keyboard navigation setting, off out of the box, where
+/// Tab went from the search field to the search field and passed every
+/// button; with it on, Tab still passed links, among them the error
+/// screen's other ways to install ffmpeg (the keyboard audit, 2026-12-17;
+/// tabFocusesLinks set after the view is made took, either way, in a
+/// WKWebView test the same day).
+#[cfg(target_os = "macos")]
+fn tab_to_everything(window: &tauri::WebviewWindow) {
+    let _ = window.with_webview(|pw| unsafe {
+        use objc2::{msg_send, runtime::AnyObject};
+        let view = pw.inner() as *mut AnyObject;
+        let config: *mut AnyObject = msg_send![view, configuration];
+        let prefs: *mut AnyObject = msg_send![config, preferences];
+        let _: () = msg_send![prefs, setTabFocusesLinks: true];
+    });
+}
+
 /// The menu bar, on macOS alone, where it is outside the window and its Edit
 /// menu is what gives a text field ⌘C and ⌘V. A Windows or Linux window has
 /// none: there it only repeated the window's own controls and shortcuts,
@@ -3354,6 +3402,8 @@ fn main() {
                 big_icon(&w);
                 tame_webview(&w);
             }
+            #[cfg(target_os = "macos")]
+            tab_to_everything(&w);
             let saved = data_dir()
                 .map(|d| model::load_settings(&d).window)
                 .unwrap_or(None);
@@ -3411,6 +3461,7 @@ fn main() {
             text_of,
             install_cli,
             forget_recent,
+            keep_recent,
             reveal_model,
             window_menu
         ])
@@ -3426,6 +3477,13 @@ fn main() {
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect(),
         ),
+        // the transcripts deleted whose Undo was still offered
+        tauri::RunEvent::Exit => {
+            let parting = std::mem::take(&mut *app.state::<AppState>().parting.lock().unwrap());
+            for id in parting {
+                let _ = forget(app, &id);
+            }
+        }
         _ => {
             let _ = app;
         }

@@ -55,6 +55,11 @@ strip = true
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2"
 
+# WKWebView's preferences, which Tauri does not reach (main.rs,
+# tab_to_everything): the version wry builds with, so nothing more is built
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+
 # WebView2's own context menu and accelerator keys, which Tauri does not
 # reach (main.rs, tame_webview): wry's versions of the two, so nothing more
 # is built

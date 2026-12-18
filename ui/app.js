@@ -460,6 +460,42 @@ function render() {
   else if (v === "batch") renderBatch();
   else if (v === "work") renderWork();
   if (side === "open") renderReady();
+  if (v === "work") lastOpen = current()?.recentId || "";
+  if (v !== lastView) {
+    const was = lastView;
+    lastView = v;
+    if (was) landKeys(v);
+  }
+}
+
+/* The screen the keys were on gone, they go to the new one: its heading,
+   which a screen reader reads out, on a file's screen or the batch's; back
+   at the start, the row of the transcript just left, or Choose files. Left
+   where they were, they were on nothing: a reader heard nothing, and Tab
+   started again from the top (the keyboard audit, 2026-12-17). Where they
+   are on something in sight, they stay. */
+let lastView = "",
+  lastOpen = "";
+function landKeys(v) {
+  const a = document.activeElement;
+  if (a && a !== document.body && a.getClientRects().length) return;
+  const seen = (el) => (el && el.getClientRects().length ? el : null);
+  const to =
+    v === "work"
+      ? $("title")
+      : v === "batch"
+        ? $("batch-title")
+        : v === "ready"
+          ? seen(
+              lastOpen &&
+                $("recent-list").querySelector(
+                  `[data-recent="${CSS.escape(lastOpen)}"]`,
+                ),
+            ) ||
+            seen($("choose")) ||
+            seen($("side-choose"))
+          : $("setup-body").querySelector("h1, button");
+  if (to) to.focus({ preventScroll: true });
 }
 wide.addEventListener("change", () => render());
 
@@ -1964,6 +2000,9 @@ function renderRedo() {
 }
 
 $("redo-close").onclick = () => closeRedo();
+/* the keyboard stays in it, as in Manage models: Tab past Cancel went on to
+   the transcript's buttons behind it (the keyboard audit, 2026-12-17) */
+$("redo").addEventListener("keydown", (e) => holdTab($("redo"), e));
 $("redo").addEventListener("click", (e) => {
   if (e.target === $("redo")) return closeRedo();
   const b = e.target.closest("button");
@@ -2101,7 +2140,7 @@ async function redoPassage(m, language) {
     }
     mainKey = "";
     render();
-    recent = await invoke("recent_list").catch(() => recent);
+    recent = unparted(await invoke("recent_list").catch(() => recent));
     if (sideMode() === "open") renderReady();
   } catch (err) {
     if (redo) {
@@ -2184,7 +2223,7 @@ function versionsMenu(anchor, keys) {
         Object.assign(f, opened(o));
         mainKey = "";
         render();
-        recent = await invoke("recent_list").catch(() => recent);
+        recent = unparted(await invoke("recent_list").catch(() => recent));
         if (sideMode() === "open") renderReady();
       } catch (err) {
         toastErr(err);
@@ -2210,28 +2249,37 @@ $("upgrade-no").onclick = async () => {
 $("manage").addEventListener("click", (e) => {
   if (e.target === $("manage")) closeManage();
 });
-/* the keyboard stays in it: its buttons, its links, and of each group of
+/* the keyboard stays in it (holdTab) */
+$("manage").addEventListener("keydown", (e) => holdTab($("manage"), e));
+
+/* Tab and Shift+Tab kept in a dialog, from one of its controls in sight to
+   the next: its buttons, its links and its fields, and of each group of
    choices the chosen one, or the first that can be where none is, which
-   the arrow keys move from */
-$("manage").addEventListener("keydown", (e) => {
+   the arrow keys move from. Those out of sight are passed over: Manage
+   models' back arrow, hidden in its list, took the keys and kept them, so
+   that Tab past Show in Finder went nowhere and never reached Close (the
+   keyboard audit, 2026-12-17). */
+function holdTab(box, e) {
   if (e.key !== "Tab") return;
   e.preventDefault();
-  const box = $("manage");
   const all = [
       ...box.querySelectorAll(
-        "button:not([disabled]), a[href], input:not([disabled])",
+        "button:not([disabled]), a[href], input:not([disabled]), [tabindex]",
       ),
     ].filter(
       (el) =>
-        el.type !== "radio" ||
-        el.checked ||
-        (!box.querySelector(`input[name="${el.name}"]:checked`) &&
-          el === box.querySelector(`input[name="${el.name}"]:not([disabled])`)),
+        el.tabIndex >= 0 &&
+        el.getClientRects().length &&
+        (el.type !== "radio" ||
+          el.checked ||
+          (!box.querySelector(`input[name="${el.name}"]:checked`) &&
+            el ===
+              box.querySelector(`input[name="${el.name}"]:not([disabled])`))),
     ),
     i = all.indexOf(document.activeElement),
     n = all.length;
-  all[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
-});
+  if (n) all[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
+}
 
 /* --------------------------------------------------------------- setup -- */
 
@@ -2380,7 +2428,7 @@ function chooseHtml() {
       .join("") +
     `</div>`;
   return `${WORDMARK()}
-    <div class="pk-intro"><h1 class="pk-lead">${esc(t("setup.title"))}</h1></div>
+    <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(t("setup.title"))}</h1></div>
     ${langsHtml("setup", "setup.your_langs")}${show}${cards}
     <div class="pk-foot-col">
       <button class="pk-btn pk-btn-primary pk-btn-lg pk-wide" id="go" type="button"></button>
@@ -2469,7 +2517,7 @@ function downloadHtml() {
       ? t("download.title_speakers")
       : t("download.title", { label: m ? labelOf(m) : name });
   return `${WORDMARK()}
-    <div class="pk-intro"><h1 class="pk-lead">${esc(title)}</h1>
+    <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(title)}</h1>
       <p class="pk-text">${t("download.from_html", { file: esc(dl.name), host: '<span id="dl-host"></span>' })}</p></div>
     <div class="pk-dl">
       <div class="pk-spread"><span class="pk-figure" id="dl-pct"></span><span class="pk-stamp" id="dl-nums"></span></div>
@@ -2491,7 +2539,7 @@ function failedHtml() {
     : t("download.nothing_yet");
   const detail = (dl.problem && dl.problem.detail) || "";
   return `${WORDMARK()}
-    <div class="pk-intro"><h1 class="pk-lead">${esc(words(dl.problem))}</h1></div>
+    <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(words(dl.problem))}</h1></div>
     <div class="pk-stopped">
       <div class="pk-bar is-paused" id="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t("download.bar_stopped"))}"><i></i></div>
       <div class="pk-spread"><span class="pk-small pk-err">${ICON.alert}${esc(stopped)}</span>
@@ -2807,37 +2855,67 @@ async function reloadAudio(f) {
 
 /* A transcript off the recent list, and its audio from the cache; the
    file it came from stays where it is. */
-async function forget(id) {
-  try {
-    await invoke("forget_recent", { id });
-    const i = recent.findIndex((r) => r.id === id);
-    recent = recent.filter((r) => r.id !== id);
-    // its transcript, if open, goes with it, as Clear's do: forget_recent
-    // deleted the audio it plays, and left open it was a row of its own
-    // that could not play. The view goes where Back would take it: from a
-    // file of a batch to the next, from anything else to the start.
-    const f = files.find((x) => x.recentId === id && !live(x));
-    if (f) {
-      const shown = current() === f;
-      dropFile(f);
-      if (batch && !files.length) closeFiles();
-      if (shown && (!batch || f.lone)) {
-        home = true;
-        sel = null;
-      }
-      mainKey = "";
+/* A transcript off the recent list, by its x or Delete: off the list at
+   once, and gone, with its copy of the recording, when its toast's Undo is
+   (6 s), which puts it back where it was. They had gone for good with a
+   key, Backspace among them, and nothing to take it back (the keyboard
+   audit, 2026-12-17). The app told, it is gone too if the app quits before
+   then (main.rs, forget_recent). */
+const parting = new Map();
+const unparted = (list) => list.filter((r) => !parting.has(r.id));
+function forget(id) {
+  const i = recent.findIndex((r) => r.id === id);
+  if (i < 0) return;
+  const gone = recent[i];
+  recent = recent.filter((r) => r.id !== id);
+  // its transcript, if open, closes, as Clear's do: it plays the copy that
+  // goes with it. The view goes where Back would take it: from a file of a
+  // batch to the next, from anything else to the start.
+  const f = files.find((x) => x.recentId === id && !live(x));
+  if (f) {
+    const shown = current() === f;
+    dropFile(f);
+    if (batch && !files.length) closeFiles();
+    if (shown && (!batch || f.lone)) {
+      home = true;
+      sel = null;
     }
-    // the side, which goes with the list's last row
-    render();
-    // the keyboard on the row that took its place
-    const rows = $("recent-list").querySelectorAll("[data-recent]");
-    if (rows.length)
-      rows[Math.min(Math.max(0, i), rows.length - 1)].focus({
-        preventScroll: true,
-      });
-  } catch (e) {
-    toastErr(e);
+    mainKey = "";
   }
+  // the side, which goes with the list's last row
+  render();
+  // the keyboard on the row that took its place
+  const rows = $("recent-list").querySelectorAll("[data-recent]");
+  if (rows.length)
+    rows[Math.min(Math.max(0, i), rows.length - 1)].focus({
+      preventScroll: true,
+    });
+  else landKeys(viewName());
+  invoke("forget_recent", { id, later: true }).catch(() => {});
+  parting.set(
+    id,
+    setTimeout(async () => {
+      parting.delete(id);
+      try {
+        await invoke("forget_recent", { id });
+      } catch (e) {
+        toastErr(e);
+      }
+    }, 6500),
+  );
+  toast(t("recent.deleted", { name: gone.name }), {
+    undo: () => {
+      if (!parting.has(id)) return;
+      clearTimeout(parting.get(id));
+      parting.delete(id);
+      invoke("keep_recent", { id }).catch(() => {});
+      recent.splice(Math.min(i, recent.length), 0, gone);
+      render();
+      $("recent-list")
+        .querySelector(`[data-recent="${CSS.escape(id)}"]`)
+        ?.focus({ preventScroll: true });
+    },
+  });
 }
 
 $("recent-list").addEventListener("keydown", (e) => {
@@ -2914,6 +2992,9 @@ $("clear-recent").onclick = async (e) => {
   try {
     await invoke("clear_recent");
     recent = [];
+    // those leaving the list went with it: nothing to undo or delete
+    for (const timer of parting.values()) clearTimeout(timer);
+    parting.clear();
     // and the transcripts open go with the list they were on: one left
     // open was a row of a list that said it was empty, saved nowhere
     // (Peter's 9950X, 2026-12-04: "it confuses the UI and sticks around
@@ -3182,15 +3263,50 @@ listen("job", (e) => {
     }
   }
   update(f, j.segments);
+  tell(f, j.step);
   // nothing of the batch still to come: what Save all chose for the rest is done
   if (!files.some(live)) batchSave = null;
 });
+
+/* What a screen reader is told of a file transcribed alone: that it has
+   started, that a quarter more is done where the last thing told was 20 s
+   ago or more, and that it is done or failed, politely, never over what is
+   being read (#say). A progress bar's every move is told by none of them
+   unless it has the keys, and would be too much if it were: a short file
+   is told its start and its end. A batch's files are its count, which
+   says each one done (renderBatch, #tally). A failure on its screen is
+   told by it (#fail, an alert). */
+let toldAt = 0;
+function say(text) {
+  const el = $("say");
+  // emptied first, for the same words twice to be told twice
+  el.textContent = "";
+  setTimeout(() => (el.textContent = text), 50);
+  toldAt = performance.now();
+}
+function tell(f, step) {
+  if (batch && !f.lone) return;
+  // read from the start, as Start again does: told again
+  if (step === "reading") f.told = null;
+  else if (step === "transcribing" && f.told == null) {
+    f.told = 0;
+    say(t("say.transcribing", { name: f.name }));
+  } else if (step === "transcribing") {
+    const q = Math.floor(f.done * 4);
+    if (q > f.told && q < 4 && performance.now() - toldAt >= 20000) {
+      f.told = q;
+      say(t("say.part", { pct: q * 25 }));
+    }
+  } else if (step === "done") say(t("say.done", { name: f.name }));
+  else if (step === "error" && !(shown() === "work" && current() === f))
+    say(t("say.failed", { name: f.name }));
+}
 
 async function finished(f) {
   // what Save all chose for the rest of the batch, as it was when f finished
   const plan = batch && !f.lone ? batchSave : null;
   try {
-    recent = await invoke("recent_list");
+    recent = unparted(await invoke("recent_list"));
   } catch {
     // the list shows what it had
   }
@@ -3422,11 +3538,13 @@ function batchHead() {
               })
             : t("batch.saving_beside", { ext: p.kind })
       }`;
-  $("tally").textContent =
+  // set only when it changes: a status, told by a screen reader each time
+  const tally =
     t("batch.done_of", {
       done: files.filter((f) => f.step === "done").length,
       n: files.length,
     }) + saving;
+  if ($("tally").textContent !== tally) $("tally").textContent = tally;
   $("batch-pace").textContent = batchPace();
   $("batch-stop").hidden = !going;
   // the spinner while no row's progress moves, as beside a file's name
@@ -3592,9 +3710,11 @@ function cutName(name) {
   const dot = name.lastIndexOf("."),
     ext = dot > 0 && name.length - dot <= 6 ? name.length - dot : 0,
     at = Math.max(0, name.length - ext - 4);
+  // read whole: the two halves were read as two words, "Kitchen conversa
+  // tion.wav" (the keyboard audit, 2026-12-17)
   return at < 4
     ? `<span>${esc(name)}</span>`
-    : `<span>${esc(name.slice(0, at))}</span><span>${esc(name.slice(at))}</span>`;
+    : `<span aria-hidden="true">${esc(name.slice(0, at))}</span><span aria-hidden="true">${esc(name.slice(at))}</span><span class="pk-sr">${esc(name)}</span>`;
 }
 
 /* Find, with Only matches, in the header beside the name, or on the line
@@ -3772,9 +3892,9 @@ function segHtml(s, i, filling, turn = -1, dot = false, spk = false) {
   }
   return (
     `<div class="pk-seg${turn >= 0 && i > 0 ? " pk-turn" : ""}" data-i="${i}" data-t="${s.start}"${line}><div class="pk-seg-times"><button class="pk-seg-t" type="button" tabindex="-1" ` +
-    `aria-label="${esc(t("seg.play_from", { time: start }))}"${filling ? "" : ` title="${esc(t("seg.play_here"))}"`}>${start}</button>` +
+    `aria-label="${esc(t("seg.play_from", { time: start }))}" aria-describedby="seg-${i}"${filling ? "" : ` title="${esc(t("seg.play_here"))}"`}>${start}</button>` +
     (dot ? dotBtn(f, i) : "") +
-    `</div><p>${turn >= 0 ? nameBtn(f, turn) : ""}${bodyHtml(s, i)}</p></div>`
+    `</div><p id="seg-${i}">${turn >= 0 ? nameBtn(f, turn) : ""}${bodyHtml(s, i)}</p></div>`
   );
 }
 
@@ -4080,6 +4200,120 @@ $("transcript").addEventListener("click", (e) => {
   seek(f.segments[Number(t.closest(".pk-seg").dataset.i)].start, true);
 });
 
+/* The transcript from the keyboard (the keyboard audit, 2026-12-17): one
+   stop for Tab, where each line's name and time had been one, 1,704 times
+   a turn in a 3-hour book, and no line could be played from but with the
+   mouse. Its stop is a line's time: the line last gone to, or while it
+   plays the line playing. Up and Down go from line to line, Page Up and
+   Page Down a screen at a time, Home and End to the first and the last;
+   Enter plays from the line and Space plays and pauses, as anywhere; Right
+   goes along the line to its speakers, a sentence's and its turn's, or to
+   the other model a mark offers, which Enter opens, and Left back. A screen reader reads
+   the time, then the line (segHtml, aria-describedby). */
+let roveAt = null; // Tab's line: its row, as rowKey says it
+/* a row said so that no other is: a mark can start where the line after
+   it does */
+const rowKey = (row) =>
+  row.classList.contains("pk-unheard")
+    ? `.pk-unheard[data-t="${row.dataset.t}"]`
+    : `.pk-seg[data-i="${row.dataset.i}"]`;
+function rove() {
+  const tr = $("transcript"),
+    f = current();
+  for (const b of tr.querySelectorAll('.pk-seg-t[tabindex="0"]'))
+    b.tabIndex = -1;
+  if (!f || modeOf(f) !== "review") return;
+  const seen = (b) => (b && b.getClientRects().length ? b : null);
+  const pick =
+    seen(
+      roveAt != null &&
+        tr.querySelector(`${roveAt} > .pk-seg-times > .pk-seg-t`),
+    ) ||
+    seen(curSeg && curSeg.querySelector(".pk-seg-t")) ||
+    [...tr.querySelectorAll(".pk-seg-t")].find(
+      (b) => b.getClientRects().length,
+    );
+  if (pick) pick.tabIndex = 0;
+}
+// rows drawn again, as a speaker is renamed or a search shows its matches
+let roving = false;
+new MutationObserver(() => {
+  if (roving) return;
+  roving = true;
+  queueMicrotask(() => {
+    roving = false;
+    rove();
+  });
+}).observe($("transcript"), { childList: true, subtree: true });
+$("transcript").addEventListener("focusin", (e) => {
+  const b = e.target.closest(".pk-seg-t");
+  if (!b || b.tabIndex === 0) return;
+  roveAt = rowKey(b.closest("[data-t]"));
+  rove();
+});
+/* the next line's time shown from row, d = 1, or the one before, d = -1 */
+function lineFrom(row, d) {
+  for (
+    let x = d > 0 ? row.nextElementSibling : row.previousElementSibling;
+    x;
+    x = d > 0 ? x.nextElementSibling : x.previousElementSibling
+  ) {
+    const b = x.querySelector(":scope > .pk-seg-times > .pk-seg-t");
+    if (b && b.getClientRects().length) return b;
+  }
+  return null;
+}
+/* the keys to line b, its row in sight */
+function toLine(b) {
+  if (!b) return false;
+  b.focus({ preventScroll: true });
+  b.closest("[data-t]").scrollIntoView({ block: "nearest" });
+  return true;
+}
+function lineKeys(e) {
+  const row = e.target.closest?.(".pk-seg, .pk-unheard"),
+    f = current();
+  if (!row || !f || modeOf(f) !== "review") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const time = row.querySelector(":scope > .pk-seg-times > .pk-seg-t"),
+    onTime = e.target === time;
+  let to = null;
+  if (e.key === "ArrowDown" || e.key === "ArrowUp")
+    to = lineFrom(row, e.key === "ArrowDown" ? 1 : -1) || time;
+  else if ((e.key === "Home" || e.key === "End") && onTime) {
+    const all = $("transcript").getElementsByClassName("pk-seg-t");
+    if (e.key === "Home")
+      to = [...all].find((b) => b.getClientRects().length) || null;
+    else
+      for (let k = all.length - 1; k >= 0 && !to; k--)
+        if (all[k].getClientRects().length) to = all[k];
+  } else if ((e.key === "PageDown" || e.key === "PageUp") && onTime) {
+    // the line a screen on: the last one whose top is within it
+    const d = e.key === "PageDown" ? 1 : -1,
+      reach = $("transcript").clientHeight * 0.9,
+      top = row.getBoundingClientRect().top;
+    for (let b = lineFrom(row, d); b; b = lineFrom(b.closest("[data-t]"), d)) {
+      if (
+        Math.abs(b.closest("[data-t]").getBoundingClientRect().top - top) >
+        reach
+      )
+        break;
+      to = b;
+    }
+  } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+    // along the line: its time, a sentence's speaker, its turn's name
+    const along = [
+        ...row.querySelectorAll(
+          ".pk-seg-t, .pk-sdot, .pk-speaker, .pk-unheard-try",
+        ),
+      ],
+      k = along.indexOf(e.target);
+    to = along[k + (e.key === "ArrowRight" ? 1 : -1)] || null;
+  }
+  if (to && toLine(to)) e.preventDefault();
+}
+$("transcript").addEventListener("keydown", lineKeys);
+
 /* ------------------------------------------------------------ waveform -- */
 
 /* A bar and the gap after it, 2 px and 1: fine enough to find a word by.
@@ -4260,7 +4494,7 @@ function showSpeed() {
   $("speed").setAttribute("aria-label", t("speed.label", { s }));
   for (const c of $("menu").querySelectorAll("[data-speed]")) {
     c.classList.toggle("is-on", Number(c.dataset.speed) === s);
-    c.setAttribute("aria-pressed", String(Number(c.dataset.speed) === s));
+    c.setAttribute("aria-checked", String(Number(c.dataset.speed) === s));
   }
 }
 
@@ -4316,7 +4550,7 @@ const stepSpeed = (d) =>
    keeps the menu open, for the next one */
 function speedMenu(anchor, keys) {
   const chip = (x) =>
-    `<button class="pk-rate" type="button" data-speed="${x}">${x}×</button>`;
+    `<button class="pk-rate" type="button" role="menuitemradio" aria-checked="${x === speed()}" data-speed="${x}">${x}×</button>`;
   const html =
     `<div class="pk-rates" role="group" aria-label="${esc(t("speed.group"))}">${SPEEDS.map(chip).join("")}</div>` +
     `<div class="pk-menu-sep" aria-hidden="true"></div>` +
@@ -4641,6 +4875,10 @@ function showTime(t, follow = false) {
         });
     }
     curSeg = seg;
+    if (playing && !$("transcript").contains(document.activeElement)) {
+      roveAt = null;
+      rove();
+    }
   }
   if (word !== curWord) {
     if (curWord) curWord.classList.remove("pk-now");
@@ -4730,7 +4968,7 @@ function timeMenu(anchor, keys) {
     `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${!!prefs.frames === frames}" ` +
     `data-frames="${frames ? 1 : 0}"><span>${label}</span><small>${sub}</small>${!!prefs.frames === frames ? ICON.check : ""}</button>`;
   const chip = (value, label, on) =>
-    `<button class="pk-rate${on ? " is-on" : ""}" type="button" data-rate="${value}" aria-pressed="${on}">${label}</button>`;
+    `<button class="pk-rate${on ? " is-on" : ""}" type="button" role="menuitemradio" aria-checked="${on}" data-rate="${value}">${label}</button>`;
   const html =
     choice(false, esc(t("times.seconds")), stamp(now, f.duration || 0)) +
     choice(
@@ -5142,6 +5380,8 @@ function applyOnly(f) {
         `<p class="pk-none">${esc(t("find.only_none"))}</p>`,
       );
   } else none?.remove();
+  // Tab's line, if it is no longer shown, one that is
+  rove();
 }
 
 /* the rows Only matches shows, by index: those with a match of the words,
@@ -5259,13 +5499,36 @@ $("find-next").onclick = (e) => {
   e.preventDefault();
   stepHit(1);
 };
-// the search let go, as Esc does: the field gives the keys back too, so
-// that Space plays again
+// the search let go, as Esc does
 $("find-clear").onclick = (e) => {
   e.preventDefault();
+  letFindGo();
+};
+/* The search let go, and the keys out of the field, so that Space plays
+   again: to the line of the match it was on, or Tab's line of the
+   transcript, or the first line in sight, whichever is in sight once the
+   search has let the transcript go back where the reader was (Only
+   matches' place rule, applyOnly); never a scroll of its own, which took
+   the reader from there to the match (the UI harness's alice12-only-esc,
+   2026-12-17). To nothing while there are no lines to go to (rove). */
+function letFindGo() {
+  const hit = hitAt >= 0 && hits[hitAt] ? rowEl(hits[hitAt].i) : null,
+    f = current();
   clearFind();
   $("find").blur();
-};
+  if (!f || modeOf(f) !== "review") return;
+  requestAnimationFrame(() => {
+    rove();
+    const seen = (b) =>
+      b && b.getClientRects().length && inSight(b) ? b : null;
+    const line =
+      seen(hit && hit.querySelector(".pk-seg-t")) ||
+      seen($("transcript").querySelector('.pk-seg-t[tabindex="0"]')) ||
+      [...$("transcript").getElementsByClassName("pk-seg-t")].find(seen);
+    if (line && !$("find").contains(document.activeElement))
+      line.focus({ preventScroll: true });
+  });
+}
 /* a tick: its match, and the playhead there. A click on the lane takes the
    tick nearest it within 16 px, as Android's lane does: ticks are 9 px
    wide and overlap where matches are close, and the one drawn over took a
@@ -5302,8 +5565,7 @@ $("find").addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") {
     e.preventDefault();
     e.stopPropagation();
-    clearFind();
-    $("find").blur();
+    letFindGo();
   } else if (e.key === "Backspace" && who && !$("find").value) {
     // the speaker before the field taken back, as a word's last letter is
     e.preventDefault();
@@ -5404,18 +5666,18 @@ const nameBtn = (f, i) => {
     name = nameOf(f, n),
     first = isRecd(f, n) && f.segments.findIndex((g) => g.speaker === n) === i;
   return (
-    `<button class="pk-speaker${n === 0 ? " is-other" : ""}" type="button" data-turn="${i}" aria-haspopup="menu" aria-expanded="false" ` +
+    `<button class="pk-speaker${n === 0 ? " is-other" : ""}" type="button" tabindex="-1" data-turn="${i}" aria-haspopup="menu" aria-expanded="false" ` +
     `aria-label="${esc(t("speakers.name_label", { name: first ? recdName(f, n) : name }))}"><span data-at data-end>${esc(name)}:</span>${first ? recd(f, n) : ""}</button>`
   );
 };
 /* A sentence's speaker, its mark on its turn's line: a
    click gives that sentence alone to another speaker, where the name
    gives its whole turn (a sentence inside a turn had
-   nothing to click). Out of the tab order, as the times are: a turn's
-   name is the keys'. */
+   nothing to click). Out of the tab order, as the names and the times
+   are: the keys reach it along its line (lineKeys). */
 const dotBtn = (f, i) => {
   const n = f.segments[i].speaker,
-    label = esc(t("speakers.name_label", { name: nameOf(f, n) }));
+    label = esc(t("speakers.sentence_label", { name: nameOf(f, n) }));
   return `<button class="pk-sdot" type="button" tabindex="-1" data-seg="${i}" aria-haspopup="menu" aria-expanded="false" aria-label="${label}" title="${label}">${ICON.who}</button>`;
 };
 /* row i of the transcript */
@@ -5462,8 +5724,8 @@ function passageHtml(k) {
         : "mark.loop";
   return (
     `<div class="pk-unheard" data-t="${k.start}"><div class="pk-seg-times"><button class="pk-seg-t" type="button" tabindex="-1" ` +
-    `aria-label="${esc(t("seg.play_from", { time: tc(k.start) }))}">${tc(k.start)}</button></div>` +
-    `<p><span class="pk-unheard-rule"></span><span>${esc(t(what, { time }))}</span>` +
+    `aria-label="${esc(t("seg.play_from", { time: tc(k.start) }))}" aria-describedby="mark-${k.start}">${tc(k.start)}</button></div>` +
+    `<p id="mark-${k.start}"><span class="pk-unheard-rule"></span><span>${esc(t(what, { time }))}</span>` +
     `<button class="pk-unheard-try" type="button">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
   );
 }
@@ -6327,16 +6589,7 @@ $("voices-body").onkeydown = async (e) => {
 };
 $("voices-close").onclick = () => closeVoices();
 /* the keyboard stays in it, as in Manage models */
-$("voices").addEventListener("keydown", (e) => {
-  if (e.key !== "Tab") return;
-  e.preventDefault();
-  const all = [
-      ...$("voices").querySelectorAll("button:not([disabled]), input"),
-    ].filter((el) => el.getClientRects().length),
-    i = all.indexOf(document.activeElement),
-    n = all.length;
-  all[i < 0 ? 0 : (i + (e.shiftKey ? n - 1 : 1)) % n].focus();
-});
+$("voices").addEventListener("keydown", (e) => holdTab($("voices"), e));
 $("voices").addEventListener("click", (e) => {
   if (e.target === $("voices")) closeVoices();
 });
@@ -7102,7 +7355,7 @@ async function setPref(k, v) {
 }
 
 const checkHtml = (pref, text, more = "") =>
-  `<label class="pk-check"><input type="checkbox" data-pref="${pref}"${prefs[pref] ? " checked" : ""}>` +
+  `<label class="pk-check"><input type="checkbox" role="menuitemcheckbox" data-pref="${pref}"${prefs[pref] ? " checked" : ""}>` +
   `<span>${text}${more ? `<small>${more}</small>` : ""}</span></label>`;
 
 function saveMenu(anchor, keys) {
@@ -7272,13 +7525,36 @@ document.addEventListener(
   },
   true,
 );
+/* The arrows go from item to item, Home and End to the first and last.
+   Tab leaves a menu, closed, the keys going on from its button, as a
+   system's menu closes; it had stayed open behind the keys gone on
+   through the screen (the keyboard audit, 2026-12-17). A speaker's card,
+   which has a name to type, keeps Tab among its own, as a dialog does. */
 $("menu").addEventListener("keydown", (e) => {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  const items = [...$("menu").querySelectorAll("button, input")];
-  const i = items.indexOf(document.activeElement);
-  items[
-    (i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length
-  ].focus();
+  const m = $("menu");
+  if (e.key === "Tab") {
+    if (m.querySelector('input[type="text"]')) holdTab(m, e);
+    else closeMenu();
+    return;
+  }
+  const items = [...m.querySelectorAll("button, input")].filter(
+    (el) => !el.disabled && el.getClientRects().length,
+  );
+  if (!items.length) return;
+  const i = items.indexOf(document.activeElement),
+    to = {
+      ArrowDown: (i + 1) % items.length,
+      ArrowUp: (i - 1 + items.length) % items.length,
+      Home: 0,
+      End: items.length - 1,
+    }[e.key];
+  // in a name being typed, Home and End are the line's
+  if (
+    to === undefined ||
+    (typing(e.target) && (e.key === "Home" || e.key === "End"))
+  )
+    return;
+  items[to].focus();
   e.preventDefault();
 });
 window.addEventListener("blur", () => closeMenu());
@@ -7688,6 +7964,10 @@ if (webview && webview.onDragDropEvent) {
 
 /* ------------------------------------------------------------ keyboard -- */
 
+/* what Space presses or turns when it has the keys */
+const CONTROLS =
+  "button, a[href], input, select, textarea, summary, [role=slider], [role=separator], [role=radio], [role=img][tabindex]";
+
 const typing = (el) =>
   el &&
   (el.isContentEditable ||
@@ -7743,6 +8023,21 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (!st) return;
+  // a toast's Undo, from the keyboard: it is out of the keys' way
+  if (
+    (e.ctrlKey || e.metaKey) &&
+    !e.altKey &&
+    !e.shiftKey &&
+    e.key.toLowerCase() === "z" &&
+    !typing(e.target)
+  ) {
+    const u = $("toast").hidden ? null : $("toast").querySelector(".pk-undo");
+    if (u) {
+      e.preventDefault();
+      u.click();
+      return;
+    }
+  }
   // Esc backs out one step: a question, a menu, Manage models, About, a
   // search, then the file, then its batch
   if (e.key === "Escape") {
@@ -7791,7 +8086,19 @@ document.addEventListener("keydown", (e) => {
     }
     return;
   }
-  if (e.key === " " && !menuFor && !typing(e.target) && shown() === "work") {
+  /* Space plays and pauses where it would press nothing, and on a line's
+     time and the waveform, which Enter acts on; on any other control it
+     presses that control, as everywhere: on Save as it played the
+     recording and the menu never opened (the keyboard audit, 2026-12-17) */
+  if (
+    e.key === " " &&
+    !menuFor &&
+    !typing(e.target) &&
+    !(
+      e.target.closest?.(CONTROLS) && !e.target.closest(".pk-seg-t, #wavebtn")
+    ) &&
+    shown() === "work"
+  ) {
     const f = current();
     if (f && modeOf(f) === "review" && playable(f)) {
       e.preventDefault();

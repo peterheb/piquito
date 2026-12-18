@@ -587,6 +587,27 @@ html[data-chrome="win"][data-head-under] .pk-head {
   gap: 8px; /* the cards of one list, as Add a model's (vertical rhythm) */
   min-width: 0;
 }
+/* words for a screen reader alone: a name cut in the middle, whole
+   (app.js, cutName); what the app says as it goes (#say) */
+.pk-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  /* nothing past its pixel, which its margin takes back: #say, a p, with
+     its own margin, had made the page 1 px taller than the window, and a
+     line taking the keys scrolled it */
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+/* a heading takes the keys when its screen comes (app.js, landKeys), for a
+   screen reader to read it: no ring, as it does nothing */
+h1[tabindex="-1"]:focus {
+  outline: none;
+}
 .pk-choices legend {
   position: absolute;
   width: 1px;
@@ -1600,7 +1621,8 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.pk-cut > span:last-child {
+.pk-cut > span:nth-child(2),
+.pk-cut > span:only-child {
   flex: none;
 }
 .pk-row .pk-status {
