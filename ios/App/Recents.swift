@@ -318,8 +318,44 @@ final class Recents {
         refresh()
     }
 
+    /// A transcript deleted whose Undo is offered (Root's toast): off the
+    /// list shown, and still in the data, its bookmark and copy kept (prune
+    /// goes by items), until the toast goes (letGo) or the app does (Root,
+    /// the scene in the background). A slip of a long press had nothing to
+    /// take it back (Android's Recents.parting; the desktop's, app.js, forget).
+    private(set) var parting: RecentItem?
+
+    /// The list as the screen shows it: without the one parting.
+    var shown: [RecentItem] {
+        guard let p = parting else { return items }
+        return items.filter { $0.id != p.id }
+    }
+
+    /// Transcript id deleted with an Undo, as long as an edit's (undoWait),
+    /// and the one parting before it gone for good.
+    func part(_ id: String) {
+        letGo()
+        guard let item = items.first(where: { $0.id == id }) else { return }
+        parting = item
+        Task {
+            try? await Task.sleep(for: undoWait())
+            if parting?.id == id { letGo() }
+        }
+    }
+
+    /// The one parting back on the list: Undo.
+    func keep() { parting = nil }
+
+    /// The one parting, if one is, gone for good.
+    func letGo() {
+        guard let p = parting else { return }
+        parting = nil
+        forget(p.id)
+    }
+
     /// The list emptied, once the person says so.
     func clear() {
+        parting = nil
         Recents.data.path.withCString { pkapp_clear_recent($0) }
         try? FileManager.default.removeItem(at: Recents.bookmarks)
         try? FileManager.default.removeItem(at: Recents.copies)

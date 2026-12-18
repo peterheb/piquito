@@ -49,6 +49,9 @@
     <string name="times_frames_at">[%1$s ąț %2$s fpș ·····]</string>
     <string name="times_frames_at_video">[%1$s ąț %2$s fpș, țhę vįďęő\'ș ····· ···]</string>
     <string name="times_rates">[Fřąmęș ą șęčőńď ······]</string>
+    <string name="times_action">[čhőőșę șęčőńďș őř fřąmęș ····· ·]</string>
+    <string name="wave_position">[Płąýbąčk pőșįțįőń ····· ··]</string>
+    <string name="wave_at">[%1$s őf %2$s ·]</string>
     <string name="times_video_rate">[Vįďęő&#160;· %1$s ····]</string>
     <string name="status_loading">[Łőąďįńg țhę mőďęł ····· ··]</string>
     <string name="status_reading">[Řęąďįńg țhę ąűďįő ····· ··]</string>
@@ -59,6 +62,14 @@
     <string name="status_stopped_at">[Șțőppęď ąț %1$d%% ····]</string>
     <string name="status_done">[Ďőńę ·]</string>
     <string name="status_failed">[Čőűłďń\'ț țřąńșčřįbę ····· ··]</string>
+    <string name="say_transcribing">[Țřąńșčřįbįńg %1$s ·····]</string>
+    <string name="say_part">[%1$d%% țřąńșčřįbęď ·····]</string>
+    <string name="say_done">[Fįńįșhęď țřąńșčřįbįńg %1$s ······]</string>
+    <string name="say_failed">[Čőűłďń\'ț țřąńșčřįbę %1$s ····· ···]</string>
+    <string name="model_label">[Mőďęł: %1$s ····]</string>
+    <string name="language_label">[Łąńgűągę: %1$s ····· ·]</string>
+    <string name="state_on">[Őń]</string>
+    <string name="state_off">[Őff·]</string>
     <string name="no_speech">[Ńő șpęęčh įń țhįș fįłę ······]</string>
     <string name="time_seconds">[%1$sș]</string>
     <string name="real_time">[%1$s× řęął țįmę ····]</string>
@@ -70,6 +81,8 @@
     <string name="recent_remove_item">[Ďęłęțę țřąńșčřįpț ····· ··]</string>
     <string name="recent_remove_note">[Ýőűř őřįgįńął fįłę įșń\'ț ďęłęțęď ····· ····]</string>
     <string name="recent_unreadable">[Čąń\'ț řęąď țhįș țřąńșčřįpț ····· ·]</string>
+    <string name="recent_row">[%1$s, %2$s, %3$s ·]</string>
+    <string name="recent_deleted">[Ďęłęțęď țhę țřąńșčřįpț őf %1$s ····· ··]</string>
     <string name="ask_clear_title">[Čłęąř țhę řęčęńț łįșț? ······]</string>
     <string name="ask_clear_text">[Ąłł řęčęńț țřąńșčřįpțș wįłł bę pęřmąńęńțłý ďęłęțęď. Ýőűř őřįgįńął ąűďįő ąńď vįďęő fįłęș, ąńď ąńý țřąńșčřįpțș ýőű șąvęď, ąřę ńőț ąffęčțęď. ····· ····· ····· ····· ····· ····· ···]</string>
     <string name="ask_clear">[Čłęąř ··]</string>

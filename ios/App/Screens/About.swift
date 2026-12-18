@@ -120,17 +120,33 @@ private struct Credits: View {
     let open: (About.Sheet) -> Void
     @Environment(\.dynamicTypeSize) private var type
 
+    /// How far a link's place to a finger reaches above and below its small
+    /// words, for 44 tall in all (HIG's least): Apple's accessibility audit
+    /// found About's links 15 tall. Less as the text grows, so that the
+    /// links over one another at the larger sizes don't reach into each
+    /// other.
+    private var reach: CGFloat {
+        max(0, (44 - PkType.small.scaled(type) * PkType.small.lineHeight) / 2)
+    }
+
     /// Documentation, Privacy and GitHub
     @ViewBuilder private var links: some View {
         let small = PkType.small
-        linked(L("about_docs"), "https://piquito.net/guide").pk(small)
+        Link(destination: URL(string: "https://piquito.net/guide")!) {
+            linked(L("about_docs"), "https://piquito.net/guide", inert: true).pk(small)
+                .contentShape(Reach(by: reach))
+        }
         Button {
             open(.privacy)
         } label: {
             Text(L("about_privacy")).pk(small).underline().foregroundStyle(Pk.link)
+                .contentShape(Reach(by: reach))
         }
         .buttonStyle(.plain)
-        linked("GitHub", "https://github.com/peterheb/piquito").pk(small)
+        Link(destination: URL(string: "https://github.com/peterheb/piquito")!) {
+            linked("GitHub", "https://github.com/peterheb/piquito", inert: true).pk(small)
+                .contentShape(Reach(by: reach))
+        }
     }
 
     var body: some View {
@@ -156,7 +172,17 @@ private struct Credits: View {
                 )
                 .pk(small)
                 .foregroundStyle(Pk.inkMuted)
-                linked(markdown: L("about_copyright")).pk(small).foregroundStyle(Pk.inkMuted)
+                // the line its license's link, the whole of it, as tall as the
+                // links: its link alone was its words' 15
+                Link(
+                    destination: URL(
+                        string: "https://github.com/peterheb/piquito/blob/main/LICENSE")!
+                ) {
+                    linked(markdown: L("about_copyright"), inert: true).pk(small)
+                        .foregroundStyle(Pk.inkMuted)
+                        .multilineTextAlignment(.leading)
+                        .contentShape(Reach(by: reach))
+                }
                 // on a line, or one over the next where they don't fit, each
                 // word whole: at AX2 on the iPhone SE the line broke
                 // "Documentat" / "ion" (the layout audit, 2026-11-01)
@@ -174,7 +200,9 @@ private struct Credits: View {
                             open(.models)
                         } label: {
                             Text(L("about_models_open")).pk(small).underline().foregroundStyle(
-                                Pk.link)
+                                Pk.link
+                            )
+                            .contentShape(Reach(by: reach))
                         }
                         .buttonStyle(.plain)
                     }
@@ -186,6 +214,7 @@ private struct Credits: View {
                             open(.notices)
                         } label: {
                             Text(L("about_licenses")).pk(small).underline().foregroundStyle(Pk.link)
+                                .contentShape(Reach(by: reach))
                         }
                         .buttonStyle(.plain)
                     }
@@ -255,7 +284,8 @@ private struct Credit<What: View>: View {
 /// desktop's browser and Android slant a face with no italic of its own:
 /// the apps carry none (Android's skew, 0.25).
 @MainActor func linked(
-    markdown: String, style: PkStyle? = nil, size: CGFloat = 0, whole: Bool = false
+    markdown: String, style: PkStyle? = nil, size: CGFloat = 0, whole: Bool = false,
+    inert: Bool = false
 ) -> Text {
     let options = AttributedString.MarkdownParsingOptions(
         interpretedSyntax: .inlineOnlyPreservingWhitespace)
@@ -285,22 +315,24 @@ private struct Credit<What: View>: View {
             }
         }
     }
-    return linked(a)
+    return linked(a, inert: inert)
 }
 
-/// Words that are a link, as the Markdown's are.
-@MainActor func linked(_ text: String, _ url: String) -> Text {
+/// Words that are a link, as the Markdown's are; inert, the look of one
+/// without it, for a Link round them that a finger finds more easily.
+@MainActor func linked(_ text: String, _ url: String, inert: Bool = false) -> Text {
     var a = AttributedString(text)
     a.link = URL(string: url)
-    return linked(a)
+    return linked(a, inert: inert)
 }
 
-@MainActor private func linked(_ source: AttributedString) -> Text {
+@MainActor private func linked(_ source: AttributedString, inert: Bool = false) -> Text {
     var a = source
     let links = a.runs[\.link].compactMap { $0.0 == nil ? nil : $0.1 }
     for r in links {
         a[r].underlineStyle = .single
         a[r].foregroundColor = Pk.link
+        if inert { a[r].link = nil }
     }
     var out = Text(verbatim: "")
     var at = a.startIndex
@@ -600,4 +632,11 @@ private struct NoticeRow: View {
         }
         .padding(.vertical, 3)
     }
+}
+
+/// A control's place to a finger: its box and by more above and below it,
+/// where its words are shorter than a finger is wide (About's links).
+private struct Reach: Shape {
+    let by: CGFloat
+    func path(in r: CGRect) -> Path { Path(r.insetBy(dx: 0, dy: -by)) }
 }

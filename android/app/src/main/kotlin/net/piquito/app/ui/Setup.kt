@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.expand
@@ -749,6 +750,9 @@ fun ModelButton(
             trailing = Icons.down,
             file = own != null,
             held = open,
+            // "Model: Cohere 2B, drop-down list": the name alone said nothing of what it was
+            label = stringResource(R.string.model_label, label),
+            role = Role.DropdownList,
         )
         // the menu's end on the button's, not on the box it hangs past (it
         // stood 15.3 dp in from the button's on rc.3)

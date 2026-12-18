@@ -55,8 +55,14 @@ struct Root: View {
                 // model's download as it goes, but for on the setup screen,
                 // whose own title and bar say it
                 let onSetup = !s.about && t.step == .none && s.setup
+                // a transcription said to VoiceOver as it goes
+                Telling()
                 if !s.managing {
-                    if let u = s.undo {
+                    if let gone = Recents.shared.parting {
+                        UndoToast(text: L("recent_deleted", gone.name)) { Recents.shared.keep() }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 24)
+                    } else if let u = s.undo {
                         UndoToast(text: u.text) { s.undoLast() }
                             .padding(.horizontal, 16)
                             .padding(.bottom, 24)
@@ -176,7 +182,13 @@ struct Root: View {
         // goes on. Back on the screen, a model a download brought while the
         // app was away is prepared
         .onChange(of: phase) {
-            if phase == .background { Player.shared.pause() }
+            if phase == .background {
+                Player.shared.pause()
+                // a transcript deleted with its Undo still offered goes now,
+                // while the app can still do it: one left for later came back
+                // if iOS ended the app meanwhile
+                Recents.shared.letGo()
+            }
             if phase == .active { Transcriber.shared.prepareIfNew() }
         }
         // the models folder put right (Models.start); a download a run before
@@ -496,4 +508,54 @@ struct Root: View {
 /// The speaker whose card is up (AppState.renaming), for the sheet.
 private struct Renaming: Identifiable {
     let id: Int
+}
+
+/// A transcription said to VoiceOver as it goes (the desktop's, app.js,
+/// tell; Android's in MainActivity), which the ring's percentage did only to
+/// one who went to it: its start; 25, 50 and 75%, each at least 20 s after
+/// the last thing said, so that a short one says little more than its start
+/// and end and a long one about every quarter; and its end, finished or
+/// failed, but not stopped, which the person did. A transcript opened again
+/// is done without having run.
+private struct Telling: View {
+    @State private var teller = Teller()
+
+    var body: some View {
+        let t = Transcriber.shared
+        Color.clear
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+            .onChange(of: t.step) { teller.heard(t) }
+            .onChange(of: t.done) { teller.heard(t) }
+    }
+}
+
+/// What Telling has said of the transcription under way so far.
+@MainActor private final class Teller {
+    private var was = Transcriber.Step.none
+    private var told = 0
+    private var at = Date.distantPast
+
+    func heard(_ t: Transcriber) {
+        let step = t.step
+        let running = t.running
+        let wasRunning = was == .loading || was == .reading || was == .transcribing
+        if running && !wasRunning {
+            say(L("say_transcribing", t.name))
+            told = 0
+            at = Date()
+        } else if wasRunning && step == .done {
+            say(L("say_done", t.name))
+        } else if wasRunning && step == .error {
+            say(L("say_failed", t.name))
+        } else if step == .transcribing {
+            let q = min(Int(t.done * 4), 3)
+            if q > told && Date().timeIntervalSince(at) >= 20 {
+                told = q
+                at = Date()
+                say(L("say_part", q * 25))
+            }
+        }
+        was = step
+    }
 }

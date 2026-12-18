@@ -141,7 +141,8 @@ struct SpeakersSwitch: View {
             SwitchFace(on: on, label: label ?? L("speakers_switch"))
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
+        // on or off, as a switch says it (it said Selected, or nothing)
+        .accessibilityValue(L(on ? "state_on" : "state_off"))
         .accessibilityHint(hint)
     }
 }
@@ -203,6 +204,7 @@ struct RunningSpeakers: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
+        .accessibilityValue(L("state_on"))
         .accessibilityHint(L("speakers_turn_off"))
     }
 }
@@ -610,7 +612,10 @@ struct SpeakerBar: View {
             }
         }
         .frame(height: 10)
+        // a picture, which nothing is done with: as a bare element Apple's
+        // accessibility audit took it for a control 10 tall
         .accessibilityLabel(L("speakers_bar"))
+        .accessibilityAddTraits(.isImage)
     }
 }
 
@@ -643,5 +648,7 @@ struct UndoToast: View {
         )
         .shadow(color: .black.opacity(0.18), radius: 12, y: 4)
         .frame(maxWidth: 420)
+        // said to VoiceOver as it comes, its Undo the next thing on the screen
+        .onChange(of: text, initial: true) { say(text) }
     }
 }

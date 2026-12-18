@@ -207,6 +207,8 @@ struct Toast: View {
             Text(text).pk(PkType.ui)
         }
         .foregroundStyle(Pk.termInk)
+        // said to VoiceOver as it comes: a toast said nothing to one
+        .onChange(of: text, initial: true) { say(text) }
         // the check's ink 12.7 in (it starts 2.7 into its 16), the words' end 12
         .padding(.leading, 10)
         .padding(.trailing, 12)
@@ -288,4 +290,23 @@ enum Pseudo {
     static func word(_ key: String) -> String? { table?[key] as? String }
 
     static func forms(_ key: String) -> [String: String]? { table?[key] as? [String: String] }
+}
+
+/// Words said to VoiceOver that the screen does not show as they happen, a
+/// toast's or a transcription's progress (Root, Teller), queued after what
+/// it is saying rather than cutting it off.
+@MainActor func say(_ text: String) {
+    UIAccessibility.post(
+        notification: .announcement,
+        argument: NSAttributedString(
+            string: text, attributes: [.accessibilitySpeechQueueAnnouncement: true]))
+}
+
+/// How long a toast with an Undo stays: 6 s, as Android's; with VoiceOver or
+/// Switch Control running, 20 s, for finding its Undo after hearing it, which
+/// iOS has no setting of its own for (Android asks the person's, Time to
+/// take action).
+@MainActor func undoWait() -> Duration {
+    UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+        ? .seconds(20) : .seconds(6)
 }

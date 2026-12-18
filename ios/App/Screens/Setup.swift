@@ -651,6 +651,8 @@ struct ModelMenu: View {
             .padding(.horizontal, 12)
             .frame(minHeight: 40)
         }
+        // "Model: Cohere 2B": the name alone said nothing of what it was
+        .accessibilityLabel(L("model_label", title))
         // its padding outside it, and the chevron's own 3.5 of its 16 (its stroke's
         // cap in): the chevron's ink on the column's edge, as the desktop's (the
         // layout audit: at -12 it stood 3.5 in)

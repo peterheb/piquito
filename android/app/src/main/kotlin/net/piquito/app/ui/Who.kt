@@ -45,11 +45,16 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
@@ -324,13 +329,24 @@ fun SpeakersSwitch(
     menu: Boolean = false,
 ) {
     val p = pk
+    val onSaid = stringResource(R.string.state_on)
     Box(Modifier.background(p.sunk, Corner).padding(2.dp)) {
         Row(
             Modifier.then(if (on) Modifier.border(1.dp, p.inkMuted, CornerSm) else Modifier)
-                .control(CornerSm, if (on) p.ground else Color.Transparent, role = Role.Switch) {
+                // to TalkBack a switch, on or off, whose tap state says (Hide speakers);
+                // with a menu, a drop-down list that is on: it said "Speakers, Hide speakers,
+                // switch", an action in a state's place, where a tap opened a menu
+                .control(
+                    CornerSm,
+                    if (on) p.ground else Color.Transparent,
+                    role = if (menu) Role.DropdownList else Role.Switch,
+                    action = if (menu) null else state,
+                ) {
                     if (!busy) onClick()
                 }
-                .semantics { stateDescription = state }
+                .semantics {
+                    if (menu) stateDescription = onSaid else toggleableState = ToggleableState(on)
+                }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -784,7 +800,14 @@ fun SpeakerBar(
     val p = pk
     val parts = remember(stretches, upto) { Speakers.parts(stretches, upto) }
     val label = stringResource(R.string.speakers_bar)
-    Canvas(modifier.fillMaxWidth().height(10.dp).semantics { contentDescription = label }) {
+    // a picture to TalkBack, which nothing is done with (iOS's, which Apple's audit took for a
+    // control 10 tall)
+    Canvas(
+        modifier.fillMaxWidth().height(10.dp).semantics {
+            contentDescription = label
+            role = Role.Image
+        }
+    ) {
         if (duration <= 0) return@Canvas
         val dp = density
         if (exact) {
@@ -828,6 +851,8 @@ fun UndoToast(text: String, onUndo: () -> Unit, modifier: Modifier = Modifier) {
     val p = pk
     Row(
         modifier
+            // its words and its Undo read by TalkBack as it appears, as a snackbar's are
+            .semantics { liveRegion = LiveRegionMode.Polite }
             .widthIn(max = 420.dp)
             .background(p.term, Corner)
             .border(1.dp, p.toastEdge, Corner)

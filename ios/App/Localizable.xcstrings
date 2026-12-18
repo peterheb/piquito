@@ -1109,6 +1109,17 @@
         }
       }
     },
+    "language_label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language: %1$@"
+          }
+        }
+      }
+    },
     "link_failed": {
       "extractionState": "manual",
       "localizations": {
@@ -1805,6 +1816,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not a Piquito model"
+          }
+        }
+      }
+    },
+    "model_label": {
+      "extractionState": "manual",
+      "comment": "to a screen reader, what the words on the start screen's model button and under a transcript's name are",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model: %1$@"
           }
         }
       }
@@ -2882,6 +2905,18 @@
         }
       }
     },
+    "recent_deleted": {
+      "extractionState": "manual",
+      "comment": "the desktop's recent.deleted",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deleted the transcript of %1$@"
+          }
+        }
+      }
+    },
     "recent_remove": {
       "extractionState": "manual",
       "localizations": {
@@ -2912,6 +2947,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your original file isn't deleted"
+          }
+        }
+      }
+    },
+    "recent_row": {
+      "extractionState": "manual",
+      "comment": "a recent transcript's row to a screen reader: its name, its length in words, and when it was transcribed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, %3$@"
           }
         }
       }
@@ -3129,6 +3176,30 @@
         }
       }
     },
+    "rotor_matches": {
+      "extractionState": "manual",
+      "comment": "VoiceOver's rotor over a transcript: the sentences a search finds",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matches"
+          }
+        }
+      }
+    },
+    "rotor_turns": {
+      "extractionState": "manual",
+      "comment": "VoiceOver's rotor over a transcript: the first sentence of each speaker's turn, by the speaker's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speakers"
+          }
+        }
+      }
+    },
     "save_failed": {
       "extractionState": "manual",
       "comment": "the desktop's save.failed",
@@ -3173,6 +3244,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Saved %1$@"
+          }
+        }
+      }
+    },
+    "say_done": {
+      "extractionState": "manual",
+      "comment": "the desktop's say.done",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished transcribing %1$@"
+          }
+        }
+      }
+    },
+    "say_failed": {
+      "extractionState": "manual",
+      "comment": "the desktop's say.failed",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't transcribe %1$@"
+          }
+        }
+      }
+    },
+    "say_part": {
+      "extractionState": "manual",
+      "comment": "the desktop's say.part",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld%% transcribed"
+          }
+        }
+      }
+    },
+    "say_transcribing": {
+      "extractionState": "manual",
+      "comment": "said to a screen reader as a transcription goes: its start, each quarter at least 20 seconds after the last thing said, and its end; the desktop's say.transcribing",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Transcribing %1$@"
           }
         }
       }
@@ -3947,6 +4066,29 @@
         }
       }
     },
+    "state_off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "state_on": {
+      "extractionState": "manual",
+      "comment": "a transcript's Speakers button, whose menu turns them on and off, to a screen reader",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        }
+      }
+    },
     "stats_transcribed": {
       "extractionState": "manual",
       "comment": "under a finished transcript: %3$s the model, \"Cohere nano\"; %1$s the time; %2$s the pace, \"85× real time\"; the desktop's stats.transcribed",
@@ -4092,6 +4234,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@s"
+          }
+        }
+      }
+    },
+    "times_action": {
+      "extractionState": "manual",
+      "comment": "what a tap on the time does, for TalkBack's \"Double-tap to …\" after the time (iOS says times_tip there)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "choose seconds or frames"
           }
         }
       }
@@ -4621,6 +4775,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unmute"
+          }
+        }
+      }
+    },
+    "wave_at": {
+      "extractionState": "manual",
+      "comment": "where the playhead is, spoken, its times in words: \"1 minute, 23 seconds of 12 minutes, 52 seconds\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ of %2$@"
+          }
+        }
+      }
+    },
+    "wave_position": {
+      "extractionState": "manual",
+      "comment": "the waveform, to a screen reader: a slider whose value is where the playhead is",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Playback position"
           }
         }
       }

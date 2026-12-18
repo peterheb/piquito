@@ -28,6 +28,9 @@ struct Work: View {
     /// keyboard up: 160 at the default text size, scaled as the text is
     /// (Android's 160 dp, Dp.withText)
     @ScaledMetric(relativeTo: .body) private var least: CGFloat = 160
+    /// the text size the person chose, which the transcript follows past the
+    /// app's largest (PiquitoApp.largest)
+    @Environment(\.chosenSize) private var chosen
     /// the width it is given 600 or more: its edges 24, as the desktop's wide
     /// work and Material's; 16 under that, a phone's (the layout audit,
     /// 2026-11-01)
@@ -238,6 +241,10 @@ struct Work: View {
             ) { time, play in
                 seek(time, play: play)
             }
+            // the sentences, what the screen is for, at every size the person
+            // can choose; the header, strip and controls stop at the app's
+            // largest (PiquitoApp.largest)
+            .dynamicTypeSize(chosen)
         }
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
@@ -473,9 +480,11 @@ private struct Made: View {
             }
             .foregroundStyle(Pk.inkMuted)
             .frame(minHeight: 28)
-            .contentShape(Rectangle())
+            // 44 tall to a finger round its 28 (HIG's least)
+            .contentShape(Rectangle().inset(by: -8))
         }
-        .accessibilityLabel(words)
+        // what its word is: "English" alone said nothing of what it was
+        .accessibilityLabel(L(lang.isEmpty ? "model_label" : "language_label", words))
     }
 }
 
@@ -616,6 +625,8 @@ struct FindLine: View {
                             SwitchFace(on: s.on, label: L("speakers_switch"), menu: true)
                         }
                         .fixedSize()
+                        // whether they are shown: a menu's button said only its word
+                        .accessibilityValue(L(s.on ? "state_on" : "state_off"))
                         .accessibilityHint(s.hint)
                     } else {
                         SpeakersSwitch(on: s.on, busy: s.busy, hint: s.hint, action: s.toggle)
@@ -635,6 +646,9 @@ struct FindLine: View {
                     IconButton(icon: .search, label: L("find_label"), kind: .ghost) {
                         f.open = true
                     }
+                    // Cmd+F with a keyboard, as the desktop's (FindField has it
+                    // while it is up)
+                    .keyboardShortcut("f", modifiers: .command)
                 }
                 if let o, inline { onlySwitch(o) }
             }
@@ -1004,6 +1018,23 @@ private struct Rows: View {
             // a new one lays them out from its top, and keep or the match's
             // reveal takes the reader to their sentence
             .id(view)
+            // VoiceOver's rotor goes speaker to speaker through a long
+            // transcript, each turn's first sentence by its speaker's name,
+            // and match to match through a search's, where a swipe went
+            // sentence by sentence; the lazy list scrolls to the one chosen
+            // (its rows' ids, the ForEach's)
+            .accessibilityRotor(Text(L("rotor_turns"))) {
+                ForEach(v.turns ? shown.filter { Speakers.turnStarts(rows, $0) } : [], id: \.self) {
+                    i in
+                    AccessibilityRotorEntry(
+                        Text(rows[i].speaker.map { Speakers.nameOf(v.names, $0) } ?? ""), id: i)
+                }
+            }
+            .accessibilityRotor(Text(L("rotor_matches"))) {
+                ForEach(shown.filter { marks[$0]?.isEmpty == false }, id: \.self) { i in
+                    AccessibilityRotorEntry(Text(rows[i].text), id: i)
+                }
+            }
             .onScrollTargetVisibilityChange(idType: Int.self) { seen = $0.sorted() }
             .onScrollGeometryChange(for: CGFloat.self) {
                 $0.containerSize.height

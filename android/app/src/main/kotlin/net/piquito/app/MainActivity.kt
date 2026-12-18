@@ -16,10 +16,12 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import android.system.Os
 import android.util.Log
 import android.view.KeyEvent
+import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -80,6 +82,7 @@ import net.piquito.app.ui.PiquitoTheme
 import net.piquito.app.ui.Ready
 import net.piquito.app.ui.ReadyActions
 import net.piquito.app.ui.STEADY
+import net.piquito.app.ui.Said
 import net.piquito.app.ui.SavedSpeakers
 import net.piquito.app.ui.Setup
 import net.piquito.app.ui.SetupActions
@@ -155,6 +158,15 @@ class MainActivity : ComponentActivity() {
     private var toast by mutableStateOf<String?>(null)
     /** An edit of the speakers that Undo takes back, and what its toast says (Speakers). */
     private var undo by mutableStateOf<Pair<String, Speakers.Before>?>(null)
+    /**
+     * what was last said to a screen reader (ui/Controls.kt, Said), and its count, for a new one
+     */
+    private var said by mutableStateOf<Pair<Int, String>?>(null)
+
+    private fun say(text: String) {
+        said = (said?.first ?: 0) + 1 to text
+    }
+
     /** the last change undo was, kept past its toast for the Speakers menu (SpeakersView.undo) */
     private var last by mutableStateOf<Pair<String, Speakers.Before>?>(null)
     /** The speaker whose card is up (SpeakerCard). */
@@ -348,8 +360,27 @@ class MainActivity : ComponentActivity() {
     // window's resize, which make the screen anew; the transcription goes on
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations) Player.pause(this)
+        if (!isChangingConfigurations) {
+            Player.pause(this)
+            // a transcript deleted with its Undo still offered goes now, while the app can
+            // still do it: one left for later came back if Android ended the app meanwhile
+            Recents.letGo(this)
+        }
     }
+
+    /**
+     * How long a toast with an Undo stays: 6 s, or the longer time the person has asked of Android
+     * for anything to be acted on (Accessibility, Time to take action), which a screen reader's
+     * user may need to find it.
+     */
+    private fun undoTime(): Long =
+        getSystemService(AccessibilityManager::class.java)
+            ?.getRecommendedTimeoutMillis(
+                6000,
+                AccessibilityManager.FLAG_CONTENT_TEXT or
+                    AccessibilityManager.FLAG_CONTENT_CONTROLS,
+            )
+            ?.toLong() ?: 6000L
 
     @Composable
     private fun App() {
@@ -521,9 +552,57 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(Transcriber.id) { last = null }
         LaunchedEffect(undo) {
             if (undo != null) {
-                delay(6000)
+                delay(undoTime())
                 undo = null
             }
+        }
+        // gone 8 s after it is said, so that TalkBack moving through the screen does not meet it
+        LaunchedEffect(said) {
+            if (said != null) {
+                delay(8000)
+                said = null
+            }
+        }
+        // A transcription said to a screen reader as it goes (app.js, tell), which the ring's
+        // percentage did only to one who went to it: its start; 25, 50 and 75%, each at least
+        // 20 s after the last thing said, so that a short one says little more than its start
+        // and end and a long one about every quarter; and its end, finished or failed, but not
+        // stopped, which the person did. A transcript opened again is done without running.
+        LaunchedEffect(Unit) {
+            var was = Transcriber.step
+            var told = 0
+            var at = 0L
+            fun running(step: String) =
+                step == "loading" || step == "reading" || step == "transcribing"
+            snapshotFlow { Transcriber.step to Transcriber.done }
+                .collect { (step, done) ->
+                    val now = SystemClock.elapsedRealtime()
+                    val name = Transcriber.name
+                    when {
+                        running(step) && !running(was) -> {
+                            say(getString(R.string.say_transcribing, name))
+                            told = 0
+                            at = now
+                        }
+                        running(was) && step == "done" -> say(getString(R.string.say_done, name))
+                        running(was) && step == "error" -> say(getString(R.string.say_failed, name))
+                        step == "transcribing" -> {
+                            val q = (done * 4).toInt().coerceAtMost(3)
+                            if (q > told && now - at >= 20_000) {
+                                told = q
+                                at = now
+                                say(getString(R.string.say_part, q * 25))
+                            }
+                        }
+                    }
+                    was = step
+                }
+        }
+        // a deleted transcript's Undo, as long, and then the transcript gone for good
+        LaunchedEffect(Recents.parting) {
+            val gone = Recents.parting ?: return@LaunchedEffect
+            delay(undoTime())
+            if (Recents.parting === gone) Recents.letGo(this@MainActivity)
         }
         // the speaker model downloaded for the button on a transcript: the
         // speakers of the transcript shown found, where it has none (app.js,
@@ -584,7 +663,7 @@ class MainActivity : ComponentActivity() {
                 // copy goes with the row, and left open it could not play (app.js, forget)
                 forget = { id ->
                     if (t.id == id && !t.running) back()
-                    Recents.forget(this@MainActivity, id)
+                    Recents.part(this@MainActivity, id)
                 },
                 clear = { Recents.clear(this@MainActivity) },
                 speakers =
@@ -641,18 +720,27 @@ class MainActivity : ComponentActivity() {
                     error = t.error,
                     why = t.why,
                     locate = if (t.locate) ({ locate.launch(MEDIA) }) else null,
-                    // the language heard, else the one a one-language model writes, else its name
+                    // the language heard, else the one a one-language model writes, else its name;
+                    // and to a screen reader which of them it is
                     made =
                         Models.offers
                             .find { it.name == t.model }
                             .let { o ->
                                 val one = o?.languages?.singleOrNull()
-                                when {
-                                    t.language.isNotEmpty() -> Redo.name(t.language)
-                                    one != null -> Redo.name(one)
-                                    o != null -> Models.label(resources, o.key)
-                                    else -> t.model.substringAfterLast('/').substringBeforeLast('.')
-                                }
+                                val language = t.language.ifEmpty { one ?: "" }
+                                val words =
+                                    when {
+                                        language.isNotEmpty() -> Redo.name(language)
+                                        o != null -> Models.label(resources, o.key)
+                                        else ->
+                                            t.model.substringAfterLast('/').substringBeforeLast('.')
+                                    }
+                                words to
+                                    getString(
+                                        if (language.isNotEmpty()) R.string.language_label
+                                        else R.string.model_label,
+                                        words,
+                                    )
                             },
                     // and Clean where it was written so (app.js, statsHtml)
                     stats =
@@ -921,7 +1009,7 @@ class MainActivity : ComponentActivity() {
                     )
                 else if (sided)
                     Side(
-                        Recents.items,
+                        Recents.shown,
                         readyActions,
                         if (t.step.isEmpty()) null
                         else
@@ -935,15 +1023,23 @@ class MainActivity : ComponentActivity() {
                         model,
                         work,
                     )
-                else if (t.step.isEmpty()) Ready(Recents.items, readyActions, model) else work()
+                else if (t.step.isEmpty()) Ready(Recents.shown, readyActions, model) else work()
+                Said(said, Modifier.align(Alignment.TopStart))
                 // over Manage models while it is up, which has it too
                 if (!managing) {
                     val foot = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp)
                     val u = undo
+                    val gone = Recents.parting
                     val said = toast
                     // not on the setup screen, whose own title and bar say it
                     val note = speakersNote().takeUnless { !about && t.step.isEmpty() && setup }
                     when {
+                        gone != null ->
+                            UndoToast(
+                                getString(R.string.recent_deleted, gone.name),
+                                Recents::keep,
+                                foot,
+                            )
                         u != null ->
                             UndoToast(
                                 u.first,
