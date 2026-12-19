@@ -2390,8 +2390,10 @@ function setupList(langs) {
   return st.catalog.map((m, i) => ({
     name: m.name,
     recommended: i === 0,
-    larger_for: null,
+    why: null,
     dots: langs.map((l) => [l, m.languages.includes(l) ? 0 : null]),
+    only: [],
+    bolts: 0,
     bytes: m.bytes,
     slow: false,
   }));

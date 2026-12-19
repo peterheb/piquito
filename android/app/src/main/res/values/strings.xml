@@ -198,11 +198,14 @@
     <string name="catalog_cohere_nano_about">14 languages, including Chinese and Japanese</string>
     <string name="catalog_cohere">Cohere 2B</string>
     <string name="catalog_cohere_about">14 languages, more accurate than nano</string>
+    <string name="catalog_gigaam">GigaAM</string>
+    <string name="catalog_gigaam_about">20 languages, including Russian and Kazakh</string>
     <!-- each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's -->
     <string name="catalog_english_full">Parakeet TDT 0.6B v2</string>
     <string name="catalog_multilingual_full">Parakeet Ultra</string>
     <string name="catalog_cohere_nano_full">Cohere Transcribe 2 Nano</string>
     <string name="catalog_cohere_full">Cohere Transcribe 2 (2B)</string>
+    <string name="catalog_gigaam_full">GigaAM Multilingual v2</string>
     <!-- Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12 -->
     <string name="mark_gap">No words for %1$s of speech</string><!-- mark.gap -->
     <string name="mark_sparse">Few words for %1$s of speech</string><!-- mark.sparse -->

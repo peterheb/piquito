@@ -67,8 +67,13 @@ typedef struct {
     size_t cap;
 } pk_hbuf;
 
-/* n tokens as what was heard, in b: 0, or -1 if memory runs out */
-int  pk_heard_of(const pk_model *m, const char *language, const pk_ftok *t, long n, pk_hbuf *b, pk_heard *out);
+/* n tokens as what was heard, in b: 0, or -1 if memory runs out. starts:
+ * NULL, or for each token 1 where a word starts whatever its piece, the
+ * first token of each stretch heard on its own that the tokens were spliced
+ * from (core/transcribe.c's chunk and its retries), and the text has a
+ * space before it */
+int  pk_heard_of(const pk_model *m, const char *language, const pk_ftok *t, long n, const unsigned char *starts,
+                 pk_hbuf *b, pk_heard *out);
 /* A heard's tokens back in steps, in b->ft: 0, or -1 */
 int  pk_heard_ftoks(const pk_model *m, const pk_heard *h, pk_hbuf *b);
 void pk_hbuf_free(pk_hbuf *b);
@@ -104,6 +109,8 @@ struct pk_asr {
      * the forced aligner's that times its words (pk_asr_use_aligner), or
      * NULL: both freed with the transcriber */
     struct pk_qwen *qw, *aligner;
+    /* A GigaAM Multilingual v2 model's engine (core/gigaam.h), where m is one */
+    struct pk_gigaam *ga;
     /* What the caller said of the recording (pk_asr_set_ask); language is a
      * copy */
     pk_ask ask;
@@ -130,20 +137,22 @@ struct pk_asr {
     struct pk_qnn *qnn;
     /* Opportunistic GPU encoder (gpu/gpu.h): mode 0=off, 1=auto, 2=force;
      * opened lazily on first encode unless disabled or an NPU is set. */
-    int                gpu_mode;
-    int                gpu_tried;
-    struct pk_gpu_asr *gpu;
-    pk_gpu_info        gpu_info;
+    int                   gpu_mode;
+    int                   gpu_tried;
+    struct pk_gpu_asr    *gpu;
+    struct pk_gpu_gigaam *gpu_ga;
+    pk_gpu_info           gpu_info;
     /* Batched GPU encoder slots (asr.c, gpu_chunks): up to 4 chunks per submit,
      * double-buffered encoder outputs + 4 lightweight decoder workers for
      * overlapped parallel CPU decoding behind the next GPU batch. */
-    float             *gpu_feat[4];
-    float             *gpu_x[2][4];
-    float             *gpu_fproj[4];
-    int8_t            *gpu_aq[4];
-    float             *gpu_ad[4];
-    pk_asr            *gpu_dec[4];
-    size_t             gpu_cap;
+    float                *gpu_feat[4];
+    float                *gpu_x[2][4];
+    float                *gpu_fproj[4];
+    int8_t               *gpu_aq[4];
+    float                *gpu_ad[4];
+    pk_asr               *gpu_dec[4];
+    struct pk_gigaam     *gpu_ga_dec[4];
+    size_t                gpu_cap;
     /* A recording's chunks several at once (core/asr.c, run_lanes): at
      * most `lanes`, lane j > 0 a transcriber of its own on this one's
      * model, made the first time a run needs it, lane 0 this one; `drive`

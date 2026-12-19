@@ -661,6 +661,7 @@ object Models {
                 "multilingual" -> R.string.catalog_multilingual
                 "cohere-nano" -> R.string.catalog_cohere_nano
                 "cohere" -> R.string.catalog_cohere
+                "gigaam" -> R.string.catalog_gigaam
                 else -> return key
             }
         )
@@ -676,6 +677,7 @@ object Models {
                 "multilingual" -> R.string.catalog_multilingual_full
                 "cohere-nano" -> R.string.catalog_cohere_nano_full
                 "cohere" -> R.string.catalog_cohere_full
+                "gigaam" -> R.string.catalog_gigaam_full
                 else -> return key
             }
         )
@@ -687,6 +689,7 @@ object Models {
                 "multilingual" -> R.string.catalog_multilingual_about
                 "cohere-nano" -> R.string.catalog_cohere_nano_about
                 "cohere" -> R.string.catalog_cohere_about
+                "gigaam" -> R.string.catalog_gigaam_about
                 else -> return ""
             }
         )

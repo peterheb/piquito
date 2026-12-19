@@ -158,9 +158,15 @@ pub struct Entry {
     /// and Transcribe again's Transcript choice is offered for it.
     pub clean: bool,
     /// Its error rate in a language on an internal set of everyday
-    /// recordings, a fraction (models.json's everyday): what
-    /// editions::recommend and the accuracy dots go by.
+    /// recordings, a fraction (models.json's everyday), and its accuracy
+    /// there in units, 0 to 5 (models.json's meter): what
+    /// editions::recommend and the lists' meter go by.
     pub everyday: &'static [(&'static str, f64)],
+    pub units: &'static [(&'static str, u8)],
+    /// Its real-time factor on each class of device (editions::Class), the
+    /// slowest measured in it or an estimate (models.json's speed), 0 for
+    /// none: what its bolts are (editions::bolts).
+    pub speed: [f64; 6],
     /// The ways to run it (editions::Edition): the CPU's, its whole .pkf,
     /// first, and one for each NPU it has an encoder for.
     pub editions: &'static [Edition],
@@ -339,15 +345,18 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// better in 23 of them), and on long recordings 18% below v3's with the
 /// retry on (libpiquito's PKT-47, Studio, 2026-11-17).
 ///
-/// Cohere Transcribe 2 from 1.0. Which one a person starts on is
-/// editions::recommend's, libpiquito's ed_best: the smallest that covers their
-/// languages, so nano for English and most of the fourteen, and the 2B
-/// where it makes 1.5 fewer errors in 100 in one of them and runs fast
-/// here (Chinese, Portuguese, Greek, Polish, Arabic). The table is
+/// Cohere Transcribe 2 from 1.0, GigaAM Multilingual v2 from 1.1. Which one
+/// a person starts on is editions::recommend's, libpiquito's ed_best: of
+/// those offered for their languages, the ones that run well here (2 bolts
+/// or more), then the most accurate by units, then the fastest, then the
+/// smaller download. So nano for English and most of the fourteen; the 2B
+/// for Chinese, Greek, Polish, Portuguese and Arabic where it runs well;
+/// GigaAM for Russian, Romanian and the CIS languages only it lists; Ultra
+/// for the European languages only Parakeet lists. The table is
 /// libpiquito's tests/best.tsv.
 ///
-/// The lists of models show them in this order: the recommended first,
-/// v2 last.
+/// The lists of models show them in editions::ranked's order: the
+/// recommended first, then by coverage, units, bolts and download.
 pub const CATALOG: &[Entry] = &[
     Entry {
         name: "cohere-transcribe-2.0-nano",
@@ -362,6 +371,8 @@ pub const CATALOG: &[Entry] = &[
         by: COHERE_TRANSCRIBE_2_0_NANO_BY,
         clean: writes_clean(COHERE_TRANSCRIBE_2_0_NANO_FAMILY),
         everyday: COHERE_TRANSCRIBE_2_0_NANO_EVERYDAY,
+        units: COHERE_TRANSCRIBE_2_0_NANO_UNITS,
+        speed: COHERE_TRANSCRIBE_2_0_NANO_SPEED,
         editions: COHERE_TRANSCRIBE_2_0_NANO,
     },
     Entry {
@@ -377,6 +388,8 @@ pub const CATALOG: &[Entry] = &[
         by: COHERE_TRANSCRIBE_2_0_BY,
         clean: writes_clean(COHERE_TRANSCRIBE_2_0_FAMILY),
         everyday: COHERE_TRANSCRIBE_2_0_EVERYDAY,
+        units: COHERE_TRANSCRIBE_2_0_UNITS,
+        speed: COHERE_TRANSCRIBE_2_0_SPEED,
         editions: COHERE_TRANSCRIBE_2_0,
     },
     Entry {
@@ -394,7 +407,27 @@ pub const CATALOG: &[Entry] = &[
         by: PARAKEET_ULTRA_BY,
         clean: writes_clean(PARAKEET_ULTRA_FAMILY),
         everyday: PARAKEET_ULTRA_EVERYDAY,
+        units: PARAKEET_ULTRA_UNITS,
+        speed: PARAKEET_ULTRA_SPEED,
         editions: PARAKEET_ULTRA,
+    },
+    Entry {
+        name: "gigaam-multilingual-v2",
+        key: "gigaam",
+        label: "GigaAM",
+        // Dutch is withheld (models.json): it writes speaker labels no one said
+        about: "20 languages, Russian, Kazakh, Uzbek and Georgian among them",
+        languages: GIGAAM_MULTILINGUAL_V2_LANGUAGES,
+        accuracy: "",
+        measured: GIGAAM_MULTILINGUAL_V2_MEASURED,
+        released: GIGAAM_MULTILINGUAL_V2_RELEASED,
+        family: GIGAAM_MULTILINGUAL_V2_FAMILY,
+        by: GIGAAM_MULTILINGUAL_V2_BY,
+        clean: writes_clean(GIGAAM_MULTILINGUAL_V2_FAMILY),
+        everyday: GIGAAM_MULTILINGUAL_V2_EVERYDAY,
+        units: GIGAAM_MULTILINGUAL_V2_UNITS,
+        speed: GIGAAM_MULTILINGUAL_V2_SPEED,
+        editions: GIGAAM_MULTILINGUAL_V2,
     },
     Entry {
         name: "parakeet-tdt-0.6b-v2",
@@ -409,6 +442,8 @@ pub const CATALOG: &[Entry] = &[
         by: PARAKEET_TDT_0_6B_V2_BY,
         clean: writes_clean(PARAKEET_TDT_0_6B_V2_FAMILY),
         everyday: PARAKEET_TDT_0_6B_V2_EVERYDAY,
+        units: PARAKEET_TDT_0_6B_V2_UNITS,
+        speed: PARAKEET_TDT_0_6B_V2_SPEED,
         editions: PARAKEET_TDT_0_6B_V2,
     },
 ];
@@ -437,6 +472,8 @@ pub const RETIRED: &[Retired] = &[Retired {
         by: PARAKEET_TDT_0_6B_V3_BY,
         clean: writes_clean(PARAKEET_TDT_0_6B_V3_FAMILY),
         everyday: PARAKEET_TDT_0_6B_V3_EVERYDAY,
+        units: PARAKEET_TDT_0_6B_V3_UNITS,
+        speed: PARAKEET_TDT_0_6B_V3_SPEED,
         editions: PARAKEET_TDT_0_6B_V3,
     },
     by: "parakeet-ultra",

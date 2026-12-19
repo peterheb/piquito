@@ -70,6 +70,8 @@ const CORE: &[&str] = &[
     "qwen_encoder.c",
     "qwen_decoder.c",
     "qwen_text.c",
+    // GigaAM Multilingual v2 (core/gigaam.h)
+    "gigaam.c",
 ];
 
 /// A function in the instructions a backend's assembly names for itself,
@@ -328,8 +330,10 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
                     .collect()
             })
             .unwrap_or_default();
-        // and on everyday recordings, a language's error rate as a fraction:
-        // what editions::recommend and its dots go by
+        // and on everyday recordings, a language's error rate as a fraction,
+        // and its accuracy units there (meter, which libpiquito's
+        // tools/catalog.py writes from them and checks): what
+        // editions::recommend and the list's meter go by
         let everyday: Vec<String> = m
             .get("everyday")
             .and_then(Value::as_object)
@@ -345,6 +349,46 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
                     .collect()
             })
             .unwrap_or_default();
+        let units: Vec<String> = m
+            .get("meter")
+            .and_then(Value::as_object)
+            .map(|meter| {
+                meter
+                    .iter()
+                    .map(|(lang, row)| {
+                        let units = row
+                            .get("units")
+                            .and_then(Value::as_u64)
+                            .filter(|&u| u <= 5)
+                            .unwrap_or_else(|| panic!("{src}: {name}'s units for {lang}"));
+                        format!("({lang:?}, {units})")
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        // its real-time factor on each class of device (editions::Class's
+        // order), 0 for a class with none
+        let speed: Vec<String> = [
+            "npu-coreml",
+            "npu-qnn",
+            "gpu",
+            "cpu-computer",
+            "cpu-small",
+            "cpu-phone",
+        ]
+        .iter()
+        .map(|class| {
+            let x = m
+                .get("speed")
+                .and_then(|s| s.get(class))
+                .map_or(0.0, |row| {
+                    row.get("x")
+                        .and_then(Value::as_f64)
+                        .unwrap_or_else(|| panic!("{src}: {name}'s speed on {class}"))
+                });
+            format!("{x:?}")
+        })
+        .collect();
         let released = m
             .get("released")
             .map_or(String::new(), |r| s(r, "a release"));
@@ -359,9 +403,13 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
              pub const {upper}_RELEASED: &str = {released:?};\n\
              pub const {upper}_FAMILY: &str = {family:?};\n\
              pub const {upper}_BY: &str = {by:?};\n\
-             pub const {upper}_EVERYDAY: &[(&str, f64)] = &[{}];\n",
+             pub const {upper}_EVERYDAY: &[(&str, f64)] = &[{}];\n\
+             pub const {upper}_UNITS: &[(&str, u8)] = &[{}];\n\
+             pub const {upper}_SPEED: [f64; 6] = [{}];\n",
             measured.join(", "),
             everyday.join(", "),
+            units.join(", "),
+            speed.join(", "),
         );
         names.push(name);
     }
@@ -518,7 +566,7 @@ fn diarizer(
 /// through offered as models.json goes: what the app offers of it, for the
 /// test that holds the app to tests/editions-rules.tsv (editions.rs),
 /// RULES, each model it offers with its editions, languages, rows,
-/// release and everyday rates
+/// release, everyday rates, units and speeds
 fn rules(json: &Path, engine: [u64; 3], out: &Path) {
     let text = std::fs::read_to_string(json).expect("libpiquito's tests/editions-rules.json");
     let v: serde_json::Value =
@@ -531,16 +579,18 @@ fn rules(json: &Path, engine: [u64; 3], out: &Path) {
     let names = offered("tests/editions-rules.json", &v, engine, &mut rs);
     let _ = writeln!(
         rs,
-        "/// a model: name, editions, languages, rows, release, everyday rates\n\
+        "/// a model: name, editions, languages, rows, release, everyday rates,\n\
+         /// units and speeds\n\
          pub type Rule = (\n    &'static str,\n    &'static [Edition],\n    &'static [&'static str],\n    \
-         &'static [(&'static str, f64)],\n    &'static str,\n    &'static [(&'static str, f64)],\n);\n\n\
+         &'static [(&'static str, f64)],\n    &'static str,\n    &'static [(&'static str, f64)],\n    \
+         &'static [(&'static str, u8)],\n    [f64; 6],\n);\n\n\
          pub const RULES: &[Rule] = &["
     );
     for n in &names {
         let u = ident(n);
         let _ = writeln!(
             rs,
-            "    ({n:?}, {u}, {u}_LANGUAGES, {u}_MEASURED, {u}_RELEASED, {u}_EVERYDAY),"
+            "    ({n:?}, {u}, {u}_LANGUAGES, {u}_MEASURED, {u}_RELEASED, {u}_EVERYDAY, {u}_UNITS, {u}_SPEED),"
         );
     }
     let _ = writeln!(rs, "];");
@@ -783,6 +833,7 @@ fn main() {
             "cu_diar.c",
             "cu_cohere.c",
             "cu_qwen.c",
+            "cu_gigaam.c",
         ] {
             core.file(root.join("gpu").join(f));
         }
@@ -793,6 +844,7 @@ fn main() {
             "vk_diar.c",
             "vk_cohere.c",
             "vk_qwen.c",
+            "vk_gigaam.c",
         ] {
             core.file(root.join("gpu").join(f));
         }

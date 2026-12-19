@@ -352,6 +352,39 @@
         }
       }
     },
+    "catalog_gigaam": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GigaAM"
+          }
+        }
+      }
+    },
+    "catalog_gigaam_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "20 languages, including Russian and Kazakh"
+          }
+        }
+      }
+    },
+    "catalog_gigaam_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GigaAM Multilingual v2"
+          }
+        }
+      }
+    },
     "catalog_multilingual": {
       "extractionState": "manual",
       "localizations": {

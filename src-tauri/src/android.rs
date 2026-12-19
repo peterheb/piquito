@@ -1519,8 +1519,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_copyOf<'a>(
 /// Engine.ranked(dir, device, languages): the catalog for the languages
 /// someone speaks (a JSON array of codes, the first the one spoken most),
 /// as JSON in the order the screens list it, each model with whether it is
-/// the recommended one and the language that took it larger, its dots in
-/// each language, its download here and whether it would be slow here
+/// the recommended one and why, its accuracy units in each language, its
+/// bolts and download here and whether it would be slow here
 /// (editions::ranked).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_piquito_app_Engine_ranked<'a>(

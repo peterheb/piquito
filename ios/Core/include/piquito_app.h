@@ -27,8 +27,10 @@ char *pkapp_backend(void);
 char *pkapp_catalog(const char *dir, const char *device);
 /* The catalog for languages (a JSON array of codes, the first the one
  * spoken most), in the order the screens list it: [{"name", "recommended",
- * "larger_for" (a language, or null), "dots": [[language, 0-5 or null for
- * one it lacks]], "bytes", "slow"}] (editions::ranked) */
+ * "why" ("only", "runs_well", "accurate", "faster", "smaller", or null for
+ * all but the recommended), "dots": [[language, accuracy units 0-5, or
+ * null for one it lacks]], "only": [languages it alone is offered for],
+ * "bolts" (1-3), "bytes", "slow"}] (editions::ranked) */
 char *pkapp_ranked(const char *dir, const char *device, const char *languages);
 /* The catalog or retired model a file of bytes with this SHA-256 is:
  * {"name", "key", "file"}, file its whole .pkf's name in the models folder,

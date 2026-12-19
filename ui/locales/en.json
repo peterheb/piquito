@@ -94,6 +94,9 @@
   "catalog.cohere": "Cohere 2B",
   "catalog.cohere.about": "14 languages, more accurate than nano",
   "catalog.cohere.full": "Cohere Transcribe 2 (2B)",
+  "catalog.gigaam": "GigaAM",
+  "catalog.gigaam.about": "20 languages, including Russian and Kazakh",
+  "catalog.gigaam.full": "GigaAM Multilingual v2",
   "catalog.parakeet-tdt-0.6b-v3": "Parakeet v3",
   "models.replaced": "{label} replaces Parakeet v3",
 

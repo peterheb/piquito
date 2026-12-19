@@ -1046,7 +1046,7 @@ fn entry(m: &str) -> Result<&'static model::Entry, String> {
 }
 
 /// Why m names no model, with the model it likely means where there is one:
-/// the only name that contains it ("nano", "v2"), or the model whose label
+/// the only name that contains it ("nano", "gigaam"), or the model whose label
 /// or key it is, as the window and older versions named them ("Cohere 2B",
 /// "english"). A suggestion only; the command still ends 2.
 fn unknown(m: &str) -> String {
@@ -1453,7 +1453,10 @@ mod tests {
             ("Cohere nano", Some(nano)),
             ("cohere-nano", Some(nano)),
             ("ultra", Some("parakeet-ultra")),
-            ("v2", Some("parakeet-tdt-0.6b-v2")),
+            ("0.6b-v2", Some("parakeet-tdt-0.6b-v2")),
+            ("gigaam", Some("gigaam-multilingual-v2")),
+            // in Parakeet v2's name and GigaAM's
+            ("v2", None),
             ("cohere", None),
             ("2.0", None),
         ] {
