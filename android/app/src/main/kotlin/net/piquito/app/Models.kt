@@ -137,18 +137,20 @@ class Copy(val name: String, val got: Long, val total: Long, val checking: Boole
 
 /**
  * A model as the ranked list has it for the person's languages (editions.rs, Ranked): whether it is
- * the one recommended, and the language it is the larger model for, where that is why ("for
- * Chinese"); its dots in each language, 0 where it takes the language but has no rate there, null
- * where it does not take it; its download's bytes; and whether it is slow on this phone, more than
- * twice the recommended one's size and not fast here.
+ * the one recommended and why ("only", "runs_well", "fastest", "accurate", "faster", "smaller";
+ * null for the others); its accuracy units in each language, 0 to 5, 0 where it takes the language
+ * but has no rate there, null where it does not take it; the languages of theirs it alone is
+ * offered for, which show no meter; its speed on this phone in bolts, 1 to 3; and its download's
+ * bytes.
  */
 class Ranked(
     val name: String,
     val recommended: Boolean,
-    val largerFor: String?,
+    val why: String?,
     val dots: List<Pair<String, Int?>>,
+    val only: List<String>,
+    val bolts: Int,
     val bytes: Long,
-    val slow: Boolean,
 ) {
     /** The person's languages it does not transcribe. */
     val lacks: List<String>
@@ -157,16 +159,18 @@ class Ranked(
     companion object {
         fun of(o: JSONObject): Ranked {
             val d = o.getJSONArray("dots")
+            val only = o.optJSONArray("only")
             return Ranked(
                 o.getString("name"),
                 o.getBoolean("recommended"),
-                o.optString("larger_for").takeUnless { o.isNull("larger_for") || it.isEmpty() },
+                o.optString("why").takeUnless { o.isNull("why") || it.isEmpty() },
                 (0 until d.length()).map { i ->
                     val pair = d.getJSONArray(i)
                     pair.getString(0) to (if (pair.isNull(1)) null else pair.getInt(1))
                 },
+                only?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
+                o.optInt("bolts"),
                 o.getLong("bytes"),
-                o.getBoolean("slow"),
             )
         }
     }

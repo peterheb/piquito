@@ -1,9 +1,11 @@
 package net.piquito.app.ui
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -32,8 +36,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +54,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.fromHtml
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -241,88 +249,244 @@ fun byLine(o: Offer): AnnotatedString {
 }
 
 /**
- * A model's dots in each of the person's languages, each named, and the ones it lacks together,
- * five empty dots before "Lacks Chinese"; Slow on this phone where it is, and the Recommended tag
- * at the end.
+ * What a model does in the person's languages, its card's line (app.js, rankHtml): the ones it
+ * alone is offered for in words ("The only model for Kazakh"), where a meter would compare it with
+ * nothing; its accuracy meter in each of the others it is offered for, named (only the name where
+ * it has no rate there); those it lacks together ("Lacks Chinese"); its speed here in bolts, where
+ * it is offered for one of them, since a model that transcribes none of them is no choice for them
+ * however fast; and the Recommended tag at the end, with why it is the one under the line where the
+ * line does not say it already.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LanguageDots(r: Ranked, tag: Boolean = true) {
+fun RankLine(r: Ranked, tag: Boolean = true) {
     val p = pk
+    val context = LocalContext.current
     val res = LocalResources.current
     val words = Type.small.copy(fontSize = 14.sp)
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        for ((lang, n) in r.dots) {
-            if (n == null) continue
-            val name = Redo.name(lang)
-            val said = if (n > 0) stringResource(R.string.models_accuracy_in, name, n) else name
-            Row(
-                Modifier.clearAndSetSemantics { contentDescription = said },
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (n > 0) Dots(n)
-                Text(name, style = words, color = p.inkMuted)
+    val tagged = tag && r.recommended
+    val why = if (tagged) whyLine(context, r, inList = true) else ""
+    Column {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (r.only.isNotEmpty())
+                Text(
+                    stringResource(R.string.models_only, listOfLanguages(res, r.only)),
+                    style = words,
+                    color = p.inkMuted,
+                )
+            for ((lang, n) in r.dots) {
+                if (n == null || lang in r.only) continue
+                val name = Redo.name(lang)
+                val said = if (n > 0) stringResource(R.string.models_accuracy_in, name, n) else name
+                Row(
+                    Modifier.clearAndSetSemantics { contentDescription = said },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (n > 0) Meter(n)
+                    Text(name, style = words, color = p.inkMuted)
+                }
             }
-        }
-        if (r.lacks.isNotEmpty())
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Dots(0, empty = true)
+            if (r.lacks.isNotEmpty())
                 Text(
                     stringResource(R.string.models_lacks, listOfLanguages(res, r.lacks)),
                     style = words,
                     color = p.inkMuted,
                 )
-            }
-        if (r.slow)
+            if (r.dots.any { it.second != null }) Bolts(r.bolts)
+            if (tagged)
+                Text(
+                    stringResource(R.string.models_recommended),
+                    style = Type.ui.copy(fontSize = 13.sp),
+                    color = p.ink,
+                    modifier =
+                        Modifier.background(p.sunk, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 9.dp, vertical = 1.dp),
+                )
+        }
+        // the card's lines 4 apart (space-1), as the line under the byline
+        if (why.isNotEmpty())
             Text(
-                stringResource(
-                    Editions.kind(
-                        LocalContext.current,
-                        R.string.models_slow_phone,
-                        R.string.models_slow_tablet,
-                        R.string.models_slow_computer,
-                    )
-                ),
-                style = words,
+                why,
+                style = Type.small,
                 color = p.inkMuted,
-            )
-        if (tag && r.recommended)
-            Text(
-                stringResource(R.string.models_recommended),
-                style = Type.ui.copy(fontSize = 13.sp),
-                color = p.ink,
-                modifier =
-                    Modifier.background(p.sunk, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 9.dp, vertical = 1.dp),
+                modifier = Modifier.padding(top = Space.space1),
             )
     }
 }
 
 /**
- * Accuracy as five dots, filled n (editions.rs, dots), read as "Accuracy 3 of 5"; five empty for a
- * language a model lacks; nothing for none.
+ * Why the recommended model is the one, in a sentence (app.js, whyLine): that none covers all of
+ * the person's languages, where none does; else the rule's reason (editions.rs, Why), said of the
+ * languages of theirs it covers, or of this phone where its speed here decided it. In a list
+ * (inList), nothing where the card's line says it already ("The only model for Kazakh"). "" where
+ * the core gave no reason.
+ */
+fun whyLine(context: Context, r: Ranked, inList: Boolean): String {
+    val res = context.resources
+    val has = listOfLanguages(res, r.dots.filter { it.second != null }.map { it.first })
+    if (r.lacks.isNotEmpty()) return res.getString(R.string.setup_why_most)
+    return when (r.why) {
+        "only" ->
+            if (inList && r.only.isNotEmpty()) "" else res.getString(R.string.setup_why_only, has)
+        "runs_well" ->
+            res.getString(
+                Editions.kind(
+                    context,
+                    R.string.setup_why_runs_well_phone,
+                    R.string.setup_why_runs_well_tablet,
+                    R.string.setup_why_runs_well_computer,
+                )
+            )
+        "fastest" ->
+            res.getString(
+                Editions.kind(
+                    context,
+                    R.string.setup_why_fastest_phone,
+                    R.string.setup_why_fastest_tablet,
+                    R.string.setup_why_fastest_computer,
+                )
+            )
+        "accurate" -> res.getString(R.string.setup_why_accurate, has)
+        "faster" -> res.getString(R.string.setup_why_faster)
+        "smaller" -> res.getString(R.string.setup_why_smaller)
+        else -> ""
+    }
+}
+
+/**
+ * A meter's and the bolts' unlit parts (app.css, --unlit): ink-muted half into the ground, so that
+ * each says how many of how many, on a card's surface as on the ground.
+ */
+@Composable private fun unlit() = lerp(pk.ground, pk.inkMuted, 0.5f)
+
+/**
+ * Accuracy as five units, n lit (app.css, .pk-meter): blocks wider than tall, the ▰ of a level
+ * meter, 3 apart so that five lit read as five, not a dashed line; as large as the words beside it
+ * are (withText), at twice the text size as at its own. Silent: its row says it in words
+ * (models_accuracy_in).
  */
 @Composable
-fun Dots(n: Int, empty: Boolean = false) {
+fun Meter(n: Int, modifier: Modifier = Modifier) {
     val p = pk
-    val said = stringResource(R.string.redo_accuracy, n)
-    Row(
-        if (n > 0) Modifier.semantics { contentDescription = said } else Modifier,
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        if (n > 0 || empty)
-            for (i in 1..5) Box(
-                Modifier.size(8.dp)
-                    .background(if (i <= n) p.ink else p.ink.copy(alpha = 0.25f), CircleShape)
+    val off = unlit()
+    val unit = RoundedCornerShape(1.5.dp.withText())
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(3.dp.withText())) {
+        for (i in 1..5) Box(
+            Modifier.size(9.dp.withText(), 6.dp.withText())
+                .background(if (i <= n) p.ink else off, unit)
+        )
+    }
+}
+
+/**
+ * Speed on this phone as three bolts, n lit (app.css, .pk-bolts), as large as the words beside them
+ * (withText), read as "Speed: fast" where said; the help sheet's drawing is silent.
+ */
+@Composable
+fun Bolts(n: Int, said: Boolean = true) {
+    val p = pk
+    val off = unlit()
+    val words =
+        stringResource(
+            when (n) {
+                3 -> R.string.models_speed_3
+                2 -> R.string.models_speed_2
+                else -> R.string.models_speed_1
+            }
+        )
+    Row(Modifier.clearAndSetSemantics { if (said) contentDescription = words }) {
+        for (i in 1..3) Icon(
+            Icons.bolt,
+            null,
+            Modifier.size(14.dp.withText()),
+            tint = if (i <= n) p.ink else off,
+        )
+    }
+}
+
+/** How do I select a model?, a link under a list of models, which opens RankHelp. */
+@Composable
+fun RankHelpLink(onClick: () -> Unit, modifier: Modifier = Modifier) =
+    LinkButton(stringResource(R.string.models_how), onClick, modifier)
+
+/**
+ * How do I select a model? (app.js, openRankHelp): how the list is ranked, accuracy and speed each
+ * beside its drawing so that the sheet shows which is which, then what the recommendation is. A
+ * bottom sheet on a phone's width, the floating panel of a wider screen (PkSheet).
+ */
+@Composable
+fun RankHelp(onClose: () -> Unit) {
+    val p = pk
+    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val text = Type.ui.copy(fontWeight = FontWeight.W400)
+    // the drawings on the first line's middle, a line of the words tall
+    val line = with(LocalDensity.current) { (14 * 1.4).sp.toDp() }
+    val accuracy = stringResource(R.string.models_how_accuracy)
+    val speed = stringResource(R.string.models_how_speed)
+    PkSheet(compact, onClose) { edge ->
+        Column(
+            Modifier.fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = edge, end = edge, bottom = Space.space4)
+        ) {
+            SheetTitle(stringResource(R.string.models_how))
+            // 16 under the title (space-3), as Transcribe again's parts; the
+            // paragraphs 12 apart and the list's items 8, the desktop's
+            Text(
+                stringResource(R.string.models_how_ranked),
+                style = text,
+                color = p.ink,
+                modifier = Modifier.padding(top = Space.space3),
             )
+            val column = 57.dp.withText()
+            val floor = wordsFloor()
+            for ((said, mark) in
+                listOf<Pair<String, @Composable () -> Unit>>(
+                    accuracy to { Meter(4) },
+                    speed to { Bolts(2, said = false) },
+                )) {
+                val words =
+                    @Composable { m: Modifier ->
+                        Text(
+                            remember(said) { AnnotatedString.fromHtml(said) },
+                            style = text,
+                            color = p.ink,
+                            modifier = m,
+                        )
+                    }
+                // the drawing in a column as wide as the meter, 12 from the
+                // words; over them where that would leave the words less than
+                // their floor, as at twice the text size on a phone
+                BoxWithConstraints(Modifier.padding(top = Space.space2)) {
+                    if (maxWidth - column - 12.dp >= floor)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Box(
+                                Modifier.width(column).height(line),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                mark()
+                            }
+                            words(Modifier.weight(1f))
+                        }
+                    else
+                        Column(verticalArrangement = Arrangement.spacedBy(Space.space1)) {
+                            mark()
+                            words(Modifier)
+                        }
+                }
+            }
+            Text(
+                stringResource(R.string.models_how_recommended),
+                style = text,
+                color = p.ink,
+                modifier = Modifier.padding(top = 12.dp),
+            )
+        }
     }
 }
 
