@@ -693,9 +693,9 @@ pub struct Ranked {
     pub bolts: u8,
     /// Its download here, the files of the edition this device runs
     pub bytes: u64,
-    /// It would run here, but slowly where the recommended model runs
-    /// well: under RUNS_WELL bolts, the recommended RUNS_WELL or more
-    /// ("Slow on this phone")
+    /// It is offered for one of the languages and would run here, but
+    /// slowly where the recommended model runs well: under RUNS_WELL bolts,
+    /// the recommended RUNS_WELL or more ("Slow on this phone")
     pub slow: bool,
 }
 
@@ -731,6 +731,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 .collect();
             let rec = rec.as_ref().filter(|p| std::ptr::eq(p.entry, e));
             let bolts = bolts(e, choose(e, d, r), d);
+            let covers = covers(e, languages);
             let ranked = Ranked {
                 name: e.name,
                 recommended: rec.is_some(),
@@ -739,9 +740,9 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 only,
                 bolts,
                 bytes: download(e, d, r),
-                slow: rec.is_none() && rec_bolts >= RUNS_WELL && bolts < RUNS_WELL,
+                slow: covers != 0 && rec.is_none() && rec_bolts >= RUNS_WELL && bolts < RUNS_WELL,
             };
-            (e, covers(e, languages), ranked)
+            (e, covers, ranked)
         })
         .collect();
     // a stable sort keeps the catalog's order last; accuracy over all the
@@ -1728,6 +1729,24 @@ mod tests {
         assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
         assert_eq!(list[0].why, Some(Why::RunsWell));
         assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow);
+    }
+
+    /// On the S24, Russian: Ultra, by QNN at 3 bolts, where GigaAM, the more
+    /// accurate (5 units to 4), runs on the CPU at 13.8x, slow; and in
+    /// Chinese, which GigaAM is not offered for, it is not called slow
+    #[test]
+    fn a_more_accurate_model_slow_here_is_said_to_be() {
+        let s24 = Device {
+            cores: 8,
+            ..device("android", (36, 0), Some("57,75,8,1,0"))
+        };
+        let r = Refusals::default();
+        let list = ranked(CATALOG, &["ru"], &s24, &r);
+        assert_eq!(list[0].name, "parakeet-ultra");
+        assert_eq!(list[0].why, Some(Why::RunsWell));
+        assert!(list[1].name == "gigaam-multilingual-v2" && list[1].slow && list[1].bolts == 1);
+        let list = ranked(CATALOG, &["zh"], &s24, &r);
+        assert!(list.iter().all(|r| !r.slow));
     }
 
     /// A language one model alone is offered for: GigaAM's Kazakh, no
