@@ -661,11 +661,6 @@ h1[tabindex="-1"]:focus {
 .pk-langs-done {
   margin-left: auto;
 }
-.pk-choice .pk-desc .pk-dots {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-right: 10px;
-}
 .pk-choice.is-on {
   background: var(--ground);
   box-shadow: inset 0 0 0 2px var(--ink);
@@ -693,9 +688,10 @@ h1[tabindex="-1"]:focus {
 }
 /* A model as a card (the approved review's), setup's, Add a model's and
    Transcribe again's: under its name and size, who made it and its
-   catalog name, in the files' mono; its dots in each language, each
-   named, the Recommended tag at the line's end; then Details, and the
-   details under a hairline, names in ink and values muted. */
+   catalog name, in the files' mono; its meter in each language, each
+   named, and its bolts, the Recommended tag at the line's end, and why
+   under them; then Details, and the details under a hairline, names in
+   ink and values muted. */
 .pk-choice .pk-linkbtn {
   color: inherit;
 }
@@ -726,8 +722,43 @@ h1[tabindex="-1"]:focus {
   gap: 6px;
   white-space: nowrap;
 }
-.pk-dlang .pk-dots {
+/* Accuracy, five units (app.js, meterHtml), and speed, three bolts
+   (boltsHtml): lit in ink, the rest half ink-muted, so that each says how
+   many of how many; the dots' 40% all but vanished on the dark theme's
+   cards. A unit is a block wider than tall, the ▰ of a level meter, 3
+   apart so that five lit read as five, not a dashed line. */
+.pk-meter,
+.pk-bolts {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
   color: var(--ink);
+  --unlit: color-mix(in srgb, var(--ink-muted) 50%, var(--ground));
+}
+.pk-meter {
+  gap: 3px;
+}
+.pk-meter i {
+  width: 9px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--unlit);
+}
+.pk-meter i.is-on {
+  background: currentColor;
+}
+.pk-bolts svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--unlit);
+}
+.pk-bolts svg.is-on {
+  fill: currentColor;
+}
+/* why the recommended one is (app.js, whyLine), its card's last line */
+.pk-whyline {
+  font: 400 13px/1.45 var(--font-sans);
+  color: var(--ink-muted);
 }
 .pk-tag {
   margin-left: auto;
@@ -738,10 +769,6 @@ h1[tabindex="-1"]:focus {
   background: var(--sunk);
   color: var(--ink);
   font: 500 13px/1.3 var(--font-sans);
-}
-.pk-slow {
-  margin-left: auto;
-  font: 400 13px/1.45 var(--font-sans);
 }
 .pk-chev {
   grid-column: 2 / -1;
@@ -856,8 +883,23 @@ h1[tabindex="-1"]:focus {
 #setup-body > .pk-why {
   margin-top: 13px; /* 16 */
 }
-#setup-body > .pk-why + .pk-foot-col {
+#setup-body > .pk-why + .pk-foot-col,
+#setup-body > .pk-rankhelp + .pk-foot-col {
   margin-top: 21px; /* 24 */
+}
+/* How do I select a model?, the list's own link, 16 under its last card
+   or the recommendation's note (app.js, rankHelpHtml) */
+.pk-rankhelp {
+  margin: 0;
+}
+:is(#setup-body, #manage-body) > :is(.pk-choices, .pk-cards) + .pk-rankhelp {
+  margin-top: 13px; /* 16 */
+}
+#setup-body > .pk-why + .pk-rankhelp {
+  margin-top: 10px; /* 16 */
+}
+#manage-body > .pk-rankhelp + .pk-gl {
+  margin-top: 19px; /* 24, to the group label's letters */
 }
 #setup-body .pk-foot-col {
   gap: 13px; /* 16, the button to the links under it */
@@ -2422,6 +2464,36 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   font: 700 17px/1.3 var(--font-sans);
   letter-spacing: -0.005em;
 }
+/* How do I select a model? (app.js, openRankHelp): narrower than Privacy, its
+   few lines near the measure; each rank's item starts with its drawing,
+   in a column as wide as the meter, the words' first line on its middle */
+.pk-rankhelp-box {
+  width: min(520px, 100%);
+}
+.pk-rankhelp-text ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.pk-rankhelp-text li {
+  display: grid;
+  grid-template-columns: 57px 1fr;
+  column-gap: 12px;
+  margin: 0 0 8px;
+}
+.pk-rankhelp-mark {
+  display: flex;
+  align-items: center;
+  height: 1.45em;
+}
+.pk-rankhelp-text {
+  /* 24 to the first line's letters and from the last's (vertical rhythm) */
+  padding: 21px 24px;
+}
+.pk-rankhelp-text > :last-child {
+  margin-bottom: 0;
+}
+
 /* Models: a model's credit, its name the ink's and the rest muted, as
    About's credits are */
 .pk-mcredits h3 {
@@ -2729,20 +2801,6 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-redo-chip svg {
   width: 14px;
   height: 14px;
-}
-.pk-dots {
-  display: flex;
-  gap: 3px;
-  flex: none;
-}
-.pk-dots span {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink-muted) 40%, var(--ground));
-}
-.pk-dots span.is-on {
-  background: currentColor;
 }
 .pk-redo-more {
   align-self: flex-start;

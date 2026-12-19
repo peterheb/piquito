@@ -629,6 +629,33 @@
       </div>
     </div>
 
+    <!-- How do I select a model?: how a list of models is ranked, over setup
+     or Add a model, from the link under their lists; app.js fills it
+     (openRankHelp) -->
+    <div class="pk-notices" id="rankhelp" hidden>
+      <div
+        class="pk-notices-box pk-privacy-box pk-rankhelp-box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rankhelp-title"
+        aria-describedby="rankhelp-body"
+      >
+        <div class="pk-notices-head">
+          <h2 class="pk-ui" id="rankhelp-title" data-t="models.how"></h2>
+          <button
+            class="pk-btn pk-btn-ghost pk-btn-ico"
+            id="rankhelp-close"
+            type="button"
+            data-t-aria-label="sheet.close"
+          ></button>
+        </div>
+        <div
+          class="pk-notices-body pk-privacy pk-rankhelp-text"
+          id="rankhelp-body"
+        ></div>
+      </div>
+    </div>
+
     <!-- Saved speakers: the people recognized across transcripts, each to
      play, rename or forget, and whether they are recognized at all;
      app.js fills it (openVoices) -->

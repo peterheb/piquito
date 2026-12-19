@@ -764,15 +764,18 @@ const myLangs = () => {
 
 /* The catalog ranked for some languages by the core's rule (main.rs,
    ranked; editions::recommend, which the site's guide prints): the
-   recommended model first, the smallest download that covers them unless
-   a larger one that runs fast here makes 1.5 fewer errors in a hundred
-   words in one of them; then those that cover more of them, the more
-   dots, the smaller. Each with its dots in each language (null where it
-   is not offered for one), its download here, and whether it would be
-   slow here. One ranking for every list, so that a recommendation never
-   contradicts the dots under it: setup's, Manage models' and Add a
-   model's are the person's languages' (st.ranked, asked with each
-   status), Transcribe again's the transcript's language's. */
+   recommended model first, of those that cover the most of them the most
+   accurate that runs well here (the fastest where none does), then the
+   fastest, then the smaller download, and why (only, runs_well, fastest,
+   accurate, faster, smaller); then
+   those that cover more of them, the more accurate, the faster, the
+   smaller. Each with its accuracy units in each language (dots, null
+   where it is not offered for one), the languages it alone is offered
+   for (only), its speed here in bolts and its download here. One ranking
+   for every list, so that a recommendation never contradicts the meters
+   under it: setup's, Manage models' and Add a model's are the person's
+   languages' (st.ranked, asked with each status), Transcribe again's the
+   transcript's language's. */
 const rankedFor = (languages) => invoke("ranked", { languages });
 
 /* the languages changed: the lists ranked for them again */
@@ -814,35 +817,74 @@ const listShort = (xs) => {
   }
 };
 
-/* Accuracy as five dots (editions::dots): by how many more words in a
-   hundred a model gets wrong than the most accurate one in the language,
-   on the everyday recordings the recommendation goes by: five within one,
-   then 2.5, 5 and 10. All five empty where it has no rate there or is not
-   offered for it, which the words beside them say. */
-const dotsHtml = (n, label) =>
-  `<span class="pk-dots"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>` +
+/* Accuracy in a language as a meter of five units (editions::units): the
+   part of a model's gap to the language's most accurate model that the
+   everyday recordings are sure of, five within one more error in a hundred
+   words, then 2.5, 5 and 10. Its words, "Accuracy in German: 4 of 5", are
+   a screen reader's and a pointer's (the tooltip); one with none is a
+   drawing alone. */
+const named = (label) =>
+  label
+    ? ` role="img" aria-label="${esc(label)}" title="${esc(label)}"`
+    : ' aria-hidden="true"';
+const meterHtml = (n, label) =>
+  `<span class="pk-meter"${named(label)}>` +
   [1, 2, 3, 4, 5]
-    .map((i) => `<span${i <= n ? ' class="is-on"' : ""}></span>`)
+    .map((i) => `<i${i <= n ? ' class="is-on"' : ""}></i>`)
     .join("") +
   `</span>`;
 
-/* A model's dots in each of the languages asked for, each named, in their
-   order; those it is not offered for after them, together, as five empty
-   dots and "Lacks Chinese and Arabic". */
-function langDotsHtml(r) {
-  const one = (dots, words) =>
-    `<span class="pk-dlang">${dots}<span>${esc(words)}</span></span>`;
-  const out = r.dots
-    .filter(([, n]) => n != null)
-    .map(([l, n]) =>
-      one(
-        dotsHtml(n, n ? t("models.accuracy", { n }) : t("models.not_measured")),
-        langName(l),
-      ),
+/* Speed on this computer as one to three bolts (editions::bolts): 60x real
+   time or more, 20x or more, under that; the unlit ones say it is out of
+   three. Feather's zap, filled, the design system's speed mark. */
+const BOLT = '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>';
+const SPEED = ["", "models.speed_1", "models.speed_2", "models.speed_3"];
+function boltsHtml(n, said = true) {
+  if (!n) return "";
+  return (
+    `<span class="pk-bolts"${named(said && t(SPEED[n]))}>` +
+    [1, 2, 3]
+      .map(
+        (i) =>
+          `<svg viewBox="0 0 24 24" aria-hidden="true"${i <= n ? ' class="is-on"' : ""}>${BOLT}</svg>`,
+      )
+      .join("") +
+    `</span>`
+  );
+}
+
+/* What a model does in the languages asked for, in a row's line: the ones
+   it alone is offered for in words ("The only model for Kazakh"), where a
+   meter would compare it with nothing; its meter in each of the others it
+   is offered for, named, in their order (only the name where it has no
+   rate there); those it lacks together ("Lacks Chinese and Arabic"); then
+   its speed here, where it is offered for one of them: a model that
+   transcribes none of them is no choice for them, however fast. */
+function rankHtml(r) {
+  const only = r.only || [];
+  const out = [];
+  if (only.length)
+    out.push(
+      `<span class="pk-only">${esc(t("models.only", { langs: listOf(only.map(langName)) }))}</span>`,
     );
+  for (const [l, n] of r.dots) {
+    if (n == null || only.includes(l)) continue;
+    const name = langName(l);
+    out.push(
+      `<span class="pk-dlang">` +
+        (n
+          ? meterHtml(n, t("models.accuracy_in", { language: name, n })) +
+            `<span aria-hidden="true">${esc(name)}</span>`
+          : `<span>${esc(name)}</span>`) +
+        `</span>`,
+    );
+  }
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
   if (lacks.length)
-    out.push(one(dotsHtml(0), t("models.lacks", { langs: listOf(lacks) })));
+    out.push(
+      `<span>${esc(t("models.lacks", { langs: listOf(lacks) }))}</span>`,
+    );
+  if (r.dots.some(([, n]) => n != null)) out.push(boltsHtml(r.bolts));
   return out.join("");
 }
 
@@ -880,19 +922,20 @@ function detailsHtml(m) {
 
 /* A model as a card, setup's, Add a model's and Transcribe again's: its
    name, and its download's size or Downloaded; who made it and its
-   catalog name; then o.line, or its dots in each language asked for with
-   Recommended (not where o.noTag) or Slow on this computer; then its
+   catalog name; then o.line, or its meter in each language asked for and
+   its speed here (rankHtml), with Recommended (not where o.noTag) and why
+   under them where that says something the line doesn't; then its
    details where open. One of several has a radio (o.group): chosen
    (o.on), or not to be chosen (o.disabled); one already here in Add a
    model is drawn as such (o.here). A Details button where o.details. */
 function cardHtml(r, o = {}) {
   const m = entryOf(r.name);
   const id = `${o.group || "rec"}-${m.key}`;
-  const marks =
-    (r.recommended && !o.noTag
-      ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
-      : "") +
-    (r.slow ? `<span class="pk-slow">${esc(t("models.slow"))}</span>` : "");
+  const tagged = r.recommended && !o.noTag && o.line == null;
+  const marks = tagged
+    ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
+    : "";
+  const why = tagged ? whyLine(r, true) : "";
   // its catalog name in the line's words, in the mono of the files'
   const by = esc(t("models.by", { by: m.by, name: "⁣" })).replace(
     "⁣",
@@ -912,7 +955,9 @@ function cardHtml(r, o = {}) {
     `<span class="pk-name">${esc(labelOf(m))}</span>` +
     `<span class="pk-stamp">${esc(stamp)}</span>` +
     `<span class="pk-desc" id="${id}"><span class="pk-by">${by}</span>` +
-    `<span class="pk-l3">${o.line != null ? esc(o.line) : langDotsHtml(r)}${marks}</span></span>` +
+    `<span class="pk-l3">${o.line != null ? esc(o.line) : rankHtml(r)}${marks}</span>` +
+    (why ? `<span class="pk-whyline">${esc(why)}</span>` : "") +
+    `</span>` +
     (o.details
       ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}">${esc(t("models.details"))}</button>`
       : "") +
@@ -932,15 +977,39 @@ function coversLine(m, langs) {
     : t("setup.covers", { langs: listOf(mine) });
 }
 
-/* Why the recommended model is: the languages it lacks, where none covers
-   them all; the language that took it larger; else its balance */
-function whyLine(r, langs) {
+/* Why the recommended model is the one, in a sentence: the languages it
+   lacks, where none covers them all; else the rule's reason (editions::Why),
+   said of the person's languages it covers, or of this computer where its
+   speed here decided it. In a list (inList), nothing where the card's line
+   says it already ("The only model for Kazakh"), or where the core gave no
+   reason (the catalog's order, setupList's). */
+function whyLine(r, inList) {
+  const has = r.dots.filter(([, n]) => n != null).map(([l]) => langName(l));
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
   if (lacks.length) return t("setup.why_lacks", { langs: listOf(lacks) });
-  if (r.larger_for)
-    return t("setup.why_larger", { language: langName(r.larger_for) });
-  return t("setup.why", { langs: listOf(langs.map(langName)) });
+  switch (r.why) {
+    case "only":
+      return inList && r.only.length
+        ? ""
+        : t("setup.why_only", { langs: listOf(has) });
+    case "runs_well":
+      return t("setup.why_runs_well");
+    case "fastest":
+      return t("setup.why_fastest");
+    case "accurate":
+      return t("setup.why_accurate", { langs: listOf(has) });
+    case "faster":
+      return t("setup.why_faster");
+    case "smaller":
+      return t("setup.why_smaller");
+  }
+  return inList ? "" : t("setup.why", { langs: listOf(has) });
 }
+
+/* How do I select a model?, under a list of models to choose from: a
+   part's own link, 16 under it, which opens the sheet of the same title */
+const rankHelpHtml = () =>
+  `<p class="pk-rankhelp"><button class="pk-linkbtn" type="button" data-rankhelp="1" aria-haspopup="dialog">${esc(t("models.how"))}</button></p>`;
 
 /* The person's languages, named in a line with Change; changed in place,
    setup's or Manage models' (where): each a chip with its ✕ (not the last
@@ -1082,7 +1151,8 @@ async function pickDownload(s) {
 /* Manage models, in every edition's model menu (the approved review's):
    the person's languages; the models on this computer as one list of
    choices, the chosen one the model new transcriptions use, each with its
-   size, its dots in their languages and a ⋯ menu of Details and Delete…,
+   size, its meter in their languages and its speed here (rankHtml) and a
+   ⋯ menu of Details and Delete…,
    and a file of the person's own in use; under them what this build
    offers for one of them (Faster on the NPU, an Update, a retired model's
    successor), and Add a model…, which opens setup's ranked list in the
@@ -1183,7 +1253,7 @@ function renderManage() {
           (d.step !== "failed"
             ? `<span class="pk-bar pk-bar-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`
             : "")
-        : langDotsHtml(r);
+        : rankHtml(r);
       const acts = d
         ? (d.step === "failed"
             ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
@@ -1293,8 +1363,9 @@ function renderManage() {
 
 /* Add a model (the approved review's): setup's list, ranked for the
    person's languages by the same rule, each model not here a card to
-   choose, the recommended one chosen where it is not here; those already
-   here under On this computer, not to be chosen. Download returns to the
+   choose, the recommended one chosen where it is not here, and How do I
+   select a model? under them; those already here under On this computer,
+   not to be chosen. Download returns to the
    list, where the model shows its progress and then becomes the chosen
    one (addModel); Open a model file… beside it. With nothing left to add
    it still lists them, every one here. */
@@ -1323,7 +1394,8 @@ function renderAdd() {
         notHere
           .map((r) => card(r, { group: "add", on: r.name === addPick }))
           .join("") +
-        `</div>`
+        `</div>` +
+        rankHelpHtml()
       : "") +
     (here.length
       ? `<h3 class="pk-gl">${esc(t("models.kept"))}</h3><div class="pk-cards">` +
@@ -1730,6 +1802,8 @@ $("manage-body").onchange = (e) => {
 };
 $("manage-body").onclick = async (e) => {
   if (await langsClick(e)) return;
+  const help = e.target.closest("[data-rankhelp]");
+  if (help) return openRankHelp(help);
   const more = e.target.closest("[data-more]");
   if (more) {
     e.preventDefault();
@@ -1800,6 +1874,40 @@ $("manage-foot").onclick = async (e) => {
 };
 $("manage-close").onclick = () => closeManage(true);
 $("manage-back").onclick = () => closeManage();
+
+/* How do I select a model?: how the lists are ranked, each of the two
+   ranks marked by its own drawing as a row shows it (a meter four of five,
+   two bolts of three), so that the sheet says which is which; over setup
+   or Add a model, the keyboard kept in it and given back to the link it
+   came from. */
+let rankHelpFrom = null;
+function openRankHelp(from) {
+  if (!$("rankhelp").hidden) return;
+  rankHelpFrom = from;
+  const mark = (html, key) =>
+    `<li><span class="pk-rankhelp-mark" aria-hidden="true">${html}</span><span>${t(key)}</span></li>`;
+  $("rankhelp-body").innerHTML =
+    `<p>${esc(t("models.how_ranked"))}</p><ul>` +
+    mark(meterHtml(4), "models.how_accuracy_html") +
+    mark(boltsHtml(2, false), "models.how_speed_html") +
+    `</ul><p>${esc(t("models.how_recommended"))}</p>`;
+  $("rankhelp").hidden = false;
+  $("rankhelp-close").focus({ preventScroll: true });
+}
+/* false if it was not open */
+function closeRankHelp() {
+  if ($("rankhelp").hidden) return false;
+  $("rankhelp").hidden = true;
+  if (rankHelpFrom && rankHelpFrom.isConnected)
+    rankHelpFrom.focus({ preventScroll: true });
+  rankHelpFrom = null;
+  return true;
+}
+$("rankhelp-close").onclick = () => closeRankHelp();
+$("rankhelp").addEventListener("click", (e) => {
+  if (e.target === $("rankhelp")) closeRankHelp();
+});
+$("rankhelp").addEventListener("keydown", (e) => holdTab($("rankhelp"), e));
 
 /* --------------------------------------------------------------- redo -- */
 
@@ -2375,8 +2483,10 @@ function renderSetup() {
    editions::recommend) as one card, who made it and the languages it
    covers, its details a click away, and under it why it is the one; the
    primary button downloads it. The switch over it, Recommended or All
-   models, lists every model as a card in the same order, each with its dots in each of their
-   languages, the chosen one's details open. The choice follows the
+   models, lists every model as a card in the same order, each with its
+   meter in each of their languages and its speed here, the chosen one's
+   details open. Under either, How do I select a model? opens the sheet
+   that says how the list is ranked (openRankHelp). The choice follows the
    recommendation when the languages change, unless the person chose in
    the list since (setupPicked). Change changes the languages in place. */
 let setupAll = false;
@@ -2395,7 +2505,6 @@ function setupList(langs) {
     only: [],
     bolts: 0,
     bytes: m.bytes,
-    slow: false,
   }));
 }
 
@@ -2418,7 +2527,7 @@ function chooseHtml() {
         details: true,
         open: setupOpen,
         noTag: true,
-      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, langs))}</p>`
+      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, false))}</p>`
     : `<fieldset class="pk-choices"><legend>${esc(t("setup.legend"))}</legend>` +
       list
         .map((r) =>
@@ -2446,7 +2555,7 @@ function chooseHtml() {
     `</div>`;
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(t("setup.title"))}</h1></div>
-    ${langsHtml("setup", "setup.your_langs")}${show}${cards}
+    ${langsHtml("setup", "setup.your_langs")}${show}${cards}${rankHelpHtml()}
     <div class="pk-foot-col">
       <button class="pk-btn pk-btn-primary pk-btn-lg pk-wide" id="go" type="button"></button>
       <div class="pk-spread">
@@ -2481,6 +2590,8 @@ function updateChoose() {
 $("setup-body").addEventListener("click", async (e) => {
   if (setupMode() !== "choose") return;
   if (await langsClick(e)) return;
+  const help = e.target.closest("[data-rankhelp]");
+  if (help) return openRankHelp(help);
   const a = e.target.closest("a.pk-ext[href]");
   if (a) {
     e.preventDefault();
@@ -8251,6 +8362,7 @@ document.addEventListener("keydown", (e) => {
     if (
       closeAsk() ||
       closeMenu() ||
+      closeRankHelp() ||
       closeRedo() ||
       closeManage() ||
       closeVoices() ||
@@ -8385,6 +8497,7 @@ async function start() {
     "manage-close",
     "redo-close",
     "voices-close",
+    "rankhelp-close",
   ]) {
     $(id).innerHTML = ICON.x;
     $(id).title = keyTip(t("sheet.close"), t("key.esc"));
