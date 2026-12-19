@@ -136,8 +136,10 @@ struct WordmarkButton: View {
 /// (editions.rs, recommend), with who made it, the languages it covers and
 /// its details a tap away, and under it why it is recommended; its button;
 /// and "Choose a different model", every model in the core's order as a
-/// choice, with its dots in each of the person's languages, the chosen one
-/// open, and under them the way to a model file of one's own. The choice
+/// choice, with its accuracy in each of the person's languages and its
+/// speed here (RankLine), the chosen one open, and under them the way to a
+/// model file of one's own. Under either, How do I select a model? opens
+/// the sheet that says how the list is ranked (RankHelp). The choice
 /// follows the recommendation when the languages change, unless the person
 /// picked another since.
 private struct Choose: View {
@@ -145,6 +147,7 @@ private struct Choose: View {
     @State private var choice: String?
     @State private var all = false
     @State private var editing = false
+    @State private var helping = false
 
     var body: some View {
         let m = Models.shared
@@ -177,29 +180,36 @@ private struct Choose: View {
                     ModelChoice(o: o, on: true, radio: false, details: true) {
                         Text(covers(o, rec, langs)).fixedSize(horizontal: false, vertical: true)
                     }
-                    Text(why(o, rec, langs))
-                        .pk(PkType.small)
-                        .font(PkType.small.font(14))
-                        .foregroundStyle(Pk.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                        // 16 from the card's edge to its ink (space-3),
-                        // less the 1 its border stands outside it and the
-                        // note's line over its letters: 18 at 14
-                        .padding(.top, 12)
-                        .padding(.horizontal, 2)
+                    let why = whyLine(rec, inList: false)
+                    if !why.isEmpty {
+                        Text(why)
+                            .pk(PkType.small)
+                            .font(PkType.small.font(14))
+                            .foregroundStyle(Pk.inkMuted)
+                            .fixedSize(horizontal: false, vertical: true)
+                            // 16 from the card's edge to its ink (space-3),
+                            // less the 1 its border stands outside it and the
+                            // note's line over its letters: 18 at 14
+                            .padding(.top, 12)
+                            .padding(.horizontal, 2)
+                    }
+                    // 16 under the note, its target's 8 outside the stack
+                    RankHelpLink { helping = true }.padding(.top, Space.space3)
                 } else {
                     VStack(spacing: Space.space2) {
                         ForEach(list) { r in
                             if let o = m.offer(r.name) {
                                 let on = r.name == pick?.name
                                 ModelChoice(o: o, on: on, open: on, tap: { choice = r.name }) {
-                                    LanguageDots(r: r)
+                                    RankLine(r: r)
                                 }
                             }
                         }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(L("setup_legend"))
+                    // 16 under the cards, its target's 8 outside the stack
+                    RankHelpLink { helping = true }.padding(.top, Space.space3)
                 }
             }
         } foot: {
@@ -251,6 +261,7 @@ private struct Choose: View {
             }
         }
         .sheet(isPresented: $editing) { LanguagesSheet() }
+        .sheet(isPresented: $helping) { RankHelp() }
         // the choice follows the recommendation for the new languages, and
         // the switch's either way starts from it: the list with the
         // recommended one chosen, first
@@ -270,15 +281,6 @@ private struct Choose: View {
             ? L("setup_covers_more", count: more, covered.map(languageName).joined(separator: ", "))
             : L("setup_covers", languageList(covered))
         return r.lacks.isEmpty ? line : line + " " + L("setup_lacks", languageList(r.lacks))
-    }
-
-    /// Why it is recommended: it covers the most of the person's languages,
-    /// or it is larger for a language where it makes fewer errors, or it is
-    /// the smallest that covers them.
-    private func why(_ o: Offer, _ r: Ranked, _ langs: [String]) -> String {
-        if !r.lacks.isEmpty { return L("setup_why_most") }
-        if let l = r.larger_for { return L("setup_why_larger", languageName(l)) }
-        return L("setup_why_balance", languageList(langs.filter { o.entry.languages.contains($0) }))
     }
 
     /// Under every model's list, a model file of one's own: its target's 8

@@ -1867,7 +1867,7 @@
     },
     "models_accuracy_in": {
       "extractionState": "manual",
-      "comment": "the dots' spoken words: %1$s is a language's name, %2$d how many of five",
+      "comment": "a model's accuracy meter, five units, read aloud: %1$s is a language's name, %2$d how many of five; the desktop's models.accuracy_in",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1946,6 +1946,66 @@
         }
       }
     },
+    "models_how": {
+      "extractionState": "manual",
+      "comment": "a link under a list of models, and the title of the sheet it opens; the desktop's models.how",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How do I select a model?"
+          }
+        }
+      }
+    },
+    "models_how_accuracy": {
+      "extractionState": "manual",
+      "comment": "the sheet, beside a drawing of the accuracy meter; the desktop's models.how_accuracy_html",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Accuracy:** How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same."
+          }
+        }
+      }
+    },
+    "models_how_ranked": {
+      "extractionState": "manual",
+      "comment": "the sheet: the first line, over the two that follow; the desktop's models.how_ranked",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How models are ranked:"
+          }
+        }
+      }
+    },
+    "models_how_recommended": {
+      "extractionState": "manual",
+      "comment": "the sheet's last paragraph; the desktop's models.how_recommended",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model."
+          }
+        }
+      }
+    },
+    "models_how_speed": {
+      "extractionState": "manual",
+      "comment": "the sheet, beside a drawing of the speed bolts; the desktop's models.how_speed_html",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Speed:** How fast it runs on this device."
+          }
+        }
+      }
+    },
     "models_intro": {
       "extractionState": "manual",
       "localizations": {
@@ -1995,7 +2055,7 @@
     },
     "models_lacks": {
       "extractionState": "manual",
-      "comment": "in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names",
+      "comment": "in a model's row, where it doesn't transcribe some of the person's languages; %1$s is a list of their names; the desktop's models.lacks",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2024,6 +2084,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage models…"
+          }
+        }
+      }
+    },
+    "models_only": {
+      "extractionState": "manual",
+      "comment": "in a model's row, in place of its accuracy, where no other model transcribes these of the person's languages; %1$s is a list of their names; the desktop's models.only",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The only model for %1$@"
           }
         }
       }
@@ -2074,48 +2146,38 @@
         }
       }
     },
-    "models_slow_computer": {
+    "models_speed_1": {
       "extractionState": "manual",
+      "comment": "the desktop's models.speed_1",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slow on this computer"
+            "value": "Speed: slow"
           }
         }
       }
     },
-    "models_slow_ios": {
+    "models_speed_2": {
       "extractionState": "manual",
-      "comment": "a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "comment": "the desktop's models.speed_2",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slow on this %1$@"
+            "value": "Speed: medium"
           }
         }
       }
     },
-    "models_slow_phone": {
+    "models_speed_3": {
       "extractionState": "manual",
-      "comment": "in a model's row, where this device runs it well under the recommended model's speed",
+      "comment": "a model's speed on this device, three bolts, read aloud: three, two or one of them lit; the desktop's models.speed_3",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slow on this phone"
-          }
-        }
-      }
-    },
-    "models_slow_tablet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slow on this tablet"
+            "value": "Speed: fast"
           }
         }
       }
@@ -3019,18 +3081,6 @@
         }
       }
     },
-    "redo_accuracy": {
-      "extractionState": "manual",
-      "comment": "the dots beside a model, read aloud; the desktop's redo.accuracy",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accuracy %1$lld of 5"
-          }
-        }
-      }
-    },
     "redo_download_go": {
       "extractionState": "manual",
       "comment": "the desktop's redo.download_go",
@@ -3139,7 +3189,7 @@
     },
     "redo_more": {
       "extractionState": "manual",
-      "comment": "the desktop's redo.more",
+      "comment": "a model's second line: the size of a model not downloaded, 647 MB; the desktop's redo.more",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3551,26 +3601,73 @@
         }
       }
     },
-    "setup_why_balance": {
+    "setup_why_accurate": {
       "extractionState": "manual",
-      "comment": "under the recommended model, why: %1$s is a list of the person's language names it covers",
+      "comment": "under the recommended model, why: no other is as accurate in the person's languages; %1$s is a list of their names; the desktop's setup.why_accurate",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recommended for its balance of speed and accuracy in %1$@."
+            "value": "The most accurate model for %1$@."
           }
         }
       }
     },
-    "setup_why_larger": {
+    "setup_why_faster": {
       "extractionState": "manual",
-      "comment": "under the recommended model where a larger one is recommended for a language: %1$s is that language's name",
+      "comment": "under the recommended model, why: as accurate as others, and faster on this device; the desktop's setup.why_faster",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This larger model is recommended for %1$@, where it makes fewer errors."
+            "value": "The fastest of the most accurate models."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_fastest",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this computer, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_ios": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: no model runs well on this device, and this one is the fastest (Android's setup_why_fastest_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this %1$@, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_phone": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: no model runs well on this device, and this one is the fastest",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this phone, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this tablet, where more accurate models would be slower."
           }
         }
       }
@@ -3583,6 +3680,77 @@
           "stringUnit": {
             "state": "translated",
             "value": "No model covers all of your languages, and this one covers the most of them."
+          }
+        }
+      }
+    },
+    "setup_why_only": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: no other model transcribes the person's languages; %1$s is a list of their names; the desktop's setup.why_only",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The only model for %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_runs_well",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this computer."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_ios": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: a more accurate one is slow on this device (Android's setup_why_runs_well_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_phone": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: a more accurate one is slow on this device",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this phone."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this tablet."
+          }
+        }
+      }
+    },
+    "setup_why_smaller": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: as accurate and fast as others, and a smaller download; the desktop's setup.why_smaller",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The smallest download of the most accurate and fastest models."
           }
         }
       }
