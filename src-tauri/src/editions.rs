@@ -81,6 +81,11 @@ pub struct Device {
     /// GPU is of the small class (class).
     #[serde(default)]
     pub cores: u32,
+    /// They are Arm's (aarch64): an Arm computer that is not a Mac, with no
+    /// GPU and no NPU QNN runs on, is of the small class whatever its count
+    /// (class).
+    #[serde(default)]
+    pub arm: bool,
     /// A transcriber left to choose runs on the GPU (pk_gpu_info.asr): a
     /// computer's CPU editions are of the GPU's class (class).
     #[serde(default)]
@@ -93,7 +98,8 @@ pub struct Device {
 }
 
 /// libpiquito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
-/// no GPU a transcriber runs on is of the small class, Class::CpuSmall
+/// no GPU a transcriber runs on is of the small class, Class::CpuSmall, and
+/// so is an Arm computer that is not a Mac with no GPU and no QNN NPU
 /// (core/editions.h has the devices measured in each).
 pub const SMALL_CORES: u32 = 8;
 
@@ -121,6 +127,7 @@ impl Device {
                 os,
                 qnn: model::chip().map(str::to_string),
                 cores,
+                arm: std::env::consts::ARCH == "aarch64",
                 // the engine's GPU probe (0.35-0.39 s on a GB10) on every
                 // computer, since a GPU sets the class a model's bolts are
                 // read from (class): the 2B is 44.1x on the slowest GPU
@@ -404,7 +411,8 @@ pub enum Class {
     Gpu,
     /// the CPU's on a computer of SMALL_CORES logical CPUs or more, or not known
     CpuComputer,
-    /// the CPU's on a smaller computer
+    /// the CPU's on a smaller computer, or an Arm one that is not a Mac with
+    /// no QNN NPU
     CpuSmall,
     /// the CPU's on a phone or tablet (Android, iOS)
     CpuPhone,
@@ -417,19 +425,27 @@ pub fn class(ed: &Edition, d: &Device) -> Class {
         Runtime::Qnn { .. } => Class::NpuQnn,
         Runtime::Cpu if matches!(d.system.as_str(), "android" | "ios") => Class::CpuPhone,
         Runtime::Cpu if d.gpu => Class::Gpu,
+        Runtime::Cpu if d.arm && d.system != "macos" && d.qnn.is_none() => Class::CpuSmall,
         Runtime::Cpu if d.cores == 0 || d.cores >= SMALL_CORES => Class::CpuComputer,
         Runtime::Cpu => Class::CpuSmall,
     }
 }
 
-/// e's speed on d from its edition ed, as bolts, 1 to 3: its class's
-/// figure, or 1 where it has none, or where ed is an NPU's on a device
-/// with less memory than it asks (fast_memory). libpiquito's ed_bolts.
-pub fn bolts(e: &Entry, ed: &Edition, d: &Device) -> u8 {
+/// e's speed on d from its edition ed, as times real time: its class's
+/// figure; 0 where it has none, or where ed is an NPU's on a device with
+/// less memory than it asks (fast_memory), whose speed there is not known.
+/// libpiquito's ed_speed.
+pub fn speed(e: &Entry, ed: &Edition, d: &Device) -> f64 {
     if ed.npu() && ed.fast_memory > 0 && d.memory > 0 && d.memory < ed.fast_memory {
-        return 1;
+        return 0.0;
     }
-    let x = e.speed[class(ed, d) as usize];
+    e.speed[class(ed, d) as usize]
+}
+
+/// e's speed on d from its edition ed, as bolts, 1 to 3: speed as BOLT_3
+/// and BOLT_2 count it, 1 where it is 0. libpiquito's ed_bolts.
+pub fn bolts(e: &Entry, ed: &Edition, d: &Device) -> u8 {
+    let x = speed(e, ed, d);
     if x >= BOLT_3 {
         3
     } else if x >= BOLT_2 {
@@ -482,6 +498,9 @@ pub enum Why {
     /// the smaller download of the most accurate and fastest (one the same
     /// size, behind it only by its release, says nothing)
     Smaller,
+    /// none runs well here; this is the fastest, and a more accurate one is
+    /// slower
+    Fastest,
 }
 
 impl Why {
@@ -493,6 +512,7 @@ impl Why {
             Why::Accurate => "accurate",
             Why::Faster => "faster",
             Why::Smaller => "smaller",
+            Why::Fastest => "fastest",
         }
     }
 }
@@ -555,23 +575,29 @@ fn accuracy(a: &Entry, b: &Entry, languages: &[&str], want: u32) -> std::cmp::Or
     first.0.cmp(&first.1).then(sa.cmp(&sb))
 }
 
-/// A model recommend weighs: the entry, its download here and its bolts
+/// A model recommend weighs: the entry, its download here, and its speed
+/// and bolts
 #[derive(Clone, Copy)]
 struct Candidate<'a> {
     entry: &'a Entry,
     bytes: u64,
+    x: f64,
     bolts: u8,
 }
 
-/// Whether c comes before b in recommend's order once both run well, or
-/// neither: the more accurate, then the more bolts, then the smaller
-/// download, then, one size, the later released
-fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u32) -> bool {
+/// Whether c comes before b in recommend's order: where both run well
+/// (well), the more accurate, then the more bolts; where neither does, the
+/// faster, then the more accurate; then the smaller download, then, one
+/// size, the later released
+fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u32, well: bool) -> bool {
+    if !well && c.x != b.x {
+        return c.x > b.x;
+    }
     match accuracy(c.entry, b.entry, languages, want) {
         std::cmp::Ordering::Equal => {}
         o => return o.is_gt(),
     }
-    if c.bolts != b.bolts {
+    if well && c.bolts != b.bolts {
         return c.bolts > b.bolts;
     }
     if !same_size(c.bytes, b.bytes) {
@@ -585,10 +611,12 @@ fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u32) -> bool {
 /// (core/editions.c, whose editions.h has the numbers behind each clause),
 /// which the tests hold this to by libpiquito's own tables. Of the models
 /// offered for the most of the languages (the first language breaking a
-/// tie), those that run well here (RUNS_WELL bolts or more), or all where
-/// none does; of those the most accurate (accuracy), then the most bolts,
-/// then the smaller download, within SAME_SIZE the later released, then the
-/// catalog's first. None where no model is offered for any of them.
+/// tie), those that run well here (RUNS_WELL bolts or more); of those the
+/// most accurate (accuracy), then the most bolts, then the smaller
+/// download, within SAME_SIZE the later released, then the catalog's
+/// first. Where none runs well, the fastest (speed), then the most
+/// accurate, then the same. None where no model is offered for any of
+/// them.
 pub fn recommend<'a, 'l>(
     catalog: &'a [Entry],
     languages: &[&'l str],
@@ -616,46 +644,60 @@ pub fn recommend<'a, 'l>(
     let candidates: Vec<Candidate> = catalog
         .iter()
         .filter(|e| covers(e, languages) == want)
-        .map(|e| Candidate {
-            entry: e,
-            bytes: download(e, d, r),
-            bolts: bolts(e, choose(e, d, r), d),
+        .map(|e| {
+            let ed = choose(e, d, r);
+            Candidate {
+                entry: e,
+                bytes: download(e, d, r),
+                x: speed(e, ed, d),
+                bolts: bolts(e, ed, d),
+            }
         })
         .collect();
     // those that run well here, or all where none does; the first in
-    // before's order of those
+    // before's order of those, which where none runs well puts the fastest
+    // first
     let any_well = candidates.iter().any(|c| c.bolts >= RUNS_WELL);
     let kept = |c: &&Candidate| !any_well || c.bolts >= RUNS_WELL;
     let mut best: Option<&Candidate> = None;
     for c in candidates.iter().filter(kept) {
-        if best.is_none_or(|b| before(c, b, languages, want)) {
+        if best.is_none_or(|b| before(c, b, languages, want, any_well)) {
             best = Some(c);
         }
     }
     let best = best?;
-    // and why: the only one; one more accurate left out as slow; else what
-    // set it before the closest of the others kept: one as accurate and as
-    // fast and larger, one as accurate and slower, or none (one alike but
-    // for its release, same_size, says nothing: Ultra's CPU download is 256
-    // bytes larger than v3's)
+    // and why: the only one; one more accurate and slower, left out as slow
+    // or, where none runs well, behind it; else what set it before the
+    // closest of the others: one as accurate and as fast and larger, one as
+    // accurate and slower (left out as slow, or kept), or none (one alike
+    // but for its release, same_size, says nothing: Ultra's CPU download is
+    // 256 bytes larger than v3's). Speed is bolts where some run well, and
+    // the times real time where none does.
     let others = candidates
         .iter()
         .filter(|c| !std::ptr::eq(c.entry, best.entry));
     let (mut slow_better, mut level, mut level_slower) = (false, false, false);
     for c in others {
         let a = accuracy(c.entry, best.entry, languages, want);
-        if any_well && c.bolts < RUNS_WELL {
-            slow_better |= a.is_gt();
-        } else if a.is_eq() && c.bolts == best.bolts && !same_size(c.bytes, best.bytes) {
+        let slower = if any_well {
+            c.bolts < best.bolts
+        } else {
+            c.x < best.x
+        };
+        if a.is_gt() {
+            slow_better = true;
+        } else if a.is_eq() && !slower && !same_size(c.bytes, best.bytes) {
             level = true;
-        } else if a.is_eq() && c.bolts < best.bolts {
+        } else if a.is_eq() && slower {
             level_slower = true;
         }
     }
     let why = if candidates.len() == 1 {
         Why::Only
-    } else if slow_better {
+    } else if slow_better && any_well {
         Why::RunsWell
+    } else if slow_better {
+        Why::Fastest
     } else if level {
         Why::Smaller
     } else if level_slower {
@@ -1354,6 +1396,7 @@ mod tests {
             qnn: qnn.map(str::to_string),
             here: format!("{system} test"),
             cores: 0,
+            arm: false,
             gpu: false,
             memory: 0,
         }
@@ -1537,14 +1580,15 @@ mod tests {
     }
 
     /// A device as libpiquito's best and bolts tables write one: system, os,
-    /// qnn, cores ("-" not known), gpu ("gpu" or "-"), memory in GiB ("-"
-    /// not known)
+    /// qnn, cores ("-" not known), arm ("arm" or "-"), gpu ("gpu" or "-"),
+    /// memory in GiB ("-" not known)
     fn device_of(f: &[&str]) -> Device {
         let (major, minor) = f[1].split_once('.').expect("an os, major.minor");
         Device {
             cores: f[3].parse().unwrap_or(0),
-            gpu: f[4] == "gpu",
-            memory: f[5].parse().unwrap_or(0),
+            arm: f[4] == "arm",
+            gpu: f[5] == "gpu",
+            memory: f[6].parse().unwrap_or(0),
             ..device(
                 f[0],
                 (major.parse().unwrap(), minor.parse().unwrap()),
@@ -1563,14 +1607,14 @@ mod tests {
         let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
         assert_eq!(
             rows.next().expect("a best table's header"),
-            "languages\tsystem\tos\tqnn\tcores\tgpu\tmemory\tmodel\twhy\tunits\tbolts\tlacks"
+            "languages\tsystem\tos\tqnn\tcores\tarm\tgpu\tmemory\tmodel\twhy\tunits\tbolts\tlacks"
         );
         let r = Refusals::default();
         let mut n = 0;
         for l in rows {
             let f: Vec<&str> = l.split('\t').collect();
-            assert_eq!(f.len(), 12, "{l}");
-            let d = device_of(&f[1..7]);
+            assert_eq!(f.len(), 13, "{l}");
+            let d = device_of(&f[1..8]);
             let languages: Vec<&str> = f[0].split(',').collect();
             let got = recommend(catalog, &languages, &d, &r);
             let lacks = got.as_ref().map(|p| p.lacks.join(",")).unwrap_or_default();
@@ -1594,9 +1638,9 @@ mod tests {
                 },
             );
             if whys {
-                assert_eq!(got, (f[7], f[8], f[9], f[10], f[11]), "{l}");
+                assert_eq!(got, (f[8], f[9], f[10], f[11], f[12]), "{l}");
             } else {
-                assert_eq!(got.0, f[7], "{l}");
+                assert_eq!(got.0, f[8], "{l}");
             }
             n += 1;
         }
@@ -1634,16 +1678,16 @@ mod tests {
             .split('\t')
             .collect();
         assert_eq!(
-            head[..7],
-            ["device", "system", "os", "qnn", "cores", "gpu", "memory"]
+            head[..8],
+            ["device", "system", "os", "qnn", "cores", "arm", "gpu", "memory"]
         );
         let r = Refusals::default();
         let mut n = 0;
         for l in rows {
             let f: Vec<&str> = l.split('\t').collect();
             assert_eq!(f.len(), head.len(), "{l}");
-            let d = device_of(&f[1..7]);
-            for (name, want) in head[7..].iter().zip(&f[7..]) {
+            let d = device_of(&f[1..8]);
+            for (name, want) in head[8..].iter().zip(&f[8..]) {
                 let Some(e) = CATALOG.iter().find(|e| e.name == *name) else {
                     assert!(model::retired(name).is_some(), "{name}: not in the catalog");
                     continue;
@@ -1682,8 +1726,11 @@ mod tests {
     /// nano at 4 dots above three 5-dot models before units), then by units,
     /// bolts and download the others offered for German, Ultra's 580 MB
     /// before GigaAM's 718 MB and the 2B's 2 bolts, then v2, which is not;
-    /// and on a four-core laptop, where nothing runs well, the 2B first for
-    /// Chinese, and nothing slow
+    /// on a four-core laptop, a small computer, nano for Chinese, which runs
+    /// well there (21.7x on a Pi 5), and the 2B, more accurate at 5.3x, slow;
+    /// and on the 7c, eight Arm cores and no NPU QNN runs on, also a small
+    /// computer, Russian's Ultra, at 15.8x the faster of two that do not run
+    /// well, before GigaAM, the more accurate at 8.5x
     #[test]
     fn the_list_puts_the_recommended_first_then_coverage_then_units() {
         let r = Refusals::default();
@@ -1716,9 +1763,20 @@ mod tests {
             ..device("windows", (0, 0), None)
         };
         let list = ranked(CATALOG, &["zh"], &laptop, &r);
-        assert_eq!(list[0].name, "cohere-transcribe-2.0");
-        assert_eq!(list[0].why, Some(Why::Accurate));
-        assert!(list.iter().all(|r| !r.slow && r.bolts == 1));
+        assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        assert_eq!((list[0].why, list[0].bolts), (Some(Why::RunsWell), 2));
+        assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow && list[1].bolts == 1);
+        let seven_c = Device {
+            cores: 8,
+            arm: true,
+            ..device("windows", (0, 0), None)
+        };
+        let list = ranked(CATALOG, &["ru"], &seven_c, &r);
+        assert_eq!(list[0].name, "parakeet-ultra");
+        assert_eq!(list[0].why, Some(Why::Fastest));
+        assert_eq!(list[1].name, "gigaam-multilingual-v2");
+        assert_eq!((list[0].bolts, list[1].bolts), (1, 1));
+        assert!(list.iter().all(|r| !r.slow));
         // on an iPhone of 6 GB the 2B, under its memory on the Neural
         // Engine, is slow where nano runs well
         let small = Device {

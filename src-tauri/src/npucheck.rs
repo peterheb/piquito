@@ -255,6 +255,7 @@ mod tests {
                         qnn: Some(qnn),
                         here: format!("{} test", systems[0]),
                         cores: 0,
+                        arm: true,
                         gpu: false,
                         memory: 0,
                     };
