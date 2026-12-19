@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// (languageName: Again.swift's, the screen's language, English.)
+/// (languageName: Again.swift's, in the screen's language.)
 
 /// The setup screen (ui/app.js, renderSetup; Android's Setup.kt): choose a
 /// speech model and download it, or use a model file of one's own; a

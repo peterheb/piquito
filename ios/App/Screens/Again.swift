@@ -57,13 +57,29 @@ enum Again {
     /// Every language a catalog model transcribes, by name.
     static var languages: [String] {
         Array(Set(Models.shared.offers.flatMap(\.entry.languages)))
-            .sorted { languageName($0) < languageName($1) }
+            .sorted {
+                languageLabel($0).compare(languageLabel($1), locale: screenLocale)
+                    == .orderedAscending
+            }
     }
 }
 
-/// A language's name in English, the screen's language (app.js, langName).
+/// The screen's language: the app's translation the system chose for its
+/// person's languages (or the one they chose for the app in Settings),
+/// English where it has none of theirs.
+var screenLocale: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+
+/// A language's name in the screen's language: languageName as a sentence
+/// has it (French's "allemand"), languageLabel as a menu, a chip or a row has
+/// it, on its own, its first letter a capital ("Allemand"). English's are the
+/// same (app.js, langName and langLabel).
 func languageName(_ code: String) -> String {
-    Locale(identifier: "en").localizedString(forLanguageCode: code) ?? code
+    screenLocale.localizedString(forLanguageCode: code) ?? code
+}
+
+func languageLabel(_ code: String) -> String {
+    let n = languageName(code)
+    return n.prefix(1).uppercased(with: screenLocale) + n.dropFirst()
 }
 
 /// The sheet (the mock's PhoneAgain): its title and the language, a menu;
@@ -260,11 +276,11 @@ struct AgainSheet: View {
                         pick = nil
                     })
             ) {
-                ForEach(Again.languages, id: \.self) { Text(languageName($0)).tag($0) }
+                ForEach(Again.languages, id: \.self) { Text(languageLabel($0)).tag($0) }
             }
         } label: {
             HStack(spacing: 6) {
-                Text(languageName(lang)).font(PkType.ui.font(15)).lineLimit(1)
+                Text(languageLabel(lang)).font(PkType.ui.font(15)).lineLimit(1)
                 PkIcon.down.frame(width: 14, height: 14)
             }
             .foregroundStyle(Pk.ink)
@@ -274,7 +290,7 @@ struct AgainSheet: View {
             .contentShape(Rectangle().inset(by: -5))
         }
         .accessibilityLabel(L("redo_language"))
-        .accessibilityValue(languageName(lang))
+        .accessibilityValue(languageLabel(lang))
     }
 
     /// This passage or Whole recording: the platform's segmented control, as

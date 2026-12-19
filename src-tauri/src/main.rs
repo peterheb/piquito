@@ -3341,10 +3341,14 @@ fn main() {
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
     }
-    // the catalog, before the page's scripts run: its words are the page's
-    // from the first frame (strings.rs)
+    // the catalog and its language, before the page's scripts run: its
+    // words are the page's from the first frame (strings.rs)
     let words = tauri::plugin::Builder::<tauri::Wry, ()>::new("strings")
-        .js_init_script(format!("window.PK_STRINGS = {};", strings::json()))
+        .js_init_script(format!(
+            "window.PK_STRINGS = {}; window.PK_LANG = {};",
+            strings::json(),
+            serde_json::to_string(strings::lang()).expect("a tag as JSON")
+        ))
         .build();
     let builder = tauri::Builder::default().plugin(words);
     // a second start, a .pkf double-clicked while the window is open, hands

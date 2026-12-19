@@ -27,7 +27,7 @@ import net.piquito.app.mbIn
  * which Android has had since 8.0), each name as Redo.name gives it.
  */
 fun listOfLanguages(res: Resources, langs: List<String>): String =
-    ListFormatter.getInstance(res.configuration.locales[0]).format(langs.map { Redo.name(it) })
+    ListFormatter.getInstance(Redo.screen()).format(langs.map { Redo.name(it) })
 
 /**
  * A model's size as the cards give it (app.js, sizeOf): megabytes under a gigabyte, else gigabytes
@@ -75,7 +75,7 @@ fun LanguagesDialog(
             ) {
                 for (code in Redo.languages(offers)) {
                     val on = code in mine
-                    Check(Redo.name(code), on) {
+                    Check(Redo.label(code), on) {
                         if (!on) onChange(mine + code) else if (mine.size > 1) onChange(mine - code)
                     }
                 }

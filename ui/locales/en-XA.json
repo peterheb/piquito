@@ -157,34 +157,24 @@
   "manage.faster_row": "[Fąșțęř őń țhę Ńęűřął Ęńgįńę · {size} ····· ···]",
   "manage.faster_pc_row": "[Fąșțęř őń țhįș PČ'ș ŃPŰ · {size} ····· ··]",
   "manage.better_row": "[{label} įș mőřę ąččűřąțę · {size} ····· ···]",
-  "manage.updates_all": {
-    "one": "[{n} mőďęł hąș ą ńęwęř vęřșįőń · {size} ····· ···]",
-    "other": "[{n} mőďęłș hąvę ńęwęř vęřșįőńș · {size} ····· ···]"
-  },
+  "manage.updates_all_one": "[{n} mőďęł hąș ą ńęwęř vęřșįőń · {size} ····· ···]",
+  "manage.updates_all_other": "[{n} mőďęłș hąvę ńęwęř vęřșįőńș · {size} ····· ···]",
   "manage.update_all": "[Űpďąțę ąłł ····· ·]",
-  "manage.updating_all": {
-    "one": "[Űpďąțįńg {n} mőďęł · {got} őf {total} ······]",
-    "other": "[Űpďąțįńg {n} mőďęłș · {got} őf {total} ····· ·]"
-  },
-  "manage.updating_all_left": {
-    "one": "[Űpďąțįńg {n} mőďęł · {got} őf {total} · {left} ····· ·]",
-    "other": "[Űpďąțįńg {n} mőďęłș · {got} őf {total} · {left} ····· ··]"
-  },
+  "manage.updating_all_one": "[Űpďąțįńg {n} mőďęł · {got} őf {total} ······]",
+  "manage.updating_all_other": "[Űpďąțįńg {n} mőďęłș · {got} őf {total} ····· ·]",
+  "manage.updating_all_left_one": "[Űpďąțįńg {n} mőďęł · {got} őf {total} · {left} ····· ·]",
+  "manage.updating_all_left_other": "[Űpďąțįńg {n} mőďęłș · {got} őf {total} · {left} ····· ··]",
   "manage.updates_stopped": "[Șțőppęď ąț {got} őf {total} ······]",
-  "manage.updated_all": {
-    "one": "[{n} mőďęł űpďąțęď ······]",
-    "other": "[{n} mőďęłș űpďąțęď ······]"
-  },
+  "manage.updated_all_one": "[{n} mőďęł űpďąțęď ······]",
+  "manage.updated_all_other": "[{n} mőďęłș űpďąțęď ······]",
   "upgrade.not_now": "[Ńőț ńőw ····]",
   "offers.better": "[Pąřąkęęț Űłțřą, mőřę ąččűřąțę țhąń Pąřąkęęț v3, įș ąvąįłąbłę. ····· ····· ····]",
   "offers.faster": "[Țhę {label} mőďęł čąń řűń fąșțęř őń țhįș Mąč. ····· ····· ·]",
   "offers.faster_pc": "[Țhę {label} mőďęł čąń řűń fąșțęř őń țhįș PČ. ····· ······]",
   "offers.update": "[Ąń űpďąțę țő țhę {label} mőďęł įș ąvąįłąbłę. ····· ······]",
   "offers.speakers": "[Șpęąkęřș ńęęďș ą mőďęł űpďąțę. ····· ···]",
-  "offers.several": {
-    "one": "[{n} mőďęł űpďąțę įș ąvąįłąbłę. ····· ··]",
-    "other": "[{n} mőďęł űpďąțęș ąřę ąvąįłąbłę. ····· ···]"
-  },
+  "offers.several_one": "[{n} mőďęł űpďąțę įș ąvąįłąbłę. ····· ··]",
+  "offers.several_other": "[{n} mőďęł űpďąțęș ąřę ąvąįłąbłę. ····· ···]",
   "choose.not_downloaded": "[Ńőț ďőwńłőąďęď ýęț ····· ··]",
   "model_file.newer": "[Ńęęďș ą ńęwęř vęřșįőń őf Pįqűįțő ····· ····]",
   "model_file.not_model": "[Ńőț ą Pįqűįțő mőďęł ····· ···]",
@@ -197,20 +187,16 @@
   "setup.your_langs": "[Ýőűř łąńgűągęș: {langs} ····· ·]",
   "setup.change": "[Čhąńgę ···]",
   "setup.covers": "[Čővęřș {langs}. ·····]",
-  "setup.covers_more": {
-    "one": "[Čővęřș {langs} ąńď {n} mőřę łąńgűągę. ····· ··]",
-    "other": "[Čővęřș {langs} ąńď {n} mőřę łąńgűągęș. ····· ···]"
-  },
+  "setup.covers_more_one": "[Čővęřș {langs} ąńď {n} mőřę łąńgűągę. ····· ··]",
+  "setup.covers_more_other": "[Čővęřș {langs} ąńď {n} mőřę łąńgűągęș. ····· ···]",
   "setup.why": "[Řęčőmmęńďęď főř įțș bąłąńčę őf șpęęď ąńď ąččűřąčý įń {langs}. ····· ····· ··]",
   "setup.why_larger": "[Țhįș łąřgęř mőďęł įș řęčőmmęńďęď főř {language}, whęřę įț mąkęș fęwęř ęřřőřș. ····· ····· ······]",
   "setup.why_lacks": "[Ńő mőďęł țřąńșčřįbęș ąłł őf ýőűř łąńgűągęș. Țhįș őńę čővęřș țhę mőșț őf țhęm, bűț ńőț {langs}. ····· ····· ····· ······]",
   "setup.show_recommended": "[Řęčőmmęńďęď ····]",
   "setup.show_all": "[Ąłł mőďęłș ····· ·]",
   "setup.legend": "[Șpęęčh mőďęł ·····]",
-  "setup.waiting": {
-    "one": "[{n} fįłę wąįțįńg ·····]",
-    "other": "[{n} fįłęș wąįțįńg ······]"
-  },
+  "setup.waiting_one": "[{n} fįłę wąįțįńg ·····]",
+  "setup.waiting_other": "[{n} fįłęș wąįțįńg ······]",
   "setup.then_speakers": "[+ șpęąkęř mőďęłș, {size} ····· ··]",
   "setup.use": "[Űșę {label} ·]",
   "setup.download": "[Ďőwńłőąď · {size} ····]",
@@ -250,10 +236,8 @@
   "time.left_minutes": "[ąbőűț {m} mįń łęfț ······]",
   "date.today": "[Țőďąý ··]",
   "date.yesterday": "[Ýęșțęřďąý ······]",
-  "count.files": {
-    "one": "[{n} fįłę ··]",
-    "other": "[{n} fįłęș ···]"
-  },
+  "count.files_one": "[{n} fįłę ··]",
+  "count.files_other": "[{n} fįłęș ···]",
   "ready.drop": "[Ďřőp ąűďįő őř vįďęő hęřę ····· ·]",
   "ready.choose": "[Čhőőșę fįłęș… ·····]",
   "ready.choose_tip": "[Čhőőșę fįłęș ·····]",
@@ -274,10 +258,8 @@
   "ask.cancel": "[Čąńčęł ···]",
   "files.not_found": "[Ńőț főűńď: {names} ····]",
   "files.not_media": "[Ńőț ąűďįő őř vįďęő: {names} ····· ···]",
-  "drop.files": {
-    "one": "[Ďřőp țő țřąńșčřįbę {n} fįłę ····· ·]",
-    "other": "[Ďřőp țő țřąńșčřįbę {n} fįłęș ····· ·]"
-  },
+  "drop.files_one": "[Ďřőp țő țřąńșčřįbę {n} fįłę ····· ·]",
+  "drop.files_other": "[Ďřőp țő țřąńșčřįbę {n} fįłęș ····· ·]",
   "drop.more": "[ąńď {n} mőřę ······]",
   "status.waiting": "[Wąįțįńg ····]",
   "status.reading": "[Řęąďįńg țhę ąűďįő ····· ··]",
@@ -352,10 +334,8 @@
   "voices.intro": "[Vőįčęș Pįqűįțő řęčőgńįżęș įń ńęw țřąńșčřįpțș. Płąý ą čłįp țő čhęčk whő įț įș. ····· ····· ····· ···]",
   "voices.none": "[Ńő șąvęď șpęąkęřș ýęț. Ńąmę ą șpęąkęř įń ą țřąńșčřįpț, ąńď Pįqűįțő gįvęș țhęm țhąț ńąmę whęřęvęř įț hęąřș țhę șąmę vőįčę. ····· ····· ····· ····· ····· ····]",
   "voices.search": "[Șęąřčh ···]",
-  "voices.in": {
-    "one": "[Įń {n} țřąńșčřįpț ······]",
-    "other": "[Įń {n} țřąńșčřįpțș ······]"
-  },
+  "voices.in_one": "[Įń {n} țřąńșčřįpț ······]",
+  "voices.in_other": "[Įń {n} țřąńșčřįpțș ······]",
   "voices.play": "[Płąý {name} ··]",
   "voices.pause": "[Pąűșę {name} ···]",
   "voices.more": "[Mőřę főř {name} ······]",
@@ -466,10 +446,8 @@
   "format.json": "[JȘŐŃ wįțh wőřď țįmįńgș ······]",
   "save.as": "[Șąvę ąș ····]",
   "save.saved": "[Șąvęď {name} ···]",
-  "save.saved_files": {
-    "one": "[Șąvęď {n} fįłę ····]",
-    "other": "[Șąvęď {n} fįłęș ·····]"
-  },
+  "save.saved_files_one": "[Șąvęď {n} fįłę ····]",
+  "save.saved_files_other": "[Șąvęď {n} fįłęș ·····]",
   "save.failed": "[Čőűłďń'ț șąvę {name} ······]",
   "save.next_to": "[Șąvę ńęxț țő țhę őřįgįńął ····· ·]",
   "save.times": "[Țįmęșțąmpș įń .țxț ąńď .mď ····· ··]",
@@ -499,10 +477,10 @@
   "credits.title": "[Mőďęłș ···]",
   "credits.label": "[Țhę mőďęłș ąńď țhęįř łįčęńșęș ····· ···]",
   "credits.intro": "[Pįqűįțő űșęș țhęșę mőďęłș. Ęąčh įș přővįďęď ąș įș, wįțhőűț wąřřąńțįęș. Pįqűįțő įș ńőț ąffįłįąțęď wįțh őř ęńďőřșęď bý țhęįř mąkęřș. ····· ····· ····· ····· ····· ······]",
-  "credits.task_transcribe": "[Șpęęčh țő țęxț ······]",
-  "credits.task_diarize": "[Șpęąkęřș ·····]",
-  "credits.task_vad": "[Vőįčę ďęțęčțįőń ······]",
-  "credits.task_other": "[Őțhęř ··]",
+  "credits.task.transcribe": "[Șpęęčh țő țęxț ······]",
+  "credits.task.diarize": "[Șpęąkęřș ·····]",
+  "credits.task.vad": "[Vőįčę ďęțęčțįőń ······]",
+  "credits.task.other": "[Őțhęř ··]",
   "credits.by_html": "[Bý {by}, űńďęř {license} ····]",
   "credits.changes_int8": "[Mőďįfįęď bý Pįqűįțő: pąřțłý qűąńțįżęď țő įńț8. ····· ····· ····]",
   "about.else": "[Ęvęřýțhįńg ęłșę ······]",

@@ -2,10 +2,13 @@
 //! each, which the page reads (main.rs hands it over before the page's
 //! scripts run) and Rust reads for the few things it draws itself: the menu
 //! bar, the Windows system menu, the file dialogs' filters, macOS's password
-//! prompt. English is the only catalog so far: a translation would be
-//! another file of the same keys, chosen here by the system's language,
-//! with English under it for any key it lacks. piquito-cli and the engine
-//! stay English.
+//! prompt. A translation is another file of the same keys beside it,
+//! ui/locales/<language>.json, which Weblate writes: the app takes the one
+//! for the first of the system's languages that has one (lang), with
+//! English under it for any key it lacks. A key of plural forms is several,
+//! key_one, key_other and whichever others the language has (key_few,
+//! key_many), as i18next names them, so that Weblate asks each language for
+//! its own forms. piquito-cli and the engine stay English.
 //!
 //! What went wrong travels as a Problem, a key and its values, and the
 //! particulars (an OS's error, a server's answer) apart from it, which stay
@@ -18,6 +21,12 @@ use std::sync::OnceLock;
 
 const EN: &str = include_str!("../../ui/locales/en.json");
 
+// LOCALES, each translation by its language's tag (build.rs, locales)
+include!(concat!(env!("OUT_DIR"), "/locales.rs"));
+
+/// The plural forms a key may have (Intl.PluralRules, CLDR's).
+const FORMS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
+
 /// The words in scripts/pseudo.py's pseudo-language, which a debug build
 /// run with PIQUITO_PSEUDO=1 takes for English: longer, accented and
 /// bracketed, to show whether the window holds a language less compact
@@ -26,38 +35,213 @@ const EN: &str = include_str!("../../ui/locales/en.json");
 #[cfg(debug_assertions)]
 const PSEUDO: &str = include_str!("../../ui/locales/en-XA.json");
 
-fn source() -> &'static str {
+fn pseudo() -> bool {
     #[cfg(debug_assertions)]
     if std::env::var_os("PIQUITO_PSEUDO").is_some() {
-        return PSEUDO;
+        return true;
     }
-    EN
+    false
+}
+
+fn parse(json: &str) -> Map<String, Value> {
+    serde_json::from_str(json).expect("ui/locales' catalogs are JSON objects")
+}
+
+/// English's words, or the pseudo-language's in its place.
+fn english() -> &'static Map<String, Value> {
+    static C: OnceLock<Map<String, Value>> = OnceLock::new();
+    C.get_or_init(|| {
+        #[cfg(debug_assertions)]
+        if pseudo() {
+            return parse(PSEUDO);
+        }
+        parse(EN)
+    })
+}
+
+/// The system's languages, its person's first choice first, as BCP 47 tags
+/// (pt-BR); PIQUITO_LANG, where it is set, before them, to see a translation
+/// without changing the system's.
+fn preferred() -> Vec<String> {
+    let mut tags: Vec<String> = std::env::var("PIQUITO_LANG").into_iter().collect();
+    tags.extend(system_languages());
+    tags
+}
+
+/// macOS's list (Language & Region), as NSLocale has it: the person's own,
+/// which a Mac app's choice among its own translations would narrow to
+/// English, the only one the bundle declares.
+#[cfg(target_os = "macos")]
+fn system_languages() -> Vec<String> {
+    use objc2::{class, msg_send, runtime::AnyObject};
+    use std::ffi::{c_char, CStr};
+    let mut out = vec![];
+    // SAFETY: NSLocale's class method returns an NSArray of NSStrings,
+    // which the autorelease pool keeps while they are read here
+    unsafe {
+        let list: *mut AnyObject = msg_send![class!(NSLocale), preferredLanguages];
+        if list.is_null() {
+            return out;
+        }
+        let n: usize = msg_send![list, count];
+        for i in 0..n {
+            let tag: *mut AnyObject = msg_send![list, objectAtIndex: i];
+            let c: *const c_char = msg_send![tag, UTF8String];
+            if !c.is_null() {
+                out.push(CStr::from_ptr(c).to_string_lossy().into_owned());
+            }
+        }
+    }
+    out
+}
+
+/// Windows's display languages (Settings, Time & language), the first the
+/// one its menus are in.
+#[cfg(windows)]
+fn system_languages() -> Vec<String> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetUserPreferredUILanguages(
+            flags: u32,
+            n: *mut u32,
+            buf: *mut u16,
+            len: *mut u32,
+        ) -> i32;
+    }
+    const MUI_LANGUAGE_NAME: u32 = 0x8;
+    let (mut n, mut len) = (0u32, 0u32);
+    // SAFETY: the first call asks only for the length, the second fills a
+    // buffer of that length: a list of tags, each ended by a NUL
+    unsafe {
+        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut n, std::ptr::null_mut(), &mut len)
+            == 0
+        {
+            return vec![];
+        }
+        let mut buf = vec![0u16; len as usize];
+        if GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut n, buf.as_mut_ptr(), &mut len) == 0 {
+            return vec![];
+        }
+        buf.split(|&c| c == 0)
+            .filter(|t| !t.is_empty())
+            .map(String::from_utf16_lossy)
+            .collect()
+    }
+}
+
+/// Linux's, as gettext reads them: LANGUAGE's list, then the locale's
+/// (LC_ALL, LC_MESSAGES, LANG), pt_BR.UTF-8 as pt-BR; C and POSIX are none.
+#[cfg(not(any(target_os = "macos", windows)))]
+fn system_languages() -> Vec<String> {
+    let mut out = vec![];
+    for var in ["LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"] {
+        let Ok(v) = std::env::var(var) else { continue };
+        for one in v.split(':') {
+            let tag = one.split(['.', '@']).next().unwrap_or("").replace('_', "-");
+            if !tag.is_empty() && tag != "C" && tag != "POSIX" {
+                out.push(tag);
+            }
+        }
+    }
+    out
+}
+
+/// The translation's tag for one of the system's languages: its whole tag,
+/// then fewer subtags (zh-Hans-CN, zh-Hans, zh), then another of its
+/// language's (pt-BR for pt-PT, where only Brazil's is here); "en" for
+/// English, which every key is in.
+fn translation_for(tag: &str, have: &[&'static str]) -> Option<&'static str> {
+    let tag = tag.replace('_', "-");
+    let lang = tag.split('-').next().unwrap_or("").to_ascii_lowercase();
+    if lang == "en" {
+        return Some("en");
+    }
+    let mut t = tag.as_str();
+    loop {
+        if let Some(h) = have.iter().find(|h| h.eq_ignore_ascii_case(t)) {
+            return Some(h);
+        }
+        match t.rfind('-') {
+            Some(i) => t = &t[..i],
+            None => break,
+        }
+    }
+    have.iter()
+        .find(|h| {
+            h.split('-')
+                .next()
+                .is_some_and(|l| l.eq_ignore_ascii_case(&lang))
+        })
+        .copied()
+}
+
+/// The window's language: the translation for the first of the system's
+/// languages that has one, else English. The pseudo-language's window is
+/// English's.
+pub fn lang() -> &'static str {
+    static L: OnceLock<&'static str> = OnceLock::new();
+    L.get_or_init(|| {
+        if pseudo() {
+            return "en";
+        }
+        let have: Vec<&'static str> = LOCALES.iter().map(|(tag, _)| *tag).collect();
+        preferred()
+            .iter()
+            .find_map(|t| translation_for(t, &have))
+            .unwrap_or("en")
+    })
+}
+
+/// key, or a plural form of a key English has: what a translation may say.
+fn known(english: &Map<String, Value>, key: &str) -> bool {
+    english.contains_key(key)
+        || key.rsplit_once('_').is_some_and(|(base, form)| {
+            FORMS.contains(&form) && english.contains_key(&format!("{base}_other"))
+        })
+}
+
+/// The window's words: English's, with the translation's over them, each
+/// key it says that English has, or a plural form English's language lacks.
+fn catalog() -> &'static Map<String, Value> {
+    static C: OnceLock<Map<String, Value>> = OnceLock::new();
+    C.get_or_init(|| {
+        let mut words = english().clone();
+        if let Some((_, theirs)) = LOCALES.iter().find(|(tag, _)| *tag == lang()) {
+            for (k, v) in parse(theirs) {
+                if v.as_str().is_some_and(|s| !s.is_empty()) && known(english(), &k) {
+                    words.insert(k, v);
+                }
+            }
+        }
+        words
+    })
 }
 
 /// The catalog, as JSON, for the page.
 pub fn json() -> &'static str {
-    source()
+    static J: OnceLock<String> = OnceLock::new();
+    J.get_or_init(|| serde_json::to_string(catalog()).expect("the catalog as JSON"))
 }
 
-fn catalog() -> &'static Map<String, Value> {
-    static C: OnceLock<Map<String, Value>> = OnceLock::new();
-    C.get_or_init(|| serde_json::from_str(source()).expect("ui/locales' catalog is a JSON object"))
-}
-
-/// key's words, {name} filled from args; a key the catalog lacks is itself,
-/// which the tests (all_keys_are_in_the_catalog) keep from happening. A
-/// plural key's "other" form: Rust words nothing by count.
-pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
-    let words = match catalog().get(key) {
-        Some(Value::String(s)) => s.as_str(),
-        Some(Value::Object(forms)) => forms.get("other").and_then(Value::as_str).unwrap_or(key),
-        _ => key,
-    };
-    let mut out = words.to_string();
+/// key's words in words, {name} filled from args; a key it lacks is
+/// itself, which the tests (all_keys_are_in_the_catalog) keep from
+/// happening. A plural key's "other" form: Rust words nothing by count.
+fn fill(words: &Map<String, Value>, key: &str, args: &[(&str, &str)]) -> String {
+    let found = words
+        .get(key)
+        .or_else(|| words.get(&format!("{key}_other")))
+        .and_then(Value::as_str)
+        .unwrap_or(key);
+    let mut out = found.to_string();
     for (name, value) in args {
         out = out.replace(&format!("{{{name}}}"), value);
     }
     out
+}
+
+/// key's words in the window's language.
+pub fn tf(key: &str, args: &[(&str, &str)]) -> String {
+    fill(catalog(), key, args)
 }
 
 pub fn t(key: &str) -> String {
@@ -94,7 +278,7 @@ impl Problem {
     /// Its words, in English, for piquito-cli.
     pub fn words(&self) -> String {
         let args: Vec<(&str, &str)> = self.args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-        tf(self.key, &args)
+        fill(english(), self.key, &args)
     }
 
     /// Its words and its particulars, in a line, for piquito-cli.
@@ -130,7 +314,7 @@ mod tests {
     /// model's name and languages (model.rs, Entry::key; app.js, labelOf),
     /// what a credited model does, by its task (app.js, the Models sheet),
     /// and a GPU's arithmetic, by the engine's tier (app.js, About's tooltip).
-    const MADE: &[&str] = &["catalog.", "credits.task_", "about.gpu_tier"];
+    const MADE: &[&str] = &["catalog.", "credits.task.", "about.gpu_tier"];
 
     /// How a key is named, up to its opening quote: the page's data-t
     /// attributes and t calls, and Rust's t, tf, Problem::new and Unreadable.
@@ -216,7 +400,18 @@ mod tests {
             .map(|f| std::fs::read_to_string(f).unwrap())
             .collect();
         let used: BTreeSet<String> = texts.iter().flat_map(|t| named(t)).collect();
-        let have: BTreeSet<String> = catalog().keys().cloned().collect();
+        // a key of plural forms by the name its callers give it
+        let base = |k: &str| -> String {
+            match k.rsplit_once('_') {
+                Some((b, f))
+                    if FORMS.contains(&f) && english().contains_key(&format!("{b}_other")) =>
+                {
+                    b.to_string()
+                }
+                _ => k.to_string(),
+            }
+        };
+        let have: BTreeSet<String> = english().keys().map(|k| base(k)).collect();
         let missing: Vec<_> = used.difference(&have).collect();
         assert!(
             missing.is_empty(),
@@ -233,6 +428,48 @@ mod tests {
             unused.is_empty(),
             "in ui/locales/en.json but named nowhere: {unused:?}"
         );
+    }
+
+    /// The Mac's bundle declares English and every translation, so that
+    /// macOS's own parts of the window are in the window's language.
+    #[test]
+    fn the_mac_bundle_names_every_translation() {
+        let plist = include_str!("../Info.plist");
+        let at = plist
+            .find("<key>CFBundleLocalizations</key>")
+            .expect("CFBundleLocalizations");
+        let list = &plist[at..plist[at..].find("</array>").map(|e| at + e).unwrap()];
+        let named: Vec<&str> = list
+            .split("<string>")
+            .skip(1)
+            .filter_map(|s| s.split("</string>").next())
+            .collect();
+        let mut have = vec!["en"];
+        have.extend(LOCALES.iter().map(|(tag, _)| *tag));
+        assert_eq!(
+            named, have,
+            "src-tauri/Info.plist's CFBundleLocalizations is not ui/locales'"
+        );
+    }
+
+    #[test]
+    fn a_language_finds_its_translation() {
+        let have = ["de", "pt-BR", "zh-Hans"];
+        assert_eq!(translation_for("de-AT", &have), Some("de"));
+        assert_eq!(translation_for("pt_PT", &have), Some("pt-BR"));
+        assert_eq!(translation_for("zh-Hans-CN", &have), Some("zh-Hans"));
+        assert_eq!(translation_for("en-GB", &have), Some("en"));
+        assert_eq!(translation_for("fr-FR", &have), None);
+    }
+
+    #[test]
+    fn a_translation_says_only_what_english_has() {
+        let en = parse(r#"{"a": "A", "n_one": "{n} file", "n_other": "{n} files"}"#);
+        assert!(known(&en, "a"));
+        // Polish's forms, which English has no use for
+        assert!(known(&en, "n_few") && known(&en, "n_many"));
+        assert!(!known(&en, "b") && !known(&en, "a_few"));
+        assert_eq!(fill(&en, "n", &[("n", "2")]), "2 files");
     }
 
     #[test]

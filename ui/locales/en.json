@@ -168,34 +168,24 @@
   "manage.faster_row": "Faster on the Neural Engine\u00a0· {size}",
   "manage.faster_pc_row": "Faster on this PC's NPU\u00a0· {size}",
   "manage.better_row": "{label} is more accurate\u00a0· {size}",
-  "manage.updates_all": {
-    "one": "{n} model has a newer version\u00a0· {size}",
-    "other": "{n} models have newer versions\u00a0· {size}"
-  },
+  "manage.updates_all_one": "{n} model has a newer version\u00a0· {size}",
+  "manage.updates_all_other": "{n} models have newer versions\u00a0· {size}",
   "manage.update_all": "Update all",
-  "manage.updating_all": {
-    "one": "Updating {n} model\u00a0· {got} of {total}",
-    "other": "Updating {n} models\u00a0· {got} of {total}"
-  },
-  "manage.updating_all_left": {
-    "one": "Updating {n} model\u00a0· {got} of {total}\u00a0· {left}",
-    "other": "Updating {n} models\u00a0· {got} of {total}\u00a0· {left}"
-  },
+  "manage.updating_all_one": "Updating {n} model\u00a0· {got} of {total}",
+  "manage.updating_all_other": "Updating {n} models\u00a0· {got} of {total}",
+  "manage.updating_all_left_one": "Updating {n} model\u00a0· {got} of {total}\u00a0· {left}",
+  "manage.updating_all_left_other": "Updating {n} models\u00a0· {got} of {total}\u00a0· {left}",
   "manage.updates_stopped": "Stopped at {got} of {total}",
-  "manage.updated_all": {
-    "one": "{n} model updated",
-    "other": "{n} models updated"
-  },
+  "manage.updated_all_one": "{n} model updated",
+  "manage.updated_all_other": "{n} models updated",
   "upgrade.not_now": "Not now",
   "offers.better": "Parakeet Ultra, more accurate than Parakeet v3, is available.",
   "offers.faster": "The {label} model can run faster on this Mac.",
   "offers.faster_pc": "The {label} model can run faster on this PC.",
   "offers.update": "An update to the {label} model is available.",
   "offers.speakers": "Speakers needs a model update.",
-  "offers.several": {
-    "one": "{n} model update is available.",
-    "other": "{n} model updates are available."
-  },
+  "offers.several_one": "{n} model update is available.",
+  "offers.several_other": "{n} model updates are available.",
 
   "choose.not_downloaded": "Not downloaded yet",
   "model_file.newer": "Needs a newer version of Piquito",
@@ -210,17 +200,16 @@
   "setup.your_langs": "Your languages: {langs}",
   "setup.change": "Change",
   "setup.covers": "Covers {langs}.",
-  "setup.covers_more": {
-    "one": "Covers {langs} and {n} more language.",
-    "other": "Covers {langs} and {n} more languages."
-  },
+  "setup.covers_more_one": "Covers {langs} and {n} more language.",
+  "setup.covers_more_other": "Covers {langs} and {n} more languages.",
   "setup.why": "Recommended for its balance of speed and accuracy in {langs}.",
   "setup.why_larger": "This larger model is recommended for {language}, where it makes fewer errors.",
   "setup.why_lacks": "No model transcribes all of your languages. This one covers the most of them, but not {langs}.",
   "setup.show_recommended": "Recommended",
   "setup.show_all": "All models",
   "setup.legend": "Speech model",
-  "setup.waiting": { "one": "{n} file waiting", "other": "{n} files waiting" },
+  "setup.waiting_one": "{n} file waiting",
+  "setup.waiting_other": "{n} files waiting",
   "setup.then_speakers": "+ speaker models, {size}",
   "setup.use": "Use {label}",
   "setup.download": "Download\u00a0· {size}",
@@ -262,7 +251,8 @@
   "time.left_minutes": "about\u00a0{m}\u00a0min\u00a0left",
   "date.today": "Today",
   "date.yesterday": "Yesterday",
-  "count.files": { "one": "{n} file", "other": "{n} files" },
+  "count.files_one": "{n} file",
+  "count.files_other": "{n} files",
 
   "ready.drop": "Drop audio or video here",
   "ready.choose": "Choose files…",
@@ -285,10 +275,8 @@
 
   "files.not_found": "Not found: {names}",
   "files.not_media": "Not audio or video: {names}",
-  "drop.files": {
-    "one": "Drop to transcribe {n} file",
-    "other": "Drop to transcribe {n} files"
-  },
+  "drop.files_one": "Drop to transcribe {n} file",
+  "drop.files_other": "Drop to transcribe {n} files",
   "drop.more": "and {n} more",
 
   "status.waiting": "Waiting",
@@ -366,7 +354,8 @@
   "voices.intro": "Voices Piquito recognizes in new transcripts. Play a clip to check who it is.",
   "voices.none": "No saved speakers yet. Name a speaker in a transcript, and Piquito gives them that name wherever it hears the same voice.",
   "voices.search": "Search",
-  "voices.in": { "one": "In {n} transcript", "other": "In {n} transcripts" },
+  "voices.in_one": "In {n} transcript",
+  "voices.in_other": "In {n} transcripts",
   "voices.play": "Play {name}",
   "voices.pause": "Pause {name}",
   "voices.more": "More for {name}",
@@ -480,7 +469,8 @@
   "format.json": "JSON with word timings",
   "save.as": "Save as",
   "save.saved": "Saved {name}",
-  "save.saved_files": { "one": "Saved {n} file", "other": "Saved {n} files" },
+  "save.saved_files_one": "Saved {n} file",
+  "save.saved_files_other": "Saved {n} files",
   "save.failed": "Couldn't save {name}",
   "save.next_to": "Save next to the original",
   "save.times": "Timestamps in .txt and .md",
@@ -511,10 +501,10 @@
   "credits.title": "Models",
   "credits.label": "The models and their licenses",
   "credits.intro": "Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers.",
-  "credits.task_transcribe": "Speech to text",
-  "credits.task_diarize": "Speakers",
-  "credits.task_vad": "Voice detection",
-  "credits.task_other": "Other",
+  "credits.task.transcribe": "Speech to text",
+  "credits.task.diarize": "Speakers",
+  "credits.task.vad": "Voice detection",
+  "credits.task.other": "Other",
   "credits.by_html": "By {by}, under {license}",
   "credits.changes_int8": "Modified by Piquito: partly quantized to int8.",
   "about.else": "Everything else",

@@ -20,6 +20,21 @@ val upload =
         .takeIf { it.isFile }
         ?.let { f -> Properties().apply { f.inputStream().use { load(it) } } }
 
+// the languages the app has words in, as BCP 47 tags: English, and each
+// res/values-*/strings.xml's (values-pt-rBR's pt-BR, values-b+zh+Hans's
+// zh-Hans), which Weblate writes; the screen's language is the first of the
+// system's among them (Redo.screen)
+val languages =
+    listOf("en") +
+        (file("src/main/res").listFiles() ?: emptyArray())
+            .filter { it.name.startsWith("values-") && File(it, "strings.xml").isFile }
+            .map {
+                val q = it.name.removePrefix("values-")
+                if (q.startsWith("b+")) q.removePrefix("b+").replace('+', '-')
+                else q.replace("-r", "-")
+            }
+            .sorted()
+
 android {
     namespace = "net.piquito.app"
     compileSdk = 37
@@ -54,7 +69,12 @@ android {
         // and a 32-bit phone that Play offered the app to would have had
         // no libpiquito_app.so for it
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        buildConfigField("String", "LANGUAGES", "\"${languages.joinToString(",")}\"")
     }
+    // Android 13's language for the app alone (Settings, Apps, Piquito,
+    // Language), offering the languages its res/values-* have
+    // (res/resources.properties names the one in res/values)
+    androidResources { generateLocaleConfig = true }
 
     signingConfigs {
         if (upload != null)
@@ -96,6 +116,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     // Qualcomm's QNN libraries beside libpiquito_app.so, where a QNN build
     // put them (the encoder on a Snapdragon's NPU): extracted on install, as

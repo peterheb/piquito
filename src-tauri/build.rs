@@ -583,6 +583,42 @@ fn base(os: &str, root: &Path) -> cc::Build {
     b
 }
 
+/// The window's translations, which strings.rs chooses among by the system's
+/// language: every ui/locales/*.json but English, which the binary has
+/// whole, and the pseudo-language, which only a debug build has. None on
+/// Android and iOS, whose words are their own (strings.xml, Localizable.xcstrings).
+fn locales(dir: &Path, os: &str, out: &Path) {
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut found = vec![];
+    if os != "android" && os != "ios" {
+        for e in std::fs::read_dir(dir).expect("ui/locales").flatten() {
+            let path = e.path();
+            let Some(tag) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.strip_suffix(".json"))
+            else {
+                continue;
+            };
+            if tag != "en" && tag != "en-XA" {
+                found.push((tag.to_string(), path.canonicalize().unwrap()));
+            }
+        }
+    }
+    found.sort();
+    let mut rs = String::from("const LOCALES: &[(&str, &str)] = &[\n");
+    for (tag, path) in &found {
+        writeln!(
+            rs,
+            "    ({tag:?}, include_str!({:?})),",
+            path.display().to_string()
+        )
+        .unwrap();
+    }
+    rs.push_str("];\n");
+    std::fs::write(out, rs).expect("OUT_DIR/locales.rs");
+}
+
 fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
@@ -602,6 +638,11 @@ fn main() {
         &root.join("tests/editions-rules.json"),
         engine,
         &out.join("rules.rs"),
+    );
+    locales(
+        &manifest.join("../ui/locales"),
+        &os,
+        &out.join("locales.rs"),
     );
     // Qualcomm's AI Runtime SDK, where QNN_SDK names it: the encoder on a
     // Snapdragon's NPU too (npu/qnn.c), on Android's Arm64 and Windows's.

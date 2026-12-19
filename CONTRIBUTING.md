@@ -36,6 +36,16 @@ respect the maintainer's time. A huge change that is hard to follow and
 arrives with no explanation will get as much effort in review as went into
 explaining it, and will be closed.
 
+## Translations
+
+Piquito's words are in three English files: the desktop window's
+`ui/locales/en.json`, the Android app's
+`android/app/src/main/res/values/strings.xml`, and the iOS app's own few in
+`ios/values/strings.xml` (the rest of iOS's come from Android's). A
+translation is a file of the same keys beside each, which the apps pick up
+by the system's language, with English for anything it leaves out.
+AGENT_NOTES.md ("The words on screen") has the details.
+
 ## Before you open a pull request
 
 - Run the repository's checks and its formatter. Its README or

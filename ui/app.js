@@ -13,16 +13,21 @@ const listen = T.event.listen;
 
 const $ = (id) => document.getElementById(id);
 
-/* The window's words: ui/locales/en.json, which main.rs hands over as
-   PK_STRINGS before this script runs (src-tauri/src/strings.rs). t fills a
-   key's {name}s from args; a key of plural forms picks one by args.n. The
-   page's own words go in by their data-t attributes (localize). */
+/* The window's words: ui/locales/en.json with the system's language's
+   translation over it, which main.rs hands over as PK_STRINGS, and that
+   language as PK_LANG, before this script runs (src-tauri/src/strings.rs).
+   t fills a key's {name}s from args; a key of plural forms is several,
+   key_one, key_other and the language's others (key_few), of which args.n
+   picks one. The page's own words go in by their data-t attributes
+   (localize). */
 const WORDS = window.PK_STRINGS || {};
-const LANG = document.documentElement.lang || "en";
+const LANG = window.PK_LANG || "en";
+document.documentElement.lang = LANG;
 const pluralOf = new Intl.PluralRules(LANG);
 function t(key, args = {}) {
   let w = WORDS[key];
-  if (w && typeof w === "object") w = w[pluralOf.select(args.n)] ?? w.other;
+  if (w === undefined && `${key}_other` in WORDS)
+    w = WORDS[`${key}_${pluralOf.select(args.n)}`] ?? WORDS[`${key}_other`];
   if (typeof w !== "string") return key;
   return w.replace(/\{(\w+)\}/g, (m, k) => (k in args ? args[k] : m));
 }
@@ -660,20 +665,26 @@ async function useOwnFile() {
   }
 }
 
-/* A language's name in English, the window's language */
+/* A language's name in the window's language: langName as a sentence has
+   it (French's "allemand"), langLabel as a menu, a chip or a row has it, on
+   its own, its first letter a capital ("Allemand"). English's are the same. */
 const langNames = (() => {
   try {
-    return new Intl.DisplayNames(["en"], { type: "language" });
+    return new Intl.DisplayNames([LANG, "en"], { type: "language" });
   } catch {
     return null;
   }
 })();
 const langName = (c) => (langNames && langNames.of(c)) || c;
+const langLabel = (c) => {
+  const n = langName(c);
+  return n.charAt(0).toLocaleUpperCase(LANG) + n.slice(1);
+};
 const ownLang = () => (navigator.language || "en").slice(0, 2).toLowerCase();
 const langsOf = (m) =>
   m.languages
-    .map((c) => ({ c, n: langName(c) }))
-    .sort((a, b) => a.n.localeCompare(b.n));
+    .map((c) => ({ c, n: langLabel(c) }))
+    .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
 /* The model menu: what the model in use is asked, the models here to
    choose from, and Manage models. Each model by its full name, its file's
@@ -837,7 +848,7 @@ function langDotsHtml(r) {
     .map(([l, n]) =>
       one(
         dotsHtml(n, n ? t("models.accuracy", { n }) : t("models.not_measured")),
-        langName(l),
+        langLabel(l),
       ),
     );
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
@@ -959,7 +970,7 @@ function langsHtml(where, lead) {
     langs
       .map(
         (l) =>
-          `<span class="pk-langchip">${esc(langName(l))}` +
+          `<span class="pk-langchip">${esc(langLabel(l))}` +
           (langs.length > 1
             ? `<button class="pk-langchip-x" type="button" data-drop-lang="${l}" aria-label="${esc(t("models.drop_lang", { language: langName(l) }))}">${ICON.x}</button>`
             : "") +
@@ -1836,8 +1847,8 @@ const cleanOf = (f) => f.made?.asked?.style === "clean";
 
 const redoLangs = () =>
   [...new Set(st.catalog.flatMap((m) => m.languages))]
-    .map((c) => ({ c, n: langName(c) }))
-    .sort((a, b) => a.n.localeCompare(b.n));
+    .map((c) => ({ c, n: langLabel(c) }))
+    .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
 /* the models that transcribe redo's language, in the ranked order */
 const redoTranscribe = () =>
@@ -1964,7 +1975,7 @@ function renderRedo() {
         : t("redo.kept", { model: made });
   $("redo-body").innerHTML =
     `<div class="pk-redo-lang"><span class="pk-small" id="redo-lang-label">${esc(t("redo.language"))}</span>` +
-    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langName(lang))}${ICON.down}</button>${style}</div>` +
+    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langLabel(lang))}${ICON.down}</button>${style}</div>` +
     scope +
     `<h3 class="pk-gl" id="redo-models-label">${esc(t("redo.models"))}</h3>` +
     `<div class="pk-cards" role="radiogroup" aria-labelledby="redo-models-label">` +
@@ -4024,7 +4035,7 @@ function updateHead(f, mode) {
   if (!made.hidden) {
     const one = entryOf(f.model)?.languages;
     const lang = f.language || (one && one.length === 1 ? one[0] : "");
-    const words = lang ? langName(lang) : nameOfModel(f.model);
+    const words = lang ? langLabel(lang) : nameOfModel(f.model);
     made.innerHTML = `${esc(words)}${ICON.down}`;
     made.setAttribute(
       "aria-label",
@@ -8064,7 +8075,7 @@ function creditsHtml(models) {
     tasks
       .map(
         (k) =>
-          `<h3>${esc(t(known.includes(k) ? `credits.task_${k}` : "credits.task_other"))}</h3>` +
+          `<h3>${esc(t(known.includes(k) ? `credits.task.${k}` : "credits.task.other"))}</h3>` +
           all
             .filter((m) => m.task === k)
             .map(one)

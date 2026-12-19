@@ -258,7 +258,7 @@ fun LanguageDots(r: Ranked, tag: Boolean = true) {
     ) {
         for ((lang, n) in r.dots) {
             if (n == null) continue
-            val name = Redo.name(lang)
+            val name = Redo.label(lang)
             val said = if (n > 0) stringResource(R.string.models_accuracy_in, name, n) else name
             Row(
                 Modifier.clearAndSetSemantics { contentDescription = said },
@@ -364,7 +364,7 @@ fun ModelDetails(o: Offer, modifier: Modifier = Modifier) {
             }
         row(stringResource(R.string.details_languages)) {
             Text(
-                listOfLanguages(res, o.languages.sortedBy { Redo.name(it) }),
+                listOfLanguages(res, o.languages.sortedWith(Redo.byLabel())),
                 style = value,
                 color = p.inkMuted,
             )

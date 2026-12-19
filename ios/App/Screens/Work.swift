@@ -467,7 +467,7 @@ private struct Made: View {
         let lang = !t.language.isEmpty ? t.language : (only?.count == 1 ? only![0] : "")
         let words =
             lang.isEmpty
-            ? madeBy(model, clean: t.transcript?.clean == true) : languageName(lang)
+            ? madeBy(model, clean: t.transcript?.clean == true) : languageLabel(lang)
         Menu {
             Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
             if !t.earlier.isEmpty {

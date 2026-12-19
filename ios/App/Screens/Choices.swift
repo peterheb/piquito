@@ -139,13 +139,13 @@ struct LanguageDots: View {
             ForEach(r.dots.filter { $0.n != nil }, id: \.language) { d in
                 HStack(spacing: 5) {
                     if let n = d.n, n > 0 { Dots(n: n) }
-                    Text(languageName(d.language))
+                    Text(languageLabel(d.language))
                 }
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(
                     (d.n ?? 0) > 0
-                        ? L("models_accuracy_in", languageName(d.language), d.n ?? 0)
-                        : languageName(d.language))
+                        ? L("models_accuracy_in", languageLabel(d.language), d.n ?? 0)
+                        : languageLabel(d.language))
             }
             if !r.lacks.isEmpty {
                 HStack(spacing: 5) {

@@ -736,7 +736,7 @@ class MainActivity : ComponentActivity() {
                                 val language = t.language.ifEmpty { one ?: "" }
                                 val words =
                                     when {
-                                        language.isNotEmpty() -> Redo.name(language)
+                                        language.isNotEmpty() -> Redo.label(language)
                                         o != null -> Models.label(resources, o.key)
                                         else ->
                                             t.model.substringAfterLast('/').substringBeforeLast('.')
