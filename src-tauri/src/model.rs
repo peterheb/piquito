@@ -349,10 +349,11 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// a person starts on is editions::recommend's, libpiquito's ed_best: of
 /// those offered for their languages, the ones that run well here (2 bolts
 /// or more), then the most accurate by units, then the fastest, then the
-/// smaller download. So nano for English and most of the fourteen; the 2B
-/// for Chinese, Greek, Polish, Portuguese and Arabic where it runs well;
-/// GigaAM for Russian, Romanian and the CIS languages only it lists; Ultra
-/// for the European languages only Parakeet lists. The table is
+/// smaller download; where none runs well, the fastest. So nano for English
+/// and most of the fourteen; the 2B for Chinese, Greek, Polish, Portuguese
+/// and Arabic where it runs well; GigaAM for Russian and Romanian where it
+/// runs well (Ultra elsewhere) and for the CIS languages only it lists;
+/// Ultra for the European languages only Parakeet lists. The table is
 /// libpiquito's tests/best.tsv.
 ///
 /// The lists of models show them in editions::ranked's order: the
