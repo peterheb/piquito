@@ -1956,12 +1956,11 @@ document.addEventListener("keydown", (e) => {
   if (to && to !== b) to.click();
 });
 /* Enter on a choice presses its sheet's primary button, as Enter (Return
-   on a Mac) presses a system dialog's default one: a model chosen by the
-   arrows in Transcribe again, then Enter, did nothing (Peter, WebView2,
-   2026-12-19). A choice is a radio, a model card's or a switch's half, in
-   Transcribe again, Add a model or setup. A real button keeps its own
-   Enter, and Manage models' list, whose radios choose as they go, has no
-   primary button to press. */
+   on a Mac) presses a system dialog's default one, where a model chosen by
+   the arrows in Transcribe again, then Enter, had done nothing. A choice
+   is a radio, a model card's or a switch's half, in Transcribe again, Add
+   a model or setup. A real button keeps its own Enter, and Manage models'
+   list, whose radios choose as they go, has no primary button to press. */
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -6004,8 +6003,7 @@ function rowsHtml(f, rows, base, filling) {
    try there (the design's "Transcript with a marker", 2026-12-10). Not a
    row: rowEl and the search count .pk-seg alone. Its button is out of the
    tab order, as a line's are: Right reaches it along the line (lineKeys),
-   where each mark had been a Tab stop of its own in the transcript's one
-   (Peter, WebView2, 2026-12-19). */
+   where each mark had been a Tab stop of its own in the transcript's one. */
 function passageHtml(k) {
   const time = clock(k.kinds.includes("gap") ? k.unheard : k.end - k.start),
     what = k.kinds.includes("gap")
