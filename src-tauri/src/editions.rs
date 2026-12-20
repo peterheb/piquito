@@ -1573,6 +1573,8 @@ mod tests {
                     everyday,
                     units,
                     speed,
+                    announce_since: "",
+                    announce: &[],
                     editions,
                 },
             )

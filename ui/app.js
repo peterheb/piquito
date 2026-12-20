@@ -552,9 +552,12 @@ function offers() {
     });
   return out;
 }
-/* The model the core recommends for the person's languages (st.ranked),
-   where it is not here and has more accuracy units than the model in use
-   in the first of them, the one they speak most: GigaAM for Russian where
+/* A new model announced to the first of the person's languages, the one
+   they speak most, on this run (the catalog's announce: models.json's,
+   chosen by hand a release at a time, where a version before the one it
+   came in ran here last, model::announced), where it is the model the
+   core recommends for their languages (st.ranked), not here, and has more
+   accuracy units there than the model in use: GigaAM for Russian where
    Ultra is in use (5 units to 4). A file of the person's own counts as
    the catalog model it is a copy of (st.model_file_is); one that is no
    catalog model's, or none in use (setup's to choose), is offered
@@ -576,6 +579,7 @@ function moreAccurate() {
   if (pickDl && pickDl.name === m.name) return null; // Add a model's, under way
   const langs = myLangs(),
     first = langs[0];
+  if (!(m.announce || []).includes(first)) return null;
   const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
   if (units(rec) <= units(now)) return null;
   const also = rec.dots

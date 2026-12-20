@@ -226,6 +226,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // the version that ran before, then this one in its place, before anything is offered
+        Models.launched(this)
         enableEdgeToEdge()
         Downloads.watchNetwork(applicationContext)
         // the volume keys set playback's level while Piquito is in front, playing

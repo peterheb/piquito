@@ -61,6 +61,11 @@ struct ModelView: Decodable, Identifiable {
     /// writes_clean): the model menu's and Transcribe again's Transcript
     /// choice is offered for it
     let clean: Bool
+    /// the app version it came in and the languages the start screen names
+    /// it to (models.json's announce): "" and none for a model without
+    /// (Models.announced)
+    let announce_since: String?
+    let announce: [String]?
     let editions: [EditionInfo]
     /// the edition chosen for this device: "coreml", or "cpu" where the
     /// Neural Engine refused it here

@@ -102,6 +102,12 @@ class Offer(
      * write verbatim alone.
      */
     val clean: Boolean = false,
+    /**
+     * The app version it came in and the languages the start screen names it to (models.json's
+     * announce, chosen by hand a release at a time): "" and none for a model without (announced).
+     */
+    val announceSince: String = "",
+    val announce: List<String> = emptyList(),
 ) {
     val have: Boolean
         get() = runs != null
@@ -178,6 +184,36 @@ class Ranked(
 }
 
 /**
+ * A version as models.json and the package write it, "1.1.0", as numbers that order as versions do;
+ * a pre-release, "1.1.0-rc.2", as its release (model.rs, version). Null for one that isn't.
+ */
+fun versionOf(v: String): List<Int>? =
+    v.substringBefore('-')
+        .split('.')
+        .map { it.toIntOrNull() ?: return null }
+        .takeIf { it.size == 3 }
+
+private fun older(a: List<Int>, b: List<Int>) =
+    a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x < y } ?: false
+
+/**
+ * The languages a model is announced to on this run (models.json's announce): its own where it came
+ * in (since) after the version that ran here before and no later than this build, else none, as the
+ * desktop's (model.rs, announced). A first run, with no version before, is told nothing.
+ */
+fun announced(
+    since: String,
+    languages: List<String>,
+    before: String?,
+    build: String,
+): List<String> {
+    val s = versionOf(since) ?: return emptyList()
+    val b = before?.let(::versionOf) ?: return emptyList()
+    val now = versionOf(build) ?: return emptyList()
+    return if (older(b, s) && !older(now, s)) languages else emptyList()
+}
+
+/**
  * The model the core recommends for the person's languages (ranked), where it has more accuracy
  * units than the model in use (used) in the first of them, the one they speak most: GigaAM for
  * Russian where Ultra is in use (5 units to 4), as the desktop's (app.js, moreAccurate) and iOS's.
@@ -209,6 +245,15 @@ object Models {
     var offers by mutableStateOf<List<Offer>>(emptyList())
     /** The catalog model in use, by name. */
     var model by mutableStateOf<String?>(null)
+    /**
+     * The app version that ran here before this run (launched): null on a first run, whose setup
+     * chooses its model; "0.0.0" where a model was chosen before 1.1.0, which recorded none. What a
+     * new model's announce goes by.
+     */
+    var ranBefore: String? = null
+        private set
+
+    private var launched = false
     /** The person's own model file, in use instead when there is one. */
     var own by mutableStateOf<File?>(null)
     /** The model file to transcribe with (usable); null until there is one. */
@@ -331,6 +376,11 @@ object Models {
             by = o.optString("by"),
             released = o.optString("released"),
             clean = o.optBoolean("clean"),
+            announceSince = o.optString("announce_since"),
+            announce =
+                o.optJSONArray("announce")?.let { a ->
+                    (0 until a.length()).map { a.getString(it) }
+                } ?: emptyList(),
         )
     }
 
@@ -513,7 +563,18 @@ object Models {
         if (own == null && first != null)
             moreAccurate(ranked(context), model, first) { name ->
                     name == successor ||
-                        offers.none { it.name == name && !it.have && it.partial == 0L }
+                        offers.none {
+                            it.name == name &&
+                                !it.have &&
+                                it.partial == 0L &&
+                                first in
+                                    announced(
+                                        it.announceSince,
+                                        it.announce,
+                                        ranBefore,
+                                        build(context),
+                                    )
+                        }
                 }
                 ?.let { r ->
                     val label = label(res, offers.first { it.name == r.name }.key)
@@ -579,6 +640,24 @@ object Models {
         return all.singleOrNull()?.text
             ?: context.resources.getQuantityString(R.plurals.offers_several, all.size, all.size)
     }
+
+    /**
+     * The app's first screen this process: the version that ran here before read (ranBefore), and
+     * this one recorded in its place ("last_run"), once, before anything is offered. A service
+     * started first (a download's) records nothing.
+     */
+    fun launched(context: Context) {
+        if (launched) return
+        launched = true
+        val p = prefs(context)
+        ranBefore =
+            p.getString("last_run", null)
+                ?: if (p.contains("model") || p.contains("model_file")) "0.0.0" else null
+        p.edit().putString("last_run", build(context)).apply()
+    }
+
+    private fun build(context: Context) =
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
 
     /**
      * Manage models from the start screen's line: on Add a model, its choice the recommended model,

@@ -22,6 +22,15 @@ final class Flag: @unchecked Sendable {
 /// A catalog model as it stands here (Android's Offer): the core's view of
 /// it (ModelView), and the bytes a download of its offer that stopped kept,
 /// URLSession's resume data and files that came but aren't checked yet.
+/// A version as models.json and the bundle write it, "1.1.0", as numbers
+/// that order as versions do; a pre-release, "1.1.0-rc.2", as its release
+/// (model.rs, version). Nil for one that isn't.
+func versionOf(_ v: String) -> (Int, Int, Int)? {
+    let n = (v.split(separator: "-").first ?? "").split(separator: ".").map { Int($0) }
+    guard n.count == 3, let a = n[0], let b = n[1], let c = n[2] else { return nil }
+    return (a, b, c)
+}
+
 struct Offer: Identifiable {
     let entry: ModelView
     let partial: Int64
@@ -105,7 +114,39 @@ final class Models {
     private var told = ""
 
     private init() {
+        ranBefore = Models.recordRun()
         refresh()
+    }
+
+    /// the app version that ran here before this run, read once and this
+    /// one recorded in its place ("last_run"): nil on a first run, whose
+    /// setup chooses its model; "0.0.0" where a model was chosen before
+    /// 1.1.0, which recorded none. What a new model's announce goes by.
+    private let ranBefore: String?
+
+    nonisolated static let build =
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+
+    private static func recordRun() -> String? {
+        let d = UserDefaults.standard
+        let before =
+            d.string(forKey: "last_run")
+            ?? (d.object(forKey: "model") != nil || d.object(forKey: "model_file") != nil
+                ? "0.0.0" : nil)
+        d.set(build, forKey: "last_run")
+        return before
+    }
+
+    /// The languages a model is announced to on this run (models.json's
+    /// announce, chosen by hand a release at a time): its own where it came
+    /// in after the version that ran here before and no later than this
+    /// build, else none, as the desktop's (model.rs, announced).
+    func announced(_ o: ModelView) -> [String] {
+        guard let since = versionOf(o.announce_since ?? ""),
+            let before = ranBefore.flatMap(versionOf),
+            let build = versionOf(Models.build), before < since, since <= build
+        else { return [] }
+        return o.announce ?? []
     }
 
     nonisolated static let ownDir: URL = {
@@ -308,9 +349,10 @@ final class Models {
         return out
     }
 
-    /// The model the core recommends for the person's languages (ranked),
-    /// where it is not here and has more accuracy units than the model in
-    /// use in the first of them, the one they speak most: GigaAM for Russian
+    /// A new model announced to the first of the person's languages on this
+    /// run (announced), where it is the model the core recommends for their
+    /// languages (ranked), not here, and has more accuracy units than the
+    /// model in use in that one, the one they speak most: GigaAM for Russian
     /// where Ultra is in use (5 units to 4), as the desktop's (app.js,
     /// moreAccurate) and Android's. A copy of a catalog model is that model
     /// here already (open); none in use (the setup screen's to choose) is
@@ -321,7 +363,8 @@ final class Models {
         guard let used, let first, let rec = ranked.first(where: \.recommended),
             let now = ranked.first(where: { $0.name == used }),
             rec.name != used, rec.name != successor,
-            let o = offer(rec.name), !o.have, o.partial == 0
+            let o = offer(rec.name), !o.have, o.partial == 0,
+            announced(o.entry).contains(first)
         else { return nil }
         func units(_ r: Ranked) -> Int { r.dots.first { $0.language == first }?.n ?? 0 }
         return units(rec) > units(now) ? rec : nil

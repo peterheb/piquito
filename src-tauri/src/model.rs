@@ -167,6 +167,12 @@ pub struct Entry {
     /// slowest measured in it or an estimate (models.json's speed), 0 for
     /// none: what its bolts are (editions::bolts).
     pub speed: [f64; 6],
+    /// The app version it came in and the languages the start screen names
+    /// it to where it is more accurate than the model in use (models.json's
+    /// announce, chosen by hand a release at a time): "" and none for a
+    /// model without (announced).
+    pub announce_since: &'static str,
+    pub announce: &'static [&'static str],
     /// The ways to run it (editions::Edition): the CPU's, its whole .pkf,
     /// first, and one for each NPU it has an encoder for.
     pub editions: &'static [Edition],
@@ -374,6 +380,8 @@ pub const CATALOG: &[Entry] = &[
         everyday: COHERE_TRANSCRIBE_2_0_NANO_EVERYDAY,
         units: COHERE_TRANSCRIBE_2_0_NANO_UNITS,
         speed: COHERE_TRANSCRIBE_2_0_NANO_SPEED,
+        announce_since: COHERE_TRANSCRIBE_2_0_NANO_ANNOUNCE_SINCE,
+        announce: COHERE_TRANSCRIBE_2_0_NANO_ANNOUNCE,
         editions: COHERE_TRANSCRIBE_2_0_NANO,
     },
     Entry {
@@ -391,6 +399,8 @@ pub const CATALOG: &[Entry] = &[
         everyday: COHERE_TRANSCRIBE_2_0_EVERYDAY,
         units: COHERE_TRANSCRIBE_2_0_UNITS,
         speed: COHERE_TRANSCRIBE_2_0_SPEED,
+        announce_since: COHERE_TRANSCRIBE_2_0_ANNOUNCE_SINCE,
+        announce: COHERE_TRANSCRIBE_2_0_ANNOUNCE,
         editions: COHERE_TRANSCRIBE_2_0,
     },
     Entry {
@@ -410,6 +420,8 @@ pub const CATALOG: &[Entry] = &[
         everyday: PARAKEET_ULTRA_EVERYDAY,
         units: PARAKEET_ULTRA_UNITS,
         speed: PARAKEET_ULTRA_SPEED,
+        announce_since: PARAKEET_ULTRA_ANNOUNCE_SINCE,
+        announce: PARAKEET_ULTRA_ANNOUNCE,
         editions: PARAKEET_ULTRA,
     },
     Entry {
@@ -428,6 +440,8 @@ pub const CATALOG: &[Entry] = &[
         everyday: GIGAAM_MULTILINGUAL_V2_EVERYDAY,
         units: GIGAAM_MULTILINGUAL_V2_UNITS,
         speed: GIGAAM_MULTILINGUAL_V2_SPEED,
+        announce_since: GIGAAM_MULTILINGUAL_V2_ANNOUNCE_SINCE,
+        announce: GIGAAM_MULTILINGUAL_V2_ANNOUNCE,
         editions: GIGAAM_MULTILINGUAL_V2,
     },
     Entry {
@@ -445,6 +459,8 @@ pub const CATALOG: &[Entry] = &[
         everyday: PARAKEET_TDT_0_6B_V2_EVERYDAY,
         units: PARAKEET_TDT_0_6B_V2_UNITS,
         speed: PARAKEET_TDT_0_6B_V2_SPEED,
+        announce_since: PARAKEET_TDT_0_6B_V2_ANNOUNCE_SINCE,
+        announce: PARAKEET_TDT_0_6B_V2_ANNOUNCE,
         editions: PARAKEET_TDT_0_6B_V2,
     },
 ];
@@ -475,6 +491,8 @@ pub const RETIRED: &[Retired] = &[Retired {
         everyday: PARAKEET_TDT_0_6B_V3_EVERYDAY,
         units: PARAKEET_TDT_0_6B_V3_UNITS,
         speed: PARAKEET_TDT_0_6B_V3_SPEED,
+        announce_since: PARAKEET_TDT_0_6B_V3_ANNOUNCE_SINCE,
+        announce: PARAKEET_TDT_0_6B_V3_ANNOUNCE,
         editions: PARAKEET_TDT_0_6B_V3,
     },
     by: "parakeet-ultra",
@@ -985,6 +1003,9 @@ pub struct Settings {
     pub declined: Option<String>,
     pub prefs: Prefs,
     pub window: Option<[f64; 2]>,
+    /// The app version that ran here last (ran_before): what a new model's
+    /// announce goes by.
+    pub ran: Option<String>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -1072,6 +1093,43 @@ pub fn load_settings(data: &Path) -> Settings {
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
+}
+
+/// The version that ran here before this run, and this one recorded in its
+/// place, once a run, before the window asks (main.rs, RAN_BEFORE): none
+/// where there were no settings, a first run, whose setup chooses its
+/// model; "0.0.0" for settings from before 1.1.0, which recorded none.
+pub fn ran_before(data: &Path, now: &str) -> Option<String> {
+    let had = settings_path(data).is_file();
+    let mut s = load_settings(data);
+    let before = had.then(|| s.ran.clone().unwrap_or_else(|| "0.0.0".into()));
+    s.ran = Some(now.into());
+    let _ = save_settings(data, &s);
+    before
+}
+
+/// A version as models.json and Cargo.toml write it, "1.1.0", as numbers
+/// that order as versions do; a pre-release, "1.1.0-rc.2", as its release
+/// (libpiquito's tools/catalog.py, version). None for one that isn't.
+pub fn version(v: &str) -> Option<(u32, u32, u32)> {
+    let mut n = v.split('-').next()?.split('.').map(|x| x.parse().ok());
+    let v = (n.next()??, n.next()??, n.next()??);
+    n.next().is_none().then_some(v)
+}
+
+/// The languages e is announced to on this run (models.json's announce):
+/// its own where it came in after the version that ran here before and no
+/// later than this build, else none. A first run, with no version before,
+/// is told nothing.
+pub fn announced(e: &Entry, before: Option<&str>, build: &str) -> &'static [&'static str] {
+    match (
+        version(e.announce_since),
+        before.and_then(version),
+        version(build),
+    ) {
+        (Some(since), Some(before), Some(build)) if before < since && since <= build => e.announce,
+        _ => &[],
+    }
 }
 
 pub fn save_settings(data: &Path, s: &Settings) -> Result<(), String> {
@@ -1741,6 +1799,52 @@ mod tests {
     }
 
     use super::*;
+
+    /// A new model is announced where an earlier version ran here and this
+    /// build is the one it came in or later: GigaAM, since 1.1.0, to Russian
+    /// and Romanian. Not on a first run (nothing before), nor once 1.1.0 has
+    /// run, nor in a build before it; settings from before versions were
+    /// recorded count as 0.0.0; a pre-release counts as its release
+    #[test]
+    fn a_new_model_is_announced_once_an_earlier_version_ran() {
+        let giga = entry("gigaam-multilingual-v2").unwrap();
+        assert_eq!(giga.announce_since, "1.1.0");
+        assert_eq!(announced(giga, Some("1.0.1"), "1.1.0"), ["ru", "ro"]);
+        assert_eq!(announced(giga, Some("0.0.0"), "1.1.0"), ["ru", "ro"]);
+        assert_eq!(announced(giga, Some("1.0.1"), "1.1.0-rc.2"), ["ru", "ro"]);
+        assert_eq!(announced(giga, Some("1.0.1"), "1.2.0"), ["ru", "ro"]);
+        assert!(announced(giga, None, "1.1.0").is_empty());
+        assert!(announced(giga, Some("1.1.0"), "1.1.0").is_empty());
+        assert!(announced(giga, Some("1.1.0-rc.1"), "1.1.0").is_empty());
+        assert!(announced(giga, Some("1.0.1"), "1.0.1").is_empty());
+        assert!(announced(giga, Some("not a version"), "1.1.0").is_empty());
+        let ultra = entry("parakeet-ultra").unwrap();
+        assert!(announced(ultra, Some("1.0.1"), "1.1.0").is_empty());
+        assert_eq!(version("1.1.0-rc.2"), Some((1, 1, 0)));
+        assert_eq!(version("1.1"), None);
+        assert_eq!(version("1.1.0.4"), None);
+    }
+
+    /// The version before: none on a first run, 0.0.0 for settings that
+    /// recorded none, else the one recorded; and this one recorded each time
+    #[test]
+    fn the_version_before_is_read_then_replaced() {
+        let d = scratch("ran");
+        assert_eq!(ran_before(&d, "1.1.0"), None);
+        assert_eq!(load_settings(&d).ran.as_deref(), Some("1.1.0"));
+        assert_eq!(ran_before(&d, "1.1.0").as_deref(), Some("1.1.0"));
+        let mut s = load_settings(&d);
+        s.ran = None;
+        s.model = Some("parakeet-ultra".into());
+        save_settings(&d, &s).unwrap();
+        assert_eq!(ran_before(&d, "1.1.0").as_deref(), Some("0.0.0"));
+        let s = load_settings(&d);
+        assert_eq!(
+            (s.ran.as_deref(), s.model.as_deref()),
+            (Some("1.1.0"), Some("parakeet-ultra"))
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
 
     /// A data folder of its own under the system's temporary one
     fn scratch(name: &str) -> PathBuf {

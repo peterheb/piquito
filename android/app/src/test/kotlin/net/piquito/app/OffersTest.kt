@@ -2,6 +2,7 @@ package net.piquito.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -42,6 +43,33 @@ class OffersTest {
                 ranked("parakeet-ultra", false, "de" to 5),
             )
         assertNull(moreAccurate(german, "parakeet-ultra", "de") { false })
+    }
+
+    // GigaAM's announce in models.json: since 1.1.0, to Russian and Romanian
+    private fun gigaam(before: String?, build: String = "1.1.0") =
+        announced("1.1.0", listOf("ru", "ro"), before, build)
+
+    /**
+     * Who is told (Models.notices: the first language in announced, then moreAccurate): a Russian
+     * Ultra user upgrading from 1.0 is, as is one whose settings predate the record (0.0.0); an
+     * English Ultra user and a Portuguese nano user are not, their languages not announced; nor a
+     * first run, nor one after 1.1.0 ran, nor a build before 1.1.0
+     */
+    @Test
+    fun aNewModelIsAnnouncedToItsLanguagesOnceAnEarlierVersionRan() {
+        assertEquals(listOf("ru", "ro"), gigaam("1.0.1"))
+        assertEquals(listOf("ru", "ro"), gigaam("0.0.0"))
+        assertEquals(listOf("ru", "ro"), gigaam("1.0.1", "1.1.0-rc.2"))
+        assertTrue("ru" in gigaam("1.0.1"))
+        assertTrue("en" !in gigaam("1.0.1"))
+        assertTrue("pt" !in gigaam("1.0.1"))
+        assertEquals(emptyList<String>(), gigaam(null))
+        assertEquals(emptyList<String>(), gigaam("1.1.0"))
+        assertEquals(emptyList<String>(), gigaam("1.1.0-rc.1"))
+        assertEquals(emptyList<String>(), gigaam("1.0.1", "1.0.1"))
+        assertEquals(emptyList<String>(), announced("", emptyList(), "1.0.1", "1.1.0"))
+        assertEquals(listOf(1, 1, 0), versionOf("1.1.0-rc.2"))
+        assertNull(versionOf("1.1"))
     }
 
     /** none in use is the setup screen's to choose; a retired one is not ranked */
