@@ -147,6 +147,7 @@
   "manage.ranked_for": "Ranked for {langs}",
   "manage.add_all_here": "Every model Piquito offers is on this computer.",
   "manage.add_have_langs": "Every model for {langs} is already on this computer.",
+  "lang.ba": "Bashkir",
   "manage.more": "More for {label}",
   "manage.details_hide": "Hide details",
   "manage.delete_more": "Delete…",
