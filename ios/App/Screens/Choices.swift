@@ -359,51 +359,105 @@ struct RankHelp: View {
 struct ModelDetails: View {
     let o: Offer
     @Environment(\.openURL) private var openURL
+    /// the values' least width beside the labels (out-of-space rule 3's
+    /// floor), and the room measured: the labels' widest, and the whole
+    @ScaledMetric(relativeTo: .footnote) private var floor: CGFloat = 160
+    @State private var labelWidth: CGFloat = 0
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let credit = Core.credits().first { $0.name == o.name }
+        let rows: [(String, Value)] =
+            [
+                (
+                    L("details_languages"),
+                    .text(
+                        ListFormatter.localizedString(
+                            byJoining: o.entry.languages.map(languageName).sorted()))
+                )
+            ]
+            + (o.entry.released.isEmpty
+                ? [] : [(L("details_released"), .text(released(o.entry.released)))])
+            + (credit.map { c in
+                [(L("details_license"), .text(c.license))]
+                    + (URL(string: c.source).map { [(L("details_source"), .link($0, c.source))] }
+                        ?? [])
+            } ?? [])
+        // the labels' column as wide as the widest label whole, the values
+        // beside it while that leaves them their floor, else each label over
+        // its value: at AX5 the column squeezed "Languages" to "Language/s"
+        let beside = width == 0 || width - labelWidth - Space.space2 >= floor
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Pk.sunk).frame(height: 1).padding(.bottom, Space.space2)
-            Grid(
-                alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
-                verticalSpacing: Space.space1
-            ) {
-                row(
-                    L("details_languages"),
-                    ListFormatter.localizedString(
-                        byJoining: o.entry.languages.map(languageName).sorted()))
-                if !o.entry.released.isEmpty {
-                    row(L("details_released"), released(o.entry.released))
-                }
-                if let credit {
-                    row(L("details_license"), credit.license)
-                    if let url = URL(string: credit.source) {
+            if beside {
+                Grid(
+                    alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
+                    verticalSpacing: Space.space1
+                ) {
+                    ForEach(rows, id: \.0) { k, v in
                         GridRow {
-                            Text(L("details_source")).font(PkType.ui.font(13)).foregroundStyle(
-                                Pk.ink)
-                            Button {
-                                openURL(url)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(url.host() ?? credit.source).underline()
-                                    PkIcon.external.frame(width: 12, height: 12)
-                                }
-                                .font(PkType.small.font(13))
-                                .foregroundStyle(Pk.ink)
-                            }
-                            .buttonStyle(.plain)
+                            label(k).fixedSize()
+                            value(v)
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Space.space2) {
+                    ForEach(rows, id: \.0) { k, v in
+                        VStack(alignment: .leading, spacing: 0) {
+                            label(k)
+                            value(v)
                         }
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
+        .background {
+            // each label at its whole width, unseen, for the column's
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows, id: \.0) { k, _ in label(k).fixedSize() }
+            }
+            .hidden()
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                labelWidth = $0
+            }
+        }
     }
 
-    private func row(_ k: String, _ v: String) -> some View {
-        GridRow {
-            Text(k).font(PkType.ui.font(13)).foregroundStyle(Pk.ink)
-            Text(v).font(PkType.small.font(13)).foregroundStyle(Pk.inkMuted)
+    enum Value {
+        case text(String)
+        case link(URL, String)
+    }
+
+    private func label(_ k: String) -> some View {
+        Text(k).font(PkType.ui.font(13)).foregroundStyle(Pk.ink)
+    }
+
+    @ViewBuilder private func value(_ v: Value) -> some View {
+        switch v {
+        case .text(let t):
+            Text(t).font(PkType.small.font(13)).foregroundStyle(Pk.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
+        case .link(let url, let source):
+            Button {
+                openURL(url)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(url.host() ?? source).underline()
+                    PkIcon.external.frame(width: 12, height: 12)
+                }
+                .font(PkType.small.font(13))
+                .foregroundStyle(Pk.ink)
+            }
+            .buttonStyle(.plain)
         }
     }
 
