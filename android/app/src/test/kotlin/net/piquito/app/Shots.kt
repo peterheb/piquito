@@ -156,6 +156,9 @@ class Shots {
         )
         RuntimeEnvironment.setQualifiers(if (dark) "+night" else "+notnight")
         if (xa) RuntimeEnvironment.setQualifiers("+en-rXA")
+        // the text size set where the app reads it, the density's, which a fontScale in
+        // LocalConfiguration alone left at 1: the "large" shots came out at the default size
+        RuntimeEnvironment.setFontScale(scale)
         compose.setContent {
             val c = Configuration(LocalConfiguration.current)
             c.fontScale = scale

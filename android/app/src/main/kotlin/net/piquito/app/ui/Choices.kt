@@ -13,20 +13,24 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +41,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -55,7 +66,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -70,6 +83,7 @@ import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Redo
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * A model as setup, Add a model and Transcribe again show it (the 1.0 review's card; iOS's
@@ -497,8 +511,6 @@ fun RankHelp(onClose: () -> Unit) {
 @Composable
 fun ModelDetails(o: Offer, modifier: Modifier = Modifier) {
     val p = pk
-    val res = LocalResources.current
-    val context = LocalContext.current
     // none where the engine isn't loaded (the JVM's tests): its license and page left out
     val credit =
         remember(o.name) {
@@ -509,23 +521,56 @@ fun ModelDetails(o: Offer, modifier: Modifier = Modifier) {
         }
     val label = Type.ui.copy(fontSize = 13.sp)
     val value = Type.small
-    Column(modifier) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.sunk))
-        Spacer(Modifier.height(Space.space2))
+    val labels =
+        listOfNotNull(
+            stringResource(R.string.details_languages),
+            if (o.released.isNotEmpty()) stringResource(R.string.details_released) else null,
+            if (credit != null) stringResource(R.string.details_license) else null,
+            if (credit != null) stringResource(R.string.details_source) else null,
+        )
+    val measurer = rememberTextMeasurer()
+    val floor = wordsFloor()
+    BoxWithConstraints(modifier) {
+        // the labels' column as wide as the widest label whole, the values beside it while that
+        // leaves them the words' floor, else each label over its value, as iOS's (Choices.swift,
+        // ModelDetails): at 2.0 a 76 dp column left a language a line
+        val column =
+            with(LocalDensity.current) {
+                labels.maxOf { measurer.measure(it, label, softWrap = false).size.width }.toDp()
+            }
+        val beside = maxWidth - column - 8.dp >= floor
         val row =
             @Composable { k: String, v: @Composable () -> Unit ->
-                Row(Modifier.padding(vertical = 2.dp)) {
-                    // the labels' column 5.6 of their em, the review's
-                    Text(
-                        k,
-                        style = label,
-                        color = p.ink,
-                        modifier = Modifier.width(76.dp.withText()),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.weight(1f)) { v() }
-                }
+                if (beside)
+                    Row(Modifier.padding(vertical = 2.dp)) {
+                        Text(k, style = label, color = p.ink, modifier = Modifier.width(column))
+                        Spacer(Modifier.width(8.dp))
+                        Box(Modifier.weight(1f)) { v() }
+                    }
+                else
+                    Column(Modifier.padding(vertical = 4.dp)) {
+                        Text(k, style = label, color = p.ink)
+                        v()
+                    }
             }
+        DetailsRows(o, credit, row, value)
+    }
+}
+
+/** ModelDetails' rule and rows, each by row, beside or stacked as ModelDetails chose. */
+@Composable
+private fun DetailsRows(
+    o: Offer,
+    credit: JSONObject?,
+    row: @Composable (String, @Composable () -> Unit) -> Unit,
+    value: TextStyle,
+) {
+    val p = pk
+    val res = LocalResources.current
+    val context = LocalContext.current
+    Column {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(p.sunk))
+        Spacer(Modifier.height(Space.space2))
         row(stringResource(R.string.details_languages)) {
             Text(
                 listOfLanguages(res, o.languages.sortedBy { Redo.name(it) }),
@@ -597,6 +642,10 @@ fun ChoiceRadio(on: Boolean) {
  * colours: the one on raised on the ground in ink, the other muted on the sunk track, as the
  * desktop's switch (app.css, .pk-switch). Setup's Recommended | All models and Transcribe again's
  * passage | whole recording both are one, so the app has one switch.
+ *
+ * Side by side where each half holds its longest word whole, else the halves stacked, the first
+ * over the second, full width (out-of-space rule 5: two choices side by side stack, words whole):
+ * at font scale 2.0 on a 360 dp phone "Recommended" broke as "Recommend/ed" in its half.
  */
 @Composable
 fun TwoWay(
@@ -624,29 +673,100 @@ fun TwoWay(
             disabledInactiveContentColor = p.inkMuted,
             disabledInactiveBorderColor = p.inkMuted,
         )
-    // its 48 to a finger 4 over and under the 40 it draws, outside it (bleed):
-    // the bands over and under it to its edge (setup's 29 and 19.8 with them);
-    // disabled, its colours dimmed as Transcribe again's language chip is
-    // while it works (0.45)
-    SingleChoiceSegmentedButtonRow(
-        modifier
-            .fillMaxWidth()
-            .bleed(vertical = 4.dp)
-            .alpha(if (enabled) 1f else 0.45f)
-            .then(
-                if (description == null) Modifier
-                else Modifier.semantics { contentDescription = description }
-            )
-    ) {
-        for ((i, on) in listOf(false, true).withIndex()) SegmentedButton(
-            selected = secondOn == on,
-            onClick = { onPick(on) },
-            shape = SegmentedButtonDefaults.itemShape(i, 2),
-            enabled = enabled,
-            colors = colors,
-            label = { Text(if (on) second else first, style = Type.ui) },
-        )
+    val described =
+        if (description == null) Modifier
+        else Modifier.semantics { contentDescription = description }
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    // the least a half takes with its longest word whole: the word, Material's 12 of padding each
+    // side, and the check (18) and its 8 that the chosen half shows
+    val need =
+        remember(first, second, density) {
+            listOf(first, second)
+                .flatMap { it.split(' ', '\u00A0') }
+                .maxOf { measurer.measure(it, Type.ui, softWrap = false).size.width } +
+                with(density) { (2 * 12 + 18 + 8 + 2).dp.roundToPx() }
+        }
+    // stacked by the width it is given, measured once laid out (Transcribe again sizes its
+    // Verbatim | Clean to its words, IntrinsicSize.Max, which a BoxWithConstraints can't answer)
+    var stacked by remember { mutableStateOf(false) }
+    Layout(
+        content = {
+            if (!stacked)
+                // its 48 to a finger 4 over and under the 40 it draws, outside it (bleed):
+                // the bands over and under it to its edge (setup's 29 and 19.8 with them);
+                // disabled, its colours dimmed as Transcribe again's language chip is
+                // while it works (0.45)
+                SingleChoiceSegmentedButtonRow(
+                    Modifier.fillMaxWidth()
+                        .bleed(vertical = 4.dp)
+                        .alpha(if (enabled) 1f else 0.45f)
+                        .then(described)
+                ) {
+                    for ((i, on) in listOf(false, true).withIndex()) SegmentedButton(
+                        selected = secondOn == on,
+                        onClick = { onPick(on) },
+                        shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        enabled = enabled,
+                        colors = colors,
+                        label = { Text(if (on) second else first, style = Type.ui) },
+                    )
+                }
+            else {
+                // stacked, each half drawn as tall as the 48 a finger needs, so it keeps no room
+                // outside what it draws and the two join on one border (the second's 1 over it)
+                CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .selectableGroup()
+                            .alpha(if (enabled) 1f else 0.45f)
+                            .then(described)
+                    ) {
+                        for (on in listOf(false, true)) SingleChoiceSegmentedButtonRow(
+                            Modifier.fillMaxWidth()
+                                .then(if (on) Modifier.bleed(top = 1.dp) else Modifier)
+                        ) {
+                            SegmentedButton(
+                                selected = secondOn == on,
+                                onClick = { onPick(on) },
+                                shape =
+                                    if (on)
+                                        RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+                                    else RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                enabled = enabled,
+                                colors = colors,
+                                label = { Text(if (on) second else first, style = Type.ui) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        modifier.fillMaxWidth().onSizeChanged { stacked = it.width / 2 < need },
+        remember(need) { WideEnough(2 * need) },
+    )
+}
+
+/**
+ * TwoWay's one child, laid out as given, which says it is at least least wide: Transcribe again
+ * sizes its Verbatim | Clean to its words (IntrinsicSize.Max), and Material's answer, the check
+ * beside the chosen half's words alone, left the other half too narrow for its own and the switch
+ * stacked at the default text size.
+ */
+private class WideEnough(val least: Int) : MeasurePolicy {
+    override fun MeasureScope.measure(
+        measurables: List<Measurable>,
+        constraints: Constraints,
+    ): MeasureResult {
+        val p = measurables.first().measure(constraints)
+        return layout(p.width, p.height) { p.place(0, 0) }
     }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+        measurables: List<IntrinsicMeasurable>,
+        height: Int,
+    ) = maxOf(least, measurables.first().maxIntrinsicWidth(height))
 }
 
 /**
