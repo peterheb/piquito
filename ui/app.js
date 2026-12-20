@@ -1955,6 +1955,29 @@ document.addEventListener("keydown", (e) => {
     to = all[(all.indexOf(b) + step + all.length) % all.length];
   if (to && to !== b) to.click();
 });
+/* Enter on a choice presses its sheet's primary button, as Enter (Return
+   on a Mac) presses a system dialog's default one: a model chosen by the
+   arrows in Transcribe again, then Enter, did nothing (Peter, WebView2,
+   2026-12-19). A choice is a radio, a model card's or a switch's half, in
+   Transcribe again, Add a model or setup. A real button keeps its own
+   Enter, and Manage models' list, whose radios choose as they go, has no
+   primary button to press. */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const pick = e.target.closest?.(
+      'input[type="radio"], .pk-switch > [role="radio"]',
+    ),
+    sheet = pick && pick.closest("#redo, #manage, #setup"),
+    go =
+      sheet &&
+      sheet.querySelector(
+        "#redo-foot .pk-btn-primary, #manage-foot .pk-btn-primary, #go",
+      );
+  if (!go || go.disabled || !go.getClientRects().length) return;
+  e.preventDefault();
+  go.click();
+});
 
 /* false if it was not open */
 function closeRedo() {
