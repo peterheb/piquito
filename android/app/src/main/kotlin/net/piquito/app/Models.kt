@@ -221,11 +221,25 @@ fun keptName(key: String?): String? =
  * The new model's offer kept to the next launch (Models.keepOffer), as the other offers stay until
  * Not now, the same as the desktop's (app.js, keepOffer) and iOS's: let go where the kept one's
  * model is here or a download of it begun (gone), else the one made now (now) where it was not said
- * Not now to (seen), rewritten as the languages change while it still fits, else the one kept. Not
- * now lets it go as well (Models.notNow).
+ * Not now to (seen), rewritten as the languages change while it still fits. Where none is made now
+ * it is let go for good, at every refresh: the languages changed, by the person or, where they set
+ * none, by the system's (Models.languagesOf), or the recommendation or the model in use did, so it
+ * does not come back when they change back; not where the catalog is not read (known), which says
+ * nothing of it. Not now lets it go as well (Models.notNow).
  */
-fun keptOffer(kept: String?, now: String?, gone: Boolean, seen: Set<String>): String? =
-    if (gone) null else now?.takeIf { it !in seen } ?: kept
+fun keptOffer(
+    kept: String?,
+    now: String?,
+    gone: Boolean,
+    seen: Set<String>,
+    known: Boolean = true,
+): String? =
+    when {
+        gone -> null
+        now != null -> now.takeIf { it !in seen } ?: kept
+        known -> null
+        else -> kept
+    }
 
 /**
  * The kept offer once a download of the model of that name begins (Models.downloadBegun): let go
@@ -233,14 +247,6 @@ fun keptOffer(kept: String?, now: String?, gone: Boolean, seen: Set<String>): St
  * leave it to come back, as the desktop's (app.js, downloadModel).
  */
 fun keptAfterBegun(kept: String?, name: String): String? = kept.takeUnless { keptName(it) == name }
-
-/**
- * Whether a kept offer still fits the person's languages once they change (Models.setLanguages):
- * its model still the one recommended for them, and their first one it is announced to, as the
- * desktop's (app.js, keptFits). One that does not is let go.
- */
-fun keptFits(name: String, recommended: String?, announce: List<String>, first: String?) =
-    recommended == name && first in announce
 
 /**
  * The model the core recommends for the person's languages (ranked), where it has more accuracy
@@ -322,8 +328,8 @@ object Models {
     private var seen by mutableStateOf<Set<String>>(emptySet())
     /**
      * A new model's offer by its key, kept from the run after an upgrade that first made it
-     * (announced) until Not now, the model's download or a change of languages it no longer fits
-     * (keepOffer, setLanguages): the preferences' pending_offer.
+     * (announced) until Not now, the model's download or a refresh where it would not be made now
+     * (keepOffer): the preferences' pending_offer.
      */
     private var kept by mutableStateOf<String?>(null)
 
@@ -544,7 +550,7 @@ object Models {
                     Downloads.state?.name == name ||
                     name in begun)
         val now = notices(context).firstOrNull { it.key.startsWith("accurate:") }?.key
-        val keep = keptOffer(kept, now, gone, seen)
+        val keep = keptOffer(kept, now, gone, seen, known = offers.isNotEmpty())
         if (keep == kept) return
         kept = keep
         prefs(context).edit().putString(PENDING_OFFER, keep).apply()
@@ -587,14 +593,6 @@ object Models {
         if (langs.isEmpty()) return
         prefs(context).edit().putString("languages", langs.joinToString(",")).apply()
         languages = langs
-        keptName(kept)?.let { name ->
-            val rec = ranked(context).firstOrNull { it.recommended }?.name
-            val announce = offers.firstOrNull { it.name == name }?.announce.orEmpty()
-            if (!keptFits(name, rec, announce, langs.first())) {
-                kept = null
-                prefs(context).edit().remove(PENDING_OFFER).apply()
-            }
-        }
         keepOffer(context)
     }
 

@@ -127,8 +127,11 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   preferences), and later launches offer it from there until Not now, a
   download of the model begun (let go as it starts, so one cancelled
   before any of it is kept does not bring it back, and not made again
-  that run), or languages it no longer fits (another recommendation, or a
-  first language it is not announced to); opening Manage models without
+  that run), or a refresh at which it would not be made now: the
+  languages changed, by the person or, where they set none, by the
+  system's, or the recommendation or the model in use did. Let go then, it
+  is gone for good, not back when they change back; a ranking that failed
+  or a catalog not read lets nothing go. Opening Manage models without
   downloading keeps it. The two speaker models are
   one set, and Manage models offers whichever is missing.
 - **Lists** show the recommended models first (Cohere nano, the 2B,

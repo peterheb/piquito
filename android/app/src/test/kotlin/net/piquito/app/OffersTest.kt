@@ -24,6 +24,13 @@ class OffersTest {
             ranked("parakeet-tdt-0.6b-v2", false, "ru" to null),
         )
 
+    private val english =
+        listOf(
+            ranked("cohere-transcribe-2.0-nano", true, "en" to 5),
+            ranked("gigaam-multilingual-v2", false, "en" to 4),
+            ranked("parakeet-ultra", false, "en" to 4),
+        )
+
     @Test
     fun aMoreAccurateModelNotHereIsOffered() {
         assertEquals(
@@ -125,22 +132,51 @@ class OffersTest {
     }
 
     /**
-     * The languages change (keptFits): Russian then English still fits (the key rewritten under
-     * them); English first, whose recommendation is nano and which GigaAM is not announced to, lets
-     * it go, as does a first language GigaAM is recommended for but not announced to (Portuguese
-     * where the 2B does not run well)
+     * The languages change (keptOffer, at every refresh): Russian then English still fits, the key
+     * rewritten under them; English first, whose recommendation is nano and which GigaAM is not
+     * announced to, makes none now, and so lets it go, as does a first language GigaAM is
+     * recommended for but not announced to (Portuguese where the 2B does not run well)
      */
     @Test
     fun aKeptOfferIsLetGoWhereTheLanguagesNoLongerFit() {
         val g = "gigaam-multilingual-v2"
-        val announce = listOf("ru", "ro")
-        assertTrue(keptFits(g, g, announce, "ru"))
-        assertTrue(!keptFits(g, "cohere-transcribe-2.0-nano", announce, "en"))
-        assertTrue(!keptFits(g, g, announce, "pt"))
+        val key = "accurate:$g:ru"
         assertEquals(
             "accurate:$g:ru,en",
-            keptOffer("accurate:$g:ru", "accurate:$g:ru,en", false, emptySet()),
+            keptOffer(key, "accurate:$g:ru,en", false, emptySet()),
         )
+        assertNull(moreAccurate(english, "parakeet-ultra", "en") { it != g })
+        assertNull(keptOffer(key, null, false, emptySet()))
+    }
+
+    /**
+     * The system's languages change between launches where the person set none (Models.languagesOf
+     * reads the system's): Russian, the record kept and the offer made from it; then English, no
+     * offer made, so the record let go at that refresh; then Russian again, neither announced
+     * (1.1.0 ran) nor kept, so not back. A catalog not read says nothing, and lets nothing go.
+     */
+    @Test
+    fun aKeptOfferIsLetGoForGoodWhereTheSystemsLanguagesChange() {
+        val g = "gigaam-multilingual-v2"
+        val key = "accurate:$g:ru"
+        // Russian: made from the record, kept
+        var kept: String? = key
+        var now = moreAccurate(russian, "parakeet-ultra", "ru") { it != keptName(kept) }
+        assertEquals(g, now?.name)
+        kept = keptOffer(kept, "accurate:$g:ru", false, emptySet())
+        assertEquals(key, kept)
+        // English: none made, let go
+        now = moreAccurate(english, "parakeet-ultra", "en") { it != keptName(kept) }
+        assertNull(now)
+        kept = keptOffer(kept, null, false, emptySet())
+        assertNull(kept)
+        // Russian again: not announced, none kept, so none made and nothing kept
+        assertEquals(emptyList<String>(), gigaam("1.1.0"))
+        now = moreAccurate(russian, "parakeet-ultra", "ru") { it != keptName(kept) }
+        assertNull(now)
+        assertNull(keptOffer(kept, null, false, emptySet()))
+        // the catalog not read: the record left as it was
+        assertEquals(key, keptOffer(key, null, false, emptySet(), known = false))
     }
 
     /** none in use is the setup screen's to choose; a retired one is not ranked */

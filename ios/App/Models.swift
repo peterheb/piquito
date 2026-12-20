@@ -110,8 +110,8 @@ final class Models {
     private var seen: Set<String> = []
     /// A new model's offer (moreAccurate) by its key, kept from the run
     /// after an upgrade that first made it (announced) until Not now, the
-    /// model's download or a change of languages it no longer fits
-    /// (keepOffer, keptFits): the defaults' pending_offer, as the
+    /// model's download or a refresh where it would not be made now
+    /// (keepOffer): the defaults' pending_offer, as the
     /// desktop's prefs.pending_offer and Android's
     private var kept: String?
     /// the kept offer's model (accurate:NAME:LANGUAGES)
@@ -237,8 +237,13 @@ final class Models {
     /// offers stay until Not now: from the run after an upgrade that first
     /// made it, by its key, rewritten as the languages change while it
     /// still fits (its words name them); let go once the model is here, a
-    /// download of it begun or under way, and with Not now (notNow). A
-    /// change of languages it no longer fits lets it go too (keptFits).
+    /// download of it begun or under way, and with Not now (notNow).
+    /// Checked at every refresh, it is let go for good where it would not be
+    /// made now (moreAccurate): the languages changed, by the person or,
+    /// where they set none, by the system's (languages), or the
+    /// recommendation or the model in use did, so it does not come back when
+    /// they change back. Not where the catalog is not read, which says
+    /// nothing of it. As the desktop's (app.js, keepOffer) and Android's.
     private func keepOffer() {
         let d = UserDefaults.standard
         if let name = keptName, let o = offer(name),
@@ -248,11 +253,14 @@ final class Models {
             d.removeObject(forKey: "pending_offer")
             return
         }
-        if let n = notices().first(where: { $0.key.hasPrefix("accurate:") }), n.key != kept,
-            !seen.contains(n.key)
-        {
-            kept = n.key
-            d.set(n.key, forKey: "pending_offer")
+        if let n = notices().first(where: { $0.key.hasPrefix("accurate:") }) {
+            if n.key != kept, !seen.contains(n.key) {
+                kept = n.key
+                d.set(n.key, forKey: "pending_offer")
+            }
+        } else if kept != nil, !offers.isEmpty {
+            kept = nil
+            d.removeObject(forKey: "pending_offer")
         }
     }
 
@@ -271,18 +279,6 @@ final class Models {
     func downloadBegun(_ name: String) {
         begun.insert(name)
         if keptName == name {
-            kept = nil
-            UserDefaults.standard.removeObject(forKey: "pending_offer")
-        }
-    }
-
-    /// The languages changed: the kept offer let go where its model is no
-    /// longer the one recommended for them, or their first is not one it is
-    /// announced to (app.js, keptFits).
-    func keptFits() {
-        guard let name = keptName else { return }
-        let first = languages.first ?? ""
-        if recommended?.name != name || !(offer(name)?.entry.announce ?? []).contains(first) {
             kept = nil
             UserDefaults.standard.removeObject(forKey: "pending_offer")
         }

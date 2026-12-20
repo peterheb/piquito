@@ -604,8 +604,12 @@ const keptName = () =>
    offers stay until Not now: from the run after an upgrade that first
    made it, by its key, rewritten as the languages change while it still
    fits (its words name them); let go once the model is downloaded or a
-   download of it begun, and with Not now. A change of languages it no
-   longer fits lets it go too (langsRedraw). */
+   download of it begun, and with Not now. Checked at every refresh, it
+   is let go for good where it would not be made now (moreAccurate): the
+   languages changed, by the person or, where they set none, by the
+   system's (myLangs), or the recommendation or the model in use did, so
+   it does not come back when they change back. Not on a ranking that
+   failed or is not asked yet, which says nothing of it. */
 function keepOffer() {
   const name = keptName(),
     m = name && entryOf(name);
@@ -616,6 +620,8 @@ function keepOffer() {
   const o = moreAccurate();
   if (o && o.key !== prefs.pending_offer && !offerSeen(o))
     setPref("pending_offer", o.key);
+  else if (!o && name && (st.ranked || []).length)
+    setPref("pending_offer", null);
 }
 /* The models a download was begun of this run (downloadModel): the new
    model's offer is not made again for one (moreAccurate), even where the
@@ -628,21 +634,6 @@ async function downloadModel(args) {
   begun.add(args.name);
   if (keptName() === args.name) await setPref("pending_offer", null);
   return invoke("download_model", args);
-}
-/* the languages changed: the kept offer let go where its model is no
-   longer the one recommended for them, or their first is not announced */
-function keptFits() {
-  const name = keptName();
-  if (!name) return;
-  const m = entryOf(name),
-    rec = (st.ranked || []).find((r) => r.recommended);
-  if (
-    !m ||
-    !rec ||
-    rec.name !== name ||
-    !(m.announce || []).includes(myLangs()[0])
-  )
-    setPref("pending_offer", null);
 }
 /* Speakers asked for, and some of its models here but not all: an update
    of the app added one. Speakers is off until it is downloaded. */
@@ -1171,8 +1162,7 @@ function langsRedraw() {
     setupKey = "";
     renderSetup();
   } else {
-    keptFits();
-    upgrade(); // the start screen's line, which may offer for them
+    upgrade(); // the start screen's line, which may offer for them, and the kept one checked (keepOffer)
   }
 }
 
