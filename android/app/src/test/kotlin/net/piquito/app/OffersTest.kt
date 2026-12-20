@@ -106,6 +106,25 @@ class OffersTest {
     }
 
     /**
+     * A download of the offered model begun (Models.downloadBegun) and cancelled before any of it
+     * is kept: the record let go when it began (keptAfterBegun), and at the refresh after, with no
+     * bytes here and no download state, the offer not made again (notices' skip passes over a model
+     * begun this run) and so not kept again; another model's download lets it be
+     */
+    @Test
+    fun aDownloadBegunAndCancelledLetsTheOfferGo() {
+        val g = "gigaam-multilingual-v2"
+        val key = "accurate:$g:ru"
+        assertNull(keptAfterBegun(key, g))
+        assertEquals(key, keptAfterBegun(key, "parakeet-ultra"))
+        assertNull(keptAfterBegun(null, g))
+        val begun = setOf(g)
+        val now = moreAccurate(russian, "parakeet-ultra", "ru") { it in begun }
+        assertNull(now)
+        assertNull(keptOffer(keptAfterBegun(key, g), null, false, emptySet()))
+    }
+
+    /**
      * The languages change (keptFits): Russian then English still fits (the key rewritten under
      * them); English first, whose recommendation is nano and which GigaAM is not announced to, lets
      * it go, as does a first language GigaAM is recommended for but not announced to (Portuguese

@@ -242,7 +242,7 @@ final class Models {
     private func keepOffer() {
         let d = UserDefaults.standard
         if let name = keptName, let o = offer(name),
-            o.have || o.partial > 0 || Downloads.shared.state?.name == name
+            o.have || o.partial > 0 || Downloads.shared.state?.name == name || begun.contains(name)
         {
             kept = nil
             d.removeObject(forKey: "pending_offer")
@@ -253,6 +253,26 @@ final class Models {
         {
             kept = n.key
             d.set(n.key, forKey: "pending_offer")
+        }
+    }
+
+    /// The models a download was begun of this run (downloadBegun): the new
+    /// model's offer is not made again for one (moreAccurate), even where the
+    /// download was cancelled before any of it was kept. A later launch, past
+    /// the one it was announced on, has neither the announcement nor the
+    /// record to make it from.
+    private var begun: Set<String> = []
+
+    /// A model's download begun (Downloads.start), from any screen that
+    /// starts one: the offer kept for it let go at once, so a download
+    /// cancelled before any of it is kept does not leave it to come back, and
+    /// none made for it again this run (begun), as the desktop's (app.js,
+    /// downloadModel) and Android's.
+    func downloadBegun(_ name: String) {
+        begun.insert(name)
+        if keptName == name {
+            kept = nil
+            UserDefaults.standard.removeObject(forKey: "pending_offer")
         }
     }
 
@@ -413,7 +433,7 @@ final class Models {
     func moreAccurate(_ ranked: [Ranked], used: String?, first: String?) -> Ranked? {
         guard let used, let first, let rec = ranked.first(where: \.recommended),
             let now = ranked.first(where: { $0.name == used }),
-            rec.name != used, rec.name != successor,
+            rec.name != used, rec.name != successor, !begun.contains(rec.name),
             let o = offer(rec.name), !o.have, o.partial == 0,
             announced(o.entry).contains(first)
                 || (keptName == rec.name && (o.entry.announce ?? []).contains(first))

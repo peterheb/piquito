@@ -125,9 +125,11 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   stays until the person acts on it: the launch that first makes it keeps
   its key (pending_offer: the desktop's prefs, the phones' defaults and
   preferences), and later launches offer it from there until Not now, a
-  download of the model, or languages it no longer fits (another
-  recommendation, or a first language it is not announced to); opening
-  Manage models without downloading keeps it. The two speaker models are
+  download of the model begun (let go as it starts, so one cancelled
+  before any of it is kept does not bring it back, and not made again
+  that run), or languages it no longer fits (another recommendation, or a
+  first language it is not announced to); opening Manage models without
+  downloading keeps it. The two speaker models are
   one set, and Manage models offers whichever is missing.
 - **Lists** show the recommended models first (Cohere nano, the 2B,
   Parakeet Ultra) and Parakeet v2 last; v3 is retired, its place Ultra's.

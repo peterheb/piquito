@@ -228,6 +228,13 @@ fun keptOffer(kept: String?, now: String?, gone: Boolean, seen: Set<String>): St
     if (gone) null else now?.takeIf { it !in seen } ?: kept
 
 /**
+ * The kept offer once a download of the model of that name begins (Models.downloadBegun): let go
+ * where it is that model's, at once, so a download cancelled before any of it is kept does not
+ * leave it to come back, as the desktop's (app.js, downloadModel).
+ */
+fun keptAfterBegun(kept: String?, name: String): String? = kept.takeUnless { keptName(it) == name }
+
+/**
  * Whether a kept offer still fits the person's languages once they change (Models.setLanguages):
  * its model still the one recommended for them, and their first one it is announced to, as the
  * desktop's (app.js, keptFits). One that does not is let go.
@@ -509,12 +516,33 @@ object Models {
      * The new model's offer kept until the person acts on it (keptOffer): recorded from the run
      * after an upgrade that first made it, let go once its model is here or a download of it begun.
      */
+    /**
+     * The models a download was begun of this process (downloadBegun): the new model's offer is not
+     * made again for one (notices), even where the download was cancelled before any of it was
+     * kept. A later launch, past the one it was announced on, has neither the announcement nor the
+     * record to make it from. Main thread.
+     */
+    private val begun = mutableSetOf<String>()
+
+    /**
+     * A model's download begun (Downloads.start), from any screen that starts one: the offer kept
+     * for it let go (keptAfterBegun), and none made for it again this run (begun).
+     */
+    fun downloadBegun(context: Context, name: String) {
+        begun += name
+        val keep = keptAfterBegun(kept, name)
+        if (keep == kept) return
+        kept = keep
+        prefs(context).edit().remove(PENDING_OFFER).apply()
+    }
+
     private fun keepOffer(context: Context) {
         val name = keptName(kept)
         val gone =
             name != null &&
                 (offers.any { it.name == name && (it.have || it.partial > 0L) } ||
-                    Downloads.state?.name == name)
+                    Downloads.state?.name == name ||
+                    name in begun)
         val now = notices(context).firstOrNull { it.key.startsWith("accurate:") }?.key
         val keep = keptOffer(kept, now, gone, seen)
         if (keep == kept) return
@@ -619,6 +647,7 @@ object Models {
         if (own == null && first != null)
             moreAccurate(ranked(context), model, first) { name ->
                     name == successor ||
+                        name in begun ||
                         offers.none {
                             it.name == name &&
                                 !it.have &&

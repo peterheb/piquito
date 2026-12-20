@@ -359,6 +359,7 @@ object Downloads {
             .apply { if (only) putString(ONLY, o.name) else remove(ONLY) }
             .apply()
         this.only = o.name.takeIf { only }
+        Models.downloadBegun(context, o.name)
         begin(context, o.name, JSONArray(get.files).toString(), get.kept, get.bytes)
     }
 

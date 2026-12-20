@@ -577,7 +577,7 @@ function moreAccurate() {
   const m = entryOf(rec.name),
     now = ranked.find((r) => r.name === used);
   if (!m || m.have || m.partial || !now) return null;
-  if (pickDl && pickDl.name === m.name) return null; // Add a model's, under way
+  if (begun.has(m.name)) return null; // a download of it begun this run
   const langs = myLangs(),
     first = langs[0];
   if (!(m.announced || keptName() === m.name)) return null;
@@ -609,13 +609,25 @@ const keptName = () =>
 function keepOffer() {
   const name = keptName(),
     m = name && entryOf(name);
-  if (m && (m.have || m.partial || (pickDl && pickDl.name === name))) {
+  if (m && (m.have || m.partial || begun.has(name))) {
     setPref("pending_offer", null);
     return;
   }
   const o = moreAccurate();
   if (o && o.key !== prefs.pending_offer && !offerSeen(o))
     setPref("pending_offer", o.key);
+}
+/* The models a download was begun of this run (downloadModel): the new
+   model's offer is not made again for one (moreAccurate), even where the
+   download was cancelled before any of it was kept, and one kept is let
+   go (keepOffer). A later run, past the one it was announced on, has
+   neither the announcement nor the record to make it from. */
+const begun = new Set();
+/* A model's download begun, from any of the screens that start one */
+async function downloadModel(args) {
+  begun.add(args.name);
+  if (keptName() === args.name) await setPref("pending_offer", null);
+  return invoke("download_model", args);
 }
 /* the languages changed: the kept offer let go where its model is no
    longer the one recommended for them, or their first is not announced */
@@ -725,7 +737,7 @@ async function startDownload(m) {
   };
   render();
   try {
-    await invoke("download_model", { name: m.name });
+    await downloadModel({ name: m.name });
   } catch (e) {
     dl = null;
     render();
@@ -1232,7 +1244,7 @@ async function addModel(name) {
   renderManage();
   focusManage();
   try {
-    await invoke("download_model", { name, only: true });
+    await downloadModel({ name, only: true });
   } catch (e) {
     pickDl = null;
     renderManage();
@@ -1620,7 +1632,7 @@ async function nextEncoder() {
   renderManage();
   try {
     if (isSpeakers(j.name)) await invoke("download_diarizer");
-    else await invoke("download_model", { name: j.name });
+    else await downloadModel({ name: j.name });
   } catch (e) {
     enc = null;
     job = [];
@@ -2404,7 +2416,7 @@ async function redoGo() {
     };
     renderRedo();
     try {
-      await invoke("download_model", { name: m.name, only: true });
+      await downloadModel({ name: m.name, only: true });
     } catch (e) {
       if (redo) {
         redo.dl = null;
@@ -2682,7 +2694,7 @@ function renderSetup() {
     invoke("cancel_download").catch((e) => toastErr(e));
   if (mode === "failed") {
     $("dl-retry").onclick = () =>
-      invoke("download_model", { name: dl.name }).catch((e) => toastErr(e));
+      downloadModel({ name: dl.name }).catch((e) => toastErr(e));
     $("dl-file").onclick = useOwnFile;
   } else {
     $("dl-pause").onclick = () =>
@@ -2690,7 +2702,7 @@ function renderSetup() {
         ? invoke("pause_download")
         : dl.speakers
           ? invoke("download_diarizer")
-          : invoke("download_model", { name: dl.name })
+          : downloadModel({ name: dl.name })
       ).catch((e) => toastErr(e));
   }
   updateDownload();
