@@ -2805,14 +2805,32 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   align-items: center;
   gap: 12px;
 }
-.pk-redo-lang .pk-small {
+.pk-redo-lang > .pk-small {
   min-width: 72px;
+}
+/* the names whole: one that does not fit takes the Transcript choice to a
+   row of its own (fitRedoStyle) */
+.pk-redo-lang > *,
+.pk-redo-style-row > * {
+  flex: none;
+  white-space: nowrap;
 }
 /* the Transcript choice on the language's line, its name 24 after the
    chip (the line's gap and this) */
-.pk-redo-lang .pk-redo-style-label {
-  min-width: 0;
+.pk-redo-style-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
   margin-left: 12px;
+}
+/* or its own row, 16 under the line or the switch over it, as the phones'
+   (space-3: its own control; their band is 24) */
+.pk-redo-style-row.is-own {
+  margin: 16px 0 0;
+}
+.pk-redo-style-row.is-own .pk-small {
+  min-width: 72px;
 }
 .pk-redo-chip svg {
   width: 14px;
@@ -4034,6 +4052,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
     transition: opacity 0.1s ease;
   }
   .pk-seg:hover .pk-sdot,
+  .pk-seg:has(:focus-visible) .pk-sdot,
   .pk-sdot:focus-visible,
   .pk-sdot[aria-expanded="true"] {
     opacity: 1;

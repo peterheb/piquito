@@ -2039,6 +2039,87 @@ async function openRedo(f, from, mark) {
   b.focus({ preventScroll: true });
 }
 
+/* The Transcript switch beside the language where the line holds both,
+   else a row of its own as on the phones (Again.kt): its name in the
+   language's column, the switch at the chip's edge, and under the passage
+   | whole recording switch, so that choosing Whole recording adds it
+   below that switch, not over it (the sheet, centred, still moves by half
+   of whatever height it gains or loses). On the line at 480 its name had
+   been cut to "Tra" (WebView2, 2026-12-18). Fitted, not by a width: the
+   names' lengths are the language's. */
+function fitRedoStyle() {
+  const row = $("redo-style-row");
+  if (!row) return;
+  const body = $("redo-body"),
+    line = body.querySelector(".pk-redo-lang"),
+    names = [line.querySelector(".pk-small"), row.querySelector(".pk-small")],
+    had = row.contains(document.activeElement) ? document.activeElement : null;
+  for (const n of names) n.style.minWidth = "";
+  row.classList.remove("is-own");
+  line.append(row);
+  if (
+    row.getBoundingClientRect().right >
+    line.getBoundingClientRect().right + 0.5
+  ) {
+    row.classList.add("is-own");
+    (body.querySelector(".pk-redo-scope") || line).after(row);
+    const w = Math.max(...names.map((n) => n.getBoundingClientRect().width));
+    for (const n of names) n.style.minWidth = `${Math.ceil(w)}px`;
+  }
+  if (had && document.activeElement !== had) had.focus({ preventScroll: true });
+}
+let redoWidth = 0;
+new ResizeObserver(([e]) => {
+  // its width alone: the row's move changes its height
+  if (e.contentRect.width === redoWidth) return;
+  redoWidth = e.contentRect.width;
+  if (redo) fitRedoStyle();
+}).observe($("redo-body"));
+
+/* A switch's halves are one Tab stop, the half that is on, and the arrows
+   move between them and choose, as in a radio group (WAI-ARIA's radio
+   group pattern): the arrows had scrolled the models under Transcribe
+   again's Verbatim | Clean, and Tab went half by half (WebView2,
+   2026-12-18). The choosing is the half's own click. */
+function half(on) {
+  return on ? "" : ' tabindex="-1"';
+}
+document.addEventListener("keydown", (e) => {
+  const b = e.target.closest?.('.pk-switch > [role="radio"]'),
+    step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!b || !step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const all = [
+      ...b.parentElement.querySelectorAll(
+        ':scope > [role="radio"]:not(:disabled)',
+      ),
+    ],
+    to = all[(all.indexOf(b) + step + all.length) % all.length];
+  if (to && to !== b) to.click();
+});
+/* Enter on a choice presses its sheet's primary button, as Enter (Return
+   on a Mac) presses a system dialog's default one, where a model chosen by
+   the arrows in Transcribe again, then Enter, had done nothing. A choice
+   is a radio, a model card's or a switch's half, in Transcribe again, Add
+   a model or setup. A real button keeps its own Enter, and Manage models'
+   list, whose radios choose as they go, has no primary button to press. */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const pick = e.target.closest?.(
+      'input[type="radio"], .pk-switch > [role="radio"]',
+    ),
+    sheet = pick && pick.closest("#redo, #manage, #setup"),
+    go =
+      sheet &&
+      sheet.querySelector(
+        "#redo-foot .pk-btn-primary, #manage-foot .pk-btn-primary, #go",
+      );
+  if (!go || go.disabled || !go.getClientRects().length) return;
+  e.preventDefault();
+  go.click();
+});
+
 /* false if it was not open */
 function closeRedo() {
   if ($("redo").hidden) return false;
@@ -2080,17 +2161,18 @@ function renderRedo() {
     : "";
   const scope = k
     ? `<div class="pk-switch pk-redo-scope" role="radiogroup" aria-label="${esc(t("redo.scope"))}">` +
-      `<button type="button" role="radio" aria-checked="${!redo.whole}" data-scope="passage"${going ? " disabled" : ""}>` +
+      `<button type="button" role="radio" aria-checked="${!redo.whole}"${half(!redo.whole)} data-scope="passage"${going ? " disabled" : ""}>` +
       esc(t("redo.passage", { range: "⁣" })).replace("⁣", range) +
-      `</button><button type="button" role="radio" aria-checked="${redo.whole}" data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
+      `</button><button type="button" role="radio" aria-checked="${redo.whole}"${half(redo.whole)} data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
     : "";
-  // the way the whole recording is written, beside its language
+  // the way the whole recording is written, beside its language where the
+  // line holds both (fitRedoStyle)
   const styles = redoStyles();
   const style = styles
-    ? `<span class="pk-small pk-redo-style-label" id="redo-style-label">${esc(t("models.transcript"))}</span>` +
+    ? `<div class="pk-redo-style-row" id="redo-style-row"><span class="pk-small pk-redo-style-label" id="redo-style-label">${esc(t("models.transcript"))}</span>` +
       `<div class="pk-switch pk-redo-style" role="radiogroup" aria-labelledby="redo-style-label">` +
-      `<button type="button" role="radio" aria-checked="${!redo.clean}" data-style="verbatim"${going ? " disabled" : ""}>${esc(t("models.verbatim"))}</button>` +
-      `<button type="button" role="radio" aria-checked="${redo.clean}" data-style="clean"${going ? " disabled" : ""}>${esc(t("models.clean"))}</button></div>`
+      `<button type="button" role="radio" aria-checked="${!redo.clean}"${half(!redo.clean)} data-style="verbatim"${going ? " disabled" : ""}>${esc(t("models.verbatim"))}</button>` +
+      `<button type="button" role="radio" aria-checked="${redo.clean}"${half(redo.clean)} data-style="clean"${going ? " disabled" : ""}>${esc(t("models.clean"))}</button></div></div>`
     : "";
   // where the transcript there now goes: kept, as an earlier version, its
   // way said where it may be written the other
@@ -2117,6 +2199,7 @@ function renderRedo() {
       ? `<button class="pk-linkbtn pk-redo-more" type="button" data-more="1">${esc(t("redo.more", { n: num(more) }))}</button>`
       : "") +
     `</div><p class="pk-small pk-redo-kept">${esc(kept)}</p>`;
+  fitRedoStyle();
   const r = models.find((x) => x.name === redo.pick);
   const m = r && entryOf(r.name);
   let foot;
@@ -2583,7 +2666,7 @@ function chooseHtml() {
     ]
       .map(
         ([v, k, on]) =>
-          `<button type="button" role="radio" aria-checked="${on}" data-show="${v}">${esc(t(k))}</button>`,
+          `<button type="button" role="radio" aria-checked="${on}"${half(on)} data-show="${v}">${esc(t(k))}</button>`,
       )
       .join("") +
     `</div>`;
@@ -6065,7 +6148,9 @@ function rowsHtml(f, rows, base, filling) {
    between the rows: how much speech it wrote nothing for, or how long it
    wrote too few words or the same ones over and over, and another model to
    try there (the design's "Transcript with a marker", 2026-12-10). Not a
-   row: rowEl and the search count .pk-seg alone. */
+   row: rowEl and the search count .pk-seg alone. Its button is out of the
+   tab order, as a line's are: Right reaches it along the line (lineKeys),
+   where each mark had been a Tab stop of its own in the transcript's one. */
 function passageHtml(k) {
   const time = clock(k.kinds.includes("gap") ? k.unheard : k.end - k.start),
     what = k.kinds.includes("gap")
@@ -6077,7 +6162,7 @@ function passageHtml(k) {
     `<div class="pk-unheard" data-t="${k.start}"><div class="pk-seg-times"><button class="pk-seg-t" type="button" tabindex="-1" ` +
     `aria-label="${esc(t("seg.play_from", { time: tc(k.start) }))}" aria-describedby="mark-${k.start}">${tc(k.start)}</button></div>` +
     `<p id="mark-${k.start}"><span class="pk-unheard-rule"></span><span>${esc(t(what, { time }))}</span>` +
-    `<button class="pk-unheard-try" type="button">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
+    `<button class="pk-unheard-try" type="button" tabindex="-1">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
   );
 }
 
