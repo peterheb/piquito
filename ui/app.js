@@ -668,7 +668,14 @@ const langNames = (() => {
     return null;
   }
 })();
-const langName = (c) => (langNames && langNames.of(c)) || c;
+/* The names Intl leaves out: WebView2's gives Bashkir back as "ba" (its
+   add-language menu and GigaAM's languages, on the X Elite under Windows
+   11, 2026-12-19), the one code of the catalog's it could not name */
+const langOwn = { ba: "Bashkir" };
+const langName = (c) => {
+  const n = langNames && langNames.of(c);
+  return (n && n !== c ? n : langOwn[c]) || c;
+};
 const ownLang = () => (navigator.language || "en").slice(0, 2).toLowerCase();
 const langsOf = (m) =>
   m.languages
