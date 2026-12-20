@@ -342,32 +342,73 @@ fun RankLine(r: Ranked, tag: Boolean = true) {
  */
 fun whyLine(context: Context, r: Ranked, inList: Boolean): String {
     val res = context.resources
-    val has = listOfLanguages(res, r.dots.filter { it.second != null }.map { it.first })
+    val codes = r.dots.filter { it.second != null }.map { it.first }
+    val has = listOfLanguages(res, codes)
     if (r.lacks.isNotEmpty()) return res.getString(R.string.setup_why_most)
+    // with several languages each reason holds among the models that cover them all (editions.rs,
+    // recommend), and the sentence says so: "The most accurate model for Russian and English" read
+    // as the most accurate in each, where GigaAM has 4 units in English and nano 5 (app.js,
+    // whyLine)
+    val many = codes.size > 1
     return when (r.why) {
         "only" ->
-            if (inList && r.only.isNotEmpty()) "" else res.getString(R.string.setup_why_only, has)
+            if (inList && r.only.isNotEmpty()) ""
+            else
+                res.getString(
+                    if (many) R.string.setup_why_only_many else R.string.setup_why_only,
+                    has,
+                )
         "runs_well" ->
-            res.getString(
-                Editions.kind(
-                    context,
-                    R.string.setup_why_runs_well_phone,
-                    R.string.setup_why_runs_well_tablet,
-                    R.string.setup_why_runs_well_computer,
+            if (many)
+                res.getString(
+                    Editions.kind(
+                        context,
+                        R.string.setup_why_runs_well_many_phone,
+                        R.string.setup_why_runs_well_many_tablet,
+                        R.string.setup_why_runs_well_many_computer,
+                    ),
+                    has,
                 )
-            )
+            else
+                res.getString(
+                    Editions.kind(
+                        context,
+                        R.string.setup_why_runs_well_phone,
+                        R.string.setup_why_runs_well_tablet,
+                        R.string.setup_why_runs_well_computer,
+                    )
+                )
         "fastest" ->
-            res.getString(
-                Editions.kind(
-                    context,
-                    R.string.setup_why_fastest_phone,
-                    R.string.setup_why_fastest_tablet,
-                    R.string.setup_why_fastest_computer,
+            if (many)
+                res.getString(
+                    Editions.kind(
+                        context,
+                        R.string.setup_why_fastest_many_phone,
+                        R.string.setup_why_fastest_many_tablet,
+                        R.string.setup_why_fastest_many_computer,
+                    ),
+                    has,
                 )
+            else
+                res.getString(
+                    Editions.kind(
+                        context,
+                        R.string.setup_why_fastest_phone,
+                        R.string.setup_why_fastest_tablet,
+                        R.string.setup_why_fastest_computer,
+                    )
+                )
+        "accurate" ->
+            res.getString(
+                if (many) R.string.setup_why_accurate_many else R.string.setup_why_accurate,
+                has,
             )
-        "accurate" -> res.getString(R.string.setup_why_accurate, has)
-        "faster" -> res.getString(R.string.setup_why_faster)
-        "smaller" -> res.getString(R.string.setup_why_smaller)
+        "faster" ->
+            if (many) res.getString(R.string.setup_why_faster_many, has)
+            else res.getString(R.string.setup_why_faster)
+        "smaller" ->
+            if (many) res.getString(R.string.setup_why_smaller_many, has)
+            else res.getString(R.string.setup_why_smaller)
         else -> ""
     }
 }

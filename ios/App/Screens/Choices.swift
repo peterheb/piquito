@@ -192,15 +192,29 @@ struct RankLine: View {
 /// (inList), nothing where the card's line says it already ("The only
 /// model for Kazakh"). "" where the core gave no reason.
 func whyLine(_ r: Ranked, inList: Bool) -> String {
-    let has = languageList(r.dots.filter { $0.n != nil }.map(\.language))
+    let codes = r.dots.filter { $0.n != nil }.map(\.language)
+    let has = languageList(codes)
     if !r.lacks.isEmpty { return L("setup_why_most") }
+    // with several languages each reason holds among the models that cover
+    // them all (editions.rs, recommend), and the sentence says so: "The most
+    // accurate model for Russian and English" read as the most accurate in
+    // each, where GigaAM has 4 units in English and nano 5 (app.js, whyLine)
+    let many = codes.count > 1
     switch r.why {
-    case "only": return inList && !r.only.isEmpty ? "" : L("setup_why_only", has)
-    case "runs_well": return L("setup_why_runs_well_ios", deviceKind)
-    case "fastest": return L("setup_why_fastest_ios", deviceKind)
-    case "accurate": return L("setup_why_accurate", has)
-    case "faster": return L("setup_why_faster")
-    case "smaller": return L("setup_why_smaller")
+    case "only":
+        return inList && !r.only.isEmpty
+            ? "" : L(many ? "setup_why_only_many" : "setup_why_only", has)
+    case "runs_well":
+        return many
+            ? L("setup_why_runs_well_many_ios", has, deviceKind)
+            : L("setup_why_runs_well_ios", deviceKind)
+    case "fastest":
+        return many
+            ? L("setup_why_fastest_many_ios", has, deviceKind)
+            : L("setup_why_fastest_ios", deviceKind)
+    case "accurate": return L(many ? "setup_why_accurate_many" : "setup_why_accurate", has)
+    case "faster": return many ? L("setup_why_faster_many", has) : L("setup_why_faster")
+    case "smaller": return many ? L("setup_why_smaller_many", has) : L("setup_why_smaller")
     default: return ""
     }
 }

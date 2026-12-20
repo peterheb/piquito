@@ -299,6 +299,16 @@
     <string name="setup_why_faster">[Țhę fąșțęșț őf țhę mőșț ąččűřąțę mőďęłș. ····· ····· ·]</string>
     <string name="setup_why_smaller">[Țhę șmąłłęșț ďőwńłőąď őf țhę mőșț ąččűřąțę ąńď fąșțęșț mőďęłș. ····· ····· ····]</string>
     <string name="setup_why_only">[Țhę őńłý mőďęł főř %1$s. ····· ···]</string>
+    <string name="setup_why_accurate_many">[Țhę mőșț ąččűřąțę mőďęł țhąț čővęřș %1$s. ····· ······]</string>
+    <string name="setup_why_runs_well_many_phone">[Țhę mőșț ąččűřąțę mőďęł țhąț čővęřș %1$s ąńď řűńș węłł őń țhįș phőńę. ····· ····· ·····]</string>
+    <string name="setup_why_runs_well_many_tablet">[Țhę mőșț ąččűřąțę mőďęł țhąț čővęřș %1$s ąńď řűńș węłł őń țhįș țąbłęț. ····· ····· ·····]</string>
+    <string name="setup_why_runs_well_many_computer">[Țhę mőșț ąččűřąțę mőďęł țhąț čővęřș %1$s ąńď řűńș węłł őń țhįș čőmpűțęř. ····· ····· ······]</string>
+    <string name="setup_why_fastest_many_phone">[Țhę fąșțęșț mőďęł őń țhįș phőńę țhąț čővęřș %1$s, whęřę mőřę ąččűřąțę mőďęłș wőűłď bę șłőwęř. ····· ····· ····· ······]</string>
+    <string name="setup_why_fastest_many_tablet">[Țhę fąșțęșț mőďęł őń țhįș țąbłęț țhąț čővęřș %1$s, whęřę mőřę ąččűřąțę mőďęłș wőűłď bę șłőwęř. ····· ····· ····· ······]</string>
+    <string name="setup_why_fastest_many_computer">[Țhę fąșțęșț mőďęł őń țhįș čőmpűțęř țhąț čővęřș %1$s, whęřę mőřę ąččűřąțę mőďęłș wőűłď bę șłőwęř. ····· ····· ····· ····· ·]</string>
+    <string name="setup_why_faster_many">[Țhę fąșțęșț őf țhę mőșț ąččűřąțę mőďęłș țhąț čővęř %1$s. ····· ····· ·]</string>
+    <string name="setup_why_smaller_many">[Țhę șmąłłęșț ďőwńłőąď őf țhę mőșț ąččűřąțę ąńď fąșțęșț mőďęłș țhąț čővęř %1$s. ····· ····· ····· ··]</string>
+    <string name="setup_why_only_many">[Țhę őńłý mőďęł țhąț čővęřș %1$s. ····· ···]</string>
     <string name="setup_why_most">[Ńő mőďęł čővęřș ąłł őf ýőűř łąńgűągęș, ąńď țhįș őńę čővęřș țhę mőșț őf țhęm. ····· ····· ····· ··]</string>
     <string name="setup_details">[Ďęțąįłș ····]</string>
     <string name="models_recommended">[Řęčőmmęńďęď ····]</string>

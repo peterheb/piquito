@@ -987,23 +987,39 @@ function whyLine(r, inList) {
   const has = r.dots.filter(([, n]) => n != null).map(([l]) => langName(l));
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
   if (lacks.length) return t("setup.why_lacks", { langs: listOf(lacks) });
+  // with several languages each reason holds among the models that cover
+  // them all (editions.rs, recommend), and the sentence says so: "The most
+  // accurate model for Russian and English" read as the most accurate in
+  // each, where GigaAM has 4 units in English and nano 5
+  const langs = listOf(has);
+  const many = has.length > 1;
   switch (r.why) {
     case "only":
       return inList && r.only.length
         ? ""
-        : t("setup.why_only", { langs: listOf(has) });
+        : t(many ? "setup.why_only_many" : "setup.why_only", { langs });
     case "runs_well":
-      return t("setup.why_runs_well");
+      return many
+        ? t("setup.why_runs_well_many", { langs })
+        : t("setup.why_runs_well");
     case "fastest":
-      return t("setup.why_fastest");
+      return many
+        ? t("setup.why_fastest_many", { langs })
+        : t("setup.why_fastest");
     case "accurate":
-      return t("setup.why_accurate", { langs: listOf(has) });
+      return t(many ? "setup.why_accurate_many" : "setup.why_accurate", {
+        langs,
+      });
     case "faster":
-      return t("setup.why_faster");
+      return many
+        ? t("setup.why_faster_many", { langs })
+        : t("setup.why_faster");
     case "smaller":
-      return t("setup.why_smaller");
+      return many
+        ? t("setup.why_smaller_many", { langs })
+        : t("setup.why_smaller");
   }
-  return inList ? "" : t("setup.why", { langs: listOf(has) });
+  return inList ? "" : t("setup.why", { langs });
 }
 
 /* How do I select a model?, under a list of models to choose from: a
