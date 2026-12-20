@@ -213,6 +213,28 @@ fun announced(
     return if (older(b, s) && !older(now, s)) languages else emptyList()
 }
 
+/** The model of a kept offer's key (accurate:NAME:LANGUAGES), null for none. */
+fun keptName(key: String?): String? =
+    key?.split(':')?.takeIf { it.size == 3 && it[0] == "accurate" }?.get(1)
+
+/**
+ * The new model's offer kept to the next launch (Models.keepOffer), as the other offers stay until
+ * Not now, the same as the desktop's (app.js, keepOffer) and iOS's: let go where the kept one's
+ * model is here or a download of it begun (gone), else the one made now (now) where it was not said
+ * Not now to (seen), rewritten as the languages change while it still fits, else the one kept. Not
+ * now lets it go as well (Models.notNow).
+ */
+fun keptOffer(kept: String?, now: String?, gone: Boolean, seen: Set<String>): String? =
+    if (gone) null else now?.takeIf { it !in seen } ?: kept
+
+/**
+ * Whether a kept offer still fits the person's languages once they change (Models.setLanguages):
+ * its model still the one recommended for them, and their first one it is announced to, as the
+ * desktop's (app.js, keptFits). One that does not is let go.
+ */
+fun keptFits(name: String, recommended: String?, announce: List<String>, first: String?) =
+    recommended == name && first in announce
+
 /**
  * The model the core recommends for the person's languages (ranked), where it has more accuracy
  * units than the model in use (used) in the first of them, the one they speak most: GigaAM for
@@ -291,6 +313,12 @@ object Models {
      * The offers said Not now to, by their keys (notices, notNow): the preferences' offers_seen.
      */
     private var seen by mutableStateOf<Set<String>>(emptySet())
+    /**
+     * A new model's offer by its key, kept from the run after an upgrade that first made it
+     * (announced) until Not now, the model's download or a change of languages it no longer fits
+     * (keepOffer, setLanguages): the preferences' pending_offer.
+     */
+    private var kept by mutableStateOf<String?>(null)
 
     /** What refresh last told the log of the catalog. */
     private var told = ""
@@ -461,6 +489,7 @@ object Models {
         told = said
         val p = prefs(context)
         seen = p.getStringSet("offers_seen", null).orEmpty().toSet()
+        kept = p.getString(PENDING_OFFER, null)
         all.find { it.name == p.getString("model", null) && it.retiredBy != null }
             ?.let { retire(context, it, all) }
             ?: run {
@@ -473,6 +502,24 @@ object Models {
         ready = usable(context)?.file
         languages = languagesOf(p.getString("languages", null), offers)
         clean = p.getBoolean(CLEAN, false)
+        keepOffer(context)
+    }
+
+    /**
+     * The new model's offer kept until the person acts on it (keptOffer): recorded from the run
+     * after an upgrade that first made it, let go once its model is here or a download of it begun.
+     */
+    private fun keepOffer(context: Context) {
+        val name = keptName(kept)
+        val gone =
+            name != null &&
+                (offers.any { it.name == name && (it.have || it.partial > 0L) } ||
+                    Downloads.state?.name == name)
+        val now = notices(context).firstOrNull { it.key.startsWith("accurate:") }?.key
+        val keep = keptOffer(kept, now, gone, seen)
+        if (keep == kept) return
+        kept = keep
+        prefs(context).edit().putString(PENDING_OFFER, keep).apply()
     }
 
     /**
@@ -512,6 +559,15 @@ object Models {
         if (langs.isEmpty()) return
         prefs(context).edit().putString("languages", langs.joinToString(",")).apply()
         languages = langs
+        keptName(kept)?.let { name ->
+            val rec = ranked(context).firstOrNull { it.recommended }?.name
+            val announce = offers.firstOrNull { it.name == name }?.announce.orEmpty()
+            if (!keptFits(name, rec, announce, langs.first())) {
+                kept = null
+                prefs(context).edit().remove(PENDING_OFFER).apply()
+            }
+        }
+        keepOffer(context)
     }
 
     /**
@@ -567,13 +623,13 @@ object Models {
                             it.name == name &&
                                 !it.have &&
                                 it.partial == 0L &&
-                                first in
+                                (first in
                                     announced(
                                         it.announceSince,
                                         it.announce,
                                         ranBefore,
                                         build(context),
-                                    )
+                                    ) || (keptName(kept) == name && first in it.announce))
                         }
                 }
                 ?.let { r ->
@@ -668,7 +724,8 @@ object Models {
     /** Not now: what is offered now is not said again; Manage models keeps offering it. */
     fun notNow(context: Context) {
         seen = seen + notices(context).map { it.key }
-        prefs(context).edit().putStringSet("offers_seen", seen).apply()
+        kept = null
+        prefs(context).edit().putStringSet("offers_seen", seen).remove(PENDING_OFFER).apply()
     }
 
     /**
@@ -995,6 +1052,8 @@ object Models {
     private const val TAG = "piquito"
     /** The preference clean is kept as. */
     private const val CLEAN = "clean"
+    /** The preference the kept offer (kept) is kept as. */
+    private const val PENDING_OFFER = "pending_offer"
 }
 
 /**

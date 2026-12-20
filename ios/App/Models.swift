@@ -108,6 +108,19 @@ final class Models {
     /// the offers said Not now to, by their keys (notices, notNow): the
     /// defaults' offers_seen
     private var seen: Set<String> = []
+    /// A new model's offer (moreAccurate) by its key, kept from the run
+    /// after an upgrade that first made it (announced) until Not now, the
+    /// model's download or a change of languages it no longer fits
+    /// (keepOffer, keptFits): the defaults' pending_offer, as the
+    /// desktop's prefs.pending_offer and Android's
+    private var kept: String?
+    /// the kept offer's model (accurate:NAME:LANGUAGES)
+    private var keptName: String? {
+        kept.flatMap { k in
+            let parts = k.split(separator: ":", omittingEmptySubsequences: false)
+            return parts.count == 3 && parts[0] == "accurate" ? String(parts[1]) : nil
+        }
+    }
 
     private let stopCopy = Flag()
     /// what refresh last told the log of the catalog
@@ -207,6 +220,7 @@ final class Models {
         let d = UserDefaults.standard
         named = d.string(forKey: "model")
         seen = Set(d.stringArray(forKey: "offers_seen") ?? [])
+        kept = d.string(forKey: "pending_offer")
         successor = nil
         retiredInUse = nil
         if let old = retired.first(where: { $0.name == named }) { retire(old) }
@@ -216,6 +230,42 @@ final class Models {
         own = d.string(forKey: "model_file").map { URL(fileURLWithPath: $0) }
             .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
         ready = usable() != nil
+        keepOffer()
+    }
+
+    /// The new model's offer kept until the person acts on it, as the other
+    /// offers stay until Not now: from the run after an upgrade that first
+    /// made it, by its key, rewritten as the languages change while it
+    /// still fits (its words name them); let go once the model is here, a
+    /// download of it begun or under way, and with Not now (notNow). A
+    /// change of languages it no longer fits lets it go too (keptFits).
+    private func keepOffer() {
+        let d = UserDefaults.standard
+        if let name = keptName, let o = offer(name),
+            o.have || o.partial > 0 || Downloads.shared.state?.name == name
+        {
+            kept = nil
+            d.removeObject(forKey: "pending_offer")
+            return
+        }
+        if let n = notices().first(where: { $0.key.hasPrefix("accurate:") }), n.key != kept,
+            !seen.contains(n.key)
+        {
+            kept = n.key
+            d.set(n.key, forKey: "pending_offer")
+        }
+    }
+
+    /// The languages changed: the kept offer let go where its model is no
+    /// longer the one recommended for them, or their first is not one it is
+    /// announced to (app.js, keptFits).
+    func keptFits() {
+        guard let name = keptName else { return }
+        let first = languages.first ?? ""
+        if recommended?.name != name || !(offer(name)?.entry.announce ?? []).contains(first) {
+            kept = nil
+            UserDefaults.standard.removeObject(forKey: "pending_offer")
+        }
     }
 
     /// A retired model in use (old): it transcribes until its successor is
@@ -350,21 +400,23 @@ final class Models {
     }
 
     /// A new model announced to the first of the person's languages on this
-    /// run (announced), where it is the model the core recommends for their
-    /// languages (ranked), not here, and has more accuracy units than the
-    /// model in use in that one, the one they speak most: GigaAM for Russian
-    /// where Ultra is in use (5 units to 4), as the desktop's (app.js,
-    /// moreAccurate) and Android's. A copy of a catalog model is that model
-    /// here already (open); none in use (the setup screen's to choose) is
-    /// offered nothing, and neither is a retired model, whose successor is
-    /// offered as such (the ranking has no retired model to compare). A
-    /// language the model in use does not take counts as no units there.
+    /// run (announced) or kept since then (keepOffer), where it is the model
+    /// the core recommends for their languages (ranked), not here, and has
+    /// more accuracy units than the model in use in that one, the one they
+    /// speak most: GigaAM for Russian where Ultra is in use (5 units to 4),
+    /// as the desktop's (app.js, moreAccurate) and Android's. A copy of a
+    /// catalog model is that model here already (open); none in use (the
+    /// setup screen's to choose) is offered nothing, and neither is a
+    /// retired model, whose successor is offered as such (the ranking has
+    /// no retired model to compare). A language the model in use does not
+    /// take counts as no units there.
     func moreAccurate(_ ranked: [Ranked], used: String?, first: String?) -> Ranked? {
         guard let used, let first, let rec = ranked.first(where: \.recommended),
             let now = ranked.first(where: { $0.name == used }),
             rec.name != used, rec.name != successor,
             let o = offer(rec.name), !o.have, o.partial == 0,
             announced(o.entry).contains(first)
+                || (keptName == rec.name && (o.entry.announce ?? []).contains(first))
         else { return nil }
         func units(_ r: Ranked) -> Int { r.dots.first { $0.language == first }?.n ?? 0 }
         return units(rec) > units(now) ? rec : nil
@@ -391,6 +443,8 @@ final class Models {
     func notNow() {
         seen.formUnion(notices().map(\.key))
         UserDefaults.standard.set(Array(seen).sorted(), forKey: "offers_seen")
+        kept = nil
+        UserDefaults.standard.removeObject(forKey: "pending_offer")
     }
 
     /// The person's own file deleted, the copy of it the app kept.

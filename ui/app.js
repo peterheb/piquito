@@ -553,10 +553,11 @@ function offers() {
   return out;
 }
 /* A new model announced to the first of the person's languages, the one
-   they speak most, on this run (the catalog's announce: models.json's,
-   chosen by hand a release at a time, where a version before the one it
-   came in ran here last, model::announced), where it is the model the
-   core recommends for their languages (st.ranked), not here, and has more
+   they speak most (the catalog's announce: models.json's, chosen by hand
+   a release at a time), on the run after an upgrade past the version it
+   came in (announced, model::announced) or since then while its offer is
+   kept (prefs.pending_offer, keepOffer), where it is the model the core
+   recommends for their languages (st.ranked), not here, and has more
    accuracy units there than the model in use: GigaAM for Russian where
    Ultra is in use (5 units to 4). A file of the person's own counts as
    the catalog model it is a copy of (st.model_file_is); one that is no
@@ -579,6 +580,7 @@ function moreAccurate() {
   if (pickDl && pickDl.name === m.name) return null; // Add a model's, under way
   const langs = myLangs(),
     first = langs[0];
+  if (!(m.announced || keptName() === m.name)) return null;
   if (!(m.announce || []).includes(first)) return null;
   const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
   if (units(rec) <= units(now)) return null;
@@ -593,6 +595,42 @@ function moreAccurate() {
       ? t("offers.accurate_also", { ...what, langs: listOf(also) })
       : t("offers.accurate", what),
   };
+}
+/* The model of the new model's offer kept (prefs.pending_offer,
+   accurate:NAME:LANGUAGES), "" for none */
+const keptName = () =>
+  (/^accurate:([^:]+):/.exec(prefs.pending_offer || "") || [])[1] || "";
+/* The new model's offer kept until the person acts on it, as the other
+   offers stay until Not now: from the run after an upgrade that first
+   made it, by its key, rewritten as the languages change while it still
+   fits (its words name them); let go once the model is downloaded or a
+   download of it begun, and with Not now. A change of languages it no
+   longer fits lets it go too (langsRedraw). */
+function keepOffer() {
+  const name = keptName(),
+    m = name && entryOf(name);
+  if (m && (m.have || m.partial || (pickDl && pickDl.name === name))) {
+    setPref("pending_offer", null);
+    return;
+  }
+  const o = moreAccurate();
+  if (o && o.key !== prefs.pending_offer && !offerSeen(o))
+    setPref("pending_offer", o.key);
+}
+/* the languages changed: the kept offer let go where its model is no
+   longer the one recommended for them, or their first is not announced */
+function keptFits() {
+  const name = keptName();
+  if (!name) return;
+  const m = entryOf(name),
+    rec = (st.ranked || []).find((r) => r.recommended);
+  if (
+    !m ||
+    !rec ||
+    rec.name !== name ||
+    !(m.announce || []).includes(myLangs()[0])
+  )
+    setPref("pending_offer", null);
 }
 /* Speakers asked for, and some of its models here but not all: an update
    of the app added one. Speakers is off until it is downloaded. */
@@ -617,6 +655,7 @@ function upgrade() {
     invoke("seen_replaced").catch(() => {});
     if (m) toast(t("models.replaced", { label: labelOf(m) }));
   }
+  keepOffer();
   const all = offers(),
     show = all.some((o) => !offerSeen(o)) && !dl && !enc;
   $("upgrade").hidden = !show;
@@ -1119,7 +1158,10 @@ function langsRedraw() {
   if (!st.ready) {
     setupKey = "";
     renderSetup();
-  } else upgrade(); // the start screen's line, which may offer for them
+  } else {
+    keptFits();
+    upgrade(); // the start screen's line, which may offer for them
+  }
 }
 
 /* A click in a place that shows the languages: Change, a chip's ✕, Add a
@@ -2541,6 +2583,7 @@ $("upgrade-no").onclick = async () => {
     "offers_seen",
     offers().map((o) => o.key),
   );
+  await setPref("pending_offer", null);
   upgrade();
   $("side-choose").focus({ preventScroll: true });
 };

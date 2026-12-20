@@ -1046,6 +1046,10 @@ pub struct Prefs {
     /// offers: a better model, a faster or newer edition, a speaker model),
     /// by its key: offered there again only when it is something else.
     pub offers_seen: Vec<String>,
+    /// A new model's offer (app.js, moreAccurate), by its key, kept from the
+    /// run that first made it, after an upgrade (announced), until Not now,
+    /// the model's download or a change of languages it no longer fits.
+    pub pending_offer: Option<String>,
     /// The person's languages, Manage models' chips, the first the one a
     /// new transcription's model is chosen for; empty until they change
     /// them, the system's language then (app.js, myLangs).
@@ -1077,6 +1081,7 @@ impl Default for Prefs {
             names: false,
             recognized_seen: false,
             offers_seen: Vec::new(),
+            pending_offer: None,
             languages: Vec::new(),
             chosen: Default::default(),
             clean: false,
@@ -1842,6 +1847,27 @@ mod tests {
         assert_eq!(
             (s.ran.as_deref(), s.model.as_deref()),
             (Some("1.1.0"), Some("parakeet-ultra"))
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_kept_offer_outlasts_the_launch_that_made_it() {
+        let d = scratch("pending");
+        let mut s = load_settings(&d);
+        s.model = Some("parakeet-ultra".into());
+        save_settings(&d, &s).unwrap();
+        // the launch after the upgrade: announced, and the window keeps it
+        assert_eq!(ran_before(&d, "1.1.0").as_deref(), Some("0.0.0"));
+        let mut s = load_settings(&d);
+        assert_eq!(s.prefs.pending_offer, None);
+        s.prefs.pending_offer = Some("accurate:gigaam-multilingual-v2:ru".into());
+        save_settings(&d, &s).unwrap();
+        // the next: no longer announced, the offer still kept
+        assert_eq!(ran_before(&d, "1.1.0").as_deref(), Some("1.1.0"));
+        assert_eq!(
+            load_settings(&d).prefs.pending_offer.as_deref(),
+            Some("accurate:gigaam-multilingual-v2:ru")
         );
         let _ = fs::remove_dir_all(&d);
     }

@@ -765,11 +765,12 @@ fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
                 let v = editions::view(&dir, e, editions::Device::this());
                 let mut entry = serde_json::to_value(e).unwrap_or_default();
                 entry["bytes"] = v.bytes.into();
-                // the languages the start screen names it to on this run:
-                // none but a new model's, where an earlier version ran here
+                // a new model, announced on this run, where an earlier version
+                // ran here: the window offers it, and keeps the offer
+                // (prefs.pending_offer) until the person acts on it
                 let before = RAN_BEFORE.get().and_then(|b| b.as_deref());
-                entry["announce"] =
-                    serde_json::json!(model::announced(e, before, env!("CARGO_PKG_VERSION")));
+                entry["announced"] =
+                    (!model::announced(e, before, env!("CARGO_PKG_VERSION")).is_empty()).into();
                 let of = |k| v.offer.as_ref().filter(|o| o.kind == k);
                 Offer {
                     entry,

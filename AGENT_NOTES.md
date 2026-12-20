@@ -121,8 +121,14 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   units in that language than the model in use (GigaAM over Ultra in
   Russian, 5 to 4). It leads to Add a model with it chosen; its Not now
   holds for that model and those languages (app.js, moreAccurate,
-  model.rs, announced, and each phone's Models). The two speaker models
-  are one set, and Manage models offers whichever is missing.
+  model.rs, announced, and each phone's Models). Like the other notices it
+  stays until the person acts on it: the launch that first makes it keeps
+  its key (pending_offer: the desktop's prefs, the phones' defaults and
+  preferences), and later launches offer it from there until Not now, a
+  download of the model, or languages it no longer fits (another
+  recommendation, or a first language it is not announced to); opening
+  Manage models without downloading keeps it. The two speaker models are
+  one set, and Manage models offers whichever is missing.
 - **Lists** show the recommended models first (Cohere nano, the 2B,
   Parakeet Ultra) and Parakeet v2 last; v3 is retired, its place Ultra's.
 

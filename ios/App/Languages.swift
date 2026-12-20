@@ -30,6 +30,7 @@ extension Models {
     func setLanguages(_ l: [String]) {
         guard !l.isEmpty else { return }
         UserDefaults.standard.set(l, forKey: "languages")
+        keptFits()
         refresh()
     }
 

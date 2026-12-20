@@ -72,6 +72,58 @@ class OffersTest {
         assertNull(versionOf("1.1"))
     }
 
+    /**
+     * The offer kept to the next launch (keptOffer): recorded the run after the upgrade, shown from
+     * the record the next with nothing done (no longer announced, but kept: Models.notices' skip
+     * passes the kept model), and let go after Not now or the model's download; a fresh install,
+     * told nothing, keeps nothing
+     */
+    @Test
+    fun anOfferIsKeptUntilThePersonActsOnIt() {
+        val key = "accurate:gigaam-multilingual-v2:ru"
+        // the launch after the upgrade: announced, so recorded
+        assertTrue("ru" in gigaam("1.0.1"))
+        assertEquals(key, keptOffer(null, key, false, emptySet()))
+        // the next, nothing done: not announced now, the record kept and the offer made from it
+        assertEquals(emptyList<String>(), gigaam("1.1.0"))
+        assertEquals("gigaam-multilingual-v2", keptName(key))
+        val kept = keptName(key)
+        assertEquals(
+            "gigaam-multilingual-v2",
+            moreAccurate(russian, "parakeet-ultra", "ru") { it != kept }?.name,
+        )
+        // nothing downloaded (Manage models alone does not count): still kept
+        assertEquals(key, keptOffer(key, key, false, emptySet()))
+        // Not now: let go (notNow), and not kept again
+        assertNull(keptOffer(null, key, false, setOf(key)))
+        // the model downloaded, or a download of it begun: let go
+        assertNull(keptOffer(key, null, true, emptySet()))
+        // a fresh install: told nothing, keeps nothing, offered nothing
+        assertEquals(emptyList<String>(), gigaam(null))
+        assertNull(keptOffer(null, null, false, emptySet()))
+        assertNull(moreAccurate(russian, "parakeet-ultra", "ru") { it != keptName(null) })
+        assertNull(keptName("better:gigaam-multilingual-v2"))
+    }
+
+    /**
+     * The languages change (keptFits): Russian then English still fits (the key rewritten under
+     * them); English first, whose recommendation is nano and which GigaAM is not announced to, lets
+     * it go, as does a first language GigaAM is recommended for but not announced to (Portuguese
+     * where the 2B does not run well)
+     */
+    @Test
+    fun aKeptOfferIsLetGoWhereTheLanguagesNoLongerFit() {
+        val g = "gigaam-multilingual-v2"
+        val announce = listOf("ru", "ro")
+        assertTrue(keptFits(g, g, announce, "ru"))
+        assertTrue(!keptFits(g, "cohere-transcribe-2.0-nano", announce, "en"))
+        assertTrue(!keptFits(g, g, announce, "pt"))
+        assertEquals(
+            "accurate:$g:ru,en",
+            keptOffer("accurate:$g:ru", "accurate:$g:ru,en", false, emptySet()),
+        )
+    }
+
     /** none in use is the setup screen's to choose; a retired one is not ranked */
     @Test
     fun noModelOrARetiredOneIsOfferedNothing() {
