@@ -26,10 +26,17 @@
     <string name="privacy_stores_ios"><![CDATA[<b>App stores.</b> If you got Piquito from the App Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string>
     <!-- Privacy, Your choices (Android's privacy_choice_uninstall says uninstalling): what deleting the app deletes from the iPhone or iPad; what iOS keeps in its own backups is iOS's to say -->
     <string name="privacy_choice_uninstall_ios">Deleting Piquito deletes its settings, its models and its recent transcripts from this device.</string>
-    <!-- a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is "iPhone" or "iPad" -->
-    <string name="models_slow_ios">Slow on this %1$s</string>
+    <!-- under the recommended model, why: a more accurate one is slow on this device (Android's setup_why_runs_well_phone); %1$s is "iPhone" or "iPad" -->
+    <string name="setup_why_runs_well_ios">The most accurate model that runs well on this %1$s.</string>
+    <!-- under the recommended model, why: no model runs well on this device, and this one is the fastest (Android's setup_why_fastest_phone); %1$s is "iPhone" or "iPad" -->
+    <string name="setup_why_fastest_ios">The fastest model on this %1$s, where more accurate models would be slower.</string>
+    <!-- the two above where the person has two or more languages: each holds among the models that cover them all (Android's setup_why_runs_well_many_phone, setup_why_fastest_many_phone); %1$s is a list of their names, %2$s "iPhone" or "iPad" -->
+    <string name="setup_why_runs_well_many_ios">The most accurate model that covers %1$s and runs well on this %2$s.</string>
+    <string name="setup_why_fastest_many_ios">The fastest model on this %2$s that covers %1$s, where more accurate models would be slower.</string>
     <!-- in place of a model's size, where it is on the device; %1$s is "iPhone" or "iPad" (Android's models_kept_phone) -->
     <string name="models_here_ios">On this %1$s</string>
+    <!-- Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen (Android's add_have_langs_phone); %1$s is a list of their names, %2$s "iPhone" or "iPad" -->
+    <string name="add_have_langs_ios">Every model for %1$s is already on this %2$s.</string>
     <!-- Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is "iPhone" or "iPad" -->
     <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the selected model</string>
     <!-- VoiceOver's rotor over a transcript: the first sentence of each speaker's turn, by the speaker's name -->

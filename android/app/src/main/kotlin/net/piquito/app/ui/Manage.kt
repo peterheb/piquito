@@ -105,9 +105,10 @@ private class Offering(
 /**
  * One thing the app keeps as a row of Manage models: its key (its kind and its name, "have:",
  * "part:", "own:", "retired:", "refused:" or "more:"), its name, its size, the line under it (its
- * dots in the person's languages, or words), whether it is a choice (a model here, the one in use
- * chosen), the button a download has in place of the menu, its Delete and the question before it,
- * what it takes, for the total, and the line of what is offered for it (Offering).
+ * accuracy and speed in the person's languages, or words), whether it is a choice (a model here,
+ * the one in use chosen), the button a download has in place of the menu, its Delete and the
+ * question before it, what it takes, for the total, and the line of what is offered for it
+ * (Offering).
  */
 private class Row(
     val key: String,
@@ -130,20 +131,21 @@ private class Row(
 /**
  * Manage models, from the model menu (ModelButton; the 1.0 review's design, iOS's the same inside,
  * each platform's own frame): the person's languages, with Change; the models on this phone as
- * choices, the one chosen the one new transcriptions use, each with its dots in those languages and
- * a menu of its details and its Delete; on a model's row, what the core offers for it (the NPU's
- * edition, a newer build) and how it goes once asked for, and over the list Update all where two or
- * more have newer files, or the figure of the job of them (PKT-69); a download under way with Stop,
- * or one that stopped with Delete; a model file of the person's own; Add a model…, setup's ranked
- * list on a page of its own (AddModel); the speaker models; and what they all take, with the room
- * left. Android shows what the app keeps no one but as one number in its settings, and only
- * clearing all the app's storage would free it, the recent list with it. In a window of Material's
- * compact width (compact: under 600 dp, a phone's as the screen's root measures it, MainActivity),
- * Android's sheet from the screen's foot, where the thumb is, closed by back, a swipe or a tap
- * outside; in a wider one, a dialog in its middle, 440 dp wide grown with the text (withText).
- * While a transcription runs, the model in use and the one it loaded, if another was chosen since,
- * keep their Delete dimmed: the second is mapped under the transcription (Models.delete), the first
- * will be the next one's. The toast is shown here while this is up, over the screen's.
+ * choices, the one chosen the one new transcriptions use, each with its accuracy in those languages
+ * and its speed here, and a menu of its details and its Delete; on a model's row, what the core
+ * offers for it (the NPU's edition, a newer build) and how it goes once asked for, and over the
+ * list Update all where two or more have newer files, or the figure of the job of them (PKT-69); a
+ * download under way with Stop, or one that stopped with Delete; a model file of the person's own;
+ * Add a model…, setup's ranked list on a page of its own (AddModel); the speaker models; and what
+ * they all take, with the room left. Android shows what the app keeps no one but as one number in
+ * its settings, and only clearing all the app's storage would free it, the recent list with it. In
+ * a window of Material's compact width (compact: under 600 dp, a phone's as the screen's root
+ * measures it, MainActivity), Android's sheet from the screen's foot, where the thumb is, closed by
+ * back, a swipe or a tap outside; in a wider one, a dialog in its middle, 440 dp wide grown with
+ * the text (withText). While a transcription runs, the model in use and the one it loaded, if
+ * another was chosen since, keep their Delete dimmed: the second is mapped under the transcription
+ * (Models.delete), the first will be the next one's. The toast is shown here while this is up, over
+ * the screen's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -551,7 +553,7 @@ private fun Line(
                     }
                 else Modifier.background(if (r.on) p.ground else p.surface, Corner)
             )
-            // one node to a reader, its name, size and dots with its state; the menu its own
+            // one node to a reader, its name, size and line with its state; the menu its own
             .then(
                 if (choose != null || r.on)
                     Modifier.semantics(mergeDescendants = true) { selected = r.on }
@@ -583,7 +585,7 @@ private fun Line(
                         modifier = Modifier.padding(start = 10.dp),
                     )
             }
-            if (r.ranked != null) LanguageDots(r.ranked, tag = false)
+            if (r.ranked != null) RankLine(r.ranked, tag = false)
             // in figures of one width, as Again's: a download's sizes, proportional, moved
             // the line's end at each update (the Android sweep, 2026-12-07)
             else if (r.note.isNotEmpty())
@@ -900,9 +902,9 @@ private fun used(res: Resources, total: Long, free: Long): String =
  * Add a model, from Manage models, a page of its own, from which the system's back returns there
  * (the 1.0 review's; iOS pushes it inside its sheet): setup's list, ranked by the core for the
  * person's languages, the models not on the phone as choices, the recommended one chosen where it
- * isn't here yet, those that are under On this phone, not choices; Download, which returns to
- * Manage models, where the new model shows how its download goes and is then the one in use; and a
- * model file of one's own.
+ * isn't here yet, with How do I select a model? under them (RankHelp), those that are under On this
+ * phone, not choices; Download, which returns to Manage models, where the new model shows how its
+ * download goes and is then the one in use; and a model file of one's own.
  */
 @Composable
 fun AddModel(
@@ -924,10 +926,17 @@ fun AddModel(
     val here = list.filter { offer(it)?.have == true }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var helping by rememberSaveable { mutableStateOf(false) }
+    // chosen to begin with: the recommended one, else the first that takes
+    // one of the person's languages; none where every model that does is
+    // here already, which a line says, Download waiting for a choice (it
+    // had chosen Parakeet v2 for Russian, which it lacks)
+    val takes = { r: Ranked -> r.dots.any { it.second != null } }
+    val none = missing.none(takes)
     val pick =
         missing.find { it.name == choice }
             ?: missing.find { it.recommended }
-            ?: missing.firstOrNull()
+            ?: missing.firstOrNull(takes)
     val title = stringResource(R.string.add_title)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         val edge = if (maxWidth < 600.dp) 16.dp else 40.dp
@@ -953,6 +962,23 @@ fun AddModel(
                     editing = true
                 }
             }
+            // the cards' own note, 16 over them from its letters, the
+            // languages' part's 24 over it
+            if (none)
+                Text(
+                    stringResource(
+                        Editions.kind(
+                            context,
+                            R.string.add_have_langs_phone,
+                            R.string.add_have_langs_tablet,
+                            R.string.add_have_langs_computer,
+                        ),
+                        listOfLanguages(res, langs),
+                    ),
+                    style = Type.small,
+                    color = p.inkMuted,
+                    modifier = Modifier.padding(bottom = 13.dp),
+                )
             Column(
                 // the languages line a part of its own, 24 over the cards; the
                 // cards 8 apart (space-2), the next heading 24 under them
@@ -969,10 +995,12 @@ fun AddModel(
                         details = true,
                         onTap = { choice = r.name },
                     ) {
-                        LanguageDots(r)
+                        RankLine(r)
                     }
                 }
             }
+            // 16 under the cards, less the link's line over its letters
+            RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
             if (here.isNotEmpty()) {
                 GroupLabel(
                     stringResource(
@@ -983,8 +1011,9 @@ fun AddModel(
                             R.string.models_kept_computer,
                         )
                     ),
-                    // 24 less the cards' 2 under their edge: 24 ink to ink
-                    Modifier.padding(top = Space.space4 - 2.dp),
+                    // 24 under the link, ink to ink, less its line under its
+                    // letters and the label's over its own
+                    Modifier.padding(top = 19.dp),
                 )
                 Column(
                     Modifier.padding(top = Space.space2),
@@ -992,24 +1021,29 @@ fun AddModel(
                 ) {
                     for (r in here) {
                         val o = offer(r) ?: continue
-                        ModelChoice(o, here = true) { LanguageDots(r) }
+                        // not a choice, so no Recommended on it (app.js, add-here)
+                        ModelChoice(o, here = true) { RankLine(r, tag = false) }
                     }
                 }
             }
+            // Download, waiting for a choice where none is made (none)
             val o = pick?.let(offer)
-            if (o != null)
+            if (o != null || missing.isNotEmpty())
                 PkButton(
-                    if (o.partial > 0)
-                        stringResource(
-                            R.string.setup_download_rest,
-                            sizeOf(res, o.bytes - o.partial),
-                        )
-                    else stringResource(R.string.setup_download, sizeOf(res, o.bytes)),
-                    { onDownload(o) },
+                    when {
+                        o == null -> stringResource(R.string.manage_get)
+                        o.partial > 0 ->
+                            stringResource(
+                                R.string.setup_download_rest,
+                                sizeOf(res, o.bytes - o.partial),
+                            )
+                        else -> stringResource(R.string.setup_download, sizeOf(res, o.bytes))
+                    },
+                    { if (o != null) onDownload(o) },
                     Modifier.fillMaxWidth().padding(top = Space.space4),
                     kind = Kind.Primary,
                     large = true,
-                    enabled = download == null,
+                    enabled = o != null && download == null,
                     leading = Icons.download,
                 )
             LinkButton(
@@ -1022,6 +1056,7 @@ fun AddModel(
     }
     if (editing)
         LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { editing = false })
+    if (helping) RankHelp { helping = false }
 }
 
 /** What a 48 target stands beyond the Add a model row's 22 circle, above it and below. */

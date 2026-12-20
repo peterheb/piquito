@@ -54,6 +54,8 @@ object Icons {
     val alert = icon("alert", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M12 8v4", "M12 16h0.01")
     val info = icon("info", "M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20z", "M12 16v-4", "M12 8h0.01")
     val x = icon("x", "M18 6L6 18", "M6 6L18 18")
+    // a model's speed, three of them lit or not (ui/app.js, BOLT): filled
+    val bolt = icon("bolt", "M13 2L3 14H12L11 22L21 10H12L13 2Z", filled = true)
     // a person with a pencil: a speaker renamed, or a sentence given to another (ui/app.js, who)
     val who =
         icon(

@@ -222,9 +222,10 @@ private fun Spread(
  * the core recommends on this phone for them (Models.ranked), with the languages of theirs it
  * covers and its details, then why it is the one; its button says what choosing it does. The switch
  * over it, Recommended or All models, lists every model, ranked for the person's languages, as a
- * radio card with its dots in each of them, the recommended one chosen and open, with the way to a
- * model file of one's own. A change of languages takes the choice back to the recommendation for
- * them.
+ * radio card with its accuracy in each of them and its speed here (RankLine), the recommended one
+ * chosen and open, with the way to a model file of one's own. Under either, How do I select a
+ * model? opens the sheet that says how the list is ranked (RankHelp). A change of languages takes
+ * the choice back to the recommendation for them.
  */
 @Composable
 private fun Choose(
@@ -242,6 +243,7 @@ private fun Choose(
     var all by rememberSaveable { mutableStateOf(false) }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var helping by rememberSaveable { mutableStateOf(false) }
     val pick = if (all) list.find { it.name == choice } ?: rec else rec
     val chosen = offers.find { it.name == pick.name } ?: return
     val legend = stringResource(R.string.setup_legend)
@@ -271,21 +273,29 @@ private fun Choose(
                     ModelChoice(chosen, on = true, radio = false, details = true) {
                         Text(covers(res, chosen, rec, langs), style = Text14, color = pk.inkMuted)
                     }
-                    Text(
-                        why(res, chosen, rec, langs),
-                        style = Text14,
-                        color = pk.inkMuted,
-                        modifier =
-                            Modifier.padding(
-                                start = 2.dp,
-                                end = 2.dp,
-                                // 16 from the card to its ink (space-3),
-                                // less the note's line over its letters
-                                // (17.1 at 12)
-                                top = 11.dp,
-                            ),
+                    val why = whyLine(context, rec, inList = false)
+                    if (why.isNotEmpty())
+                        Text(
+                            why,
+                            style = Text14,
+                            color = pk.inkMuted,
+                            modifier =
+                                Modifier.padding(
+                                    start = 2.dp,
+                                    end = 2.dp,
+                                    // 16 from the card to its ink (space-3),
+                                    // less the note's line over its letters
+                                    // (17.1 at 12)
+                                    top = 11.dp,
+                                ),
+                        )
+                    // 16 under the note, ink to ink: less the note's line under
+                    // its letters and the link's over its own
+                    RankHelpLink(
+                        { helping = true },
+                        Modifier.padding(top = if (why.isNotEmpty()) 10.dp else 13.dp),
                     )
-                } else
+                } else {
                     Column(
                         Modifier.selectableGroup().semantics { contentDescription = legend },
                         verticalArrangement = Arrangement.spacedBy(Space.space2),
@@ -294,10 +304,13 @@ private fun Choose(
                             val o = offers.find { it.name == r.name } ?: continue
                             val on = r.name == pick.name
                             ModelChoice(o, on = on, open = on, onTap = { choice = r.name }) {
-                                LanguageDots(r)
+                                RankLine(r)
                             }
                         }
                     }
+                    // 16 under the cards, less the link's line over its letters
+                    RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
+                }
             }
         },
         foot = {
@@ -353,6 +366,7 @@ private fun Choose(
     )
     if (picking)
         LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { picking = false })
+    if (helping) RankHelp { helping = false }
 }
 
 /**
@@ -396,21 +410,6 @@ private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): St
     return if (r.lacks.isEmpty()) line
     else line + " " + res.getString(R.string.setup_lacks, listOfLanguages(res, r.lacks))
 }
-
-/**
- * Why a model is recommended: it covers the most of the person's languages, or it is the larger
- * model for a language where it makes fewer errors, or it balances speed and accuracy in theirs.
- */
-private fun why(res: Resources, o: Offer, r: Ranked, langs: List<String>): String =
-    when {
-        r.lacks.isNotEmpty() -> res.getString(R.string.setup_why_most)
-        r.largerFor != null -> res.getString(R.string.setup_why_larger, Redo.name(r.largerFor))
-        else ->
-            res.getString(
-                R.string.setup_why_balance,
-                listOfLanguages(res, langs.filter { it in o.languages }),
-            )
-    }
 
 /**
  * A download under way (app.js, downloadHtml): the model's, from where, how far in a figure and in

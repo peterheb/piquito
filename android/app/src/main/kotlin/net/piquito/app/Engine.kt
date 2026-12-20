@@ -384,8 +384,10 @@ object Engine {
 
     /**
      * The catalog's models ranked for languages (a JSON list of codes, the one spoken most first)
-     * on device, as JSON (editions.rs, Ranked): the recommended one first, each with its dots per
-     * language, null where the model does not take that language, and whether it is slow here.
+     * on device, as JSON (editions.rs, Ranked): the recommended one first, with why it was chosen;
+     * each with its accuracy units (0 to 5) per language under dots, null where the model does not
+     * take that language; the languages it alone is offered for (only); its speed here in bolts (1
+     * to 3); and its download here in bytes (Models.Ranked reads them).
      */
     @JvmStatic external fun ranked(dir: String, device: String, languages: String): String
 

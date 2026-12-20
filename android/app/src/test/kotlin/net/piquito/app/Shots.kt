@@ -156,6 +156,9 @@ class Shots {
         )
         RuntimeEnvironment.setQualifiers(if (dark) "+night" else "+notnight")
         if (xa) RuntimeEnvironment.setQualifiers("+en-rXA")
+        // the text size set where the app reads it, the density's, which a fontScale in
+        // LocalConfiguration alone left at 1: the "large" shots came out at the default size
+        RuntimeEnvironment.setFontScale(scale)
         compose.setContent {
             val c = Configuration(LocalConfiguration.current)
             c.fontScale = scale
@@ -770,9 +773,9 @@ class Shots {
         )
 
     /**
-     * The ranked list the core would give for offers (editions.rs, ranked), for the screens that
-     * take one: in the offers' order, the first recommended, five dots in each language a model
-     * takes and null where it does not, none slow.
+     * The ranked list the core would give for offers (editions.rs, ranked): in the offers' order,
+     * the first recommended as the most accurate, each a unit and a bolt less accurate and slower
+     * than the one before it, in each language it takes, null where it does not.
      */
     private fun rankOf(offers: List<Offer>) = { langs: List<String> ->
         offers
@@ -781,10 +784,11 @@ class Shots {
                 Ranked(
                     o.name,
                     i == 0,
-                    null,
-                    langs.map { l -> l to (if (l in o.languages) 5 else null) },
+                    if (i == 0) "accurate" else null,
+                    langs.map { l -> l to (if (l in o.languages) maxOf(1, 5 - i) else null) },
+                    emptyList(),
+                    maxOf(1, 3 - i),
                     o.bytes,
-                    false,
                 )
             }
     }
@@ -847,6 +851,37 @@ class Shots {
 
     @Test
     fun setupLanguagesDark() = shot("setup-languages", true, act = languagesOpen) { setupScreen() }
+
+    // every model, each with its accuracy meter and speed bolts, and How do
+    // I select a model? under them, which opens its sheet
+    private fun words(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
+    private val allModels = {
+        compose.onNodeWithText(words(R.string.setup_show_all)).performClick()
+        compose.onRoot()
+    }
+    private val rankHelp = {
+        compose.onNodeWithText(words(R.string.models_how)).performClick()
+        compose.onNode(isDialog())
+    }
+
+    @Test fun setupAll() = shot("setup-all", false, act = allModels) { setupScreen() }
+
+    @Test fun setupAllDark() = shot("setup-all", true, act = allModels) { setupScreen() }
+
+    @Test
+    fun setupAllXa() =
+        shot("setup-all-360", false, narrow = true, xa = true, scale = 1.15f, act = allModels) {
+            setupScreen()
+        }
+
+    @Test fun setupHelp() = shot("setup-help", false, act = rankHelp) { setupScreen() }
+
+    @Test fun setupHelpDark() = shot("setup-help", true, act = rankHelp) { setupScreen() }
+
+    @Test
+    fun setupHelpWindow() =
+        shot("setup-help", false, window = true, act = rankHelp) { setupScreen() }
 
     @Test
     fun downloading() =

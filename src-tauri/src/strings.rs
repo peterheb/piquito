@@ -129,8 +129,9 @@ mod tests {
     /// Keys put together at run time, which no file names whole: each catalog
     /// model's name and languages (model.rs, Entry::key; app.js, labelOf),
     /// what a credited model does, by its task (app.js, the Models sheet),
-    /// and a GPU's arithmetic, by the engine's tier (app.js, About's tooltip).
-    const MADE: &[&str] = &["catalog.", "credits.task_", "about.gpu_tier"];
+    /// a GPU's arithmetic, by the engine's tier (app.js, About's tooltip),
+    /// and a language's name where the system has none (app.js, langName).
+    const MADE: &[&str] = &["catalog.", "credits.task_", "about.gpu_tier", "lang."];
 
     /// How a key is named, up to its opening quote: the page's data-t
     /// attributes and t calls, and Rust's t, tf, Problem::new and Unreadable.

@@ -127,65 +127,246 @@ func byLine(_ v: ModelView) -> AttributedString {
     return a
 }
 
-/// A model's dots in each of the person's languages, each named, and the
-/// ones it lacks together, five empty dots before "Lacks Chinese"; the
-/// Recommended tag at the end, and Slow on this iPhone where it is.
-struct LanguageDots: View {
+/// What a model does in the person's languages, its card's line (app.js,
+/// rankHtml; Android's RankLine): the ones it alone is offered for in words
+/// ("The only model for Kazakh"), where a meter would compare it with
+/// nothing; its accuracy meter in each of the others it is offered for,
+/// named (only the name where it has no rate there); those it lacks
+/// together ("Lacks Chinese"); its speed here in bolts, where it is offered
+/// for one of them, since a model that transcribes none of them is no
+/// choice for them however fast; and the Recommended tag at the end, with
+/// why it is the one under the line where the line does not say it already.
+struct RankLine: View {
     let r: Ranked
     var tag = true
 
     var body: some View {
-        RowFlow(spacing: 12, lines: 4) {
-            ForEach(r.dots.filter { $0.n != nil }, id: \.language) { d in
-                HStack(spacing: 5) {
-                    if let n = d.n, n > 0 { Dots(n: n) }
-                    Text(languageName(d.language))
+        let tagged = tag && r.recommended
+        let why = tagged ? whyLine(r, inList: true) : ""
+        VStack(alignment: .leading, spacing: Space.space1) {
+            RowFlow(spacing: 12, lines: 4) {
+                if !r.only.isEmpty {
+                    Text(L("models_only", languageList(r.only)))
                 }
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(
-                    (d.n ?? 0) > 0
-                        ? L("models_accuracy_in", languageName(d.language), d.n ?? 0)
-                        : languageName(d.language))
-            }
-            if !r.lacks.isEmpty {
-                HStack(spacing: 5) {
-                    Dots(n: 0, empty: true)
+                ForEach(
+                    r.dots.filter { $0.n != nil && !r.only.contains($0.language) }, id: \.language
+                ) {
+                    d in
+                    HStack(spacing: 6) {
+                        if let n = d.n, n > 0 { Meter(n: n) }
+                        Text(languageName(d.language))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(
+                        (d.n ?? 0) > 0
+                            ? L("models_accuracy_in", languageName(d.language), d.n ?? 0)
+                            : languageName(d.language))
+                }
+                if !r.lacks.isEmpty {
                     Text(L("models_lacks", languageList(r.lacks)))
                 }
-                .accessibilityElement(children: .combine)
+                if r.dots.contains(where: { $0.n != nil }) {
+                    Bolts(n: r.bolts)
+                }
+                if tagged {
+                    Text(L("models_recommended"))
+                        .font(PkType.ui.font(13))
+                        .foregroundStyle(Pk.ink)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 1)
+                        .background(Pk.sunk, in: Capsule())
+                }
             }
-            if r.slow {
-                Text(L("models_slow_ios", deviceKind))
-            }
-            if tag && r.recommended {
-                Text(L("models_recommended"))
-                    .font(PkType.ui.font(13))
-                    .foregroundStyle(Pk.ink)
-                    .padding(.horizontal, 9)
-                    .padding(.vertical, 1)
-                    .background(Pk.sunk, in: Capsule())
+            // the card's lines 4 apart (space-1), as the line under the byline
+            if !why.isEmpty {
+                Text(why).font(PkType.small.font(13)).fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 }
 
-/// Five dots of accuracy, filled n (editions.rs, dots); five empty for a
-/// language a model lacks.
-struct Dots: View {
+/// Why the recommended model is the one, in a sentence (app.js, whyLine):
+/// that none covers all of the person's languages, where none does; else
+/// the rule's reason (editions.rs, Why), said of the languages of theirs it
+/// covers, or of this iPhone where its speed here decided it. In a list
+/// (inList), nothing where the card's line says it already ("The only
+/// model for Kazakh"). "" where the core gave no reason.
+func whyLine(_ r: Ranked, inList: Bool) -> String {
+    let codes = r.dots.filter { $0.n != nil }.map(\.language)
+    let has = languageList(codes)
+    if !r.lacks.isEmpty { return L("setup_why_most") }
+    // with several languages each reason holds among the models that cover
+    // them all (editions.rs, recommend), and the sentence says so: "The most
+    // accurate model for Russian and English" read as the most accurate in
+    // each, where GigaAM has 4 units in English and nano 5 (app.js, whyLine)
+    let many = codes.count > 1
+    switch r.why {
+    case "only":
+        // the card's line names the languages only it takes, so the
+        // sentence adds nothing where those are all of them; with Kazakh
+        // and English it says it covers both (app.js, whyLine)
+        return inList && codes.allSatisfy(r.only.contains)
+            ? "" : L(many ? "setup_why_only_many" : "setup_why_only", has)
+    case "runs_well":
+        return many
+            ? L("setup_why_runs_well_many_ios", has, deviceKind)
+            : L("setup_why_runs_well_ios", deviceKind)
+    case "fastest":
+        return many
+            ? L("setup_why_fastest_many_ios", has, deviceKind)
+            : L("setup_why_fastest_ios", deviceKind)
+    case "accurate": return L(many ? "setup_why_accurate_many" : "setup_why_accurate", has)
+    case "faster": return many ? L("setup_why_faster_many", has) : L("setup_why_faster")
+    case "smaller": return many ? L("setup_why_smaller_many", has) : L("setup_why_smaller")
+    default: return ""
+    }
+}
+
+/// A meter's and the bolts' unlit parts (app.css, --unlit): ink-muted half
+/// into the ground, so that each says how many of how many, on a card's
+/// surface as on the ground.
+private let unlit = Pk.inkMuted.mix(with: Pk.ground, by: 0.5)
+
+/// Accuracy as five units, n lit (app.css, .pk-meter): blocks wider than
+/// tall, the ▰ of a level meter, 3 apart so that five lit read as five,
+/// not a dashed line; as large as the words beside it are, with the
+/// person's text size. Silent: its row says it in words
+/// (models_accuracy_in).
+struct Meter: View {
     let n: Int
-    var empty = false
+    @ScaledMetric(relativeTo: .subheadline) private var w: CGFloat = 9
+    @ScaledMetric(relativeTo: .subheadline) private var h: CGFloat = 6
+    @ScaledMetric(relativeTo: .subheadline) private var gap: CGFloat = 3
 
     var body: some View {
-        HStack(spacing: 3) {
-            if n > 0 || empty {
-                ForEach(1...5, id: \.self) { i in
-                    Circle().fill(i <= n ? Pk.ink : Pk.ink.opacity(0.25)).frame(width: 8, height: 8)
-                }
+        HStack(spacing: gap) {
+            ForEach(1...5, id: \.self) { i in
+                RoundedRectangle(cornerRadius: h / 4)
+                    .fill(i <= n ? Pk.ink : unlit)
+                    .frame(width: w, height: h)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Speed on this device as three bolts, n lit (app.css, .pk-bolts), as
+/// large as the words beside them, read as "Speed: fast" where said; the
+/// help sheet's drawing is silent.
+struct Bolts: View {
+    let n: Int
+    var said = true
+    @ScaledMetric(relativeTo: .subheadline) private var side: CGFloat = 14
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(1...3, id: \.self) { i in
+                Bolt().fill(i <= n ? Pk.ink : unlit).frame(width: side, height: side)
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(n > 0 ? L("redo_accuracy", n) : "")
-        .accessibilityHidden(n == 0)
+        .accessibilityLabel(
+            said ? L(n >= 3 ? "models_speed_3" : n == 2 ? "models_speed_2" : "models_speed_1") : ""
+        )
+        .accessibilityHidden(!said)
+    }
+}
+
+/// The desktop's bolt (ui/app.js, BOLT) on its 24-unit grid.
+private struct Bolt: Shape {
+    func path(in r: CGRect) -> Path {
+        let k = min(r.width, r.height) / 24
+        let points: [(CGFloat, CGFloat)] = [
+            (13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10),
+        ]
+        var p = Path()
+        p.addLines(points.map { CGPoint(x: r.minX + $0.0 * k, y: r.minY + $0.1 * k) })
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// How do I select a model?, a link under a list of models, which opens
+/// RankHelp: its target's 8 over and under its words outside the list, as
+/// Android's LinkButton.
+struct RankHelpLink: View {
+    let action: () -> Void
+
+    var body: some View {
+        LinkButton(text: L("models_how"), action: action)
+            .padding(.horizontal, -4)
+            .padding(.vertical, -Space.space2)
+            .accessibilityAddTraits(.isButton)
+    }
+}
+
+/// How do I select a model? (app.js, openRankHelp): how the list is
+/// ranked, accuracy and speed each beside its drawing so that the sheet
+/// shows which is which, then what the recommendation is; the drawing over
+/// its words where beside them would leave the words less than their floor,
+/// as at the larger text sizes.
+struct RankHelp: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var size
+    @ScaledMetric(relativeTo: .subheadline) private var column: CGFloat = 57
+    @ScaledMetric(relativeTo: .subheadline) private var floor: CGFloat = 160
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let text = PkStyle(face: PkType.body.face, size: 14, lineHeight: 1.4, tracking: 0)
+        let beside = width == 0 || width - column - 12 >= floor
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(L("models_how_ranked")).pk(text).foregroundStyle(Pk.ink)
+                    ForEach(
+                        [("models_how_accuracy", true), ("models_how_speed", false)], id: \.0
+                    ) { key, meter in
+                        let words = linked(markdown: L(key)).pk(text).foregroundStyle(Pk.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        let mark = Group {
+                            if meter { Meter(n: 4) } else { Bolts(n: 2, said: false) }
+                        }
+                        Group {
+                            if beside {
+                                // the drawing on the first line's middle, in a
+                                // column as wide as the meter, 12 from the words
+                                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                                    mark.frame(width: column, alignment: .leading)
+                                        .alignmentGuide(.firstTextBaseline) {
+                                            $0[VerticalAlignment.center] + 5
+                                        }
+                                    words.frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            } else {
+                                VStack(alignment: .leading, spacing: Space.space1) {
+                                    mark
+                                    words
+                                }
+                            }
+                        }
+                        .padding(.top, Space.space2)
+                    }
+                    Text(L("models_how_recommended")).pk(text).foregroundStyle(Pk.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 12)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.width
+                } action: {
+                    width = $0
+                }
+                .padding(.horizontal, sheetEdge(size))
+                .padding(.vertical, Space.space3)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Pk.ground)
+            .sheetBar(L("models_how")) { dismiss() }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .background(Pk.ground)
     }
 }
 
@@ -195,51 +376,105 @@ struct Dots: View {
 struct ModelDetails: View {
     let o: Offer
     @Environment(\.openURL) private var openURL
+    /// the values' least width beside the labels (out-of-space rule 3's
+    /// floor), and the room measured: the labels' widest, and the whole
+    @ScaledMetric(relativeTo: .footnote) private var floor: CGFloat = 160
+    @State private var labelWidth: CGFloat = 0
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let credit = Core.credits().first { $0.name == o.name }
+        let rows: [(String, Value)] =
+            [
+                (
+                    L("details_languages"),
+                    .text(
+                        ListFormatter.localizedString(
+                            byJoining: o.entry.languages.map(languageName).sorted()))
+                )
+            ]
+            + (o.entry.released.isEmpty
+                ? [] : [(L("details_released"), .text(released(o.entry.released)))])
+            + (credit.map { c in
+                [(L("details_license"), .text(c.license))]
+                    + (URL(string: c.source).map { [(L("details_source"), .link($0, c.source))] }
+                        ?? [])
+            } ?? [])
+        // the labels' column as wide as the widest label whole, the values
+        // beside it while that leaves them their floor, else each label over
+        // its value: at AX5 the column squeezed "Languages" to "Language/s"
+        let beside = width == 0 || width - labelWidth - Space.space2 >= floor
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Pk.sunk).frame(height: 1).padding(.bottom, Space.space2)
-            Grid(
-                alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
-                verticalSpacing: Space.space1
-            ) {
-                row(
-                    L("details_languages"),
-                    ListFormatter.localizedString(
-                        byJoining: o.entry.languages.map(languageName).sorted()))
-                if !o.entry.released.isEmpty {
-                    row(L("details_released"), released(o.entry.released))
-                }
-                if let credit {
-                    row(L("details_license"), credit.license)
-                    if let url = URL(string: credit.source) {
+            if beside {
+                Grid(
+                    alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
+                    verticalSpacing: Space.space1
+                ) {
+                    ForEach(rows, id: \.0) { k, v in
                         GridRow {
-                            Text(L("details_source")).font(PkType.ui.font(13)).foregroundStyle(
-                                Pk.ink)
-                            Button {
-                                openURL(url)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Text(url.host() ?? credit.source).underline()
-                                    PkIcon.external.frame(width: 12, height: 12)
-                                }
-                                .font(PkType.small.font(13))
-                                .foregroundStyle(Pk.ink)
-                            }
-                            .buttonStyle(.plain)
+                            label(k).fixedSize()
+                            value(v)
+                        }
+                    }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: Space.space2) {
+                    ForEach(rows, id: \.0) { k, v in
+                        VStack(alignment: .leading, spacing: 0) {
+                            label(k)
+                            value(v)
                         }
                     }
                 }
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.width
+        } action: {
+            width = $0
+        }
+        .background {
+            // each label at its whole width, unseen, for the column's
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(rows, id: \.0) { k, _ in label(k).fixedSize() }
+            }
+            .hidden()
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.width
+            } action: {
+                labelWidth = $0
+            }
+        }
     }
 
-    private func row(_ k: String, _ v: String) -> some View {
-        GridRow {
-            Text(k).font(PkType.ui.font(13)).foregroundStyle(Pk.ink)
-            Text(v).font(PkType.small.font(13)).foregroundStyle(Pk.inkMuted)
+    enum Value {
+        case text(String)
+        case link(URL, String)
+    }
+
+    private func label(_ k: String) -> some View {
+        Text(k).font(PkType.ui.font(13)).foregroundStyle(Pk.ink)
+    }
+
+    @ViewBuilder private func value(_ v: Value) -> some View {
+        switch v {
+        case .text(let t):
+            Text(t).font(PkType.small.font(13)).foregroundStyle(Pk.inkMuted)
                 .fixedSize(horizontal: false, vertical: true)
+        case .link(let url, let source):
+            Button {
+                openURL(url)
+            } label: {
+                HStack(spacing: 4) {
+                    Text(url.host() ?? source).underline()
+                    PkIcon.external.frame(width: 12, height: 12)
+                }
+                .font(PkType.small.font(13))
+                .foregroundStyle(Pk.ink)
+            }
+            .buttonStyle(.plain)
         }
     }
 

@@ -240,7 +240,7 @@ struct Manage: View {
                     }
                 }
                 if let ranked = r.ranked {
-                    LanguageDots(r: ranked, tag: false)
+                    RankLine(r: ranked, tag: false)
                         .font(PkType.small.font(14))
                         .foregroundStyle(Pk.inkMuted)
                 } else if !r.note.isEmpty {
@@ -640,14 +640,15 @@ private struct UpdatesBar: View {
 /// Add a model, inside Manage models (its back returns there): setup's
 /// list, ranked by the core for the person's languages, the models not on
 /// the device as choices, the recommended one chosen where it isn't here
-/// yet, those that are under On this iPhone, not choices; Download, which
-/// returns to Manage models, where the new model shows how its download
-/// goes and is then the one in use, the one before it staying; and a model
-/// file of one's own.
+/// yet, with How do I select a model? under them (RankHelp), those that
+/// are under On this iPhone, not choices; Download, which returns to Manage
+/// models, where the new model shows how its download goes and is then the
+/// one in use, the one before it staying; and a model file of one's own.
 private struct AddModel: View {
     let done: () -> Void
     @State private var choice: String?
     @State private var editing = false
+    @State private var helping = false
     @State private var picking = false
     @Environment(\.horizontalSizeClass) private var size
 
@@ -656,9 +657,15 @@ private struct AddModel: View {
         let list = m.ranked()
         let missing = list.filter { m.offer($0.name)?.have == false }
         let here = list.filter { m.offer($0.name)?.have == true }
+        // chosen to begin with: the recommended one, else the first that
+        // takes one of the person's languages; none where every model that
+        // does is here already, which a line says, Download waiting for a
+        // choice (it had chosen Parakeet v2 for Russian, which it lacks)
+        let takes = { (r: Ranked) in r.dots.contains { $0.n != nil } }
+        let none = !missing.contains(where: takes)
         let pick =
             missing.first { $0.name == choice } ?? missing.first { $0.recommended }
-            ?? missing.first
+            ?? missing.first(where: takes)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 // the languages line a part of its own, 24 over the cards;
@@ -668,38 +675,56 @@ private struct AddModel: View {
                 LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
                     editing = true
                 }
+                // the cards' own note, 16 over them, the languages' part's
+                // 24 over it
+                if none {
+                    Text(L("add_have_langs_ios", languageList(m.languages), deviceKind))
+                        .pk(PkType.small)
+                        .foregroundStyle(Pk.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.bottom, Space.space3)
+                }
                 VStack(spacing: Space.space2) {
                     ForEach(missing) { r in
                         if let o = m.offer(r.name) {
                             ModelChoice(
                                 o: o, on: r.name == pick?.name, details: true,
                                 tap: { choice = r.name }
-                            ) { LanguageDots(r: r) }
+                            ) { RankLine(r: r) }
                         }
                     }
                 }
+                // 16 under the cards, its target's 8 outside the stack
+                RankHelpLink { helping = true }.padding(.top, Space.space3)
                 if !here.isEmpty {
                     GroupLabel(text: L("models_here_ios", deviceKind)).padding(.top, Space.space4)
                     VStack(spacing: Space.space2) {
                         ForEach(here) { r in
                             if let o = m.offer(r.name) {
-                                ModelChoice(o: o, here: true) { LanguageDots(r: r) }
+                                // not a choice, so no Recommended on it (app.js, add-here)
+                                ModelChoice(o: o, here: true) { RankLine(r: r, tag: false) }
                             }
                         }
                     }
                     .padding(.top, Space.space2)
                 }
-                if let pick, let o = m.offer(pick.name) {
+                // Download, waiting for a choice where none is made (none)
+                let o = pick.flatMap { m.offer($0.name) }
+                if o != nil || !missing.isEmpty {
                     PkButton(
-                        text: o.partial > 0
-                            ? L("setup_download_rest", sizeText(o.bytes - o.partial))
-                            : L("setup_download", sizeText(o.bytes)),
+                        text: o.map {
+                            $0.partial > 0
+                                ? L("setup_download_rest", sizeText($0.bytes - $0.partial))
+                                : L("setup_download", sizeText($0.bytes))
+                        } ?? L("manage_get"),
                         kind: .primary, large: true, stretch: true, leading: .download
                     ) {
-                        Downloads.shared.start(o)
-                        done()
+                        if let o {
+                            Downloads.shared.start(o)
+                            done()
+                        }
                     }
-                    .disabled(Downloads.shared.running)
+                    .disabled(o == nil || Downloads.shared.running)
                     .padding(.top, Space.space4)
                 }
                 LinkButton(text: L("models_open_file")) { picking = true }
@@ -718,6 +743,12 @@ private struct AddModel: View {
         .navigationTitle(L("add_title"))
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) { LanguagesSheet() }
+        .sheet(isPresented: $helping) { RankHelp() }
+        // a choice lasts until the languages change, as Android's does
+        // (rememberSaveable(langs)): one made for Russian stayed chosen,
+        // and Download on, under the line saying every model for the new
+        // languages was here
+        .onChange(of: m.languages) { choice = nil }
         // a .pkf has no type of its own to ask for (Root's)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { r in
             if case .success(let url) = r {

@@ -111,7 +111,15 @@ class ManageTest {
                     retired = retired,
                     rank = { langs ->
                         offers.map {
-                            Ranked(it.name, false, null, langs.map { l -> l to 5 }, it.bytes, false)
+                            Ranked(
+                                it.name,
+                                false,
+                                null,
+                                langs.map { l -> l to 5 },
+                                emptyList(),
+                                2,
+                                it.bytes,
+                            )
                         }
                     },
                     job = job,

@@ -171,11 +171,11 @@ class AgainActions(
  * passage or the whole recording, for the whole recording the Transcript switch where a model for
  * the language writes clean (Redo.styles), the models for the language as the core ranks them for
  * it (Models.ranked) less the one that made the transcript in its own way (Redo.models), as setup's
- * cards with their dots, the first one here chosen; what happens to the transcript shown; and at
- * the foot Cancel and Transcribe, or Download and transcribe for a model not here, whose download
- * the sheet shows and then runs. mark null: the transcript's menu's, the whole recording alone.
- * Android's frame: a Material bottom sheet, its title at its start, closed by back, a swipe or a
- * tap outside.
+ * cards with their accuracy and speed, the first one here chosen; what happens to the transcript
+ * shown; and at the foot Cancel and Transcribe, or Download and transcribe for a model not here,
+ * whose download the sheet shows and then runs. mark null: the transcript's menu's, the whole
+ * recording alone. Android's frame: a Material bottom sheet, its title at its start, closed by
+ * back, a swipe or a tap outside.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -385,7 +385,7 @@ fun AgainSheet(
                         enabled = !going,
                         onTap = { pick = r.name },
                     ) {
-                        LanguageDots(r, tag = false)
+                        RankLine(r, tag = false)
                     }
                 }
                 val left = models.size - shown.size

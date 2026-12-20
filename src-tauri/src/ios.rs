@@ -231,8 +231,8 @@ pub extern "C" fn pkapp_copy_of(bytes: u64, sha: *const c_char) -> *mut c_char {
 
 /// The catalog for the languages someone speaks (languages, a JSON array
 /// of codes, the first the one spoken most), in the order the screens list
-/// it, each model with whether it is the recommended one and the language
-/// that took it larger, its dots in each language, its download here and
+/// it, each model with whether it is the recommended one and why, its
+/// accuracy units in each language, its bolts and download here and
 /// whether it would be slow here (editions::ranked).
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_ranked(

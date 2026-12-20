@@ -77,6 +77,7 @@ func label(_ key: String) -> String {
     case "multilingual": return L("catalog_multilingual")
     case "cohere-nano": return L("catalog_cohere_nano")
     case "cohere": return L("catalog_cohere")
+    case "gigaam": return L("catalog_gigaam")
     default: return key
     }
 }
@@ -89,6 +90,7 @@ func full(_ key: String) -> String {
     case "multilingual": return L("catalog_multilingual_full")
     case "cohere-nano": return L("catalog_cohere_nano_full")
     case "cohere": return L("catalog_cohere_full")
+    case "gigaam": return L("catalog_gigaam_full")
     default: return label(key)
     }
 }
@@ -99,6 +101,7 @@ func about(_ key: String) -> String {
     case "multilingual": return L("catalog_multilingual_about")
     case "cohere-nano": return L("catalog_cohere_nano_about")
     case "cohere": return L("catalog_cohere_about")
+    case "gigaam": return L("catalog_gigaam_about")
     default: return ""
     }
 }

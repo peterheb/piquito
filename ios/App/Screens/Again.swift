@@ -173,7 +173,7 @@ struct AgainSheet: View {
                                 o: m.o, on: m.o.name == chosen?.o.name,
                                 tap: going ? nil : { pick = m.o.name }
                             ) {
-                                LanguageDots(r: m.r, tag: false)
+                                RankLine(r: m.r, tag: false)
                             }
                         }
                     }

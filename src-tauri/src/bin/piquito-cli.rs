@@ -1046,7 +1046,7 @@ fn entry(m: &str) -> Result<&'static model::Entry, String> {
 }
 
 /// Why m names no model, with the model it likely means where there is one:
-/// the only name that contains it ("nano", "v2"), or the model whose label
+/// the only name that contains it ("nano", "gigaam"), or the model whose label
 /// or key it is, as the window and older versions named them ("Cohere 2B",
 /// "english"). A suggestion only; the command still ends 2.
 fn unknown(m: &str) -> String {
@@ -1081,12 +1081,14 @@ fn every() -> impl Iterator<Item = &'static model::Entry> {
         .chain(model::RETIRED.iter().map(|r| &r.entry))
 }
 
-/// The catalog, each model's size and whether it is here, and the one in use
+/// The catalog, each model's download here and whether it is here, and the
+/// one in use
 fn models() -> Result<i32, String> {
     let data = model::data_dir().ok_or("no data folder for the app on this system")?;
     let s = model::load_settings(&data);
     let using = model::usable(&data, &s);
     let dir = data.join("models");
+    let (here, refused) = (editions::Device::this(), editions::Refusals::read(&dir));
     // each column as wide as its widest entry and two spaces, so that a long
     // name (cohere-transcribe-2.0-nano, 26 letters) runs into no label; NAME
     // is what -m and download take
@@ -1122,7 +1124,7 @@ fn models() -> Result<i32, String> {
             e.name.into(),
             e.label.into(),
             e.about.into(),
-            mb(e.whole().bytes),
+            mb(download_here(e, here, &refused)),
             state,
         ]);
     }
@@ -1150,6 +1152,15 @@ fn models() -> Result<i32, String> {
         println!("{:<name$}{}  in use", "your own file", own.display());
     }
     Ok(0)
+}
+
+/// The bytes of e's edition this device downloads: editions::choose's, the
+/// window's for Manage models and the setup screen, its model file and its
+/// encoder. The whole file's size (792 MB for GigaAM) was given on a Mac,
+/// whose download is the Core ML edition's 718 MB.
+fn download_here(e: &model::Entry, d: &editions::Device, r: &editions::Refusals) -> u64 {
+    let ed = editions::choose(e, d, r);
+    ed.model.bytes + ed.encoder.as_ref().map_or(0, |p| p.bytes)
 }
 
 /// A size in megabytes, as the models list gives it
@@ -1438,6 +1449,50 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// models gives the download of the edition chosen for the device: on a
+    /// Mac a model's Core ML edition, model file and encoder, and the whole
+    /// file where that edition is refused there, or on a computer with no
+    /// NPU.
+    #[test]
+    fn models_gives_the_download_here() {
+        let mac = editions::Device {
+            system: "macos".into(),
+            os: (26, 0),
+            here: "macos 26.0 test".into(),
+            ..Default::default()
+        };
+        let pc = editions::Device {
+            system: "linux".into(),
+            cores: 16,
+            ..Default::default()
+        };
+        let none = editions::Refusals::default();
+        for e in model::CATALOG.iter() {
+            let whole = e.whole().bytes;
+            assert_eq!(download_here(e, &pc, &none), whole, "{}", e.name);
+            let Some(ne) = e.coreml() else {
+                assert_eq!(download_here(e, &mac, &none), whole, "{}", e.name);
+                continue;
+            };
+            let enc = ne.encoder.as_ref().expect("a Core ML edition's encoder");
+            assert_eq!(
+                download_here(e, &mac, &none),
+                ne.model.bytes + enc.bytes,
+                "{}",
+                e.name
+            );
+            assert_ne!(download_here(e, &mac, &none), whole, "{}", e.name);
+            let refused = editions::Refusals(vec![editions::Refusal {
+                model: e.name.into(),
+                edition: ne.id.into(),
+                encoder: enc.sha256.into(),
+                here: mac.here.clone(),
+                why: "test".into(),
+            }]);
+            assert_eq!(download_here(e, &mac, &refused), whole, "{}", e.name);
+        }
+    }
+
     /// -m and download take a model's name and nothing else that is not a
     /// file; a short form, a label or a key ends 2 with the model it likely
     /// means, and a word in two names with none.
@@ -1453,7 +1508,10 @@ mod tests {
             ("Cohere nano", Some(nano)),
             ("cohere-nano", Some(nano)),
             ("ultra", Some("parakeet-ultra")),
-            ("v2", Some("parakeet-tdt-0.6b-v2")),
+            ("0.6b-v2", Some("parakeet-tdt-0.6b-v2")),
+            ("gigaam", Some("gigaam-multilingual-v2")),
+            // in Parakeet v2's name and GigaAM's
+            ("v2", None),
             ("cohere", None),
             ("2.0", None),
         ] {

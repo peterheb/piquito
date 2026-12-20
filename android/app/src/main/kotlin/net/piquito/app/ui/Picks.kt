@@ -17,6 +17,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import java.util.Locale
 import net.piquito.app.Offer
 import net.piquito.app.R
 import net.piquito.app.Redo
@@ -25,9 +26,16 @@ import net.piquito.app.mbIn
 /**
  * Language names as one list in the screen's language, "English and Spanish" (ICU's ListFormatter,
  * which Android has had since 8.0), each name as Redo.name gives it.
+ *
+ * The pseudo-locales (en-XA, ar-XB) take English's patterns: ICU's own wrap each step of the list
+ * in brackets and words, so that a model's 25 languages came out as "[[[[…[Bulgarian, Croatian one
+ * two]…" in the details; the strings around the list are pseudo-localised still.
  */
-fun listOfLanguages(res: Resources, langs: List<String>): String =
-    ListFormatter.getInstance(res.configuration.locales[0]).format(langs.map { Redo.name(it) })
+fun listOfLanguages(res: Resources, langs: List<String>): String {
+    val here = res.configuration.locales[0]
+    val locale = if (here.country == "XA" || here.country == "XB") Locale.ENGLISH else here
+    return ListFormatter.getInstance(locale).format(langs.map { Redo.name(it) })
+}
 
 /**
  * A model's size as the cards give it (app.js, sizeOf): megabytes under a gigabyte, else gigabytes

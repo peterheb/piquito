@@ -789,8 +789,8 @@ fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
 
 /// The catalog for the languages someone speaks, the first the one spoken
 /// most, in the order the window lists it, each model with whether it is
-/// the recommended one and the language that took it larger, its dots in
-/// each language, its download here and whether it would be slow here
+/// the recommended one and why, its accuracy units in each language, its
+/// bolts and download here and whether it would be slow here
 /// (editions::ranked).
 #[tauri::command]
 fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
@@ -3379,6 +3379,11 @@ fn main() {
             if let Ok(data) = data_dir() {
                 std::thread::spawn(move || editions::adopt(&data.join("models")));
             }
+            // this computer as the model lists read it, its GPU probed (0.35
+            // to 0.39 s on a GB10), off the window's thread before a list asks
+            std::thread::spawn(|| {
+                editions::Device::this();
+            });
             // the audio no transcript on the recent list needs, from runs
             // before; before the window opens, so none of this run's goes
             // too. Not where the list can't be read (recent::ids), which
