@@ -242,8 +242,10 @@ final class Models {
     /// made now (moreAccurate): the languages changed, by the person or,
     /// where they set none, by the system's (languages), or the
     /// recommendation or the model in use did, so it does not come back when
-    /// they change back. Not where the catalog is not read, which says
-    /// nothing of it. As the desktop's (app.js, keepOffer) and Android's.
+    /// they change back. Not where the catalog is not read or the ranking
+    /// failed or came back empty (Core.ranked answers a failure with none),
+    /// which says nothing of it. As the desktop's (app.js, keepOffer) and
+    /// Android's (rankingKnown).
     private func keepOffer() {
         let d = UserDefaults.standard
         if let name = keptName, let o = offer(name),
@@ -253,12 +255,13 @@ final class Models {
             d.removeObject(forKey: "pending_offer")
             return
         }
-        if let n = notices().first(where: { $0.key.hasPrefix("accurate:") }) {
+        let ranking = ranked()
+        if let n = notices(ranking: ranking).first(where: { $0.key.hasPrefix("accurate:") }) {
             if n.key != kept, !seen.contains(n.key) {
                 kept = n.key
                 d.set(n.key, forKey: "pending_offer")
             }
-        } else if kept != nil, !offers.isEmpty {
+        } else if kept != nil, !offers.isEmpty, !ranking.isEmpty {
             kept = nil
             d.removeObject(forKey: "pending_offer")
         }
@@ -378,10 +381,12 @@ final class Models {
     /// them are here. The build's catalog against the models folder: nothing
     /// is asked of the network to know. Each by its key, so that one said
     /// Not now to stays unsaid until it is another; add where Manage models
-    /// offers it on Add a model.
-    func notices() -> [(key: String, text: String, add: Bool)] {
+    /// offers it on Add a model. ranking: the core's for the person's
+    /// languages, where the caller has it already (keepOffer).
+    func notices(ranking: [Ranked]? = nil) -> [(key: String, text: String, add: Bool)] {
         var out: [(key: String, text: String, add: Bool)] = []
-        if own == nil, let r = moreAccurate(ranked(), used: model, first: languages.first),
+        if own == nil,
+            let r = moreAccurate(ranking ?? ranked(), used: model, first: languages.first),
             let o = offer(r.name), let first = languages.first
         {
             let also = r.dots.filter { $0.language != first && $0.n != nil }.map(\.language)

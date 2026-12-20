@@ -224,8 +224,8 @@ fun keptName(key: String?): String? =
  * Not now to (seen), rewritten as the languages change while it still fits. Where none is made now
  * it is let go for good, at every refresh: the languages changed, by the person or, where they set
  * none, by the system's (Models.languagesOf), or the recommendation or the model in use did, so it
- * does not come back when they change back; not where the catalog is not read (known), which says
- * nothing of it. Not now lets it go as well (Models.notNow).
+ * does not come back when they change back; not where the catalog or the ranking is not read
+ * (known, rankingKnown), which says nothing of it. Not now lets it go as well (Models.notNow).
  */
 fun keptOffer(
     kept: String?,
@@ -247,6 +247,15 @@ fun keptOffer(
  * leave it to come back, as the desktop's (app.js, downloadModel).
  */
 fun keptAfterBegun(kept: String?, name: String): String? = kept.takeUnless { keptName(it) == name }
+
+/**
+ * Whether a refresh knows enough to let a kept offer go where none is made now (keptOffer's known):
+ * the catalog read (catalogRead) and the ranking given, with models in it. A ranking that failed
+ * (null: Models.rankedOrNull) or came back empty says nothing of the offer, as the desktop's
+ * (app.js, keepOffer: st.ranked) and iOS's.
+ */
+fun rankingKnown(catalogRead: Boolean, ranking: List<Ranked>?): Boolean =
+    catalogRead && !ranking.isNullOrEmpty()
 
 /**
  * The model the core recommends for the person's languages (ranked), where it has more accuracy
@@ -444,6 +453,16 @@ object Models {
     }
 
     /**
+     * ranked for the person's languages, or null where the core refused or its answer did not
+     * parse: the start screen's offers and the kept one take a failed ranking as saying nothing
+     * (notices, keepOffer), where ranked itself would throw.
+     */
+    private fun rankedOrNull(context: Context): List<Ranked>? = runCatching {
+        ranked(context)
+    }
+        .getOrNull()
+
+    /**
      * What to transcribe with: the person's own file, else the catalog model in use where something
      * of it runs here (Offer.runs): its file, its graph for the NPU where that is the edition.
      */
@@ -549,8 +568,10 @@ object Models {
                 (offers.any { it.name == name && (it.have || it.partial > 0L) } ||
                     Downloads.state?.name == name ||
                     name in begun)
-        val now = notices(context).firstOrNull { it.key.startsWith("accurate:") }?.key
-        val keep = keptOffer(kept, now, gone, seen, known = offers.isNotEmpty())
+        val ranking = rankedOrNull(context)
+        val now = notices(context, ranking).firstOrNull { it.key.startsWith("accurate:") }?.key
+        val keep =
+            keptOffer(kept, now, gone, seen, known = rankingKnown(offers.isNotEmpty(), ranking))
         if (keep == kept) return
         kept = keep
         prefs(context).edit().putString(PENDING_OFFER, keep).apply()
@@ -638,12 +659,12 @@ object Models {
      * where some of them are here. The build's catalog against the models folder: nothing is asked
      * of the network to know. One said Not now to stays unsaid until it is another (its key).
      */
-    fun notices(context: Context): List<Notice> {
+    fun notices(context: Context, ranking: List<Ranked>? = rankedOrNull(context)): List<Notice> {
         val res = context.resources
         val out = ArrayList<Notice>()
         val first = languages.firstOrNull()
         if (own == null && first != null)
-            moreAccurate(ranked(context), model, first) { name ->
+            moreAccurate(ranking.orEmpty(), model, first) { name ->
                     name == successor ||
                         name in begun ||
                         offers.none {

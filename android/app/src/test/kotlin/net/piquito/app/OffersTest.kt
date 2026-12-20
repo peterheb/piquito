@@ -179,6 +179,19 @@ class OffersTest {
         assertEquals(key, keptOffer(key, null, false, emptySet(), known = false))
     }
 
+    /**
+     * A ranking that failed (null) or came back empty, with the catalog read, says nothing of the
+     * kept offer: it stays, where a ranking given that makes no offer lets it go (rankingKnown)
+     */
+    @Test
+    fun aRankingThatFailedLeavesTheKeptOffer() {
+        val key = "accurate:gigaam-multilingual-v2:ru"
+        assertEquals(key, keptOffer(key, null, false, emptySet(), rankingKnown(true, null)))
+        assertEquals(key, keptOffer(key, null, false, emptySet(), rankingKnown(true, emptyList())))
+        assertEquals(key, keptOffer(key, null, false, emptySet(), rankingKnown(false, english)))
+        assertNull(keptOffer(key, null, false, emptySet(), rankingKnown(true, english)))
+    }
+
     /** none in use is the setup screen's to choose; a retired one is not ranked */
     @Test
     fun noModelOrARetiredOneIsOfferedNothing() {
