@@ -253,6 +253,11 @@ private fun Credits(
                     Type.small,
                     p.inkMuted,
                 )
+                Words(
+                    link("Discord", "https://discord.gg/FuusfrrDSW", onLink),
+                    Type.small,
+                    p.inkMuted,
+                )
             }
         }
         // the names in the desktop's column, its 7.5 em of their 14 px, while
