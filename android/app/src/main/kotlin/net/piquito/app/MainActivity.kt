@@ -680,7 +680,11 @@ class MainActivity : ComponentActivity() {
                     },
                 // what this build offers that is not here, never downloaded unasked
                 offer = Models.notice(this@MainActivity),
-                manage = { managing = true },
+                manage = {
+                    // on Add a model where a model not here is the one thing offered
+                    adding = Models.noticeAdds(this@MainActivity)
+                    managing = true
+                },
                 notNow = { Models.notNow(this@MainActivity) },
                 asking = askingClear,
                 ask = { askingClear = it },

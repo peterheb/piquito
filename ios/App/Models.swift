@@ -265,30 +265,73 @@ final class Models {
     /// policy where each had its own), as the desktop's (app.js, offers) and
     /// Android's (Models.notices): a retired model's successor, the Neural
     /// Engine's edition of a model that runs on the processor, the catalog's
-    /// newer files for one, and what an update of the app added to the
-    /// speaker models where some of them are here. The build's catalog
-    /// against the models folder: nothing is asked of the network to know.
-    /// Each by its key, so that one said Not now to stays unsaid until it is
-    /// another.
-    func notices() -> [(key: String, text: String)] {
-        var out: [(key: String, text: String)] = []
+    /// newer files for one, the model recommended for the person's languages
+    /// where it is more accurate than the one in use (moreAccurate), and
+    /// what an update of the app added to the speaker models where some of
+    /// them are here. The build's catalog against the models folder: nothing
+    /// is asked of the network to know. Each by its key, so that one said
+    /// Not now to stays unsaid until it is another; add where Manage models
+    /// offers it on Add a model.
+    func notices() -> [(key: String, text: String, add: Bool)] {
+        var out: [(key: String, text: String, add: Bool)] = []
+        if own == nil, let r = moreAccurate(ranked(), used: model, first: languages.first),
+            let o = offer(r.name), let first = languages.first
+        {
+            let also = r.dots.filter { $0.language != first && $0.n != nil }.map(\.language)
+            let text =
+                also.isEmpty
+                ? L("offers_accurate", label(o.key), languageName(first))
+                : L(
+                    "offers_accurate_also", label(o.key), languageName(first),
+                    languageList(also))
+            out.append(("accurate:\(r.name):\(languages.joined(separator: ","))", text, true))
+        }
         for o in offers {
             let name = label(o.key)
             if o.name == successor, !o.have, o.partial == 0 {
-                out.append(("better:\(o.name)", L("offers_better")))
+                out.append(("better:\(o.name)", L("offers_better"), false))
             }
             if o.faster > 0 {
                 out.append(
-                    ("faster:\(o.name):\(o.faster)", L("offers_faster_ios", deviceKind, name)))
+                    (
+                        "faster:\(o.name):\(o.faster)", L("offers_faster_ios", deviceKind, name),
+                        false
+                    ))
             }
             if o.update > 0 {
-                out.append(("update:\(o.name):\(o.update)", L("offers_update", name)))
+                out.append(("update:\(o.name):\(o.update)", L("offers_update", name), false))
             }
         }
         if let s = Speakers.shared.offer, s.some, !s.have {
-            out.append(("speakers:\(s.bytes)", L("offers_speakers")))
+            out.append(("speakers:\(s.bytes)", L("offers_speakers"), false))
         }
         return out
+    }
+
+    /// The model the core recommends for the person's languages (ranked),
+    /// where it is not here and has more accuracy units than the model in
+    /// use in the first of them, the one they speak most: GigaAM for Russian
+    /// where Ultra is in use (5 units to 4), as the desktop's (app.js,
+    /// moreAccurate) and Android's. A copy of a catalog model is that model
+    /// here already (open); none in use (the setup screen's to choose) is
+    /// offered nothing, and neither is a retired model, whose successor is
+    /// offered as such (the ranking has no retired model to compare). A
+    /// language the model in use does not take counts as no units there.
+    func moreAccurate(_ ranked: [Ranked], used: String?, first: String?) -> Ranked? {
+        guard let used, let first, let rec = ranked.first(where: \.recommended),
+            let now = ranked.first(where: { $0.name == used }),
+            rec.name != used, rec.name != successor,
+            let o = offer(rec.name), !o.have, o.partial == 0
+        else { return nil }
+        func units(_ r: Ranked) -> Int { r.dots.first { $0.language == first }?.n ?? 0 }
+        return units(rec) > units(now) ? rec : nil
+    }
+
+    /// Manage models from the start screen's line: on Add a model, its
+    /// choice the recommended model, where that is the one thing offered
+    var noticeAdds: Bool {
+        let all = notices()
+        return all.count == 1 && all[0].add
     }
 
     /// The start screen's one line for them (OfferLine): what it is where

@@ -204,6 +204,8 @@
   "offers.faster_pc": "The {label} model can run faster on this PC.",
   "offers.update": "An update to the {label} model is available.",
   "offers.speakers": "Speakers needs a model update.",
+  "offers.accurate": "{label}, more accurate for {lang}, is available.",
+  "offers.accurate_also": "{label}, which is more accurate for {lang} and also covers {langs}, is available.",
   "offers.several": {
     "one": "{n} model update is available.",
     "other": "{n} model updates are available."

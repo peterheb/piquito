@@ -111,8 +111,13 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   different model" lists every model; the 2B is chosen by hand on phones.
 - **Nothing downloads unasked.** No model: the setup screen asks. A model
   out of date: it stays in use, and one notice leads to Manage models,
-  where the newer one is offered. The two speaker models are one set, and
-  Manage models offers whichever is missing.
+  where the newer one is offered. The model recommended for the person's
+  languages, where it is not here and has more accuracy units in the first
+  of them than the model in use (GigaAM for Russian over Ultra, 5 to 4),
+  is one more such notice, leading to Add a model with it chosen; its Not
+  now holds for that model and those languages (app.js, moreAccurate, and
+  each phone's Models). The two speaker models are one set, and Manage
+  models offers whichever is missing.
 - **Lists** show the recommended models first (Cohere nano, the 2B,
   Parakeet Ultra) and Parakeet v2 last; v3 is retired, its place Ultra's.
 

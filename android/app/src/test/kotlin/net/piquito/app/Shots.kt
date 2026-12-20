@@ -2182,6 +2182,33 @@ class Shots {
             Ready(recent, offering(better), models)
         }
 
+    // the model recommended for the person's languages, more accurate in the first than the one
+    // in use (Models.moreAccurate): GigaAM for Russian where Ultra is in use, and with English, a
+    // language of theirs it also covers, named
+    @Test
+    fun readyOfferAccurate() =
+        shot("ready-offer-accurate", false) {
+            val res = LocalContext.current.resources
+            Ready(
+                emptyList(),
+                offering(res.getString(R.string.offers_accurate, "GigaAM", "Russian")),
+                models,
+            )
+        }
+
+    @Test
+    fun readyOfferAccurateNarrow() =
+        shot("ready-offer-accurate-360", false, narrow = true, xa = true) {
+            val res = LocalContext.current.resources
+            Ready(
+                recent,
+                offering(
+                    res.getString(R.string.offers_accurate_also, "GigaAM", "Russian", "English")
+                ),
+                models,
+            )
+        }
+
     @Test
     fun manageBetter() =
         shot("manage-better", false, act = manageUp) {

@@ -141,8 +141,11 @@ private struct OfferLine: View {
     }
 
     @ViewBuilder private var links: some View {
-        LinkButton(text: L("models_manage")) { AppState.shared.managing = true }
-            .fixedSize()
+        LinkButton(text: L("models_manage")) {
+            AppState.shared.manageAdding = Models.shared.noticeAdds
+            AppState.shared.managing = true
+        }
+        .fixedSize()
         LinkButton(text: L("upgrade_not_now")) { Models.shared.notNow() }
             .fixedSize()
     }

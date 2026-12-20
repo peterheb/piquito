@@ -18,6 +18,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.concurrent.thread
+import net.piquito.app.ui.listOfLanguages
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -174,6 +175,28 @@ class Ranked(
             )
         }
     }
+}
+
+/**
+ * The model the core recommends for the person's languages (ranked), where it has more accuracy
+ * units than the model in use (used) in the first of them, the one they speak most: GigaAM for
+ * Russian where Ultra is in use (5 units to 4), as the desktop's (app.js, moreAccurate) and iOS's.
+ * Not one passed over (skip: here already, a download of it begun, a retired model's successor,
+ * offered as such), nor where nothing in use is ranked: none (the setup screen's to choose), or a
+ * retired model (the ranking has none to compare). A copy of a catalog model is that model here
+ * already (Models.open). A language the model in use does not take counts as no units there.
+ */
+fun moreAccurate(
+    ranked: List<Ranked>,
+    used: String?,
+    first: String,
+    skip: (String) -> Boolean,
+): Ranked? {
+    val rec = ranked.firstOrNull { it.recommended } ?: return null
+    val now = ranked.firstOrNull { it.name == used } ?: return null
+    if (rec.name == now.name || skip(rec.name)) return null
+    fun units(r: Ranked) = r.dots.firstOrNull { it.first == first }?.second ?: 0
+    return rec.takeIf { units(it) > units(now) }
 }
 
 /**
@@ -468,20 +491,49 @@ object Models {
         offers = catalog(context).filter { it.retiredBy == null }
     }
 
-    /** One thing offered: its key, what is offered by name and size, and the line's words. */
-    class Notice(val key: String, val text: String)
+    /**
+     * One thing offered: its key, what is offered by name and size, and the line's words; add where
+     * Manage models offers it on Add a model.
+     */
+    class Notice(val key: String, val text: String, val add: Boolean = false)
 
     /**
      * What this build has for this phone that is not here, each never downloaded unasked and all
      * told the same way (one policy where each had its own), as the desktop's (app.js, offers): a
      * retired model's successor, an NPU's edition of a model that runs here, the catalog's newer
-     * files for one, and what an update of the app added to the speaker models where some of them
-     * are here. The build's catalog against the models folder: nothing is asked of the network to
-     * know. One said Not now to stays unsaid until it is another (its key).
+     * files for one, the model recommended for the person's languages where it is more accurate
+     * than the one in use (moreAccurate), and what an update of the app added to the speaker models
+     * where some of them are here. The build's catalog against the models folder: nothing is asked
+     * of the network to know. One said Not now to stays unsaid until it is another (its key).
      */
     fun notices(context: Context): List<Notice> {
         val res = context.resources
         val out = ArrayList<Notice>()
+        val first = languages.firstOrNull()
+        if (own == null && first != null)
+            moreAccurate(ranked(context), model, first) { name ->
+                    name == successor ||
+                        offers.none { it.name == name && !it.have && it.partial == 0L }
+                }
+                ?.let { r ->
+                    val label = label(res, offers.first { it.name == r.name }.key)
+                    val also =
+                        r.dots.filter { it.first != first && it.second != null }.map { it.first }
+                    out +=
+                        Notice(
+                            "accurate:${r.name}:${languages.joinToString(",")}",
+                            if (also.isEmpty())
+                                res.getString(R.string.offers_accurate, label, Redo.name(first))
+                            else
+                                res.getString(
+                                    R.string.offers_accurate_also,
+                                    label,
+                                    Redo.name(first),
+                                    listOfLanguages(res, also),
+                                ),
+                            add = true,
+                        )
+                }
         for (o in offers) {
             val label = label(res, o.key)
             if (o.name == successor && !o.have && o.partial == 0L)
@@ -527,6 +579,12 @@ object Models {
         return all.singleOrNull()?.text
             ?: context.resources.getQuantityString(R.plurals.offers_several, all.size, all.size)
     }
+
+    /**
+     * Manage models from the start screen's line: on Add a model, its choice the recommended model,
+     * where that is the one thing offered.
+     */
+    fun noticeAdds(context: Context): Boolean = notices(context).singleOrNull()?.add == true
 
     /** Not now: what is offered now is not said again; Manage models keeps offering it. */
     fun notNow(context: Context) {

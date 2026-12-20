@@ -141,6 +141,12 @@ struct Manage: View {
             .navigationDestination(isPresented: $adding) {
                 AddModel { adding = false }
             }
+            .onAppear {
+                if s.manageAdding {
+                    s.manageAdding = false
+                    adding = true
+                }
+            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

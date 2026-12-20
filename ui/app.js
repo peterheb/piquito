@@ -520,12 +520,16 @@ async function refresh() {
    downloaded unasked and all told the same way (one policy where each had its own): a retired model's
    successor (st.upgrade: Parakeet Ultra in v3's place), an
    NPU's edition of a model that runs here, the catalog's newer files for
-   one, and the speaker model an update of the app added to the set while
-   Speakers was on. The build's catalog against the models folder: nothing
-   is asked of the network to know. Each has a key, what is offered and its
-   size, so that one said Not now to stays unsaid until it is another. */
+   one, the model recommended for the person's languages where it is more
+   accurate than the one in use (moreAccurate), and the speaker model an
+   update of the app added to the set while Speakers was on. The build's
+   catalog against the models folder: nothing is asked of the network to
+   know. Each has a key, what is offered and its size, so that one said
+   Not now to stays unsaid until it is another. */
 function offers() {
   const out = [];
+  const better = moreAccurate();
+  if (better) out.push(better);
   for (const m of st.catalog) {
     const what = { label: labelOf(m), mb: num(mb(m.bytes)) };
     if (m.name === st.upgrade && !m.have && !m.partial)
@@ -547,6 +551,44 @@ function offers() {
       text: t("offers.speakers"),
     });
   return out;
+}
+/* The model the core recommends for the person's languages (st.ranked),
+   where it is not here and has more accuracy units than the model in use
+   in the first of them, the one they speak most: GigaAM for Russian where
+   Ultra is in use (5 units to 4). A file of the person's own counts as
+   the catalog model it is a copy of (st.model_file_is); one that is no
+   catalog model's, or none in use (setup's to choose), is offered
+   nothing, and neither is a retired model, whose successor is offered as
+   such (st.upgrade; the ranking has no retired model to compare). Its key
+   is the model and the languages, so that Not now holds until either
+   changes. Its words name the other languages it covers too, which the
+   person would not lose by it; a language the model in use does not take
+   counts as no units there. */
+function moreAccurate() {
+  const ranked = st.ranked || [];
+  const used = st.model_file ? st.model_file_is : st.model;
+  const rec = ranked.find((r) => r.recommended);
+  if (!used || !rec || rec.name === used || rec.name === st.upgrade)
+    return null;
+  const m = entryOf(rec.name),
+    now = ranked.find((r) => r.name === used);
+  if (!m || m.have || m.partial || !now) return null;
+  if (pickDl && pickDl.name === m.name) return null; // Add a model's, under way
+  const langs = myLangs(),
+    first = langs[0];
+  const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
+  if (units(rec) <= units(now)) return null;
+  const also = rec.dots
+    .filter(([l, n]) => l !== first && n != null)
+    .map(([l]) => langName(l));
+  const what = { label: labelOf(m), lang: langName(first) };
+  return {
+    key: `accurate:${m.name}:${langs.join(",")}`,
+    add: true,
+    text: also.length
+      ? t("offers.accurate_also", { ...what, langs: listOf(also) })
+      : t("offers.accurate", what),
+  };
 }
 /* Speakers asked for, and some of its models here but not all: an update
    of the app added one. Speakers is off until it is downloaded. */
@@ -1073,7 +1115,7 @@ function langsRedraw() {
   if (!st.ready) {
     setupKey = "";
     renderSetup();
-  }
+  } else upgrade(); // the start screen's line, which may offer for them
 }
 
 /* A click in a place that shows the languages: Change, a chip's ✕, Add a
@@ -2483,9 +2525,12 @@ function versionItems(f) {
   ];
 }
 $("made").onclick = (e) => nameMenu(e.currentTarget, !e.detail);
+/* Manage models, where each is offered: on Add a model, its choice the
+   recommended model, where that is the one thing offered */
 $("upgrade-yes").onclick = async () => {
   await refresh().catch(toastErr);
-  openManage($("upgrade-yes"));
+  const all = offers();
+  openManage($("upgrade-yes"), all.length === 1 && all[0].add ? "add" : "list");
 };
 $("upgrade-no").onclick = async () => {
   await setPref(
