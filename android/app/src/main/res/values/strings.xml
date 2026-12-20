@@ -349,6 +349,10 @@
     <string name="offers_faster_computer">The %1$s model can run faster on this computer.</string>
     <string name="offers_update">An update to the %1$s model is available.</string>
     <string name="offers_speakers">Speakers needs a model update.</string>
+    <!-- the start screen's line where the model recommended for the person's languages is more accurate in the first of them, the one they speak most, than the model in use (offers.accurate); %1$s is the model's name in the menu, %2$s that language's name -->
+    <string name="offers_accurate">%1$s, more accurate for %2$s, is available.</string>
+    <!-- the same, where the model also covers others of the person's languages (offers.accurate_also); %3$s is their names as a list, "English and Kazakh" -->
+    <string name="offers_accurate_also">%1$s, which is more accurate for %2$s and also covers %3$s, is available.</string>
     <!-- the same line where several are offered -->
     <plurals name="offers_several">
         <item quantity="one">%d model update is available.</item>

@@ -202,7 +202,10 @@ func whyLine(_ r: Ranked, inList: Bool) -> String {
     let many = codes.count > 1
     switch r.why {
     case "only":
-        return inList && !r.only.isEmpty
+        // the card's line names the languages only it takes, so the
+        // sentence adds nothing where those are all of them; with Kazakh
+        // and English it says it covers both (app.js, whyLine)
+        return inList && codes.allSatisfy(r.only.contains)
             ? "" : L(many ? "setup_why_only_many" : "setup_why_only", has)
     case "runs_well":
         return many

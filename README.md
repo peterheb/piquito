@@ -87,6 +87,9 @@ designed and curated by people. We welcome careful contributions in the
 spirit of the product: please read the
 [contributor guidelines](CONTRIBUTING.md) first.
 
+For questions, ideas and news, join Piquito's
+[Discord server](https://discord.gg/FuusfrrDSW).
+
 ## License
 
 Piquito is MIT-licensed (see [LICENSE](LICENSE)). The models have their own

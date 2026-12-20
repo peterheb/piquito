@@ -396,9 +396,23 @@ fn offered(src: &str, v: &serde_json::Value, engine: [u64; 3], rs: &mut String) 
         // vendor, which the window names beside its release
         let family = m.get("family").map_or(String::new(), |f| s(f, "a family"));
         let by = m.get("by").map_or(String::new(), |b| s(b, "a vendor"));
+        // the version a new model came in and the languages the start screen
+        // names it to (announce, which libpiquito's tools/catalog.py holds to
+        // the languages it is offered for); "" and none for a model without
+        let announce = m.get("announce");
+        let since = announce
+            .and_then(|a| a.get("since"))
+            .map_or(String::new(), |v| s(v, "a version"));
+        let announced: Vec<String> = announce
+            .and_then(|a| a.get("languages"))
+            .and_then(Value::as_array)
+            .map(|l| l.iter().map(|c| s(c, "a language")).collect())
+            .unwrap_or_default();
         let _ = writeln!(
             rs,
             "];\npub const {upper}_LANGUAGES: &[&str] = &{languages:?};\n\
+             pub const {upper}_ANNOUNCE_SINCE: &str = {since:?};\n\
+             pub const {upper}_ANNOUNCE: &[&str] = &{announced:?};\n\
              pub const {upper}_MEASURED: &[(&str, f64)] = &[{}];\n\
              pub const {upper}_RELEASED: &str = {released:?};\n\
              pub const {upper}_FAMILY: &str = {family:?};\n\

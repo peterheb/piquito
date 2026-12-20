@@ -259,6 +259,8 @@
     <string name="offers_faster_computer">[Țhę %1$s mőďęł čąń řűń fąșțęř őń țhįș čőmpűțęř. ····· ····· ···]</string>
     <string name="offers_update">[Ąń űpďąțę țő țhę %1$s mőďęł įș ąvąįłąbłę. ····· ······]</string>
     <string name="offers_speakers">[Șpęąkęřș ńęęďș ą mőďęł űpďąțę. ····· ···]</string>
+    <string name="offers_accurate">[%1$s, mőřę ąččűřąțę főř %2$s, įș ąvąįłąbłę. ····· ·····]</string>
+    <string name="offers_accurate_also">[%1$s, whįčh įș mőřę ąččűřąțę főř %2$s ąńď ąłșő čővęřș %3$s, įș ąvąįłąbłę. ····· ····· ····]</string>
     <plurals name="offers_several">
         <item quantity="one">[%d mőďęł űpďąțę įș ąvąįłąbłę. ····· ··]</item>
         <item quantity="other">[%d mőďęł űpďąțęș ąřę ąvąįłąbłę. ····· ···]</item>

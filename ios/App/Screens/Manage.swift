@@ -141,6 +141,12 @@ struct Manage: View {
             .navigationDestination(isPresented: $adding) {
                 AddModel { adding = false }
             }
+            .onAppear {
+                if s.manageAdding {
+                    s.manageAdding = false
+                    adding = true
+                }
+            }
         }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -744,6 +750,11 @@ private struct AddModel: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(isPresented: $editing) { LanguagesSheet() }
         .sheet(isPresented: $helping) { RankHelp() }
+        // a choice lasts until the languages change, as Android's does
+        // (rememberSaveable(langs)): one made for Russian stayed chosen,
+        // and Download on, under the line saying every model for the new
+        // languages was here
+        .onChange(of: m.languages) { choice = nil }
         // a .pkf has no type of its own to ask for (Root's)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.item]) { r in
             if case .success(let url) = r {

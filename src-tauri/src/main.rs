@@ -715,6 +715,11 @@ fn retire_idle(state: &AppState, data: &Path) {
     model::retire(data, |_| false);
 }
 
+/// The version that ran here before this run (model::ran_before), read
+/// and replaced once at start, before the window asks: what a new model's
+/// announce goes by all this run.
+static RAN_BEFORE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
 #[tauri::command]
 fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
     let data = data_dir()?;
@@ -760,6 +765,12 @@ fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
                 let v = editions::view(&dir, e, editions::Device::this());
                 let mut entry = serde_json::to_value(e).unwrap_or_default();
                 entry["bytes"] = v.bytes.into();
+                // a new model, announced on this run, where an earlier version
+                // ran here: the window offers it, and keeps the offer
+                // (prefs.pending_offer) until the person acts on it
+                let before = RAN_BEFORE.get().and_then(|b| b.as_deref());
+                entry["announced"] =
+                    (!model::announced(e, before, env!("CARGO_PKG_VERSION")).is_empty()).into();
                 let of = |k| v.offer.as_ref().filter(|o| o.kind == k);
                 Offer {
                     entry,
@@ -3332,6 +3343,11 @@ fn main() {
             std::process::exit(1);
         }
         return;
+    }
+    // the version that ran before, then this one in its place: a window's
+    // run, not a --download or --transcribe one
+    if let Some(data) = model::data_dir() {
+        let _ = RAN_BEFORE.set(model::ran_before(&data, env!("CARGO_PKG_VERSION")));
     }
     // WebKitGTK's DMA-BUF renderer draws the window as stripes on a Pi 5
     // under Raspberry Pi OS 13 (WebKitGTK 2.54, Mesa 26.2's V3D, labwc); with

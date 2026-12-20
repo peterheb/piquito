@@ -520,12 +520,16 @@ async function refresh() {
    downloaded unasked and all told the same way (one policy where each had its own): a retired model's
    successor (st.upgrade: Parakeet Ultra in v3's place), an
    NPU's edition of a model that runs here, the catalog's newer files for
-   one, and the speaker model an update of the app added to the set while
-   Speakers was on. The build's catalog against the models folder: nothing
-   is asked of the network to know. Each has a key, what is offered and its
-   size, so that one said Not now to stays unsaid until it is another. */
+   one, the model recommended for the person's languages where it is more
+   accurate than the one in use (moreAccurate), and the speaker model an
+   update of the app added to the set while Speakers was on. The build's
+   catalog against the models folder: nothing is asked of the network to
+   know. Each has a key, what is offered and its size, so that one said
+   Not now to stays unsaid until it is another. */
 function offers() {
   const out = [];
+  const better = moreAccurate();
+  if (better) out.push(better);
   for (const m of st.catalog) {
     const what = { label: labelOf(m), mb: num(mb(m.bytes)) };
     if (m.name === st.upgrade && !m.have && !m.partial)
@@ -547,6 +551,89 @@ function offers() {
       text: t("offers.speakers"),
     });
   return out;
+}
+/* A new model announced to the first of the person's languages, the one
+   they speak most (the catalog's announce: models.json's, chosen by hand
+   a release at a time), on the run after an upgrade past the version it
+   came in (announced, model::announced) or since then while its offer is
+   kept (prefs.pending_offer, keepOffer), where it is the model the core
+   recommends for their languages (st.ranked), not here, and has more
+   accuracy units there than the model in use: GigaAM for Russian where
+   Ultra is in use (5 units to 4). A file of the person's own counts as
+   the catalog model it is a copy of (st.model_file_is); one that is no
+   catalog model's, or none in use (setup's to choose), is offered
+   nothing, and neither is a retired model, whose successor is offered as
+   such (st.upgrade; the ranking has no retired model to compare). Its key
+   is the model and the languages, so that Not now holds until either
+   changes. Its words name the other languages it covers too, which the
+   person would not lose by it; a language the model in use does not take
+   counts as no units there. */
+function moreAccurate() {
+  const ranked = st.ranked || [];
+  const used = st.model_file ? st.model_file_is : st.model;
+  const rec = ranked.find((r) => r.recommended);
+  if (!used || !rec || rec.name === used || rec.name === st.upgrade)
+    return null;
+  const m = entryOf(rec.name),
+    now = ranked.find((r) => r.name === used);
+  if (!m || m.have || m.partial || !now) return null;
+  if (begun.has(m.name)) return null; // a download of it begun this run
+  const langs = myLangs(),
+    first = langs[0];
+  if (!(m.announced || keptName() === m.name)) return null;
+  if (!(m.announce || []).includes(first)) return null;
+  const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
+  if (units(rec) <= units(now)) return null;
+  const also = rec.dots
+    .filter(([l, n]) => l !== first && n != null)
+    .map(([l]) => langName(l));
+  const what = { label: labelOf(m), lang: langName(first) };
+  return {
+    key: `accurate:${m.name}:${langs.join(",")}`,
+    add: true,
+    text: also.length
+      ? t("offers.accurate_also", { ...what, langs: listOf(also) })
+      : t("offers.accurate", what),
+  };
+}
+/* The model of the new model's offer kept (prefs.pending_offer,
+   accurate:NAME:LANGUAGES), "" for none */
+const keptName = () =>
+  (/^accurate:([^:]+):/.exec(prefs.pending_offer || "") || [])[1] || "";
+/* The new model's offer kept until the person acts on it, as the other
+   offers stay until Not now: from the run after an upgrade that first
+   made it, by its key, rewritten as the languages change while it still
+   fits (its words name them); let go once the model is downloaded or a
+   download of it begun, and with Not now. Checked at every refresh, it
+   is let go for good where it would not be made now (moreAccurate): the
+   languages changed, by the person or, where they set none, by the
+   system's (myLangs), or the recommendation or the model in use did, so
+   it does not come back when they change back. Not on a ranking that
+   failed or is not asked yet, which says nothing of it. */
+function keepOffer() {
+  const name = keptName(),
+    m = name && entryOf(name);
+  if (m && (m.have || m.partial || begun.has(name))) {
+    setPref("pending_offer", null);
+    return;
+  }
+  const o = moreAccurate();
+  if (o && o.key !== prefs.pending_offer && !offerSeen(o))
+    setPref("pending_offer", o.key);
+  else if (!o && name && (st.ranked || []).length)
+    setPref("pending_offer", null);
+}
+/* The models a download was begun of this run (downloadModel): the new
+   model's offer is not made again for one (moreAccurate), even where the
+   download was cancelled before any of it was kept, and one kept is let
+   go (keepOffer). A later run, past the one it was announced on, has
+   neither the announcement nor the record to make it from. */
+const begun = new Set();
+/* A model's download begun, from any of the screens that start one */
+async function downloadModel(args) {
+  begun.add(args.name);
+  if (keptName() === args.name) await setPref("pending_offer", null);
+  return invoke("download_model", args);
 }
 /* Speakers asked for, and some of its models here but not all: an update
    of the app added one. Speakers is off until it is downloaded. */
@@ -571,6 +658,7 @@ function upgrade() {
     invoke("seen_replaced").catch(() => {});
     if (m) toast(t("models.replaced", { label: labelOf(m) }));
   }
+  keepOffer();
   const all = offers(),
     show = all.some((o) => !offerSeen(o)) && !dl && !enc;
   $("upgrade").hidden = !show;
@@ -640,7 +728,7 @@ async function startDownload(m) {
   };
   render();
   try {
-    await invoke("download_model", { name: m.name });
+    await downloadModel({ name: m.name });
   } catch (e) {
     dl = null;
     render();
@@ -730,11 +818,16 @@ function modelMenu(anchor, keys) {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
-      closeMenu();
+      // Space's choice leaves the menu open, drawn again for it: a model's
+      // may bring the Transcript choice or take it away
+      const stay = menuStay && b.getAttribute("role") === "menuitemradio",
+        again = () => stay && remenu(anchor, () => modelMenu(anchor, true));
+      if (!stay) closeMenu();
       if (b.dataset.clean) {
         const clean = b.dataset.clean === "1";
         if (clean === !!prefs.clean) return;
         await setPref("clean", clean);
+        again();
         return toast(t(clean ? "models.clean_on" : "models.verbatim_on"));
       }
       if (b.dataset.manage) {
@@ -746,10 +839,14 @@ function modelMenu(anchor, keys) {
       }
       const entry = st.catalog.find((x) => x.name === b.dataset.model);
       if (!entry || (!st.model_file && st.model === entry.name)) return;
-      if (!entry.have) return startDownload(entry);
+      if (!entry.have) {
+        closeMenu();
+        return startDownload(entry);
+      }
       try {
         await invoke("choose_model", { name: entry.name });
         await refresh();
+        again();
         toast(t("models.using", { label: labelOf(entry) }));
       } catch (err) {
         toastErr(err);
@@ -989,7 +1086,7 @@ function coversLine(m, langs) {
    lacks, where none covers them all; else the rule's reason (editions::Why),
    said of the person's languages it covers, or of this computer where its
    speed here decided it. In a list (inList), nothing where the card's line
-   says it already ("The only model for Kazakh"), or where the core gave no
+   says it already ("The only model for Kazakh", of every language), or where the core gave no
    reason (the catalog's order, setupList's). */
 function whyLine(r, inList) {
   const has = r.dots.filter(([, n]) => n != null).map(([l]) => langName(l));
@@ -1003,7 +1100,10 @@ function whyLine(r, inList) {
   const many = has.length > 1;
   switch (r.why) {
     case "only":
-      return inList && r.only.length
+      // the card's line names the languages only it takes ("The only
+      // model for Kazakh"), so the sentence adds nothing where those are
+      // all of them; with Kazakh and English it says it covers both
+      return inList && r.dots.every(([l]) => r.only.includes(l))
         ? ""
         : t(many ? "setup.why_only_many" : "setup.why_only", { langs });
     case "runs_well":
@@ -1070,6 +1170,8 @@ function langsRedraw() {
   if (!st.ready) {
     setupKey = "";
     renderSetup();
+  } else {
+    upgrade(); // the start screen's line, which may offer for them, and the kept one checked (keepOffer)
   }
 }
 
@@ -1141,7 +1243,7 @@ async function addModel(name) {
   renderManage();
   focusManage();
   try {
-    await invoke("download_model", { name, only: true });
+    await downloadModel({ name, only: true });
   } catch (e) {
     pickDl = null;
     renderManage();
@@ -1198,6 +1300,7 @@ let manageFrom = null; // the button it opened from, which gets the keyboard bac
 let manageView = "list"; // "list", or "add": Add a model
 let manageOpen = new Set(); // the models whose details are open, by name
 let addPick = null; // the model chosen in Add a model
+let addLangs = null; // the languages it was chosen for
 
 async function openManage(from, view = "list") {
   if (!$("manage").hidden) return;
@@ -1403,9 +1506,14 @@ function renderAdd() {
   // had chosen Parakeet v2 for Russian, which it lacks)
   const takes = (r) => r.dots.some(([, n]) => n != null);
   const none = !notHere.some(takes);
-  if (!notHere.some((r) => r.name === addPick))
+  // a choice lasts until the languages change, as Android's does: one
+  // made for Russian stayed chosen, and Download stayed on, under a line
+  // saying every model for the new languages was here
+  const langs = myLangs().join(",");
+  if (langs !== addLangs || !notHere.some((r) => r.name === addPick))
     addPick = (notHere.find((r) => r.recommended) || notHere.find(takes) || {})
       .name;
+  addLangs = langs;
   const card = (r, o) =>
     cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
   // every model this build offers already here: one line says so, where
@@ -1523,7 +1631,7 @@ async function nextEncoder() {
   renderManage();
   try {
     if (isSpeakers(j.name)) await invoke("download_diarizer");
-    else await invoke("download_model", { name: j.name });
+    else await downloadModel({ name: j.name });
   } catch (e) {
     enc = null;
     job = [];
@@ -1705,7 +1813,7 @@ function manageRunning() {
 
 /* A row's ⋯: Details, which opens the row's (not the speaker models',
    which About's Models has), and Delete… */
-function rowMenu(anchor, keys) {
+function rowMenu(anchor, keys, back = null) {
   const name = anchor.dataset.more,
     part = !!anchor.dataset.part;
   const model = !part && entryOf(name);
@@ -1723,13 +1831,16 @@ function rowMenu(anchor, keys) {
       if (b.dataset.act === "details") {
         if (!manageOpen.delete(name)) manageOpen.add(name);
         renderManage();
-        return $("manage-body")
-          .querySelector(`[data-more="${name}"]`)
-          ?.focus({ preventScroll: true });
+        const more = $("manage-body").querySelector(`[data-more="${name}"]`),
+          r = more?.closest(".pk-mrow")?.querySelector('input[name="here"]');
+        // the list drawn again, the keys still on that row, not chosen
+        if (r && !r.checked) r.dataset.rove = "1";
+        return more?.focus({ preventScroll: true });
       }
       deleteKept(name, part, anchor);
     };
   });
+  if (back && menuFor === anchor) menuBack = back;
 }
 
 async function deleteKept(name, part, from) {
@@ -1822,6 +1933,54 @@ async function useHere(name) {
     toastErr(e);
   }
 }
+
+/* Manage models' list: the arrows move the keys from model to model
+   without choosing, and Space or Enter makes the one they are on the
+   model in use (useHere). Choosing there changes what the app uses, saved
+   and said, and choosing as the arrows went made a model the one in use
+   to reach its ⋯, so that deleting it then fell back to the first other
+   model, not the person's. The row the keys are on (data-rove) is the
+   list's Tab stop and its ⋯ the next (holdTab), until the keys leave the
+   list, which they come back to on the chosen model. */
+$("manage-body").addEventListener("keydown", (e) => {
+  const r = e.target;
+  if (r.name !== "here" || r.type !== "radio") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    if (!r.checked) r.click();
+    return;
+  }
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+    e.key
+  ];
+  if (!step) return;
+  e.preventDefault();
+  const all = [
+      ...$("manage-body").querySelectorAll(
+        'input[name="here"]:not([disabled])',
+      ),
+    ],
+    to = all[(all.indexOf(r) + step + all.length) % all.length];
+  for (const x of all) delete x.dataset.rove;
+  to.dataset.rove = "1";
+  to.focus();
+});
+$("manage").addEventListener("focusin", (e) => {
+  const at = $("manage-body").querySelector('input[name="here"][data-rove]');
+  if (at && !at.closest(".pk-mrow").contains(e.target)) delete at.dataset.rove;
+});
+
+/* Shift+F10 or the context-menu key on a row, its radio, opens the row's
+   ⋯ menu, as on a system's list, the keys going back to the radio */
+$("manage-body").addEventListener("keydown", (e) => {
+  if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+  const row = e.target.closest?.(".pk-mrow"),
+    more = row && row.querySelector("[data-more]");
+  if (!more || e.target === more) return;
+  e.preventDefault();
+  rowMenu(more, true, e.target);
+});
 
 $("manage-body").onchange = (e) => {
   const r = e.target;
@@ -2101,8 +2260,9 @@ document.addEventListener("keydown", (e) => {
    on a Mac) presses a system dialog's default one, where a model chosen by
    the arrows in Transcribe again, then Enter, had done nothing. A choice
    is a radio, a model card's or a switch's half, in Transcribe again, Add
-   a model or setup. A real button keeps its own Enter, and Manage models'
-   list, whose radios choose as they go, has no primary button to press. */
+   a model or setup. A real button keeps its own Enter, and in Manage
+   models' list, which has no primary button, Enter chooses the model the
+   keys are on (its list's keys). */
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -2283,12 +2443,16 @@ function redoLangMenu(anchor, keys) {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
-      closeMenu();
+      const stay = menuStay;
+      if (!stay) closeMenu();
       redo.lang = b.dataset.lang;
       redo.more = false;
       if (!(await redoRank())) return;
       renderRedo();
-      $("redo-lang").focus({ preventScroll: true });
+      // the sheet drawn again has a new language button, which the menu
+      // left open goes with
+      if (stay) remenu(anchor, () => redoLangMenu($("redo-lang"), true));
+      else $("redo-lang").focus({ preventScroll: true });
     };
   });
 }
@@ -2307,7 +2471,7 @@ async function redoGo() {
     };
     renderRedo();
     try {
-      await invoke("download_model", { name: m.name, only: true });
+      await downloadModel({ name: m.name, only: true });
     } catch (e) {
       if (redo) {
         redo.dl = null;
@@ -2439,7 +2603,8 @@ function nameMenu(anchor, keys) {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
-      closeMenu();
+      const stay = menuStay && !b.dataset.again;
+      if (!stay) closeMenu();
       if (b.dataset.again) return openRedo(f, anchor);
       const n = Number(b.dataset.n);
       if (n < 0) return;
@@ -2450,6 +2615,7 @@ function nameMenu(anchor, keys) {
         render();
         recent = unparted(await invoke("recent_list").catch(() => recent));
         if (sideMode() === "open") renderReady();
+        if (stay) remenu(anchor, () => nameMenu(anchor, true));
       } catch (err) {
         toastErr(err);
       }
@@ -2474,15 +2640,19 @@ function versionItems(f) {
   ];
 }
 $("made").onclick = (e) => nameMenu(e.currentTarget, !e.detail);
+/* Manage models, where each is offered: on Add a model, its choice the
+   recommended model, where that is the one thing offered */
 $("upgrade-yes").onclick = async () => {
   await refresh().catch(toastErr);
-  openManage($("upgrade-yes"));
+  const all = offers();
+  openManage($("upgrade-yes"), all.length === 1 && all[0].add ? "add" : "list");
 };
 $("upgrade-no").onclick = async () => {
   await setPref(
     "offers_seen",
     offers().map((o) => o.key),
   );
+  await setPref("pending_offer", null);
   upgrade();
   $("side-choose").focus({ preventScroll: true });
 };
@@ -2498,10 +2668,27 @@ $("manage").addEventListener("keydown", (e) => holdTab($("manage"), e));
    the arrow keys move from. Those out of sight are passed over: Manage
    models' back arrow, hidden in its list, took the keys and kept them, so
    that Tab past Show in Finder went nowhere and never reached Close (the
-   keyboard audit, 2026-12-17). */
+   keyboard audit, 2026-12-17). A group's stop is the radio the keys are
+   on where they move without choosing (Manage models', data-rove), else
+   the chosen one. Of a list whose rows each have a radio (Manage models',
+   Add a model's), the buttons and links of the stop's row alone, after
+   it, as WAI-ARIA's radio group makes a list one stop:
+   every row's ⋯ and Details had been one, Tab going row by row; a row
+   whose radio can't be chosen (On this computer) keeps its own. A box inside another (a sheet over About)
+   keeps the keys first: the outer one leaves a Tab already taken. */
 function holdTab(box, e) {
-  if (e.key !== "Tab") return;
+  if (e.key !== "Tab" || e.defaultPrevented) return;
   e.preventDefault();
+  const stop = (name) =>
+    box.querySelector(`input[name="${name}"][data-rove]:not([disabled])`) ||
+    box.querySelector(`input[name="${name}"]:checked`) ||
+    box.querySelector(`input[name="${name}"]:not([disabled])`);
+  const inOtherRow = (el) => {
+    const r = el
+      .closest(".pk-mrow, .pk-choice")
+      ?.querySelector(':scope > input[type="radio"]');
+    return !!r && !r.disabled && r !== stop(r.name);
+  };
   const all = [
       ...box.querySelectorAll(
         "button:not([disabled]), a[href], input:not([disabled]), [tabindex]",
@@ -2510,11 +2697,7 @@ function holdTab(box, e) {
       (el) =>
         el.tabIndex >= 0 &&
         el.getClientRects().length &&
-        (el.type !== "radio" ||
-          el.checked ||
-          (!box.querySelector(`input[name="${el.name}"]:checked`) &&
-            el ===
-              box.querySelector(`input[name="${el.name}"]:not([disabled])`))),
+        (el.type === "radio" ? el === stop(el.name) : !inOtherRow(el)),
     ),
     i = all.indexOf(document.activeElement),
     n = all.length;
@@ -2581,7 +2764,7 @@ function renderSetup() {
     invoke("cancel_download").catch((e) => toastErr(e));
   if (mode === "failed") {
     $("dl-retry").onclick = () =>
-      invoke("download_model", { name: dl.name }).catch((e) => toastErr(e));
+      downloadModel({ name: dl.name }).catch((e) => toastErr(e));
     $("dl-file").onclick = useOwnFile;
   } else {
     $("dl-pause").onclick = () =>
@@ -2589,7 +2772,7 @@ function renderSetup() {
         ? invoke("pause_download")
         : dl.speakers
           ? invoke("download_diarizer")
-          : invoke("download_model", { name: dl.name })
+          : downloadModel({ name: dl.name })
       ).catch((e) => toastErr(e));
   }
   updateDownload();
@@ -4991,7 +5174,8 @@ function speedMenu(anchor, keys) {
         b = e.target.closest("[data-step]");
       if (c) {
         setSpeed(Number(c.dataset.speed));
-        closeMenu();
+        if (menuStay) remenu(anchor, () => speedMenu(anchor, true));
+        else closeMenu();
       } else if (b) stepSpeed(Number(b.dataset.step));
     };
   });
@@ -5436,10 +5620,12 @@ function timeMenu(anchor, keys) {
         // picked over a video's own rate, it is the rate for every video
         if (f.fps > 0) prefs.video_rate = false;
       }
+      const stay = menuStay;
+      if (!stay) closeMenu();
       // a rate picked is a rate to count in
       await setPref("frames", r ? true : b.dataset.frames === "1");
-      closeMenu();
       retime();
+      if (stay) remenu(anchor, () => timeMenu(anchor, true));
     };
   });
 }
@@ -6335,8 +6521,13 @@ function speakersMenu(f, anchor, keys) {
       }
       const b = e.target.closest("[data-s]");
       if (!b) return;
-      closeMenu();
-      findWho(f, Number(b.dataset.s));
+      if (!menuStay) {
+        closeMenu();
+        return findWho(f, Number(b.dataset.s));
+      }
+      // Space: found, the keys left in the menu
+      findWho(f, Number(b.dataset.s), true);
+      remenu(anchor, () => speakersMenu(f, anchor, true));
     };
     m.onchange = async (e) => {
       const c = e.target.closest("[data-pref]");
@@ -7194,7 +7385,12 @@ function moveStretches(list, from, to, a, b) {
    whose mark was (dotBtn): the speakers as radio buttons, then Rename and
    New speaker. New speaker is for a voice
    the model merged into someone else's: the lowest number not in use, so
-   that no two share a color, and none past eight. */
+   that no two share a color, and none past eight. Space on a speaker
+   gives them the turn at once and leaves the menu open (WAI-ARIA's menu
+   pattern), Enter gives it and closes it: each choice made from the
+   transcript as the menu found it, so that Space on the first speaker
+   gives the turn back, as a joined sentence or a merged turn could not
+   be undone by giving it again. */
 function openWho(btn) {
   const f = current();
   if (!f || modeOf(f) !== "review") return;
@@ -7207,47 +7403,84 @@ function openWho(btn) {
     // leaves a speaker (with none the transcript shows no speakers)
     other =
       u.s === 0 ||
-      f.segments.some((g, k) => g.speaker > 0 && (k < u.from || k > u.to));
-  const html =
+      f.segments.some((g, k) => g.speaker > 0 && (k < u.from || k > u.to)),
+    found = {
+      segments: f.segments.map((g) => ({ ...g })),
+      names: [...f.names],
+      stretches: f.stretches,
+    };
+  let now = u.s,
+    anchor = btn;
+  // the radio, then the speaker's mark and name in a row of their own,
+  // each centred on the line, the mark on the radio's middle (app.css,
+  // .pk-rn)
+  const radio = (x) =>
+    `<button class="pk-radio" type="button" role="menuitemradio" aria-checked="${x === now}" data-to="${x}"><span class="pk-dot"></span><span class="pk-rn">${markHtml(x)}<span>${esc(nameOf(f, x))}</span></span></button>`;
+  const html = () =>
     `<div class="pk-pop-head">${esc(t("speakers.who"))}</div><div class="pk-pop-sub">${esc(tc(u.start))}–${esc(tc(u.end))}</div>` +
-    all
-      .map(
-        (x) =>
-          `<button class="pk-radio" type="button" role="menuitemradio" aria-checked="${x === u.s}" data-to="${x}"><span class="pk-dot"></span><span class="pk-rn">${markHtml(x)}${esc(nameOf(f, x))}</span></button>`,
-      )
-      .join("") +
-    (other
-      ? `<button class="pk-radio" type="button" role="menuitemradio" aria-checked="${u.s === 0}" data-to="0"><span class="pk-dot"></span><span class="pk-rn">${markHtml(0)}${esc(nameOf(f, 0))}</span></button>`
-      : "") +
+    all.map(radio).join("") +
+    (other ? radio(0) : "") +
     `<div class="pk-menu-sep" aria-hidden="true"></div>` +
-    (u.s === 0
+    (now === 0
       ? ""
-      : `<button class="pk-mi" type="button" role="menuitem" data-rename="1"><span>${esc(t("speakers.rename", { name: nameOf(f, u.s) }))}</span></button>`) +
+      : `<button class="pk-mi" type="button" role="menuitem" data-rename="1"><span>${esc(t("speakers.rename", { name: nameOf(f, now) }))}</span></button>`) +
     `<button class="pk-mi" type="button" role="menuitem" data-new="1"${all.length >= SPEAKERS ? " disabled" : ""}><span>${esc(t("speakers.new"))}</span></button>`;
-  openMenu(btn, true, html, "down who", (m) => {
+  // the turn's row now, by its time: a change draws the transcript again
+  const rowNow = () => rowEl(at(f.segments, u.start));
+  openMenu(btn, true, html(), "down who", (m) => {
     m.setAttribute("aria-label", t("speakers.who"));
     m.onclick = (e) => {
       const r = e.target.closest(".pk-radio, [data-new]");
       if (r && !r.disabled) {
         const fresh = !!r.dataset.new,
+          stay = menuStay && !fresh,
           to = fresh
             ? [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !all.includes(n))
             : Number(r.dataset.to);
-        closeMenu();
-        if (to === u.s) return;
-        return edit(
-          f,
-          () => {
-            if (fresh) setName(f, to, "");
-            for (let k = u.from; k <= u.to; k++) f.segments[k].speaker = to;
-            f.stretches = moveStretches(f.stretches, u.s, to, u.start, u.end);
-            return rejoin(f, u.from, u.to);
-          },
-          t("speakers.moved", { name: nameOf(f, to) }),
-          btn.closest(".pk-seg"),
-        );
+        if (!stay) closeMenu();
+        if (to === now) return;
+        const row = rowNow();
+        if (now !== u.s) {
+          f.segments = found.segments.map((g) => ({ ...g }));
+          f.names = [...found.names];
+          f.stretches = found.stretches;
+        }
+        now = to;
+        if (to === u.s) spkChanged(f, row);
+        else
+          edit(
+            f,
+            () => {
+              if (fresh) setName(f, to, "");
+              for (let k = u.from; k <= u.to; k++) f.segments[k].speaker = to;
+              f.stretches = moveStretches(f.stretches, u.s, to, u.start, u.end);
+              return rejoin(f, u.from, u.to);
+            },
+            t("speakers.moved", { name: nameOf(f, to) }),
+            row,
+          );
+        if (!stay) return;
+        // still open, beside the turn's line drawn again: its name where
+        // the turn still starts there, else its sentence's mark
+        const line = rowNow(),
+          kind = btn.classList.contains("pk-sdot") ? ".pk-sdot" : ".pk-speaker",
+          next =
+            line &&
+            (line.querySelector(kind) ||
+              line.querySelector(".pk-sdot, .pk-speaker, .pk-seg-t"));
+        if (next && menuFor === anchor) {
+          anchor = next;
+          menuFor = next;
+          next.setAttribute("aria-expanded", "true");
+        }
+        m.innerHTML = html();
+        placeMenu();
+        m.querySelector(`.pk-radio[data-to="${to}"]`)?.focus({
+          preventScroll: true,
+        });
+        return;
       }
-      if (e.target.closest("[data-rename]")) renameIn($("menu"), f, u.s);
+      if (e.target.closest("[data-rename]")) renameIn($("menu"), f, now);
     };
   });
   const on = $("menu").querySelector('.pk-radio[aria-checked="true"]');
@@ -7510,10 +7743,10 @@ $("chips").onclick = (e) => {
    speaker go and keeps the words, Esc both, and a turn's name has Rename
    (Who's speaking). Before, a name over the transcript renamed its
    speaker. */
-function findWho(f, n) {
+function findWho(f, n, stay = false) {
   who = who === n ? 0 : n;
   runFind(true);
-  if (who) $("find").focus({ preventScroll: true });
+  if (who && !stay) $("find").focus({ preventScroll: true });
 }
 
 /* Whether f's strip has the speaker bar: with its speakers shown, while
@@ -7856,6 +8089,54 @@ $("again").onclick = () => current() && again(current());
 /* --------------------------------------------------------------- menus -- */
 
 let menuFor = null;
+/* where the keys go back to when the menu closes, where that is not its
+   button: a Manage models row's radio, whose ⋯ menu Shift+F10 opened */
+let menuBack = null;
+/* A checkable item's click is Space's while this is set: the item checked
+   and the menu left open, as WAI-ARIA's menu pattern has it, where Enter
+   checks it and closes the menu. Space and Enter had both closed the
+   model menu, and Enter did nothing on the Speakers menu's checkbox. Each
+   menu with such items reads it as its click begins and, staying open,
+   draws itself again (remenu). */
+let menuStay = false;
+
+/* the items the arrows go between: a row of choices (the rates, the
+   speeds) one stop, its checked one, Left and Right going along it */
+function menuItems(m) {
+  return [...m.querySelectorAll("button, input")].filter((el) => {
+    if (el.disabled || !el.getClientRects().length) return false;
+    const row = el.parentElement.closest('[role="group"]');
+    return !row || el === rowStop(row);
+  });
+}
+const rowStop = (row) =>
+  row.querySelector('[aria-checked="true"]') ||
+  row.querySelector("button:not(:disabled)");
+
+/* The open menu drawn again by build, its own function with its button,
+   after a choice that leaves it open: the keys on the item they were on,
+   or, where that is no longer the one checked (a transcript's versions,
+   newest shown first), on the checked one. */
+function remenu(was, build) {
+  if (menuFor !== was) return;
+  const m = $("menu"),
+    on = m.contains(document.activeElement) ? document.activeElement : null,
+    key = on
+      ? [...on.attributes]
+          .filter((a) => a.name.startsWith("data-"))
+          .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`)
+          .join("")
+      : "";
+  m.hidden = true;
+  menuFor = null;
+  build();
+  const same = key && m.querySelector(key);
+  const to =
+    same && same.getAttribute("aria-checked") !== "false"
+      ? same
+      : m.querySelector('[aria-checked="true"]') || same;
+  if (to) to.focus({ preventScroll: true });
+}
 
 /* One menu at a time, by its button: below it, or above for "up"; its
    right edge on the button's for "right"; "wide" for a row of choices that
@@ -7876,7 +8157,7 @@ function openMenu(anchor, keys, html, place, wire) {
   anchor.setAttribute("aria-expanded", "true");
   wire(m);
   placeMenu();
-  const first = m.querySelector("button, input");
+  const first = menuItems(m)[0];
   if (first && keys) first.focus({ preventScroll: true });
 }
 
@@ -7945,11 +8226,13 @@ function closeMenu() {
     cardAudio.pause();
     cardAudio = null;
   }
-  const was = $("menu").contains(document.activeElement);
+  const was = $("menu").contains(document.activeElement),
+    back = menuBack && menuBack.isConnected ? menuBack : menuFor;
   $("menu").hidden = true;
   menuFor.setAttribute("aria-expanded", "false");
-  if (was) menuFor.focus({ preventScroll: true });
+  if (was) back.focus({ preventScroll: true });
   menuFor = null;
+  menuBack = null;
   return true;
 }
 
@@ -7973,11 +8256,54 @@ $("menu").addEventListener("keydown", (e) => {
     else closeMenu();
     return;
   }
-  const items = [...m.querySelectorAll("button, input")].filter(
-    (el) => !el.disabled && el.getClientRects().length,
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  // Space checks a checkable item and leaves the menu open; Enter checks it
+  // and closes the menu, a checkbox's change (which leaves it open) too
+  const check = e.target.closest?.(
+    '[role="menuitemradio"], [role="menuitemcheckbox"]',
   );
+  if (check && (e.key === " " || e.key === "Enter") && !e.shiftKey) {
+    e.preventDefault();
+    if (check.disabled) return;
+    menuStay = e.key === " ";
+    try {
+      check.click();
+    } finally {
+      menuStay = false;
+    }
+    if (e.key === "Enter" && check.type === "checkbox") closeMenu();
+    return;
+  }
+  // along a row of choices, Left and Right choose as they go, as in a radio
+  // group, the menu left open: Left and Right had done nothing among the
+  // frame rates
+  const row = e.target.closest?.('[role="group"]');
+  if (row && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    e.preventDefault();
+    const all = [...row.querySelectorAll('[role="menuitemradio"]')].filter(
+        (el) => !el.disabled,
+      ),
+      to =
+        all[
+          (all.indexOf(e.target) +
+            (e.key === "ArrowRight" ? 1 : -1) +
+            all.length) %
+            all.length
+        ];
+    if (!to || to === e.target) return;
+    to.focus({ preventScroll: true });
+    menuStay = true;
+    try {
+      to.click();
+    } finally {
+      menuStay = false;
+    }
+    return;
+  }
+  const items = menuItems(m);
   if (!items.length) return;
-  const i = items.indexOf(document.activeElement),
+  const on = row ? rowStop(row) : document.activeElement,
+    i = items.indexOf(on),
     to = {
       ArrowDown: (i + 1) % items.length,
       ArrowUp: (i - 1 + items.length) % items.length,
@@ -8185,6 +8511,12 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-about]")) openAbout();
 });
 $("about-back").onclick = () => closeAbout();
+/* the keyboard stays in About, from Back round through its links and
+   buttons: past the last, Tab had left the page (Chromium's body, out of
+   WebView2), and WebKit, whose Tab skips a page's links unless asked to,
+   never reached Documentation or GitHub at all (keys-rc1.js, the UI
+   harness) */
+$("about").addEventListener("keydown", (e) => holdTab($("about"), e));
 /* its links in the browser, not in the window */
 $("about").addEventListener("click", (e) => {
   const a = e.target.closest("a[href]");
@@ -8354,16 +8686,11 @@ for (const id of ["credits", "notices", "privacy"]) {
   $(id).addEventListener("click", (e) => {
     if (e.target === $(id)) closeSheet();
   });
-  /* the keyboard stays in the sheet: its two places, the close button and
-     the text, whose links Tab passes over (the arrow keys scroll it) */
-  $(id).addEventListener("keydown", (e) => {
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    (document.activeElement === $(`${id}-close`)
-      ? $(`${id}-body`)
-      : $(`${id}-close`)
-    ).focus();
-  });
+  /* the keyboard stays in the sheet, Tab going on from the close button to
+     the text (which the arrow keys scroll) and through its links: it had
+     gone between the close button and the text alone, passing the links
+     over, so that a model's page or its license was the mouse's only */
+  $(id).addEventListener("keydown", (e) => holdTab($(id), e));
 }
 
 /* ------------------------------------------------------- drag and drop -- */
@@ -8414,11 +8741,13 @@ const typing = (el) =>
 /* No page menu: WebView2's and WebKit's (back, reload, print, save the
    page) are no part of the app. Text fields and selected text keep theirs,
    for cut, copy and paste, which on Windows is all it holds (main.rs,
-   tame_webview). On Windows a right-click where the window drags, its
-   header rows and bands, opens the window's menu, as on a title bar (the
-   Windows test, 2026-10-22). */
+   tame_webview); a radio or a checkbox is no text field, and the
+   context-menu key on a Manage models row opens the row's own menu. On
+   Windows a right-click where the window drags, its header rows and bands,
+   opens the window's menu, as on a title bar (the Windows test,
+   2026-10-22). */
 document.addEventListener("contextmenu", (e) => {
-  if (e.target.closest("input, textarea") || String(getSelection())) return;
+  if (typing(e.target) || String(getSelection())) return;
   e.preventDefault();
   if (
     window.__PK_CHROME === "win" &&

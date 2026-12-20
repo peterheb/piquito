@@ -665,8 +665,10 @@ h1[tabindex="-1"]:focus {
   background: var(--ground);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
-/* the keyboard's ring, not a click's: the card holds a link and a button */
-.pk-choice:has(:focus-visible) {
+/* the keyboard's ring, not a click's, and its radio's alone: the card
+   holds a link and a button, which draw their own, and a ring around the
+   card as well had shown two at once */
+.pk-choice:has(> input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -1207,12 +1209,14 @@ html[data-side="open"] .pk-empty-bird {
 
 /* -------------------------------------------------------------- the side -- */
 /* The start screen is one column: its top row, the drop zone and the recent
-   list, in that order whatever the markup's. A wide window keeps the top
-   row and the list in a column of their own at its left, the side (app.js,
-   sideMode): beside the drop zone while the list has anything in it, and
-   beside a file or the batch open, whose row it marks; Choose stands in
-   there for the drop zone's. A window from 920: the side at its least,
-   240, and the work at the 680 the window opens at; the side 300 from 980.
+   list, in that order, the markup's too, which is Tab's: with the zone
+   after the side, Tab went from the model menu to Clear and the whole list
+   before Choose files. A wide window keeps the top row and the list in a
+   column of their own at its left, the side (app.js, sideMode), the drop
+   zone placed beside it out of the side's flow, and the side beside a
+   file or the batch open, whose row it marks; Choose stands in there for
+   the drop zone's. A window from 920: the side at its least, 240, and the
+   work at the 680 the window opens at; the side 300 from 980.
    One column left the transcript's text at its 560 from a window of about
    770, and everything past that empty beside it (436 px at 1160, where the
    side first came). The work's narrow rules ask its own
@@ -1238,6 +1242,7 @@ html[data-side] {
   --side: 300px;
 }
 html[data-side] .pk-ready {
+  position: relative;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -1246,7 +1251,6 @@ html[data-side] .pk-ready {
   gap: 0;
 }
 html[data-side] .pk-side {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1294,7 +1298,9 @@ html[data-side] .pk-side-edge {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: -1px;
+  /* its right edge on the side's line's: placed in the screen, as the
+     drop zone is, not in the side */
+  left: calc(var(--side) - 7px);
   width: 7px;
   z-index: 2;
   cursor: col-resize;
@@ -1314,10 +1320,20 @@ html.is-sizing * {
   cursor: col-resize !important;
   user-select: none;
 }
+/* the drop zone in the middle of the room beside the side, as the grid's
+   second column had it; in the side's markup, for Tab's order */
 html[data-side] .pk-ready-drop {
-  align-self: center;
-  justify-self: center;
-  width: min(560px, calc(100% - 80px));
+  position: absolute;
+  inset: 0 0 0 var(--side);
+  margin: auto;
+  width: min(560px, calc(100% - var(--side) - 80px));
+  height: fit-content;
+}
+/* both from the side's top, which a Mac window's keeps 15 under its own
+   (the lights' rule, .pk-ready's padding there) */
+html[data-chrome="mac"][data-side]:not([data-fullscreen])
+  :is(.pk-ready-drop, .pk-side-edge) {
+  top: 15px;
 }
 html[data-side="open"] #ready {
   position: fixed;
@@ -2326,7 +2342,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-/* Documentation, Privacy and GitHub on one line, under the copyright */
+/* Documentation, Privacy, GitHub and Discord on one line, under the copyright */
 .pk-about-links {
   display: flex;
   flex-wrap: wrap;
@@ -4304,7 +4320,19 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   border-color: var(--ink);
   background: radial-gradient(circle, var(--ink) 0 3.5px, transparent 4px);
 }
+/* the mark and the name in a row, each centred on the line as the radio
+   is, so that the mark is on the radio's middle: inline in the name, on
+   the middle of its lowercase letters, it sat 0.98 px under it in WebKit
+   and 0.31 in Chromium (keys-rc1.js, the UI harness) */
 .pk-rn {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pk-rn > .pk-mark {
+  flex: none;
+}
+.pk-rn > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

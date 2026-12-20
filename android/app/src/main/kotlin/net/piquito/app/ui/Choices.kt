@@ -352,7 +352,10 @@ fun whyLine(context: Context, r: Ranked, inList: Boolean): String {
     val many = codes.size > 1
     return when (r.why) {
         "only" ->
-            if (inList && r.only.isNotEmpty()) ""
+            // the card's line names the languages only it takes, so the sentence adds nothing where
+            // those are all of them; with Kazakh and English it says it covers both (app.js,
+            // whyLine)
+            if (inList && codes.all { it in r.only }) ""
             else
                 res.getString(
                     if (many) R.string.setup_why_only_many else R.string.setup_why_only,
