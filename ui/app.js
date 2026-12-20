@@ -520,12 +520,16 @@ async function refresh() {
    downloaded unasked and all told the same way (one policy where each had its own): a retired model's
    successor (st.upgrade: Parakeet Ultra in v3's place), an
    NPU's edition of a model that runs here, the catalog's newer files for
-   one, and the speaker model an update of the app added to the set while
-   Speakers was on. The build's catalog against the models folder: nothing
-   is asked of the network to know. Each has a key, what is offered and its
-   size, so that one said Not now to stays unsaid until it is another. */
+   one, the model recommended for the person's languages where it is more
+   accurate than the one in use (moreAccurate), and the speaker model an
+   update of the app added to the set while Speakers was on. The build's
+   catalog against the models folder: nothing is asked of the network to
+   know. Each has a key, what is offered and its size, so that one said
+   Not now to stays unsaid until it is another. */
 function offers() {
   const out = [];
+  const better = moreAccurate();
+  if (better) out.push(better);
   for (const m of st.catalog) {
     const what = { label: labelOf(m), mb: num(mb(m.bytes)) };
     if (m.name === st.upgrade && !m.have && !m.partial)
@@ -547,6 +551,89 @@ function offers() {
       text: t("offers.speakers"),
     });
   return out;
+}
+/* A new model announced to the first of the person's languages, the one
+   they speak most (the catalog's announce: models.json's, chosen by hand
+   a release at a time), on the run after an upgrade past the version it
+   came in (announced, model::announced) or since then while its offer is
+   kept (prefs.pending_offer, keepOffer), where it is the model the core
+   recommends for their languages (st.ranked), not here, and has more
+   accuracy units there than the model in use: GigaAM for Russian where
+   Ultra is in use (5 units to 4). A file of the person's own counts as
+   the catalog model it is a copy of (st.model_file_is); one that is no
+   catalog model's, or none in use (setup's to choose), is offered
+   nothing, and neither is a retired model, whose successor is offered as
+   such (st.upgrade; the ranking has no retired model to compare). Its key
+   is the model and the languages, so that Not now holds until either
+   changes. Its words name the other languages it covers too, which the
+   person would not lose by it; a language the model in use does not take
+   counts as no units there. */
+function moreAccurate() {
+  const ranked = st.ranked || [];
+  const used = st.model_file ? st.model_file_is : st.model;
+  const rec = ranked.find((r) => r.recommended);
+  if (!used || !rec || rec.name === used || rec.name === st.upgrade)
+    return null;
+  const m = entryOf(rec.name),
+    now = ranked.find((r) => r.name === used);
+  if (!m || m.have || m.partial || !now) return null;
+  if (begun.has(m.name)) return null; // a download of it begun this run
+  const langs = myLangs(),
+    first = langs[0];
+  if (!(m.announced || keptName() === m.name)) return null;
+  if (!(m.announce || []).includes(first)) return null;
+  const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
+  if (units(rec) <= units(now)) return null;
+  const also = rec.dots
+    .filter(([l, n]) => l !== first && n != null)
+    .map(([l]) => langName(l));
+  const what = { label: labelOf(m), lang: langName(first) };
+  return {
+    key: `accurate:${m.name}:${langs.join(",")}`,
+    add: true,
+    text: also.length
+      ? t("offers.accurate_also", { ...what, langs: listOf(also) })
+      : t("offers.accurate", what),
+  };
+}
+/* The model of the new model's offer kept (prefs.pending_offer,
+   accurate:NAME:LANGUAGES), "" for none */
+const keptName = () =>
+  (/^accurate:([^:]+):/.exec(prefs.pending_offer || "") || [])[1] || "";
+/* The new model's offer kept until the person acts on it, as the other
+   offers stay until Not now: from the run after an upgrade that first
+   made it, by its key, rewritten as the languages change while it still
+   fits (its words name them); let go once the model is downloaded or a
+   download of it begun, and with Not now. Checked at every refresh, it
+   is let go for good where it would not be made now (moreAccurate): the
+   languages changed, by the person or, where they set none, by the
+   system's (myLangs), or the recommendation or the model in use did, so
+   it does not come back when they change back. Not on a ranking that
+   failed or is not asked yet, which says nothing of it. */
+function keepOffer() {
+  const name = keptName(),
+    m = name && entryOf(name);
+  if (m && (m.have || m.partial || begun.has(name))) {
+    setPref("pending_offer", null);
+    return;
+  }
+  const o = moreAccurate();
+  if (o && o.key !== prefs.pending_offer && !offerSeen(o))
+    setPref("pending_offer", o.key);
+  else if (!o && name && (st.ranked || []).length)
+    setPref("pending_offer", null);
+}
+/* The models a download was begun of this run (downloadModel): the new
+   model's offer is not made again for one (moreAccurate), even where the
+   download was cancelled before any of it was kept, and one kept is let
+   go (keepOffer). A later run, past the one it was announced on, has
+   neither the announcement nor the record to make it from. */
+const begun = new Set();
+/* A model's download begun, from any of the screens that start one */
+async function downloadModel(args) {
+  begun.add(args.name);
+  if (keptName() === args.name) await setPref("pending_offer", null);
+  return invoke("download_model", args);
 }
 /* Speakers asked for, and some of its models here but not all: an update
    of the app added one. Speakers is off until it is downloaded. */
@@ -571,6 +658,7 @@ function upgrade() {
     invoke("seen_replaced").catch(() => {});
     if (m) toast(t("models.replaced", { label: labelOf(m) }));
   }
+  keepOffer();
   const all = offers(),
     show = all.some((o) => !offerSeen(o)) && !dl && !enc;
   $("upgrade").hidden = !show;
@@ -640,7 +728,7 @@ async function startDownload(m) {
   };
   render();
   try {
-    await invoke("download_model", { name: m.name });
+    await downloadModel({ name: m.name });
   } catch (e) {
     dl = null;
     render();
@@ -1082,6 +1170,8 @@ function langsRedraw() {
   if (!st.ready) {
     setupKey = "";
     renderSetup();
+  } else {
+    upgrade(); // the start screen's line, which may offer for them, and the kept one checked (keepOffer)
   }
 }
 
@@ -1153,7 +1243,7 @@ async function addModel(name) {
   renderManage();
   focusManage();
   try {
-    await invoke("download_model", { name, only: true });
+    await downloadModel({ name, only: true });
   } catch (e) {
     pickDl = null;
     renderManage();
@@ -1541,7 +1631,7 @@ async function nextEncoder() {
   renderManage();
   try {
     if (isSpeakers(j.name)) await invoke("download_diarizer");
-    else await invoke("download_model", { name: j.name });
+    else await downloadModel({ name: j.name });
   } catch (e) {
     enc = null;
     job = [];
@@ -2381,7 +2471,7 @@ async function redoGo() {
     };
     renderRedo();
     try {
-      await invoke("download_model", { name: m.name, only: true });
+      await downloadModel({ name: m.name, only: true });
     } catch (e) {
       if (redo) {
         redo.dl = null;
@@ -2550,15 +2640,19 @@ function versionItems(f) {
   ];
 }
 $("made").onclick = (e) => nameMenu(e.currentTarget, !e.detail);
+/* Manage models, where each is offered: on Add a model, its choice the
+   recommended model, where that is the one thing offered */
 $("upgrade-yes").onclick = async () => {
   await refresh().catch(toastErr);
-  openManage($("upgrade-yes"));
+  const all = offers();
+  openManage($("upgrade-yes"), all.length === 1 && all[0].add ? "add" : "list");
 };
 $("upgrade-no").onclick = async () => {
   await setPref(
     "offers_seen",
     offers().map((o) => o.key),
   );
+  await setPref("pending_offer", null);
   upgrade();
   $("side-choose").focus({ preventScroll: true });
 };
@@ -2670,7 +2764,7 @@ function renderSetup() {
     invoke("cancel_download").catch((e) => toastErr(e));
   if (mode === "failed") {
     $("dl-retry").onclick = () =>
-      invoke("download_model", { name: dl.name }).catch((e) => toastErr(e));
+      downloadModel({ name: dl.name }).catch((e) => toastErr(e));
     $("dl-file").onclick = useOwnFile;
   } else {
     $("dl-pause").onclick = () =>
@@ -2678,7 +2772,7 @@ function renderSetup() {
         ? invoke("pause_download")
         : dl.speakers
           ? invoke("download_diarizer")
-          : invoke("download_model", { name: dl.name })
+          : downloadModel({ name: dl.name })
       ).catch((e) => toastErr(e));
   }
   updateDownload();

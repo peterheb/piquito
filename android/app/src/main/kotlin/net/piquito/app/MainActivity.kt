@@ -226,6 +226,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // the version that ran before, then this one in its place, before anything is offered
+        Models.launched(this)
         enableEdgeToEdge()
         Downloads.watchNetwork(applicationContext)
         // the volume keys set playback's level while Piquito is in front, playing
@@ -680,7 +682,11 @@ class MainActivity : ComponentActivity() {
                     },
                 // what this build offers that is not here, never downloaded unasked
                 offer = Models.notice(this@MainActivity),
-                manage = { managing = true },
+                manage = {
+                    // on Add a model where a model not here is the one thing offered
+                    adding = Models.noticeAdds(this@MainActivity)
+                    managing = true
+                },
                 notNow = { Models.notNow(this@MainActivity) },
                 asking = askingClear,
                 ask = { askingClear = it },

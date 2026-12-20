@@ -2498,6 +2498,30 @@
         }
       }
     },
+    "offers_accurate": {
+      "extractionState": "manual",
+      "comment": "the start screen's line where the model recommended for the person's languages is more accurate in the first of them, the one they speak most, than the model in use (offers.accurate); %1$s is the model's name in the menu, %2$s that language's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, more accurate for %2$@, is available."
+          }
+        }
+      }
+    },
+    "offers_accurate_also": {
+      "extractionState": "manual",
+      "comment": "the same, where the model also covers others of the person's languages (offers.accurate_also); %3$s is their names as a list, \"English and Kazakh\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, which is more accurate for %2$@ and also covers %3$@, is available."
+          }
+        }
+      }
+    },
     "offers_better": {
       "extractionState": "manual",
       "comment": "the start screen's line for it alone (offers.better)",

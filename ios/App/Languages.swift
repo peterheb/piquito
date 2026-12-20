@@ -30,7 +30,7 @@ extension Models {
     func setLanguages(_ l: [String]) {
         guard !l.isEmpty else { return }
         UserDefaults.standard.set(l, forKey: "languages")
-        refresh()
+        refresh()  // the kept offer checked for them (keepOffer)
     }
 
     /// The catalog ranked for langs, the person's languages by default

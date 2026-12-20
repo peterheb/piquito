@@ -18,6 +18,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.security.MessageDigest
 import kotlin.concurrent.thread
+import net.piquito.app.ui.listOfLanguages
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -101,6 +102,12 @@ class Offer(
      * write verbatim alone.
      */
     val clean: Boolean = false,
+    /**
+     * The app version it came in and the languages the start screen names it to (models.json's
+     * announce, chosen by hand a release at a time): "" and none for a model without (announced).
+     */
+    val announceSince: String = "",
+    val announce: List<String> = emptyList(),
 ) {
     val have: Boolean
         get() = runs != null
@@ -177,6 +184,102 @@ class Ranked(
 }
 
 /**
+ * A version as models.json and the package write it, "1.1.0", as numbers that order as versions do;
+ * a pre-release, "1.1.0-rc.2", as its release (model.rs, version). Null for one that isn't.
+ */
+fun versionOf(v: String): List<Int>? =
+    v.substringBefore('-')
+        .split('.')
+        .map { it.toIntOrNull() ?: return null }
+        .takeIf { it.size == 3 }
+
+private fun older(a: List<Int>, b: List<Int>) =
+    a.zip(b).firstOrNull { (x, y) -> x != y }?.let { (x, y) -> x < y } ?: false
+
+/**
+ * The languages a model is announced to on this run (models.json's announce): its own where it came
+ * in (since) after the version that ran here before and no later than this build, else none, as the
+ * desktop's (model.rs, announced). A first run, with no version before, is told nothing.
+ */
+fun announced(
+    since: String,
+    languages: List<String>,
+    before: String?,
+    build: String,
+): List<String> {
+    val s = versionOf(since) ?: return emptyList()
+    val b = before?.let(::versionOf) ?: return emptyList()
+    val now = versionOf(build) ?: return emptyList()
+    return if (older(b, s) && !older(now, s)) languages else emptyList()
+}
+
+/** The model of a kept offer's key (accurate:NAME:LANGUAGES), null for none. */
+fun keptName(key: String?): String? =
+    key?.split(':')?.takeIf { it.size == 3 && it[0] == "accurate" }?.get(1)
+
+/**
+ * The new model's offer kept to the next launch (Models.keepOffer), as the other offers stay until
+ * Not now, the same as the desktop's (app.js, keepOffer) and iOS's: let go where the kept one's
+ * model is here or a download of it begun (gone), else the one made now (now) where it was not said
+ * Not now to (seen), rewritten as the languages change while it still fits. Where none is made now
+ * it is let go for good, at every refresh: the languages changed, by the person or, where they set
+ * none, by the system's (Models.languagesOf), or the recommendation or the model in use did, so it
+ * does not come back when they change back; not where the catalog or the ranking is not read
+ * (known, rankingKnown), which says nothing of it. Not now lets it go as well (Models.notNow).
+ */
+fun keptOffer(
+    kept: String?,
+    now: String?,
+    gone: Boolean,
+    seen: Set<String>,
+    known: Boolean = true,
+): String? =
+    when {
+        gone -> null
+        now != null -> now.takeIf { it !in seen } ?: kept
+        known -> null
+        else -> kept
+    }
+
+/**
+ * The kept offer once a download of the model of that name begins (Models.downloadBegun): let go
+ * where it is that model's, at once, so a download cancelled before any of it is kept does not
+ * leave it to come back, as the desktop's (app.js, downloadModel).
+ */
+fun keptAfterBegun(kept: String?, name: String): String? = kept.takeUnless { keptName(it) == name }
+
+/**
+ * Whether a refresh knows enough to let a kept offer go where none is made now (keptOffer's known):
+ * the catalog read (catalogRead) and the ranking given, with models in it. A ranking that failed
+ * (null: Models.rankedOrNull) or came back empty says nothing of the offer, as the desktop's
+ * (app.js, keepOffer: st.ranked) and iOS's.
+ */
+fun rankingKnown(catalogRead: Boolean, ranking: List<Ranked>?): Boolean =
+    catalogRead && !ranking.isNullOrEmpty()
+
+/**
+ * The model the core recommends for the person's languages (ranked), where it has more accuracy
+ * units than the model in use (used) in the first of them, the one they speak most: GigaAM for
+ * Russian where Ultra is in use (5 units to 4), as the desktop's (app.js, moreAccurate) and iOS's.
+ * Not one passed over (skip: here already, a download of it begun, a retired model's successor,
+ * offered as such), nor where nothing in use is ranked: none (the setup screen's to choose), or a
+ * retired model (the ranking has none to compare). A copy of a catalog model is that model here
+ * already (Models.open). A language the model in use does not take counts as no units there.
+ */
+fun moreAccurate(
+    ranked: List<Ranked>,
+    used: String?,
+    first: String,
+    skip: (String) -> Boolean,
+): Ranked? {
+    val rec = ranked.firstOrNull { it.recommended } ?: return null
+    val now = ranked.firstOrNull { it.name == used } ?: return null
+    if (rec.name == now.name || skip(rec.name)) return null
+    fun units(r: Ranked) = r.dots.firstOrNull { it.first == first }?.second ?: 0
+    return rec.takeIf { units(it) > units(now) }
+}
+
+/**
  * The models (the desktop's model.rs): the catalog's, downloaded into no_backup/models, which a
  * backup leaves out (Downloads); a model file of the person's own, copied into no_backup/own; and
  * which one is in use, as the desktop's settings keep it, a catalog model by name, or the own file
@@ -186,6 +289,15 @@ object Models {
     var offers by mutableStateOf<List<Offer>>(emptyList())
     /** The catalog model in use, by name. */
     var model by mutableStateOf<String?>(null)
+    /**
+     * The app version that ran here before this run (launched): null on a first run, whose setup
+     * chooses its model; "0.0.0" where a model was chosen before 1.1.0, which recorded none. What a
+     * new model's announce goes by.
+     */
+    var ranBefore: String? = null
+        private set
+
+    private var launched = false
     /** The person's own model file, in use instead when there is one. */
     var own by mutableStateOf<File?>(null)
     /** The model file to transcribe with (usable); null until there is one. */
@@ -223,6 +335,12 @@ object Models {
      * The offers said Not now to, by their keys (notices, notNow): the preferences' offers_seen.
      */
     private var seen by mutableStateOf<Set<String>>(emptySet())
+    /**
+     * A new model's offer by its key, kept from the run after an upgrade that first made it
+     * (announced) until Not now, the model's download or a refresh where it would not be made now
+     * (keepOffer): the preferences' pending_offer.
+     */
+    private var kept by mutableStateOf<String?>(null)
 
     /** What refresh last told the log of the catalog. */
     private var told = ""
@@ -308,6 +426,11 @@ object Models {
             by = o.optString("by"),
             released = o.optString("released"),
             clean = o.optBoolean("clean"),
+            announceSince = o.optString("announce_since"),
+            announce =
+                o.optJSONArray("announce")?.let { a ->
+                    (0 until a.length()).map { a.getString(it) }
+                } ?: emptyList(),
         )
     }
 
@@ -328,6 +451,16 @@ object Models {
             )
         return (0 until a.length()).map { Ranked.of(a.getJSONObject(it)) }
     }
+
+    /**
+     * ranked for the person's languages, or null where the core refused or its answer did not
+     * parse: the start screen's offers and the kept one take a failed ranking as saying nothing
+     * (notices, keepOffer), where ranked itself would throw.
+     */
+    private fun rankedOrNull(context: Context): List<Ranked>? = runCatching {
+        ranked(context)
+    }
+        .getOrNull()
 
     /**
      * What to transcribe with: the person's own file, else the catalog model in use where something
@@ -388,6 +521,7 @@ object Models {
         told = said
         val p = prefs(context)
         seen = p.getStringSet("offers_seen", null).orEmpty().toSet()
+        kept = p.getString(PENDING_OFFER, null)
         all.find { it.name == p.getString("model", null) && it.retiredBy != null }
             ?.let { retire(context, it, all) }
             ?: run {
@@ -400,6 +534,47 @@ object Models {
         ready = usable(context)?.file
         languages = languagesOf(p.getString("languages", null), offers)
         clean = p.getBoolean(CLEAN, false)
+        keepOffer(context)
+    }
+
+    /**
+     * The new model's offer kept until the person acts on it (keptOffer): recorded from the run
+     * after an upgrade that first made it, let go once its model is here or a download of it begun.
+     */
+    /**
+     * The models a download was begun of this process (downloadBegun): the new model's offer is not
+     * made again for one (notices), even where the download was cancelled before any of it was
+     * kept. A later launch, past the one it was announced on, has neither the announcement nor the
+     * record to make it from. Main thread.
+     */
+    private val begun = mutableSetOf<String>()
+
+    /**
+     * A model's download begun (Downloads.start), from any screen that starts one: the offer kept
+     * for it let go (keptAfterBegun), and none made for it again this run (begun).
+     */
+    fun downloadBegun(context: Context, name: String) {
+        begun += name
+        val keep = keptAfterBegun(kept, name)
+        if (keep == kept) return
+        kept = keep
+        prefs(context).edit().remove(PENDING_OFFER).apply()
+    }
+
+    private fun keepOffer(context: Context) {
+        val name = keptName(kept)
+        val gone =
+            name != null &&
+                (offers.any { it.name == name && (it.have || it.partial > 0L) } ||
+                    Downloads.state?.name == name ||
+                    name in begun)
+        val ranking = rankedOrNull(context)
+        val now = notices(context, ranking).firstOrNull { it.key.startsWith("accurate:") }?.key
+        val keep =
+            keptOffer(kept, now, gone, seen, known = rankingKnown(offers.isNotEmpty(), ranking))
+        if (keep == kept) return
+        kept = keep
+        prefs(context).edit().putString(PENDING_OFFER, keep).apply()
     }
 
     /**
@@ -439,6 +614,7 @@ object Models {
         if (langs.isEmpty()) return
         prefs(context).edit().putString("languages", langs.joinToString(",")).apply()
         languages = langs
+        keepOffer(context)
     }
 
     /**
@@ -468,20 +644,61 @@ object Models {
         offers = catalog(context).filter { it.retiredBy == null }
     }
 
-    /** One thing offered: its key, what is offered by name and size, and the line's words. */
-    class Notice(val key: String, val text: String)
+    /**
+     * One thing offered: its key, what is offered by name and size, and the line's words; add where
+     * Manage models offers it on Add a model.
+     */
+    class Notice(val key: String, val text: String, val add: Boolean = false)
 
     /**
      * What this build has for this phone that is not here, each never downloaded unasked and all
      * told the same way (one policy where each had its own), as the desktop's (app.js, offers): a
      * retired model's successor, an NPU's edition of a model that runs here, the catalog's newer
-     * files for one, and what an update of the app added to the speaker models where some of them
-     * are here. The build's catalog against the models folder: nothing is asked of the network to
-     * know. One said Not now to stays unsaid until it is another (its key).
+     * files for one, the model recommended for the person's languages where it is more accurate
+     * than the one in use (moreAccurate), and what an update of the app added to the speaker models
+     * where some of them are here. The build's catalog against the models folder: nothing is asked
+     * of the network to know. One said Not now to stays unsaid until it is another (its key).
      */
-    fun notices(context: Context): List<Notice> {
+    fun notices(context: Context, ranking: List<Ranked>? = rankedOrNull(context)): List<Notice> {
         val res = context.resources
         val out = ArrayList<Notice>()
+        val first = languages.firstOrNull()
+        if (own == null && first != null)
+            moreAccurate(ranking.orEmpty(), model, first) { name ->
+                    name == successor ||
+                        name in begun ||
+                        offers.none {
+                            it.name == name &&
+                                !it.have &&
+                                it.partial == 0L &&
+                                (first in
+                                    announced(
+                                        it.announceSince,
+                                        it.announce,
+                                        ranBefore,
+                                        build(context),
+                                    ) || (keptName(kept) == name && first in it.announce))
+                        }
+                }
+                ?.let { r ->
+                    val label = label(res, offers.first { it.name == r.name }.key)
+                    val also =
+                        r.dots.filter { it.first != first && it.second != null }.map { it.first }
+                    out +=
+                        Notice(
+                            "accurate:${r.name}:${languages.joinToString(",")}",
+                            if (also.isEmpty())
+                                res.getString(R.string.offers_accurate, label, Redo.name(first))
+                            else
+                                res.getString(
+                                    R.string.offers_accurate_also,
+                                    label,
+                                    Redo.name(first),
+                                    listOfLanguages(res, also),
+                                ),
+                            add = true,
+                        )
+                }
         for (o in offers) {
             val label = label(res, o.key)
             if (o.name == successor && !o.have && o.partial == 0L)
@@ -528,10 +745,35 @@ object Models {
             ?: context.resources.getQuantityString(R.plurals.offers_several, all.size, all.size)
     }
 
+    /**
+     * The app's first screen this process: the version that ran here before read (ranBefore), and
+     * this one recorded in its place ("last_run"), once, before anything is offered. A service
+     * started first (a download's) records nothing.
+     */
+    fun launched(context: Context) {
+        if (launched) return
+        launched = true
+        val p = prefs(context)
+        ranBefore =
+            p.getString("last_run", null)
+                ?: if (p.contains("model") || p.contains("model_file")) "0.0.0" else null
+        p.edit().putString("last_run", build(context)).apply()
+    }
+
+    private fun build(context: Context) =
+        context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.0.0"
+
+    /**
+     * Manage models from the start screen's line: on Add a model, its choice the recommended model,
+     * where that is the one thing offered.
+     */
+    fun noticeAdds(context: Context): Boolean = notices(context).singleOrNull()?.add == true
+
     /** Not now: what is offered now is not said again; Manage models keeps offering it. */
     fun notNow(context: Context) {
         seen = seen + notices(context).map { it.key }
-        prefs(context).edit().putStringSet("offers_seen", seen).apply()
+        kept = null
+        prefs(context).edit().putStringSet("offers_seen", seen).remove(PENDING_OFFER).apply()
     }
 
     /**
@@ -858,6 +1100,8 @@ object Models {
     private const val TAG = "piquito"
     /** The preference clean is kept as. */
     private const val CLEAN = "clean"
+    /** The preference the kept offer (kept) is kept as. */
+    private const val PENDING_OFFER = "pending_offer"
 }
 
 /**

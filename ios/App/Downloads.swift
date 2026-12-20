@@ -485,6 +485,7 @@ final class Downloads {
         // a download no job asked for (setup's, Add a model's, Transcribe
         // again's): one of its own
         if asked(o.name) == nil { setJob([]) }
+        Models.shared.downloadBegun(o.name)
         self.only = only ? o.name : nil
         if let speakers { UserDefaults.standard.set(speakers, forKey: "downloadThenSpeakers") }
         thenKept = Speakers.shared.offer.map { kept($0) } ?? 0

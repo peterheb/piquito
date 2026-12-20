@@ -193,6 +193,8 @@
   "offers.faster_pc": "[Țhę {label} mőďęł čąń řűń fąșțęř őń țhįș PČ. ····· ······]",
   "offers.update": "[Ąń űpďąțę țő țhę {label} mőďęł įș ąvąįłąbłę. ····· ······]",
   "offers.speakers": "[Șpęąkęřș ńęęďș ą mőďęł űpďąțę. ····· ···]",
+  "offers.accurate": "[{label}, mőřę ąččűřąțę főř {lang}, įș ąvąįłąbłę. ····· ·····]",
+  "offers.accurate_also": "[{label}, whįčh įș mőřę ąččűřąțę főř {lang} ąńď ąłșő čővęřș {langs}, įș ąvąįłąbłę. ····· ····· ····]",
   "offers.several": {
     "one": "[{n} mőďęł űpďąțę įș ąvąįłąbłę. ····· ··]",
     "other": "[{n} mőďęł űpďąțęș ąřę ąvąįłąbłę. ····· ···]"
