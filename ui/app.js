@@ -989,7 +989,7 @@ function coversLine(m, langs) {
    lacks, where none covers them all; else the rule's reason (editions::Why),
    said of the person's languages it covers, or of this computer where its
    speed here decided it. In a list (inList), nothing where the card's line
-   says it already ("The only model for Kazakh"), or where the core gave no
+   says it already ("The only model for Kazakh", of every language), or where the core gave no
    reason (the catalog's order, setupList's). */
 function whyLine(r, inList) {
   const has = r.dots.filter(([, n]) => n != null).map(([l]) => langName(l));
@@ -1003,7 +1003,10 @@ function whyLine(r, inList) {
   const many = has.length > 1;
   switch (r.why) {
     case "only":
-      return inList && r.only.length
+      // the card's line names the languages only it takes ("The only
+      // model for Kazakh"), so the sentence adds nothing where those are
+      // all of them; with Kazakh and English it says it covers both
+      return inList && r.dots.every(([l]) => r.only.includes(l))
         ? ""
         : t(many ? "setup.why_only_many" : "setup.why_only", { langs });
     case "runs_well":
@@ -1198,6 +1201,7 @@ let manageFrom = null; // the button it opened from, which gets the keyboard bac
 let manageView = "list"; // "list", or "add": Add a model
 let manageOpen = new Set(); // the models whose details are open, by name
 let addPick = null; // the model chosen in Add a model
+let addLangs = null; // the languages it was chosen for
 
 async function openManage(from, view = "list") {
   if (!$("manage").hidden) return;
@@ -1403,9 +1407,14 @@ function renderAdd() {
   // had chosen Parakeet v2 for Russian, which it lacks)
   const takes = (r) => r.dots.some(([, n]) => n != null);
   const none = !notHere.some(takes);
-  if (!notHere.some((r) => r.name === addPick))
+  // a choice lasts until the languages change, as Android's does: one
+  // made for Russian stayed chosen, and Download stayed on, under a line
+  // saying every model for the new languages was here
+  const langs = myLangs().join(",");
+  if (langs !== addLangs || !notHere.some((r) => r.name === addPick))
     addPick = (notHere.find((r) => r.recommended) || notHere.find(takes) || {})
       .name;
+  addLangs = langs;
   const card = (r, o) =>
     cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
   // every model this build offers already here: one line says so, where
