@@ -81,6 +81,22 @@
             id="side-choose"
             type="button"
           ></button>
+          <!-- the drop zone before the list, as it is drawn in a narrow
+           window and is read in a wide one, so that Tab reaches Choose
+           files from the model menu, before Clear and the files (app.css
+           places it beside the side in a wide window) -->
+          <div class="pk-ready-drop">
+            <div class="pk-ready-text">
+              <h1 class="pk-lead" data-t="ready.drop"></h1>
+            </div>
+            <div class="pk-ready-act">
+              <button
+                class="pk-btn pk-btn-primary pk-btn-lg"
+                id="choose"
+                type="button"
+              ></button>
+            </div>
+          </div>
           <section class="pk-recent" id="recent" hidden>
             <div class="pk-spread">
               <h2 class="pk-ui" data-t="recent.title"></h2>
@@ -148,18 +164,6 @@
             data-t-aria-label="side.width"
             data-t-title="side.width_tip"
           ></div>
-        </div>
-        <div class="pk-ready-drop">
-          <div class="pk-ready-text">
-            <h1 class="pk-lead" data-t="ready.drop"></h1>
-          </div>
-          <div class="pk-ready-act">
-            <button
-              class="pk-btn pk-btn-primary pk-btn-lg"
-              id="choose"
-              type="button"
-            ></button>
-          </div>
         </div>
       </div>
     </section>
