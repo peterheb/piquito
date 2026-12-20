@@ -1741,9 +1741,11 @@ function rowMenu(anchor, keys, back = null) {
       if (b.dataset.act === "details") {
         if (!manageOpen.delete(name)) manageOpen.add(name);
         renderManage();
-        return $("manage-body")
-          .querySelector(`[data-more="${name}"]`)
-          ?.focus({ preventScroll: true });
+        const more = $("manage-body").querySelector(`[data-more="${name}"]`),
+          r = more?.closest(".pk-mrow")?.querySelector('input[name="here"]');
+        // the list drawn again, the keys still on that row, not chosen
+        if (r && !r.checked) r.dataset.rove = "1";
+        return more?.focus({ preventScroll: true });
       }
       deleteKept(name, part, anchor);
     };
@@ -1841,6 +1843,43 @@ async function useHere(name) {
     toastErr(e);
   }
 }
+
+/* Manage models' list: the arrows move the keys from model to model
+   without choosing, and Space or Enter makes the one they are on the
+   model in use (useHere). Choosing there changes what the app uses, saved
+   and said, and choosing as the arrows went made a model the one in use
+   to reach its ⋯, so that deleting it then fell back to the first other
+   model, not the person's. The row the keys are on (data-rove) is the
+   list's Tab stop and its ⋯ the next (holdTab), until the keys leave the
+   list, which they come back to on the chosen model. */
+$("manage-body").addEventListener("keydown", (e) => {
+  const r = e.target;
+  if (r.name !== "here" || r.type !== "radio") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    if (!r.checked) r.click();
+    return;
+  }
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+    e.key
+  ];
+  if (!step) return;
+  e.preventDefault();
+  const all = [
+      ...$("manage-body").querySelectorAll(
+        'input[name="here"]:not([disabled])',
+      ),
+    ],
+    to = all[(all.indexOf(r) + step + all.length) % all.length];
+  for (const x of all) delete x.dataset.rove;
+  to.dataset.rove = "1";
+  to.focus();
+});
+$("manage").addEventListener("focusin", (e) => {
+  const at = $("manage-body").querySelector('input[name="here"][data-rove]');
+  if (at && !at.closest(".pk-mrow").contains(e.target)) delete at.dataset.rove;
+});
 
 /* Shift+F10 or the context-menu key on a row, its radio, opens the row's
    ⋯ menu, as on a system's list, the keys going back to the radio */
@@ -2131,8 +2170,9 @@ document.addEventListener("keydown", (e) => {
    on a Mac) presses a system dialog's default one, where a model chosen by
    the arrows in Transcribe again, then Enter, had done nothing. A choice
    is a radio, a model card's or a switch's half, in Transcribe again, Add
-   a model or setup. A real button keeps its own Enter, and Manage models'
-   list, whose radios choose as they go, has no primary button to press. */
+   a model or setup. A real button keeps its own Enter, and in Manage
+   models' list, which has no primary button, Enter chooses the model the
+   keys are on (its list's keys). */
 document.addEventListener("keydown", (e) => {
   if (e.key !== "Enter" || e.isComposing) return;
   if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -2534,9 +2574,11 @@ $("manage").addEventListener("keydown", (e) => holdTab($("manage"), e));
    the arrow keys move from. Those out of sight are passed over: Manage
    models' back arrow, hidden in its list, took the keys and kept them, so
    that Tab past Show in Finder went nowhere and never reached Close (the
-   keyboard audit, 2026-12-17). Of a list whose rows each have a radio
-   (Manage models', Add a model's), the buttons and links of that one's
-   row alone, after it, as WAI-ARIA's radio group makes a list one stop:
+   keyboard audit, 2026-12-17). A group's stop is the radio the keys are
+   on where they move without choosing (Manage models', data-rove), else
+   the chosen one. Of a list whose rows each have a radio (Manage models',
+   Add a model's), the buttons and links of the stop's row alone, after
+   it, as WAI-ARIA's radio group makes a list one stop:
    every row's ⋯ and Details had been one, Tab going row by row; a row
    whose radio can't be chosen (On this computer) keeps its own. A box inside another (a sheet over About)
    keeps the keys first: the outer one leaves a Tab already taken. */
@@ -2544,6 +2586,7 @@ function holdTab(box, e) {
   if (e.key !== "Tab" || e.defaultPrevented) return;
   e.preventDefault();
   const stop = (name) =>
+    box.querySelector(`input[name="${name}"][data-rove]:not([disabled])`) ||
     box.querySelector(`input[name="${name}"]:checked`) ||
     box.querySelector(`input[name="${name}"]:not([disabled])`);
   const inOtherRow = (el) => {
