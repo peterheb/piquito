@@ -1789,20 +1789,34 @@ mod tests {
         assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow);
     }
 
-    /// On the S24, Russian: Ultra, by QNN at 3 bolts, where GigaAM, the more
-    /// accurate (5 units to 4), runs on the CPU at 13.8x, slow; and in
-    /// Chinese, which GigaAM is not offered for, it is not called slow
+    /// Russian on a phone with no NPU QNN runs on: Ultra, 2 bolts on the
+    /// phone's CPU, where GigaAM, the more accurate (5 units to 4), runs
+    /// there at 13.8x, slow. On the S24 GigaAM's QNN edition runs it at 3
+    /// bolts (77.0x, the class's slowest chip), so it is first, the more
+    /// accurate; and in Chinese, which GigaAM is not offered for, nothing
+    /// on the S24 is called slow
     #[test]
     fn a_more_accurate_model_slow_here_is_said_to_be() {
-        let s24 = Device {
+        let phone = Device {
             cores: 8,
-            ..device("android", (36, 0), Some("57,75,8,1,0"))
+            arm: true,
+            ..device("android", (34, 0), None)
         };
         let r = Refusals::default();
-        let list = ranked(CATALOG, &["ru"], &s24, &r);
+        let list = ranked(CATALOG, &["ru"], &phone, &r);
         assert_eq!(list[0].name, "parakeet-ultra");
         assert_eq!(list[0].why, Some(Why::RunsWell));
         assert!(list[1].name == "gigaam-multilingual-v2" && list[1].slow && list[1].bolts == 1);
+        let s24 = Device {
+            cores: 8,
+            arm: true,
+            ..device("android", (36, 0), Some("57,75,8,1,0"))
+        };
+        let list = ranked(CATALOG, &["ru"], &s24, &r);
+        assert_eq!(list[0].name, "gigaam-multilingual-v2");
+        assert_eq!(list[0].why, Some(Why::Accurate));
+        assert_eq!(list[0].bolts, 3);
+        assert!(list.iter().all(|r| !r.slow));
         let list = ranked(CATALOG, &["zh"], &s24, &r);
         assert!(list.iter().all(|r| !r.slow));
     }
