@@ -161,6 +161,53 @@
         }
       }
     },
+    "add_have_langs_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's manage.add_have_langs",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this computer."
+          }
+        }
+      }
+    },
+    "add_have_langs_ios": {
+      "extractionState": "manual",
+      "comment": "Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen (Android's add_have_langs_phone); %1$s is a list of their names, %2$s \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this %2$@."
+          }
+        }
+      }
+    },
+    "add_have_langs_phone": {
+      "extractionState": "manual",
+      "comment": "Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen; %1$s is a list of their names",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this phone."
+          }
+        }
+      }
+    },
+    "add_have_langs_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this tablet."
+          }
+        }
+      }
+    },
     "add_ranked": {
       "extractionState": "manual",
       "comment": "Add a model, over its list; %1$s is a list of the person's language names",

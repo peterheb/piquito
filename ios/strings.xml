@@ -32,6 +32,8 @@
     <string name="setup_why_fastest_ios">The fastest model on this %1$s, where more accurate models would be slower.</string>
     <!-- in place of a model's size, where it is on the device; %1$s is "iPhone" or "iPad" (Android's models_kept_phone) -->
     <string name="models_here_ios">On this %1$s</string>
+    <!-- Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen (Android's add_have_langs_phone); %1$s is a list of their names, %2$s "iPhone" or "iPad" -->
+    <string name="add_have_langs_ios">Every model for %1$s is already on this %2$s.</string>
     <!-- Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is "iPhone" or "iPad" -->
     <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the selected model</string>
     <!-- VoiceOver's rotor over a transcript: the first sentence of each speaker's turn, by the speaker's name -->

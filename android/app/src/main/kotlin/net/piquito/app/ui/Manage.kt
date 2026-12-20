@@ -927,10 +927,16 @@ fun AddModel(
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var helping by rememberSaveable { mutableStateOf(false) }
+    // chosen to begin with: the recommended one, else the first that takes
+    // one of the person's languages; none where every model that does is
+    // here already, which a line says, Download waiting for a choice (it
+    // had chosen Parakeet v2 for Russian, which it lacks)
+    val takes = { r: Ranked -> r.dots.any { it.second != null } }
+    val none = missing.none(takes)
     val pick =
         missing.find { it.name == choice }
             ?: missing.find { it.recommended }
-            ?: missing.firstOrNull()
+            ?: missing.firstOrNull(takes)
     val title = stringResource(R.string.add_title)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         val edge = if (maxWidth < 600.dp) 16.dp else 40.dp
@@ -956,6 +962,23 @@ fun AddModel(
                     editing = true
                 }
             }
+            // the cards' own note, 16 over them from its letters, the
+            // languages' part's 24 over it
+            if (none)
+                Text(
+                    stringResource(
+                        Editions.kind(
+                            context,
+                            R.string.add_have_langs_phone,
+                            R.string.add_have_langs_tablet,
+                            R.string.add_have_langs_computer,
+                        ),
+                        listOfLanguages(res, langs),
+                    ),
+                    style = Type.small,
+                    color = p.inkMuted,
+                    modifier = Modifier.padding(bottom = 13.dp),
+                )
             Column(
                 // the languages line a part of its own, 24 over the cards; the
                 // cards 8 apart (space-2), the next heading 24 under them
@@ -1003,20 +1026,24 @@ fun AddModel(
                     }
                 }
             }
+            // Download, waiting for a choice where none is made (none)
             val o = pick?.let(offer)
-            if (o != null)
+            if (o != null || missing.isNotEmpty())
                 PkButton(
-                    if (o.partial > 0)
-                        stringResource(
-                            R.string.setup_download_rest,
-                            sizeOf(res, o.bytes - o.partial),
-                        )
-                    else stringResource(R.string.setup_download, sizeOf(res, o.bytes)),
-                    { onDownload(o) },
+                    when {
+                        o == null -> stringResource(R.string.manage_get)
+                        o.partial > 0 ->
+                            stringResource(
+                                R.string.setup_download_rest,
+                                sizeOf(res, o.bytes - o.partial),
+                            )
+                        else -> stringResource(R.string.setup_download, sizeOf(res, o.bytes))
+                    },
+                    { if (o != null) onDownload(o) },
                     Modifier.fillMaxWidth().padding(top = Space.space4),
                     kind = Kind.Primary,
                     large = true,
-                    enabled = download == null,
+                    enabled = o != null && download == null,
                     leading = Icons.download,
                 )
             LinkButton(

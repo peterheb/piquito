@@ -1373,8 +1373,15 @@ function renderAdd() {
   const ranked = (st.ranked || []).filter((r) => entryOf(r.name));
   const notHere = ranked.filter((r) => !entryOf(r.name).have);
   const here = ranked.filter((r) => entryOf(r.name).have);
+  // chosen to begin with: the recommended one, else the first that takes
+  // one of the person's languages; none where every model that does is
+  // here already, which a line says, Download waiting for a choice (it
+  // had chosen Parakeet v2 for Russian, which it lacks)
+  const takes = (r) => r.dots.some(([, n]) => n != null);
+  const none = !notHere.some(takes);
   if (!notHere.some((r) => r.name === addPick))
-    addPick = (notHere.find((r) => r.recommended) || notHere[0] || {}).name;
+    addPick = (notHere.find((r) => r.recommended) || notHere.find(takes) || {})
+      .name;
   const card = (r, o) =>
     cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
   // every model this build offers already here: one line says so, where
@@ -1389,6 +1396,9 @@ function renderAdd() {
   }
   $("manage-body").innerHTML =
     langsHtml("add", "manage.ranked_for") +
+    (none
+      ? `<p class="pk-small pk-add-none">${esc(t("manage.add_have_langs", { langs: listOf(myLangs().map(langName)) }))}</p>`
+      : "") +
     (notHere.length
       ? `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
         notHere

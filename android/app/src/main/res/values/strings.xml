@@ -272,6 +272,10 @@
     <string name="add_title">Add a model</string>
     <!-- Add a model, over its list; %1$s is a list of the person's language names -->
     <string name="add_ranked">Ranked for %1$s</string>
+    <!-- Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen; %1$s is a list of their names -->
+    <string name="add_have_langs_phone">Every model for %1$s is already on this phone.</string>
+    <string name="add_have_langs_tablet">Every model for %1$s is already on this tablet.</string>
+    <string name="add_have_langs_computer">Every model for %1$s is already on this computer.</string><!-- manage.add_have_langs -->
     <!-- a model row's menu in Manage models: what it is, and its delete, which asks first -->
     <string name="manage_delete_ask">Delete…</string>
     <!-- the spoken name of a model row's menu button; %1$s is the model's name -->

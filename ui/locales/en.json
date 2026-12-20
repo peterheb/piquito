@@ -146,6 +146,7 @@
   "manage.back": "Back to Manage models",
   "manage.ranked_for": "Ranked for {langs}",
   "manage.add_all_here": "Every model Piquito offers is on this computer.",
+  "manage.add_have_langs": "Every model for {langs} is already on this computer.",
   "manage.more": "More for {label}",
   "manage.details_hide": "Hide details",
   "manage.delete_more": "Delete…",

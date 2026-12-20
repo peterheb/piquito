@@ -898,6 +898,22 @@ h1[tabindex="-1"]:focus {
 #setup-body > .pk-why + .pk-rankhelp {
   margin-top: 10px; /* 16 */
 }
+/* Add a model's line where every model for the person's languages is
+   here already (app.js, renderAdd): the cards' own note, 24 under the
+   languages' part and 16 over the cards they say nothing is chosen in */
+#manage-body > .pk-langs-line + .pk-add-none {
+  margin-top: 18px; /* 24, ink to ink */
+}
+#manage-body > .pk-langchips + .pk-add-none {
+  margin-top: 21px; /* 24, to its letters */
+}
+.pk-add-none {
+  margin: 0;
+  color: var(--ink-muted);
+}
+#manage-body > .pk-add-none + .pk-cards {
+  margin-top: 13px; /* 16, from its letters */
+}
 #manage-body > .pk-rankhelp + .pk-gl {
   margin-top: 19px; /* 24, to the group label's letters */
 }
