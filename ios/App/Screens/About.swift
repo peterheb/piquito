@@ -129,7 +129,7 @@ private struct Credits: View {
         max(0, (44 - PkType.small.scaled(type) * PkType.small.lineHeight) / 2)
     }
 
-    /// Documentation, Privacy and GitHub
+    /// Documentation, Privacy, GitHub and Discord
     @ViewBuilder private var links: some View {
         let small = PkType.small
         Link(destination: URL(string: "https://piquito.net/guide")!) {
@@ -145,6 +145,10 @@ private struct Credits: View {
         .buttonStyle(.plain)
         Link(destination: URL(string: "https://github.com/peterheb/piquito")!) {
             linked("GitHub", "https://github.com/peterheb/piquito", inert: true).pk(small)
+                .contentShape(Reach(by: reach))
+        }
+        Link(destination: URL(string: "https://discord.gg/FuusfrrDSW")!) {
+            linked("Discord", "https://discord.gg/FuusfrrDSW", inert: true).pk(small)
                 .contentShape(Reach(by: reach))
         }
     }

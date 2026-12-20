@@ -540,14 +540,22 @@ pub fn everyday(e: &Entry, language: &str) -> Option<f64> {
         .map(|&(_, rate)| rate)
 }
 
+/// The most languages recommend is asked about at once, a bit each in a
+/// u64: libpiquito's ED_MAX_LANGUAGES. The catalog's languages, 41 now,
+/// can all be chosen at once.
+pub const MAX_LANGUAGES: usize = 64;
+
 /// The languages of languages e is offered for, as bits read from the
-/// first (the first language the highest bit): libpiquito's covers
-fn covers(e: &Entry, languages: &[&str]) -> u32 {
+/// first (the first language the highest bit): libpiquito's covers. Past
+/// MAX_LANGUAGES none counts, so ranked's list of more is ordered by the
+/// first MAX_LANGUAGES.
+fn covers(e: &Entry, languages: &[&str]) -> u64 {
     languages
         .iter()
+        .take(MAX_LANGUAGES)
         .enumerate()
         .filter(|(_, l)| e.languages.contains(l))
-        .fold(0, |has, (k, _)| has | 1 << (31 - k))
+        .fold(0, |has, (k, _)| has | 1 << (MAX_LANGUAGES - 1 - k))
 }
 
 /// Whether two downloads are one size to recommend (SAME_SIZE)
@@ -559,12 +567,12 @@ fn same_size(a: u64, b: u64) -> bool {
 /// a's accuracy against b's in the languages of want (covers' bits): the
 /// units in the first of them, then their sum over the others (the mean,
 /// the count being the same). Greater where a is the more accurate.
-fn accuracy(a: &Entry, b: &Entry, languages: &[&str], want: u32) -> std::cmp::Ordering {
+fn accuracy(a: &Entry, b: &Entry, languages: &[&str], want: u64) -> std::cmp::Ordering {
     let mut of = languages
         .iter()
         .enumerate()
-        .take(32)
-        .filter(|(k, _)| want >> (31 - k) & 1 == 1)
+        .take(MAX_LANGUAGES)
+        .filter(|(k, _)| want >> (MAX_LANGUAGES - 1 - k) & 1 == 1)
         .map(|(_, l)| (units(a, l), units(b, l)));
     let Some(first) = of.next() else {
         return std::cmp::Ordering::Equal;
@@ -589,7 +597,7 @@ struct Candidate<'a> {
 /// (well), the more accurate, then the more bolts; where neither does, the
 /// faster, then the more accurate; then the smaller download, then, one
 /// size, the later released
-fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u32, well: bool) -> bool {
+fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u64, well: bool) -> bool {
     if !well && c.x != b.x {
         return c.x > b.x;
     }
@@ -623,7 +631,7 @@ pub fn recommend<'a, 'l>(
     d: &Device,
     r: &Refusals,
 ) -> Option<Recommended<'a, 'l>> {
-    if languages.is_empty() || languages.len() > 32 {
+    if languages.is_empty() || languages.len() > MAX_LANGUAGES {
         return None;
     }
     // the highest count, then the highest bits, is the set each candidate
@@ -631,7 +639,7 @@ pub fn recommend<'a, 'l>(
     let want = catalog
         .iter()
         .map(|e| covers(e, languages))
-        .fold(0u32, |want, has| {
+        .fold(0u64, |want, has| {
             if (has.count_ones(), has) > (want.count_ones(), want) {
                 has
             } else {
@@ -751,7 +759,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
     let rec_bolts = rec
         .as_ref()
         .map_or(0, |p| bolts(p.entry, choose(p.entry, d, r), d));
-    let mut list: Vec<(&Entry, u32, Ranked)> = catalog
+    let mut list: Vec<(&Entry, u64, Ranked)> = catalog
         .iter()
         .map(|e| {
             let dots: Vec<(String, Option<u8>)> = languages
@@ -789,7 +797,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
         .collect();
     // a stable sort keeps the catalog's order last; accuracy over all the
     // languages, a model's units being 0 in those it lacks
-    let all = u32::MAX;
+    let all = u64::MAX;
     list.sort_by(|a, b| {
         b.2.recommended
             .cmp(&a.2.recommended)
@@ -1833,6 +1841,53 @@ mod tests {
         assert_eq!(list[0].why, Some(Why::Only));
         assert_eq!(list[0].only, ["kk"]);
         assert!(list[1..].iter().all(|r| r.only.is_empty()));
+    }
+
+    /// Every language of the catalog's at once, more than a u32's bits:
+    /// the list and the recommendation as for fewer, the model offered for
+    /// the most of them first; and past MAX_LANGUAGES no recommendation,
+    /// as libpiquito's ed_best gives none, the list still ordered
+    #[test]
+    fn more_than_32_languages_are_ranked() {
+        let mut all: Vec<&str> = Vec::new();
+        for e in CATALOG {
+            for l in e.languages {
+                if !all.contains(l) {
+                    all.push(l);
+                }
+            }
+        }
+        assert!(all.len() > 32, "{} languages", all.len());
+        let mac = device("macos", (26, 0), None);
+        let r = Refusals::default();
+        for langs in [&all[..33], &all[..]] {
+            let list = ranked(CATALOG, langs, &mac, &r);
+            assert_eq!(list.len(), CATALOG.len());
+            assert!(list[0].recommended);
+            assert!(list[1..].iter().all(|r| !r.recommended));
+            let rec = recommend(CATALOG, langs, &mac, &r).unwrap();
+            assert_eq!(rec.entry.name, list[0].name);
+            let most = CATALOG
+                .iter()
+                .map(|e| langs.iter().filter(|l| e.languages.contains(l)).count())
+                .max()
+                .unwrap();
+            let offered = |n: &str| {
+                let e = CATALOG.iter().find(|e| e.name == n).unwrap();
+                langs.iter().filter(|l| e.languages.contains(l)).count()
+            };
+            assert_eq!(offered(list[0].name), most);
+            assert!(list.iter().all(|r| r.dots.len() == langs.len()));
+        }
+        let mut many: Vec<String> = all.iter().map(|l| l.to_string()).collect();
+        for k in many.len()..=MAX_LANGUAGES {
+            many.push(format!("x{k}"));
+        }
+        let many: Vec<&str> = many.iter().map(|l| l.as_str()).collect();
+        assert!(recommend(CATALOG, &many, &mac, &r).is_none());
+        let list = ranked(CATALOG, &many, &mac, &r);
+        assert_eq!(list.len(), CATALOG.len());
+        assert!(list.iter().all(|r| !r.recommended));
     }
 
     /// A release with no date is before any; a month and a day in it are
