@@ -2342,7 +2342,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-/* Documentation, Privacy and GitHub on one line, under the copyright */
+/* Documentation, Privacy, GitHub and Discord on one line, under the copyright */
 .pk-about-links {
   display: flex;
   flex-wrap: wrap;
