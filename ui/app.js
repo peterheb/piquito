@@ -5979,7 +5979,10 @@ function rowsHtml(f, rows, base, filling) {
    between the rows: how much speech it wrote nothing for, or how long it
    wrote too few words or the same ones over and over, and another model to
    try there (the design's "Transcript with a marker", 2026-12-10). Not a
-   row: rowEl and the search count .pk-seg alone. */
+   row: rowEl and the search count .pk-seg alone. Its button is out of the
+   tab order, as a line's are: Right reaches it along the line (lineKeys),
+   where each mark had been a Tab stop of its own in the transcript's one
+   (Peter, WebView2, 2026-12-19). */
 function passageHtml(k) {
   const time = clock(k.kinds.includes("gap") ? k.unheard : k.end - k.start),
     what = k.kinds.includes("gap")
@@ -5991,7 +5994,7 @@ function passageHtml(k) {
     `<div class="pk-unheard" data-t="${k.start}"><div class="pk-seg-times"><button class="pk-seg-t" type="button" tabindex="-1" ` +
     `aria-label="${esc(t("seg.play_from", { time: tc(k.start) }))}" aria-describedby="mark-${k.start}">${tc(k.start)}</button></div>` +
     `<p id="mark-${k.start}"><span class="pk-unheard-rule"></span><span>${esc(t(what, { time }))}</span>` +
-    `<button class="pk-unheard-try" type="button">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
+    `<button class="pk-unheard-try" type="button" tabindex="-1">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
   );
 }
 
