@@ -5411,6 +5411,10 @@ function inSight(el) {
    on where the scroll lands: the landing is found by halves, since the row
    rises a pixel for each pixel scrolled and its goal by at most that. */
 function bringRow(seg, behavior) {
+  // a row Only matches hides has no box: its rect is all zeros, which put
+  // the row at the rows' top and scrolled there; it stays where it is, as
+  // scrollIntoView left it
+  if (!seg.getClientRects().length) return;
   const tr = $("transcript"),
     box = tr.getBoundingClientRect(),
     r = seg.getBoundingClientRect(),
