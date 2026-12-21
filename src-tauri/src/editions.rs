@@ -436,7 +436,7 @@ pub const HYBRID_FAST: f64 = 120.0;
 /// speed, Entry::speed in this order): libpiquito's ED_NPU_COREML ...
 /// ED_CPU_PHONE. A CPU class holds the slowest device measured in it, an
 /// NPU's its reference device (the iPhone 16e for Core ML, the Galaxy S24
-/// Ultra for QNN; the 2B on Core ML still the M1 iPad Pro's).
+/// Ultra for QNN).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Class {
@@ -1925,8 +1925,9 @@ mod tests {
     /// The screens' list for German on a Mac: nano first, recommended as the
     /// smallest of the four with 5 units and 3 bolts (the list that showed
     /// nano at 4 dots above three 5-dot models before units), then by units,
-    /// bolts and download the others offered for German, Ultra's 580 MB
-    /// before GigaAM's 718 MB and the 2B's 2 bolts, then v2, which is not;
+    /// bolts and download the others offered for German, all at 3 bolts
+    /// (the 2B at the 16e's 82.6x): Ultra's 580 MB before GigaAM's 718 MB
+    /// and the 2B's 2,014 MB, then v2, which is not;
     /// on a four-core laptop, a small computer, nano for Chinese, which runs
     /// well there (21.7x on a Pi 5), and the 2B, more accurate at 5.3x, slow;
     /// and on the 7c, eight Arm cores and no NPU QNN runs on, also a small
@@ -1957,7 +1958,7 @@ mod tests {
         let units: Vec<Option<u8>> = list.iter().map(|r| r.dots[0].1).collect();
         assert_eq!(units, [Some(5), Some(5), Some(5), Some(5), None]);
         let bolts: Vec<u8> = list.iter().map(|r| r.bolts).collect();
-        assert_eq!(bolts, [3, 3, 3, 2, 3]);
+        assert_eq!(bolts, [3, 3, 3, 3, 3]);
         assert!(list.iter().all(|r| !r.slow));
         let laptop = Device {
             cores: 4,
