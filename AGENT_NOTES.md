@@ -141,12 +141,20 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   edition (the GPU's estimate where a transcriber is given one): models.json's
   class figure is the class's slowest device's, a Surface Pro 8's for every
   computer, so an M4 Pro or a 5090 showed every model at its floor. The
-  probe runs once, off the main thread, after the launch's adopt (desktop
-  start-up, the phones' Engine.adopt and pkapp_adopt), about 0.05 s on an
-  M4 Pro's CPU; its answer is kept in `models/speeds.json` under the engine's
-  version, CPU backend, GPU and logical CPUs, and measured again only when
-  one of those changes. Until it is done, or where it fails, the lists keep
-  models.json's figures. NPU editions keep models.json's, one reference
+  probe measures once a launch, on the thread that ran the launch's adopt
+  and right after it (desktop start-up, the phones' Engine.adopt and
+  pkapp_adopt, never a window's thread), about 0.05 s on an M4 Pro's CPU, so
+  that it times a CPU nothing else of the app's is using; a list ranked
+  before then only reads the kept answer back (`probe::load`), and never
+  starts a measurement. The answer is kept in `models/speeds.json` under the
+  engine's version, CPU backend, the GPU the probe measures on (libpiquito's
+  pk_probe_gpu_info, CUDA's or Vulkan's) and logical CPUs, and measured
+  again only when one of those changes. It is published once, whole (the
+  GPU's where one is measured), and every open list ranks again: the
+  desktop's on main.rs's "speeds" event, the phones' when the count
+  (Engine.speeds, pkapp_speeds) has moved, which they look at after the
+  launch's refresh, as a model list opens and as the app comes back. Until
+  then, or where it fails, the lists keep models.json's figures. NPU editions keep models.json's, one reference
   device's per NPU. Where it has run, the bolts a list shows weigh each
   model's speed against the fastest model offered for the person's
   languages (`editions::hybrid_bolts`, libpiquito's pk_probe_bolts and its

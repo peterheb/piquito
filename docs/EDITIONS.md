@@ -228,13 +228,15 @@ The speed probe's answer (`src-tauri/src/probe.rs`) is the core's second
 file in the models folder, `models/speeds.json`: the key it was measured
 under (libpiquito's version, its CPU backend, the GPU the probe measures a
 transcriber on, from `pk_probe_gpu_info`, the logical CPUs) and each
-transcriber's speed as times real time.
-`editions::speed` takes it over models.json's figure for a model run from
-its CPU edition; an NPU's edition keeps models.json's. A launch whose key
-matches reads it back rather than probing again, so the lists don't move
-with the probe's run-to-run spread; a new app, a new GPU or driver tier, or
-a new CPU count measures again. Deleting it is harmless: the next launch
-measures.
+transcriber's speed as times real time. `editions::speed` takes it over
+models.json's figure for a model run from its CPU edition; an NPU's
+edition keeps models.json's. A launch whose key matches reads it back
+rather than probing again, so the lists don't move with the probe's
+run-to-run spread; a new app, a new GPU or driver tier, or a new CPU count
+measures again. A ranking only reads it (`probe::load`); the measurement
+runs after the launch's adopt, on adopt's thread (`probe::measure`), so a
+list the phones rank before adopt doesn't start one while adopt loads
+models. Deleting it is harmless: the next launch measures.
 
 ## Refusals
 

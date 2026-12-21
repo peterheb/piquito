@@ -806,6 +806,9 @@ fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
 #[tauri::command]
 fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
     let dir = data_dir()?.join("models");
+    // the speeds the probe kept, where they hold here; never measured from a
+    // list (probe::load): that is the start-up thread's, after adopt
+    piquito_app::probe::load(&dir);
     let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
     Ok(editions::ranked(
         model::CATALOG,
@@ -3390,22 +3393,33 @@ fn main() {
                     scoped::open(&scoped::recording(&data, &i.id));
                 }
             }
+            // each answer of the speed probe's (probe.rs), read back or
+            // measured, told to the window, which ranks its lists again
+            let handle = app.handle().clone();
+            piquito_app::probe::on_publish(move || {
+                let _ = handle.emit("speeds", ());
+            });
             // files downloaded before 0.9.6 given their records, once, off
             // the window's thread (editions::adopt); then the speed probe
-            // (probe.rs), after them and after the GPU's probe, so that it
-            // times a CPU nothing else of the app's is using
+            // (probe::measure), on this thread after them and after the GPU's
+            // probe, so that it times a CPU nothing else of the app's is using
             if let Ok(data) = data_dir() {
                 std::thread::spawn(move || {
                     let dir = data.join("models");
                     editions::adopt(&dir);
                     editions::Device::this();
-                    piquito_app::probe::start(&dir);
+                    piquito_app::probe::measure(&dir);
                 });
             }
             // this computer as the model lists read it, its GPU probed (0.35
-            // to 0.39 s on a GB10), off the window's thread before a list asks
-            std::thread::spawn(|| {
+            // to 0.39 s on a GB10), and the speeds the probe kept, read back
+            // (probe::load), off the window's thread before a list asks
+            let data = data_dir().ok();
+            std::thread::spawn(move || {
                 editions::Device::this();
+                if let Some(data) = data {
+                    piquito_app::probe::load(&data.join("models"));
+                }
             });
             // the audio no transcript on the recent list needs, from runs
             // before; before the window opens, so none of this run's goes
