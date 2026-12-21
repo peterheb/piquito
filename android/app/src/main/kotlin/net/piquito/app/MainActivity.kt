@@ -764,6 +764,16 @@ class MainActivity : ComponentActivity() {
                                         words,
                                     )
                             },
+                    // the model at work, as the start screen's model button names it
+                    using =
+                        t.model
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { m ->
+                                Models.offers
+                                    .find { it.name == m }
+                                    ?.let { Models.label(resources, it.key) }
+                                    ?: m.substringAfterLast('/').substringBeforeLast('.')
+                            },
                     // and Clean where it was written so (app.js, statsHtml)
                     stats =
                         if (review && t.segments.isNotEmpty() && t.transcribed > 0)

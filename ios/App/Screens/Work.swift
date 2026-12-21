@@ -431,7 +431,11 @@ private struct Header: View {
                 // until the ring has progress: reading, the model loading, the first chunk
                 if t.running && !(t.step == .transcribing && t.done > 0) { Spinner() }
             }
-            if t.step == .done, let made = t.transcript?.model, !t.id.isEmpty { Made(model: made) }
+            if t.step == .done, let made = t.transcript?.model, !t.id.isEmpty {
+                Made(model: made)
+            } else if t.running || t.step == .stopped, !t.using.isEmpty {
+                NameLine(words: Models.shared.labelOf(t.using))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -459,6 +463,22 @@ private struct Header: View {
 /// the menu mends it; the model is in the stats under the transcript, since
 /// most people never change it. A model of one language
 /// says it; one with no language heard gives its name.
+/// The line under the name with no menu in it: while the recording is
+/// transcribed, the model doing it, as Made's words and in its place. The
+/// header keeps the height it has once the transcript is done, so that the
+/// strip and the rows under it stay where they are as it finishes: without
+/// the line the header was 62 while it ran and 71.7 once done, and the
+/// strip moved down 9.7 (the iPhone 17e Simulator, 2026-12-21).
+private struct NameLine: View {
+    let words: String
+
+    var body: some View {
+        Text(words).font(PkType.small.font(14)).lineLimit(1)
+            .foregroundStyle(Pk.inkMuted)
+            .frame(minHeight: 28)
+    }
+}
+
 private struct Made: View {
     let model: String
 

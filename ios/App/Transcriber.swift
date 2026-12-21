@@ -174,6 +174,23 @@ final class Transcriber {
 
     var running: Bool { step == .loading || step == .reading || step == .transcribing }
 
+    /// The model at work, from a run's first moment (runs): a catalog
+    /// model's name or the own file's path, for the line under the name
+    /// while it runs (Work's Header); the transcript's own word for its
+    /// model is what the screen gives once it is done.
+    private(set) var using = ""
+
+    /// What a run transcribes with: Transcribe again's model, else the one
+    /// in use (Models.usable), named as model() loads it.
+    private func runs(_ again: String?) -> String {
+        if let again { return again }
+        switch Models.shared.usable() {
+        case .own(let url): return url.path
+        case .catalog(let name): return name
+        case nil: return ""
+        }
+    }
+
     private var engine: Engine?
     /// what the engine was loaded from: a catalog model's name or the own file's path
     private(set) var loadedName: String?
@@ -580,6 +597,7 @@ final class Transcriber {
             again == nil
             ? url.path : Recents.shared.items.first { $0.id == self.id }?.path ?? url.path
         begin(named, url)
+        using = runs(again)
         let id = self.id
         let name = self.name
         // with the switch on (or, again, as the transcript had them) and the
