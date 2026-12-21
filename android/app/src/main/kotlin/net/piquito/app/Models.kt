@@ -498,7 +498,11 @@ object Models {
         thread(name = "models") {
             Editions.forgetOld(app)
             Engine.adopt(dir(app).path)
-            main.post { refresh(app) }
+            main.post {
+                refresh(app)
+                // the speed probe's answer, which adopt gave: the lists ranked with it
+                Speeds.check()
+            }
         }
     }
 

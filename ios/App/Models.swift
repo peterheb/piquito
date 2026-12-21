@@ -83,6 +83,9 @@ final class Models {
     private(set) var own: URL?
     /// whether there is a model to transcribe with (usable)
     private(set) var ready = false
+    /// the speed probe's answers as of the last look (Core.speeds): a list
+    /// ranked under an older count is ranked again (ranked reads it)
+    private(set) var speeds: UInt64 = 0
     /// a file of the person's own on its way in
     var copying: Copy?
     /// a word for the screen's toast once a model is in use: "English model ready"
@@ -201,9 +204,20 @@ final class Models {
         refresh()
     }
 
+    /// The speed probe's answers looked at again: where one has landed
+    /// since (pkapp_adopt's, after the records; one read back for a list
+    /// ranked before them), every view that lists models ranks them again.
+    /// From refresh and when the app comes back (Root); never waits for the
+    /// probe.
+    func checkSpeeds() {
+        let now = Core.speeds()
+        if now != speeds { speeds = now }
+    }
+
     /// The screen's state anew, from the core's view of the models folder
     /// and the defaults.
     func refresh() {
+        checkSpeeds()
         let views = (try? Core.catalog()) ?? []
         let all = views.map { Offer(entry: $0, partial: Downloads.shared.kept($0)) }
         offers = all.filter { $0.entry.retired_by == nil }

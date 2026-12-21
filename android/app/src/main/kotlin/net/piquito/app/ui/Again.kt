@@ -208,7 +208,7 @@ fun AgainSheet(
     var clean by remember { mutableStateOf(madeClean) }
     // a download asked for here: once its model is here, it runs (app.js, redoDownload)
     var waiting by remember { mutableStateOf<String?>(null) }
-    val ranked = remember(lang, offers) { rank(listOf(lang)) }
+    val ranked = remember(lang, offers, rank) { rank(listOf(lang)) }
     val writes = { name: String -> offers.find { it.name == name }?.clean == true }
     val styles = Redo.styles(ranked, whole, writes)
     val modelsFor = { c: Boolean -> Redo.models(ranked, made, styles, c, madeClean, writes) }

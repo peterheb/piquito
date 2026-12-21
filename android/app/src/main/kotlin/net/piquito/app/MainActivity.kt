@@ -185,8 +185,6 @@ class MainActivity : ComponentActivity() {
     private var managing by mutableStateOf(false)
     /** Add a model, Manage models' page, up: the system's back returns to Manage models. */
     private var adding by mutableStateOf(false)
-    /** The catalog ranked for languages on this phone, for the screens that list models. */
-    private val rank: (List<String>) -> List<Ranked> = { Models.ranked(this, it) }
     /**
      * Transcribe again's sheet, up (againOpen), from a mark (againMark: its passage first) or from
      * the transcript's menu (null); and Earlier versions' (Again.kt).
@@ -357,6 +355,12 @@ class MainActivity : ComponentActivity() {
         val t = Transcriber
         if (t.step == "done" && Recents.items.any { it.id == t.id })
             outState.putString("recent", t.id)
+    }
+
+    // back in front: a model list ranked before the speed probe's answer is ranked again
+    override fun onResume() {
+        super.onResume()
+        Speeds.check()
     }
 
     // the transcript's audio stops with the screen, but not for a turn or a
@@ -636,6 +640,13 @@ class MainActivity : ComponentActivity() {
         }
         // the recording that waited for a model, once there is one
         val setup = setup()
+        // the catalog ranked for languages on this phone, for the screens that list models:
+        // anew for each answer of the speed probe's (Speeds), which their lists key on; the
+        // count looked at as one opens
+        val speeds = Speeds.generation
+        val rank: (List<String>) -> List<Ranked> =
+            remember(speeds) { { langs -> Models.ranked(this@MainActivity, langs) } }
+        LaunchedEffect(setup, managing, adding, againOpen) { Speeds.check() }
         LaunchedEffect(setup, waiting) {
             val w = waiting
             if (!setup && w != null && t.step.isEmpty()) {

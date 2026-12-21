@@ -189,7 +189,11 @@ struct Root: View {
                 // if iOS ended the app meanwhile
                 Recents.shared.letGo()
             }
-            if phase == .active { Transcriber.shared.prepareIfNew() }
+            if phase == .active {
+                Transcriber.shared.prepareIfNew()
+                // a model list ranked before the speed probe's answer
+                Models.shared.checkSpeeds()
+            }
         }
         // the models folder put right (Models.start); a download a run before
         // began goes on; Core ML compiles a Neural Engine edition's encoder
