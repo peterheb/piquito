@@ -70,6 +70,20 @@ func words(_ key: String?, host: String = "") -> String {
     }
 }
 
+/// A model's names by its offer: the retired v3's its own, by its name,
+/// since its key is Parakeet Ultra's ("multilingual") and its row and its
+/// question had read "Parakeet Ultra" (the desktop's catalog.NAME); else its
+/// key's.
+func label(_ o: Offer) -> String {
+    o.name == retiredV3 ? L("catalog_parakeet_v3") : label(o.key)
+}
+
+func full(_ o: Offer) -> String {
+    o.name == retiredV3 ? L("catalog_parakeet_v3_full") : full(o.key)
+}
+
+private let retiredV3 = "parakeet-tdt-0.6b-v3"
+
 /// A catalog model's words, as the desktop's window has them (catalog.KEY).
 func label(_ key: String) -> String {
     switch key {
@@ -82,8 +96,9 @@ func label(_ key: String) -> String {
     }
 }
 
-/// A catalog model's full name, the model menu's rows (catalog.KEY.full):
-/// "Cohere Transcribe 2 Nano", where the menu's button says "Cohere nano".
+/// A catalog model's full name, a list's: the model menu's rows, Manage
+/// models' and the cards' (catalog.KEY.full): "Cohere Transcribe 2 Nano",
+/// where the menu's button and a sentence say "Cohere nano".
 func full(_ key: String) -> String {
     switch key {
     case "english": return L("catalog_english_full")

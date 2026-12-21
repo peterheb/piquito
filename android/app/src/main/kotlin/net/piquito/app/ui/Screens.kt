@@ -911,8 +911,12 @@ class WorkActions(
      * Try another model, its passage first; null where the screen offers none
      */
     val again: ((Mark?) -> Unit)? = null,
-    /** Earlier versions, where Transcribe again has replaced the transcript; null for none */
-    val versions: (() -> Unit)? = null,
+    /**
+     * The transcript's versions, where Transcribe again has replaced it (versionRows), listed in
+     * its menu; none for none. useVersion shows earlier version n in the one shown's place.
+     */
+    val versions: List<VersionRow> = emptyList(),
+    val useVersion: (Int) -> Unit = {},
 )
 
 /** The formats Share offers, the desktop's Save as's, in its order. */
@@ -1326,6 +1330,8 @@ private fun SpeakersLine(
     // found yet, it finds them (MainActivity.toggleSpeakers)
     val pressed = spk.on && (spk.present.isNotEmpty() || spk.busy)
     val menu = compact && pressed && spk.present.isNotEmpty() && !spk.busy
+    // all eight in use: the (i) after the switch, where a phone has the names' menu (Limit)
+    val limit = menu && spk.present.size >= Speakers.MOST
     var menuOpen by remember { mutableStateOf(false) }
     val state =
         stringResource(
@@ -1358,27 +1364,36 @@ private fun SpeakersLine(
         val v =
             if (spk.offered)
                 subcompose("switch") {
-                        Box {
-                            SpeakersSwitch(
-                                pressed,
-                                spk.busy,
-                                state,
-                                if (menu) ({ menuOpen = true }) else spk.toggle,
-                                menu = menu,
-                            )
-                            SpeakersMenu(menu && menuOpen, { menuOpen = false }, spk, find.who)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Box {
+                                SpeakersSwitch(
+                                    pressed,
+                                    spk.busy,
+                                    state,
+                                    if (menu) ({ menuOpen = true }) else spk.toggle,
+                                    menu = menu,
+                                )
+                                SpeakersMenu(menu && menuOpen, { menuOpen = false }, spk, find.who)
+                            }
+                            if (limit) Limit(40.dp, 32.dp)
                         }
                     }
                     .first()
                     .measure(loose.copy(maxWidth = c.maxWidth - gap - 40.dp.roundToPx()))
             else null
         val field = width.roundToPx()
-        val beside = !alone && (v?.let { it.width + gap } ?: 0) + field <= c.maxWidth
+        // the (i)'s 34 dp come out of the field where the line is short of them, up to 40, which
+        // still shows "Find" whole
+        val room = c.maxWidth - (v?.let { it.width + gap } ?: 0)
+        val beside = !alone && field - (if (limit) 40.dp.roundToPx() else 0) <= room
         // one field at either width, which keeps the keys when a search
         // makes it too wide to stay beside the switch, or the keyboard needs the room
         val f =
             if (beside || opened || alone) {
-                val w = if (beside) field else c.maxWidth
+                val w = if (beside) minOf(field, room) else c.maxWidth
                 subcompose("field") {
                         FindField(
                             find,
@@ -1447,9 +1462,10 @@ private fun SpeakersLine(
 
 /**
  * Under a finished transcript's name, its language, a menu: Transcribe again with the whole
- * recording, and Earlier versions where it replaced one (iOS: Made; the desktop's Transcribe again…
- * and name menu, app.js versionsMenu). The language stays on screen because a wrong one is the
- * likeliest bad transcript and this menu mends it; the model is in the stats under the transcript.
+ * recording, and under a line the transcript's versions where it replaced one, the one shown
+ * checked, each a choice of two lines (iOS: Made; the desktop's name menu, app.js nameMenu). The
+ * language stays on screen because a wrong one is the likeliest bad transcript and this menu mends
+ * it; the model is in the stats under the transcript.
  */
 @Composable
 private fun Made(words: String, said: String, a: WorkActions) {
@@ -1472,10 +1488,27 @@ private fun Made(words: String, said: String, a: WorkActions) {
                 open = false
                 again(null)
             }
-            a.versions?.let { v ->
-                Item(stringResource(R.string.versions_title), null) {
+            if (a.versions.isNotEmpty()) {
+                MenuLine()
+                for (v in a.versions) Item(
+                    v.title,
+                    null,
+                    hint =
+                        if (v.now) {
+                            {
+                                Icon(
+                                    Icons.check,
+                                    null,
+                                    tint = p.ink,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        } else null,
+                    selected = v.now,
+                    note = AnnotatedString(v.line),
+                ) {
                     open = false
-                    v()
+                    if (!v.now) a.useVersion(v.n)
                 }
             }
         }

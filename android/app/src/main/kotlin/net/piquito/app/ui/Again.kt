@@ -1,8 +1,9 @@
 package net.piquito.app.ui
 
+import android.content.Context
+import android.icu.text.ListFormatter
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -399,9 +400,7 @@ fun AgainSheet(
                     )
             }
             // the transcript shown: that it is kept, and by whom it was made
-            val maker =
-                offers.find { it.name == made }?.let { Models.label(res, it.key) }
-                    ?: made.substringAfterLast('/').removeSuffix(".pkf")
+            val maker = Models.labelOf(res, made, offers)
             // its way said where the whole recording may be written the other
             Text(
                 stringResource(
@@ -507,115 +506,72 @@ fun AgainSheet(
     }
 }
 
+/** A version as the transcript's menu gives it: n its index among the earlier ones, -1 shown. */
+class VersionRow(val n: Int, val title: String, val line: String, val now: Boolean)
+
 /**
- * Earlier versions (the desktop's app.js, versionsMenu; the 1.0 review's sheet): the transcript
- * shown, then those Transcribe again replaced, newest first, each a choice row with its model, and
- * Clean where it was written so, when it was made and the passages heard again in it; one tapped is
- * shown in its place, which is kept where it was (Engine.useVersion). Android's frame: no close
- * button, back, a swipe or a tap outside closes it.
+ * The transcript's versions, as its menu lists them under Transcribe again (the desktop's app.js,
+ * versionItems): the one shown, checked, then those Transcribe again replaced, newest first, each
+ * by its model, and Clean where it was written so, with when it was made, and "partly by" the
+ * models that heard passages of it again (heardAgain). They were a sheet of their own, Earlier
+ * versions, one step further than the desktop's menu, which lists them in it, and a phone's menu
+ * has the room for the few a transcript has.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun VersionsSheet(
+fun versionRows(
+    context: Context,
     made: String,
     /** whether the transcript shown was written clean (Transcriber.clean) */
     madeClean: Boolean,
     passages: List<Passage>,
     earlier: List<Earlier>,
     offers: List<Offer>,
-    compact: Boolean,
-    onPick: (Int) -> Unit,
-    onClose: () -> Unit,
-) {
-    val p = pk
-    val context = LocalContext.current
+): List<VersionRow> {
     val res = context.resources
-    val nameOf = { m: String ->
-        offers.find { it.name == m }?.let { Models.label(res, it.key) }
-            ?: m.substringAfterLast('/').removeSuffix(".pkf")
-    }
+    val nameOf = { m: String -> Models.labelOf(res, m, offers) }
     // a version's model, and Clean where it was written so (app.js, madeBy):
     // two versions of one model may differ in that alone
     val madeBy = { m: String, clean: Boolean ->
         if (clean) nameOf(m) + DOT + res.getString(R.string.models_clean) else nameOf(m)
     }
     val heard = { ps: List<Passage> ->
-        ps.map {
-            res.getString(
-                R.string.versions_passage,
-                nameOf(it.model),
-                res.getString(R.string.versions_range, clock(it.start), clock(it.end)),
-            )
-        }
-    }
-    val row =
-        @Composable { title: String, lines: List<String>, now: Boolean, onClick: (() -> Unit)? ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .then(if (now) Modifier.border(2.dp, p.ink, Corner) else Modifier)
-                    .then(
-                        if (onClick != null)
-                            Modifier.control(
-                                Corner,
-                                p.surface,
-                                role = Role.RadioButton,
-                                onClick = onClick,
-                            )
-                        else Modifier.background(if (now) p.ground else p.surface, Corner)
-                    )
-                    .semantics { selected = now }
-                    .padding(Space.space3),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Box(Modifier.padding(top = Space.space1)) { ChoiceRadio(now) }
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(Space.space1),
-                ) {
-                    Text(
-                        title,
-                        style = Type.body.copy(fontSize = 17.sp, fontWeight = FontWeight.W700),
-                        color = p.ink,
-                    )
-                    Text(lines.joinToString(DOT), style = Type.small, color = p.inkMuted)
-                }
-            }
-        }
-    PkSheet(compact, onClose) { edge ->
-        Column(
-            Modifier.fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(start = edge, end = edge, bottom = Space.space4)
-        ) {
-            SheetTitle(stringResource(R.string.versions_title))
-            Column(
-                Modifier.padding(top = Space.space3).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(Space.space2),
-            ) {
-                row(
-                    madeBy(made, madeClean),
-                    listOf(res.getString(R.string.versions_now)) + heard(passages),
-                    true,
-                    null,
+        val by = ps.map { nameOf(it.model) }.distinct()
+        if (by.isEmpty()) emptyList()
+        else
+            listOf(
+                res.getString(
+                    R.string.versions_partly,
+                    ListFormatter.getInstance(res.configuration.locales[0]).format(by),
                 )
-                for ((n, v) in earlier.withIndex().sortedByDescending { it.value.finished }) row(
-                    madeBy(v.model, v.clean),
-                    listOf(
-                        DateUtils.formatDateTime(
-                            context,
-                            v.finished * 1000,
-                            DateUtils.FORMAT_SHOW_DATE or
-                                DateUtils.FORMAT_SHOW_TIME or
-                                DateUtils.FORMAT_ABBREV_MONTH,
-                        )
-                    ) + heard(v.passages),
-                    false,
-                ) {
-                    onPick(n)
-                }
-            }
-        }
+            )
     }
+    val shown =
+        VersionRow(
+            -1,
+            madeBy(made, madeClean),
+            (listOf(res.getString(R.string.versions_now)) + heard(passages)).joinToString(DOT),
+            true,
+        )
+    return listOf(shown) +
+        earlier
+            .withIndex()
+            .sortedByDescending { it.value.finished }
+            .map { (n, v) ->
+                VersionRow(
+                    n,
+                    madeBy(v.model, v.clean),
+                    (listOf(
+                            DateUtils.formatDateTime(
+                                context,
+                                v.finished * 1000,
+                                DateUtils.FORMAT_SHOW_DATE or
+                                    DateUtils.FORMAT_SHOW_TIME or
+                                    DateUtils.FORMAT_ABBREV_MONTH,
+                            )
+                        ) + heard(v.passages))
+                        .joinToString(DOT),
+                    false,
+                )
+            }
 }
 
 /**

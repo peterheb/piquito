@@ -76,7 +76,6 @@ import net.piquito.app.ui.SpeakerCard
 import net.piquito.app.ui.SpeakersView
 import net.piquito.app.ui.Timebase
 import net.piquito.app.ui.UndoToast
-import net.piquito.app.ui.VersionsSheet
 import net.piquito.app.ui.Work
 import net.piquito.app.ui.WorkActions
 import net.piquito.app.ui.findIn
@@ -84,6 +83,7 @@ import net.piquito.app.ui.firstTurns
 import net.piquito.app.ui.pk
 import net.piquito.app.ui.shownRows
 import net.piquito.app.ui.turnsOf
+import net.piquito.app.ui.versionRows
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -250,6 +250,7 @@ class Shots {
         locate: Boolean = false,
         marks: List<Mark> = emptyList(),
         a: WorkActions = actions,
+        made: Pair<String, String>? = null,
     ) =
         Work(
             name = name,
@@ -274,6 +275,7 @@ class Shots {
             hits = if (step == "done") findIn(rows, find.query) else emptyList(),
             a = a,
             marks = marks,
+            made = made,
         )
 
     // the catalog as model.rs has it, nothing downloaded, or the English model here
@@ -1545,12 +1547,21 @@ class Shots {
         }
     }
 
-    // a phone has no names over the transcript: Who's speaking finds them
+    // a phone has no names over the transcript: the Speakers menu finds them
     @Test
     fun speakersFindWho() {
         val asked = ArrayList<Int>()
-        shot("speakers-find-who", false, act = whoDialog) { talk(onFind = { asked += it }) }
-        compose.onNodeWithText("Find where Speaker 2 speaks").performClick()
+        shot(
+            "speakers-find-who",
+            false,
+            act = {
+                compose.onNodeWithText("Speakers").performClick()
+                compose.onNode(isPopup())
+            },
+        ) {
+            talk(onFind = { asked += it })
+        }
+        compose.onNodeWithContentDescription("Speaker 2: find where they speak").performClick()
         assertEquals(listOf(2), asked)
     }
 
@@ -1755,10 +1766,17 @@ class Shots {
     fun speakersEightWide() =
         shot("speakers-eight", false, wide = true) { talk(rows = eight, bar = eightBar) }
 
-    // a phone's: the note at Who's speaking's foot, where New speaker is off
+    // a phone's at eight: Who's speaking without New speaker, and the (i) after the switch, whose
+    // note was at the foot of it
     @Test
-    fun speakersEightWho() =
+    fun speakersEightWho() {
         shot("speakers-eight-who", false, act = whoDialog) { talk(rows = eight, bar = eightBar) }
+        compose.onNodeWithText("New speaker").assertDoesNotExist()
+    }
+
+    @Test
+    fun speakersLimitPhone() =
+        shot("speakers-limit", false, act = limitNote) { talk(rows = eight, bar = eightBar) }
 
     @Test
     fun speakersLimit() =
@@ -2234,12 +2252,12 @@ class Shots {
 
     // Transcribe again (Again.kt): a mark between the rows, 1:12 of speech with no words, and the
     // transcript's More with Transcribe again in it; the sheet from the mark, its passage, and from
-    // the menu, the whole recording; a model downloading for it; and Earlier versions. The models
+    // the menu, the whole recording; a model downloading for it; and the menu's versions. The
+    // models
     // and their error rates are models.json's (2026-12-08): English all five dots
     private val unheard =
         listOf(Mark(segments[3].start - 0.2, segments[3].start + 72.0, 72.0, listOf("gap")))
-    private val againWork =
-        WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, again = {}, versions = {})
+    private val againWork = WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, again = {})
 
     private fun redoOffer(
         name: String,
@@ -2401,22 +2419,52 @@ class Shots {
     fun againXa() =
         shot("again-passage", false, xa = true, act = sheetUp) { againSheet(unheard[0]) }
 
+    // the language's menu with the versions: Ultra's, three passages heard again by Cohere 2B, and
+    // two earlier ones
     @Test
     fun againVersions() =
-        shot("again-versions", false, act = sheetUp) {
-            work("done", 1.0, a = againWork)
-            VersionsSheet(
-                "cohere-transcribe-2.0-nano",
-                true,
-                listOf(Passage(40.0, 112.0, "cohere-transcribe-2.0-nano")),
-                listOf(
-                    Earlier("cohere-transcribe-2.0-nano", 1_765_400_000, emptyList()),
-                    Earlier("parakeet-tdt-0.6b-v2", 1_765_300_000, emptyList()),
-                ),
-                redoOffers,
-                compact = true,
-                {},
-                {},
+        shot(
+            "again-versions",
+            false,
+            act = {
+                compose.onNodeWithText("English").performClick()
+                compose.onNode(isPopup())
+            },
+        ) {
+            val rows =
+                versionRows(
+                    LocalContext.current,
+                    "parakeet-ultra",
+                    false,
+                    listOf(
+                        Passage(151.4, 164.2, "cohere-transcribe-2.0"),
+                        Passage(310.0, 322.5, "cohere-transcribe-2.0"),
+                        Passage(498.1, 507.9, "cohere-transcribe-2.0"),
+                    ),
+                    listOf(
+                        Earlier("cohere-transcribe-2.0-nano", 1_765_400_000, emptyList(), true),
+                        Earlier("parakeet-tdt-0.6b-v2", 1_765_300_000, emptyList()),
+                    ),
+                    redoOffers,
+                )
+            work(
+                "done",
+                1.0,
+                a =
+                    WorkActions(
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        { _, _ -> },
+                        {},
+                        {},
+                        again = {},
+                        versions = rows,
+                    ),
+                made = "English" to "Language: English",
             )
         }
 }

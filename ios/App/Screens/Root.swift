@@ -111,13 +111,9 @@ struct Root: View {
         ) {
             SpeakerCard(n: $0.id).presentationBackground(Pk.ground)
         }
-        // Transcribe again, from a mark or the model's menu under the name,
-        // and the transcript's earlier versions
+        // Transcribe again, from a mark or the model's menu under the name
         .sheet(item: Binding(get: { s.again }, set: { s.again = $0 })) {
             AgainSheet(open: $0).presentationBackground(Pk.ground)
-        }
-        .sheet(isPresented: Binding(get: { s.versions }, set: { s.versions = $0 })) {
-            VersionsSheet().presentationBackground(Pk.ground)
         }
         // Saved speakers, from the Speakers menu and the line under the strip
         .sheet(

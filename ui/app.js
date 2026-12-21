@@ -684,7 +684,9 @@ function modelLabel(long) {
 }
 
 /* a catalog model's name and what it transcribes, in the window's words;
-   and its full name, the model menu's (Cohere Transcribe 2 Nano) */
+   and its full name (Cohere Transcribe 2 Nano), the one a list of models
+   gives it: the model menu's, Manage models' and the cards'. The short
+   name (Cohere nano) is the header's button's and a sentence's. */
 const labelOf = (m) => t(`catalog.${m.key}`);
 const aboutOf = (m) => t(`catalog.${m.key}.about`);
 const fullOf = (m) => t(`catalog.${m.key}.full`);
@@ -1059,7 +1061,7 @@ function cardHtml(r, o = {}) {
     (o.group
       ? `<input type="radio" name="${o.group}" value="${m.name}"${o.on ? " checked" : ""}${o.disabled ? " disabled" : ""} aria-describedby="${id}">`
       : "") +
-    `<span class="pk-name">${esc(labelOf(m))}</span>` +
+    `<span class="pk-name">${esc(fullOf(m))}</span>` +
     `<span class="pk-stamp">${esc(stamp)}</span>` +
     `<span class="pk-desc" id="${id}"><span class="pk-by">${by}</span>` +
     `<span class="pk-l3">${o.line != null ? esc(o.line) : rankHtml(r)}${marks}</span>` +
@@ -1388,11 +1390,11 @@ function renderManage() {
             ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
             : "") +
           `<button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>`
-        : moreBtn(m.name, labelOf(m));
+        : moreBtn(m.name, fullOf(m));
       return (
         `<li><label class="pk-mrow${on ? " is-on" : ""}">` +
         `<input type="radio" name="here" value="${m.name}"${on ? " checked" : ""}${d ? " disabled" : ""} aria-describedby="${id}">` +
-        `<span class="pk-name">${esc(labelOf(m))}</span>` +
+        `<span class="pk-name">${esc(fullOf(m))}</span>` +
         `<span class="pk-stamp">${esc(sizeOf(m.bytes))}</span>` +
         `<span class="pk-mrow-acts">${acts}</span>` +
         `<span class="pk-mrow-sub" id="${id}">${sub}</span>` +
@@ -1417,8 +1419,8 @@ function renderManage() {
     const got = { got: num(mb(m.partial)), total: num(mb(m.bytes)) };
     rows.push(
       `<li><div class="pk-mrow is-part"><span class="pk-mrow-pad"></span>` +
-        `<span class="pk-name">${esc(labelOf(m))}</span><span class="pk-stamp"></span>` +
-        `<span class="pk-mrow-acts">${moreBtn(m.name, labelOf(m), true)}</span>` +
+        `<span class="pk-name">${esc(fullOf(m))}</span><span class="pk-stamp"></span>` +
+        `<span class="pk-mrow-acts">${moreBtn(m.name, fullOf(m), true)}</span>` +
         `<span class="pk-mrow-sub pk-small">${esc(t("manage.paused", got))}</span></div></li>`,
     );
   }
@@ -2571,14 +2573,15 @@ const madeWhen = (secs) =>
     minute: "2-digit",
   });
 
-/* the passages another model heard again in a version, each said so */
-const heardAgain = (passages) =>
-  (passages || []).map((p) =>
-    t("versions.passage", {
-      model: nameOfModel(p.model),
-      range: `${clock(p.start)}\u2013${clock(p.end)}`,
-    }),
-  );
+/* that another model heard passages of a version again, and which: "partly
+   by Cohere 2B". Each passage with its times, "Cohere 2B for 3:24-4:36", made
+   the line under the version's model several times as long as the model's
+   name once two or three were heard again; where they are is the
+   transcript's to show. */
+const heardAgain = (passages) => {
+  const by = [...new Set((passages || []).map((p) => nameOfModel(p.model)))];
+  return by.length ? [t("versions.partly", { models: listOf(by) })] : [];
+};
 
 /* a version's model, and Clean where it was written so (recent.rs, Shown):
    two versions of one model may differ in that alone */
@@ -2589,10 +2592,10 @@ const madeBy = (model, clean) =>
 
 /* Beside a finished transcript's name, its menu: Transcribe again, and
    under it the versions Transcribe again kept, the one shown checked, to
-   switch between (the phones' Made, whose Earlier versions is a sheet of
-   its own). Transcribe again was a button in the header, the widest there,
-   between Copy and Save as, for something done seldom: at 480 px it put
-   Save as past the window's edge, and it left the name less room. */
+   switch between (the phones' Made has them so too). Transcribe again was
+   a button in the header, the widest there, between Copy and Save as, for
+   something done seldom: at 480 px it put Save as past the window's edge,
+   and it left the name less room. */
 function nameMenu(anchor, keys) {
   const f = current();
   if (!f || !f.recentId) return;
@@ -6327,6 +6330,40 @@ const recd = (f, n) =>
     : "";
 const recdName = (f, n) =>
   isRecd(f, n) ? t("voices.recd_name", { name: nameOf(f, n) }) : nameOf(f, n);
+/* The mark's words where the keys bring the focus to a name that has it
+   (Tab along the legend, the arrows along a turn's line or the Speakers
+   menu): its title shows only under the mouse, so to the keys the mark
+   said nothing. A bubble by the mark, inside the window, until the focus
+   moves, anything scrolls, or Escape. A reader of the screen has the words
+   in the name's label already (recdName), so the bubble is hidden from it. */
+const markTip = document.createElement("div");
+markTip.className = "pk-tip";
+markTip.hidden = true;
+markTip.setAttribute("aria-hidden", "true");
+document.body.append(markTip);
+document.addEventListener("focusin", (e) => {
+  const mark = e.target.querySelector?.(".pk-recd-w");
+  markTip.hidden = !mark || !e.target.matches(":focus-visible");
+  if (markTip.hidden) return;
+  markTip.textContent = mark.title;
+  const r = mark.getBoundingClientRect(),
+    w = markTip.offsetWidth,
+    h = markTip.offsetHeight,
+    below = r.bottom + 6 + h <= innerHeight - 8;
+  markTip.style.left =
+    Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) +
+    "px";
+  markTip.style.top = (below ? r.bottom + 6 : r.top - 6 - h) + "px";
+});
+document.addEventListener("focusout", () => (markTip.hidden = true));
+addEventListener("scroll", () => (markTip.hidden = true), true);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Escape") markTip.hidden = true;
+  },
+  true,
+);
 const nameBtn = (f, i) => {
   const n = f.segments[i].speaker,
     name = nameOf(f, n),

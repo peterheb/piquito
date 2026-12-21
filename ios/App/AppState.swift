@@ -72,8 +72,6 @@ final class AppState {
     var manageAdding = false
     /// Transcribe again's sheet, up for the transcript shown (Again)
     var again: Again.Open?
-    /// the transcript's earlier versions, its sheet up
-    var versions = false
     /// a file to pick: a recording, a model file, or the recording of the
     /// transcript open found again (Locate…)
     var pick: Pick?
