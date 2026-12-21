@@ -203,7 +203,18 @@ fn loaded() -> &'static Mutex<HashMap<PathBuf, bool>> {
 /// list that comes before the models folder's records (editions::adopt)
 /// reads, and measure, after them, measures. Reads once a run: the file
 /// changes only where this run measures, which gives its own answer.
+/// Nothing where this side's RawResult is not the library's (same_layout),
+/// as measured does: the lists keep models.json's figures there, kept ones
+/// included.
 pub fn load(dir: &Path) -> bool {
+    load_if(dir, same_layout())
+}
+
+/// load, where same says whether this side's RawResult is the library's
+fn load_if(dir: &Path, same: bool) -> bool {
+    if !same {
+        return false;
+    }
     let Ok(mut loaded) = loaded().lock() else {
         return false;
     };
@@ -406,6 +417,28 @@ mod tests {
         assert!(!load(&other));
         assert_eq!(generation(), before + 1);
         let _ = std::fs::remove_dir_all(&other);
+    }
+
+    /// Where this side's RawResult is not the library's, load publishes
+    /// nothing, kept speeds under this device's key included, and the lists
+    /// keep models.json's figures, as where measured skips the probe.
+    #[test]
+    fn a_different_layout_reads_nothing_back() {
+        let _one = serial();
+        let dir = folder("layout");
+        let marked = Kept {
+            key: key().to_string(),
+            speeds: vec![Probed {
+                model: "parakeet-ultra".into(),
+                x: 0.25, // a mark no other test publishes
+            }],
+        };
+        std::fs::write(kept_in(&dir), serde_json::to_vec(&marked).unwrap()).unwrap();
+        let before = generation();
+        assert!(!load_if(&dir, false));
+        assert_eq!(generation(), before);
+        assert_ne!(speeds(), marked.speeds);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// on_publish's listener hears each answer
