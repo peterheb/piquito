@@ -136,6 +136,22 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   one set, and Manage models offers whichever is missing.
 - **Lists** show the recommended models first (Cohere nano, the 2B,
   Parakeet Ultra) and Parakeet v2 last; v3 is retired, its place Ultra's.
+- **Speed** in the lists and the recommendation is libpiquito's speed probe
+  (`src-tauri/src/probe.rs`, core/probe.h) for a model run from its CPU
+  edition (the GPU's estimate where a transcriber is given one): models.json's
+  class figure is the class's slowest device's, a Surface Pro 8's for every
+  computer, so an M4 Pro or a 5090 showed every model at its floor. The
+  probe runs once, off the main thread, after the launch's adopt (desktop
+  start-up, the phones' Engine.adopt and pkapp_adopt), about 0.05 s on an
+  M4 Pro's CPU; its answer is kept in `models/speeds.json` under the engine's
+  version, CPU backend, GPU and logical CPUs, and measured again only when
+  one of those changes. Until it is done, or where it fails, the lists keep
+  models.json's figures. NPU editions keep models.json's, one reference
+  device's per NPU. Where it has run, the bolts a list shows weigh each
+  model's speed against the fastest model offered for the person's
+  languages (`editions::hybrid_bolts`, libpiquito's pk_probe_bolts and its
+  tests/hybrid.tsv); "runs well", which the recommendation asks, stays
+  20x on that speed, and so does a row's "slow".
 
 A download can be paused. One that stops keeps what it has and asks only
 for the rest (an HTTP range request); after a lost connection it tries again

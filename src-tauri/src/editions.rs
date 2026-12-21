@@ -95,6 +95,21 @@ pub struct Device {
     /// reports a little under 8.
     #[serde(default)]
     pub memory: u32,
+    /// Each transcriber's speed the speed probe measured here (probe.rs),
+    /// which speed takes over models.json's for a model run from its CPU
+    /// edition; none where the probe has not run. The platforms do not send
+    /// it: the core attaches what it measured (Device::probed).
+    #[serde(default)]
+    pub probed: Vec<Probed>,
+}
+
+/// A transcriber's speed the probe measured on this device, as times real
+/// time: libpiquito's ed_probed, the estimate of core/probe.h (the GPU's
+/// where one is adopted and the model fits it, else the CPU's).
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct Probed {
+    pub model: String,
+    pub x: f64,
 }
 
 /// libpiquito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
@@ -118,6 +133,7 @@ impl Device {
                 (major, minor) => format!(" {major}.{minor}"),
             };
             Device {
+                probed: Vec::new(),
                 here: format!(
                     "{system}{version} {}{}",
                     env!("CARGO_PKG_VERSION"),
@@ -141,6 +157,17 @@ impl Device {
                 memory: 0,
             }
         })
+    }
+}
+
+impl Device {
+    /// This device with the speeds the probe has measured on it so far
+    /// (probe::speeds), for the lists: none until it has run.
+    pub fn probed(&self) -> Device {
+        Device {
+            probed: crate::probe::speeds(),
+            ..self.clone()
+        }
     }
 }
 
@@ -397,9 +424,19 @@ pub const BOLT_3: f64 = 60.0;
 pub const BOLT_2: f64 = 20.0;
 pub const RUNS_WELL: u8 = 2;
 
+/// libpiquito's PK_PROBE_HYBRID_3, _2 and _FAST (core/probe.h): the bolts a list
+/// shows for a model at 60% of the list's fastest or more are 3, at 30% 2,
+/// else 1, never fewer than 2 at HYBRID_FAST times real time
+/// (hybrid_bolts).
+pub const HYBRID_3: f64 = 0.60;
+pub const HYBRID_2: f64 = 0.30;
+pub const HYBRID_FAST: f64 = 120.0;
+
 /// The classes of device a model's speed is measured on (models.json's
 /// speed, Entry::speed in this order): libpiquito's ED_NPU_COREML ...
-/// ED_CPU_PHONE. Each holds the slowest device measured in it.
+/// ED_CPU_PHONE. A CPU class holds the slowest device measured in it, an
+/// NPU's its reference device (the iPhone 16e for Core ML, the Galaxy S24
+/// Ultra for QNN; the 2B on Core ML still the M1 iPad Pro's).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Class {
@@ -431,7 +468,10 @@ pub fn class(ed: &Edition, d: &Device) -> Class {
     }
 }
 
-/// e's speed on d from its edition ed, as times real time: its class's
+/// e's speed on d from its edition ed, as times real time: for the CPU's
+/// edition the probe's speed for e where d has one (d.probed), which tells
+/// a class's devices apart (an M4 Pro's CPU runs GigaAM at 146x where the
+/// computer class's figure is the Surface Pro 8's 27.7x), else its class's
 /// figure; 0 where it has none, or where ed is an NPU's on a device with
 /// less memory than it asks (fast_memory), whose speed there is not known.
 /// libpiquito's ed_speed.
@@ -439,13 +479,17 @@ pub fn speed(e: &Entry, ed: &Edition, d: &Device) -> f64 {
     if ed.npu() && ed.fast_memory > 0 && d.memory > 0 && d.memory < ed.fast_memory {
         return 0.0;
     }
+    if !ed.npu() {
+        if let Some(p) = d.probed.iter().find(|p| p.x > 0.0 && p.model == e.name) {
+            return p.x;
+        }
+    }
     e.speed[class(ed, d) as usize]
 }
 
-/// e's speed on d from its edition ed, as bolts, 1 to 3: speed as BOLT_3
-/// and BOLT_2 count it, 1 where it is 0. libpiquito's ed_bolts.
-pub fn bolts(e: &Entry, ed: &Edition, d: &Device) -> u8 {
-    let x = speed(e, ed, d);
+/// x times real time as bolts, 1 to 3: 3 at BOLT_3 or more, 2 at BOLT_2,
+/// else 1
+fn absolute(x: f64) -> u8 {
     if x >= BOLT_3 {
         3
     } else if x >= BOLT_2 {
@@ -453,6 +497,44 @@ pub fn bolts(e: &Entry, ed: &Edition, d: &Device) -> u8 {
     } else {
         1
     }
+}
+
+/// e's speed on d from its edition ed, as bolts, 1 to 3: speed as BOLT_3
+/// and BOLT_2 count it, 1 where it is 0. Absolute, so that "runs well"
+/// means the same on every device: recommend asks it, and the lists' slow.
+/// libpiquito's ed_bolts.
+pub fn bolts(e: &Entry, ed: &Edition, d: &Device) -> u8 {
+    absolute(speed(e, ed, d))
+}
+
+/// The bolts a list shows for a model at x times real time beside the
+/// fastest of the list's models at max_x: 3 at HYBRID_3 of max_x or more,
+/// 2 at HYBRID_2, else 1; never more than 2 under BOLT_2 nor fewer than 2
+/// at HYBRID_FAST, and 1 under real time; where max_x is 0 or less, x's
+/// absolute bolts. Every model of nano, Ultra, GigaAM and the 2B is 3 on an
+/// M4 Pro's CPU at BOLT_2 and BOLT_3 alone, and 1 on a Pi 3B+'s; here 3 3 2
+/// 1 and 2 2 1 1 (libpiquito's docs/PROBE.md). libpiquito's
+/// pk_probe_bolts, held to its tests/hybrid.tsv.
+pub fn hybrid_bolts(x: f64, max_x: f64) -> u8 {
+    if max_x <= 0.0 {
+        return absolute(x);
+    }
+    let mut b = if x >= HYBRID_3 * max_x {
+        3
+    } else if x >= HYBRID_2 * max_x {
+        2
+    } else {
+        1
+    };
+    if x < 1.0 {
+        b = 1;
+    } else if x < BOLT_2 && b == 3 {
+        b = 2;
+    }
+    if x >= HYBRID_FAST && b == 1 {
+        b = 2;
+    }
+    b
 }
 
 /// e's accuracy in a language in units, 0 to 5: 5 less the lines of 1,
@@ -739,7 +821,9 @@ pub struct Ranked {
     /// The languages of the list it alone is offered for, of the catalog:
     /// no meter is drawn there ("The only model for ...")
     pub only: Vec<String>,
-    /// Its speed here, 1 to 3 (bolts), from the edition this device runs
+    /// Its speed here, 1 to 3, from the edition this device runs: where the
+    /// probe has run (d.probed), beside the fastest of the models offered
+    /// for one of the languages (hybrid_bolts); else bolts'
     pub bolts: u8,
     /// Its download here, the files of the edition this device runs
     pub bytes: u64,
@@ -753,12 +837,24 @@ pub struct Ranked {
 /// recommended model first, then those offered for more of the languages
 /// (the first language breaking a tie), then the more accurate (accuracy:
 /// units in the first language, then over the others), then the more
-/// bolts, then the smaller download, then the catalog's order.
+/// bolts it shows, then the smaller download, then the catalog's order.
+/// Where the probe has run on d, the bolts it shows weigh each model's
+/// speed against the fastest of those offered for one of the languages,
+/// the rows the screens draw bolts on (hybrid_bolts); slow stays bolts'.
 pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> Vec<Ranked> {
     let rec = recommend(catalog, languages, d, r);
     let rec_bolts = rec
         .as_ref()
         .map_or(0, |p| bolts(p.entry, choose(p.entry, d, r), d));
+    let max_x = if d.probed.is_empty() {
+        0.0
+    } else {
+        catalog
+            .iter()
+            .filter(|e| covers(e, languages) != 0)
+            .map(|e| speed(e, choose(e, d, r), d))
+            .fold(0.0, f64::max)
+    };
     let mut list: Vec<(&Entry, u64, Ranked)> = catalog
         .iter()
         .map(|e| {
@@ -780,7 +876,13 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 .map(|l| l.to_string())
                 .collect();
             let rec = rec.as_ref().filter(|p| std::ptr::eq(p.entry, e));
-            let bolts = bolts(e, choose(e, d, r), d);
+            let ed = choose(e, d, r);
+            let bolts = bolts(e, ed, d);
+            let shown = if d.probed.is_empty() {
+                bolts
+            } else {
+                hybrid_bolts(speed(e, ed, d), max_x)
+            };
             let covers = covers(e, languages);
             let ranked = Ranked {
                 name: e.name,
@@ -788,7 +890,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 why: rec.map(|p| p.why),
                 dots,
                 only,
-                bolts,
+                bolts: shown,
                 bytes: download(e, d, r),
                 slow: covers != 0 && rec.is_none() && rec_bolts >= RUNS_WELL && bolts < RUNS_WELL,
             };
@@ -1407,6 +1509,7 @@ mod tests {
             arm: false,
             gpu: false,
             memory: 0,
+            probed: Vec::new(),
         }
     }
 
@@ -1607,24 +1710,46 @@ mod tests {
         }
     }
 
+    /// The speeds the probe measured, as a table of libpiquito's writes them:
+    /// "model=x,model=x", "-" for none
+    fn probed_of(f: &str) -> Vec<Probed> {
+        f.split(',')
+            .filter(|t| *t != "-")
+            .map(|t| {
+                let (model, x) = t.split_once('=').expect("model=x");
+                Probed {
+                    model: model.to_string(),
+                    x: x.parse().expect("a speed"),
+                }
+            })
+            .collect()
+    }
+
     /// The model for some languages, on the device of each row of a table of
     /// libpiquito's that its editioncheck holds ed_best to: the languages
     /// (comma-separated, the first the one spoken most) and the device
     /// (device_of), then the model, why, its units in the first language,
-    /// its bolts here and the languages it lacks, "-" for none. With whys
-    /// false, the model alone.
+    /// its bolts here and the languages it lacks, "-" for none; where a row
+    /// has a fourteenth column, the speeds the probe measured on the device
+    /// (probed_of). With whys false, the model alone.
     fn best_holds_to(tsv: &str, catalog: &[Entry], whys: bool) {
         let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
-        assert_eq!(
-            rows.next().expect("a best table's header"),
-            "languages\tsystem\tos\tqnn\tcores\tarm\tgpu\tmemory\tmodel\twhy\tunits\tbolts\tlacks"
+        let head =
+            "languages\tsystem\tos\tqnn\tcores\tarm\tgpu\tmemory\tmodel\twhy\tunits\tbolts\tlacks";
+        let header = rows.next().expect("a best table's header");
+        assert!(
+            header == head || header == format!("{head}\tspeeds"),
+            "{header}"
         );
         let r = Refusals::default();
         let mut n = 0;
         for l in rows {
             let f: Vec<&str> = l.split('\t').collect();
-            assert_eq!(f.len(), 13, "{l}");
-            let d = device_of(&f[1..8]);
+            assert!(f.len() == 13 || f.len() == 14, "{l}");
+            let d = Device {
+                probed: f.get(13).map_or(Vec::new(), |f| probed_of(f)),
+                ..device_of(&f[1..8])
+            };
             let languages: Vec<&str> = f[0].split(',').collect();
             let got = recommend(catalog, &languages, &d, &r);
             let lacks = got.as_ref().map(|p| p.lacks.join(",")).unwrap_or_default();
@@ -1672,6 +1797,59 @@ mod tests {
         all.sort_by_key(|e| model::MODELS.iter().position(|m| *m == e.name));
         best_holds_to(BEST_TABLE, &all, true);
         best_holds_to(BEST_RULES_TABLE, &rules_catalog(), true);
+    }
+
+    /// The bolts a list shows for a speed beside its fastest, as libpiquito's
+    /// tests/hybrid.tsv has them, which its probecheck holds
+    /// pk_probe_bolts to: x, max_x and the bolts
+    #[test]
+    fn a_list_shows_libpiquitos_bolts() {
+        let tsv = include_str!("../../vendor/piquito/tests/hybrid.tsv");
+        let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
+        assert_eq!(rows.next(), Some("x\tmax_x\tbolts"));
+        let mut n = 0;
+        for l in rows {
+            let f: Vec<f64> = l.split('\t').map(|f| f.parse().unwrap()).collect();
+            assert_eq!(f.len(), 3, "{l}");
+            assert_eq!(hybrid_bolts(f[0], f[1]) as f64, f[2], "{l}");
+            n += 1;
+        }
+        assert!(n > 0);
+    }
+
+    /// Where the probe has run, a list shows each model's bolts beside the
+    /// fastest of those offered for the languages, and slow stays the
+    /// absolute count. An M4 Pro's CPU on macOS 14 (no Core ML; the probe,
+    /// libpiquito 455392a): for Chinese the 2B, at 83.5x, runs well and is
+    /// recommended, and nano at 356.5x is the list's fastest, so the 2B
+    /// shows 1 bolt beside nano's 3 and is not slow; without the probe the
+    /// computer class's 18.5x leaves the 2B slow, and nano is recommended.
+    #[test]
+    fn probed_lists_weigh_speeds_against_the_fastest() {
+        let d = Device {
+            cores: 12,
+            arm: true,
+            memory: 48,
+            ..device("macos", (14, 7), None)
+        };
+        let probed = Device {
+            probed: probed_of(
+                "parakeet-ultra=264.5,parakeet-tdt-0.6b-v3=262.4,parakeet-tdt-0.6b-v2=262.3,\
+                 gigaam-multilingual-v2=146.4,cohere-transcribe-2.0-nano=356.5,cohere-transcribe-2.0=83.5",
+            ),
+            ..d.clone()
+        };
+        let r = Refusals::default();
+        let row =
+            |list: &[Ranked], name: &str| list.iter().find(|x| x.name == name).cloned().unwrap();
+        let list = ranked(CATALOG, &["zh"], &probed, &r);
+        assert_eq!(list[0].name, "cohere-transcribe-2.0");
+        assert_eq!((list[0].bolts, list[0].slow), (1, false));
+        assert_eq!(row(&list, "cohere-transcribe-2.0-nano").bolts, 3);
+        let list = ranked(CATALOG, &["zh"], &d, &r);
+        assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        let two_b = row(&list, "cohere-transcribe-2.0");
+        assert_eq!((two_b.bolts, two_b.slow), (1, true));
     }
 
     /// Each model's bolts on each device of libpiquito's tests/bolts.tsv,

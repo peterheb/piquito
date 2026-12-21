@@ -442,7 +442,7 @@
     <!-- the sheet, beside a drawing of the accuracy meter -->
     <string name="models_how_accuracy"><![CDATA[<b>Accuracy:</b> How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same.]]></string><!-- models.how_accuracy_html -->
     <!-- the sheet, beside a drawing of the speed bolts -->
-    <string name="models_how_speed"><![CDATA[<b>Speed:</b> How fast it runs on this device.]]></string><!-- models.how_speed_html -->
+    <string name="models_how_speed"><![CDATA[<b>Speed:</b> How fast it runs on this device, relative to the other models on the list.]]></string><!-- models.how_speed_html -->
     <!-- the sheet's last paragraph -->
     <string name="models_how_recommended">The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model.</string><!-- models.how_recommended -->
     <!-- a model's details, the labels beside each line -->

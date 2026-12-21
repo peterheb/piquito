@@ -258,6 +258,7 @@ mod tests {
                         arm: true,
                         gpu: false,
                         memory: 0,
+                        probed: Vec::new(),
                     };
                     return (e, ed, device(other), device(chip.to_string()));
                 }

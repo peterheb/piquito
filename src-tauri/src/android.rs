@@ -1533,8 +1533,11 @@ pub extern "system" fn Java_net_piquito_app_Engine_ranked<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             let dir = PathBuf::from(dir.try_to_string(env)?);
+            // the probe's speeds where it is done (Engine.adopt starts it;
+            // here too, should a list come first)
+            crate::probe::start(&dir);
             let d = match self::device(&device.try_to_string(env)?) {
-                Ok(d) => d,
+                Ok(d) => d.probed(),
                 Err(why) => return throw(env, &why).map(|_| JObject::null()),
             };
             let languages: Vec<String> = match serde_json::from_str(&languages.try_to_string(env)?)
@@ -1569,7 +1572,11 @@ pub extern "system" fn Java_net_piquito_app_Engine_adopt<'a>(
 ) {
     unowned
         .with_env(|env| -> jni::errors::Result<()> {
-            editions::adopt(&PathBuf::from(dir.try_to_string(env)?));
+            let dir = PathBuf::from(dir.try_to_string(env)?);
+            editions::adopt(&dir);
+            // then the speed probe, on a thread of its own (probe::start),
+            // after the records so that it times an idle CPU
+            crate::probe::start(&dir);
             Ok(())
         })
         .resolve::<ThrowRuntimeExAndDefault>()

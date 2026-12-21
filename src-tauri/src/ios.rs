@@ -242,7 +242,10 @@ pub extern "C" fn pkapp_ranked(
 ) -> *mut c_char {
     let (dir, device, languages) = (PathBuf::from(arg(dir)), arg(device), arg(languages));
     answer(|| {
-        let d = self::device(&device)?;
+        // the probe's speeds where it is done (pkapp_adopt starts it; here
+        // too, should a list come first)
+        crate::probe::start(&dir);
+        let d = self::device(&device)?.probed();
         let languages: Vec<String> =
             serde_json::from_str(&languages).map_err(|e| format!("languages: {e}"))?;
         let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
@@ -314,6 +317,9 @@ pub extern "C" fn pkapp_credits() -> *mut c_char {
 pub extern "C" fn pkapp_adopt(dir: *const c_char) {
     let dir = PathBuf::from(arg(dir));
     let _ = catch_unwind(|| editions::adopt(&dir));
+    // then the speed probe, on a thread of its own (probe::start), after
+    // the records so that it times an idle CPU
+    crate::probe::start(&dir);
 }
 
 /// name's file that URLSession brought, at got: checked against the

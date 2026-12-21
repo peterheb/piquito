@@ -939,9 +939,11 @@ const meterHtml = (n, label) =>
     .join("") +
   `</span>`;
 
-/* Speed on this computer as one to three bolts (editions::bolts): 60x real
-   time or more, 20x or more, under that; the unlit ones say it is out of
-   three. Feather's zap, filled, the design system's speed mark. */
+/* Speed on this computer as one to three bolts (Ranked.bolts): beside the
+   list's fastest model where the speed probe has measured this computer
+   (editions::hybrid_bolts), else 60x real time or more, 20x or more, under
+   that; the unlit ones say it is out of three. Feather's zap, filled, the
+   design system's speed mark. */
 const BOLT = '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>';
 const SPEED = ["", "models.speed_1", "models.speed_2", "models.speed_3"];
 function boltsHtml(n, said = true) {

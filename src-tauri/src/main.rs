@@ -810,7 +810,7 @@ fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
     Ok(editions::ranked(
         model::CATALOG,
         &languages,
-        editions::Device::this(),
+        &editions::Device::this().probed(),
         &editions::Refusals::read(&dir),
     ))
 }
@@ -3391,9 +3391,16 @@ fn main() {
                 }
             }
             // files downloaded before 0.9.6 given their records, once, off
-            // the window's thread (editions::adopt)
+            // the window's thread (editions::adopt); then the speed probe
+            // (probe.rs), after them and after the GPU's probe, so that it
+            // times a CPU nothing else of the app's is using
             if let Ok(data) = data_dir() {
-                std::thread::spawn(move || editions::adopt(&data.join("models")));
+                std::thread::spawn(move || {
+                    let dir = data.join("models");
+                    editions::adopt(&dir);
+                    editions::Device::this();
+                    piquito_app::probe::start(&dir);
+                });
             }
             // this computer as the model lists read it, its GPU probed (0.35
             // to 0.39 s on a GB10), off the window's thread before a list asks
