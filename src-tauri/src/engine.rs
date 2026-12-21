@@ -671,6 +671,7 @@ struct RawGpu {
 
 extern "C" {
     fn pk_gpu_describe(out: *mut RawGpu);
+    fn pk_probe_gpu_info(out: *mut RawGpu) -> c_int;
     fn pk_asr_set_gpu(a: *mut RawAsr, mode: c_int) -> c_int;
     fn pk_asr_gpu(a: *const RawAsr, out: *mut RawGpu) -> c_int;
     fn pk_asr_gpu_open(a: *mut RawAsr, out: *mut RawGpu) -> c_int;
@@ -768,6 +769,18 @@ pub fn gpu() -> Gpu {
     let mut g: RawGpu = unsafe { std::mem::zeroed() };
     unsafe { pk_gpu_describe(&mut g) };
     Gpu::of(&g)
+}
+
+/// The GPU the speed probe measures a transcriber's speed on, and whether it
+/// measures one (libpiquito's pk_probe_gpu_info: pk_gpu_asr_probe's
+/// answer). gpu() is the machine's, which names CUDA's device where CUDA
+/// takes the GPU but leaves the recognizers to Vulkan's (gpu/gpu.c), so
+/// probe.rs keys its kept answer on this one. Opens CUDA and Vulkan as
+/// gpu() does: not on a thread that draws a window.
+pub fn probe_gpu() -> (bool, Gpu) {
+    let mut g: RawGpu = unsafe { std::mem::zeroed() };
+    let on = unsafe { pk_probe_gpu_info(&mut g) } != 0;
+    (on, Gpu::of(&g))
 }
 
 /// pk_model_caps, field for field

@@ -9,7 +9,8 @@
 //! It runs once, on a thread of its own, and its answer is kept in the models
 //! folder (speeds.json, beside refusals.json, which every platform's core
 //! keeps there) with what it was measured under: the engine's version, its
-//! CPU backend, the GPU adopted and the logical CPUs. A later start with the
+//! CPU backend, the GPU the probe measures on (engine::probe_gpu) and the
+//! logical CPUs. A later start with the
 //! same four reads it back rather than probing again, so the lists do not
 //! move with the probe's run-to-run spread (about 15% on a Mac in use) and
 //! a sleeping laptop GPU is not woken. Until it is done, and where it fails,
@@ -118,11 +119,12 @@ fn kept_in(dir: &Path) -> PathBuf {
 }
 
 /// What a measurement holds for: the engine (its version), the CPU's kernels
-/// it times (backend), the GPU a transcriber is given and the logical CPUs.
-/// A new one of any measures again.
+/// it times (backend), the GPU the probe measures a transcriber on
+/// (engine::probe_gpu: CUDA's or Vulkan's, its device and tier) and the
+/// logical CPUs. A new one of any measures again.
 fn key() -> String {
-    let g = engine::gpu();
-    let gpu = if g.asr {
+    let (on, g) = engine::probe_gpu();
+    let gpu = if on {
         format!("{} {} {}", g.api, g.device, g.tier)
     } else {
         String::from("no gpu")
@@ -197,7 +199,7 @@ fn run(dir: &Path) {
         return;
     }
     set(cpu.clone());
-    let speeds = if engine::gpu().asr {
+    let speeds = if engine::probe_gpu().0 {
         unsafe { pk_probe_gpu(&mut *r) };
         let gpu = speeds_of(&r);
         if gpu.is_empty() {
