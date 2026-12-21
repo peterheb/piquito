@@ -40,19 +40,20 @@ The links always point to the newest version, built from this repository.
   word's timing.
 - Tells speakers apart and labels who said what. Name a speaker once and
   Piquito recognizes that voice in later recordings.
-- Covers 30 languages with its recommended models, and asks for your
+- Covers 41 languages with its recommended models, and asks for your
   languages on first run to suggest the right one.
 - Works offline once a model is downloaded. The app downloads a model only
   when you ask it to.
 
 ## Models
 
-| Model (as the app names it) | Size   | Languages                                                                                                                         | Made by                           |
-| --------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| Cohere nano                 | 479 MB | 14: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Chinese, Japanese, Korean and Vietnamese | Cohere                            |
-| Cohere 2B                   | 2.2 GB | The same 14, more accurate and slower                                                                                             | Cohere                            |
-| Parakeet Ultra              | 648 MB | 24 European languages                                                                                                             | Moondream, from NVIDIA's Parakeet |
-| Parakeet v2                 | 624 MB | English                                                                                                                           | NVIDIA                            |
+| Model (as the app names it) | Size   | Languages                                                                                                                                                                                   | Made by                           |
+| --------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| Cohere nano                 | 479 MB | 14: English, Spanish, French, German, Italian, Portuguese, Dutch, Polish, Greek, Arabic, Chinese, Japanese, Korean and Vietnamese                                                           | Cohere                            |
+| Cohere 2B                   | 2.2 GB | The same 14, more accurate and slower                                                                                                                                                       | Cohere                            |
+| Parakeet Ultra              | 648 MB | 24 European languages                                                                                                                                                                       | Moondream, from NVIDIA's Parakeet |
+| GigaAM                      | 792 MB | 20: Russian, Kazakh, Uzbek, Kyrgyz, Belarusian, Bashkir, Georgian, Armenian, Azerbaijani, Tajik, Turkmen, Tatar, Romanian, English, French, Spanish, German, Italian, Polish and Portuguese | ai-sage                           |
+| Parakeet v2                 | 624 MB | English                                                                                                                                                                                     | NVIDIA                            |
 
 Telling speakers apart adds two small models, 109 MB together: NVIDIA's
 Nemotron 3 diarizer and the ReDimNet2 voice model.
