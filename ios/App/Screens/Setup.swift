@@ -55,7 +55,7 @@ private struct Screen<Top: View, Foot: View>: View {
                 // the window's height, its foot where a thumb is.
                 AtLeast(height: narrow ? g.size.height : min(g.size.height, 520)) {
                     // the screen's parts 24 apart (space-4), its foot at
-                    // least that under them, its edges as deep top and bottom
+                    // least that under them and 24 from the bottom
                     VStack(alignment: .leading, spacing: 0) {
                         VStack(alignment: .leading, spacing: Space.space4) { top }
                         Spacer(minLength: Space.space4)
@@ -64,9 +64,11 @@ private struct Screen<Top: View, Foot: View>: View {
                     .frame(maxWidth: 640, alignment: .leading)
                     .padding(.top, clear.top)
                     .windowControls($clear)
-                    // a phone's 16, as every screen's (the layout audit, 2026-11-01)
+                    // a phone's 16, as every screen's (the layout audit, 2026-11-01);
+                    // the wordmark on the start screen's line (SetupWordmark)
                     .padding(.horizontal, narrow ? 16 : 40)
-                    .padding(.vertical, Space.space4)
+                    .padding(.top, 11)
+                    .padding(.bottom, Space.space4)
                 }
                 .frame(maxWidth: .infinity, minHeight: g.size.height)
             }
@@ -116,6 +118,38 @@ private struct Intro: View {
     }
 }
 
+/// The wordmark where the start screen's top row has it (TopRow: 11 down, in
+/// the middle of the model menu's 40), so that it stays where it is as setup
+/// gives way to the start screen: 24 down, setup's had sat 4 lower (the
+/// iPhone 17e Simulator, 2026-12-21). Its line ends with the wordmark, so
+/// that the parts under it keep their 24.
+private struct SetupWordmark: View {
+    var body: some View { OnLine { WordmarkButton() } }
+}
+
+/// Its one view in the middle of a 40 line, the line ending with it.
+private struct OnLine: SwiftUI.Layout {
+    private func down(_ h: CGFloat) -> CGFloat { max(0, (40 - h) / 2) }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ())
+        -> CGSize
+    {
+        guard let v = subviews.first else { return .zero }
+        let own = v.sizeThatFits(.unspecified)
+        return CGSize(width: own.width, height: down(own.height) + own.height)
+    }
+
+    func placeSubviews(
+        in bounds: CGRect, proposal: ProposedViewSize, subviews: LayoutSubviews, cache: inout ()
+    ) {
+        guard let v = subviews.first else { return }
+        let own = v.sizeThatFits(.unspecified)
+        v.place(
+            at: CGPoint(x: bounds.minX, y: bounds.minY + down(own.height)),
+            proposal: ProposedViewSize(own))
+    }
+}
+
 /// The wordmark as each screen's way to About (app.css, button.pk-wm).
 struct WordmarkButton: View {
     var body: some View {
@@ -157,7 +191,7 @@ private struct Choose: View {
         let pick = all ? (list.first { $0.name == choice } ?? rec) : rec
         let chosen = pick.flatMap { m.offer($0.name) }
         Screen {
-            WordmarkButton()
+            SetupWordmark()
             Intro(title: L("setup_title"))
             // the languages a part of their own (LanguagesLine's 24), the
             // switch between the recommendation and every model 16 over
@@ -394,7 +428,7 @@ private struct Downloading: View {
         let done = d.total > 0 ? Double(d.got) / Double(d.total) : 0
         let paused = d.step == .paused
         Screen {
-            WordmarkButton()
+            SetupWordmark()
             Intro(
                 title: Downloads.shared.speakers && of == nil
                     ? L("download_title_speakers") : L("download_title", name),
@@ -482,7 +516,7 @@ private struct Failed: View {
     var body: some View {
         let done = d.total > 0 ? Double(d.got) / Double(d.total) : 0
         Screen {
-            WordmarkButton()
+            SetupWordmark()
             Intro(title: words(d.problem?.key, host: "models.piquito.net"))
             VStack(spacing: 10) {
                 Bar(done: done, stopped: true, label: L("download_bar_stopped"))
@@ -561,7 +595,7 @@ private struct Copying: View {
     var body: some View {
         let done = c.checking ? 1 : c.total > 0 ? Double(c.got) / Double(c.total) : 0
         Screen {
-            WordmarkButton()
+            SetupWordmark()
             Intro(title: L("copy_title"), text: c.name)
             VStack(spacing: 12) {
                 Spread {
@@ -596,7 +630,7 @@ private struct Copying: View {
 private struct Preparing: View {
     var body: some View {
         Screen {
-            WordmarkButton()
+            SetupWordmark()
             Intro(title: L("prepare_title", deviceKind), text: L("prepare_why"))
             // and from steady seconds the time it has taken, 15 to 20 s on
             // an iPhone 16e (Transcriber.preparing), so that the compile is

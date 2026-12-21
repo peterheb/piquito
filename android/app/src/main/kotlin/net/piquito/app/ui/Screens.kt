@@ -970,6 +970,8 @@ fun Work(
      */
     /** under its name: the words, and what a screen reader says of them */
     made: Pair<String, String>? = null,
+    /** while it is transcribed, the model doing it, on the line Made takes once it is done */
+    using: String? = null,
     times: Boolean,
     playable: Boolean,
     playing: Boolean,
@@ -1057,6 +1059,7 @@ fun Work(
                                 if (running && !(step == "transcribing" && done > 0)) Spinner()
                             }
                             if (review && made != null) Made(made.first, made.second, a)
+                            else if (running && using != null) NameLine(using)
                         }
                     },
                     modifier =
@@ -1461,6 +1464,26 @@ private fun SpeakersLine(
 }
 
 /**
+ * The line under the name with no menu in it: while the recording is transcribed, the model doing
+ * it, and once it is done, Made's words where the screen offers no menu. The header keeps the
+ * height it has once the transcript is done, so that the strip and the rows under it stay where
+ * they are as it finishes: without the line the strip sat at 67 dp while it ran and moved down to
+ * 76.7 once done (the Robolectric shots, transcribing and doneMade, 2026-12-21).
+ */
+@Composable
+private fun NameLine(words: String) {
+    Box(Modifier.heightIn(min = 28.dp), contentAlignment = Alignment.CenterStart) {
+        Text(
+            words,
+            style = Type.small,
+            color = pk.inkMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/**
  * Under a finished transcript's name, its language, a menu: Transcribe again with the whole
  * recording, and under a line the transcript's versions where it replaced one, the one shown
  * checked, each a choice of two lines (iOS: Made; the desktop's name menu, app.js nameMenu). The
@@ -1469,8 +1492,10 @@ private fun SpeakersLine(
  */
 @Composable
 private fun Made(words: String, said: String, a: WorkActions) {
-    val again = a.again ?: return
     val p = pk
+    // no menu while the speakers are found, nor for a file of one's own: the
+    // words alone, so that the line, and the header's height, stay
+    val again = a.again ?: return run { if (words.isNotEmpty()) NameLine(words) }
     var open by remember { mutableStateOf(false) }
     Box {
         Row(

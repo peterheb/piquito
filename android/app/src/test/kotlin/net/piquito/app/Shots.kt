@@ -117,6 +117,9 @@ class Shots {
     private val peaks = resource("alice-peaks.bin")
     private val actions = WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
 
+    // a finished transcript on the recent list, whose language is a menu (Made)
+    private val againActions = WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, again = {})
+
     /**
      * The screen, or what act leads to on it (a menu, its own window); with keys, as with the
      * Googlebook's keyboard, which a qualifier cannot say (its hardKeyboardHidden is the device's,
@@ -251,6 +254,8 @@ class Shots {
         marks: List<Mark> = emptyList(),
         a: WorkActions = actions,
         made: Pair<String, String>? = null,
+        // the model at work, which the app names from a run's first moment
+        using: String? = "Cohere nano",
     ) =
         Work(
             name = name,
@@ -276,6 +281,7 @@ class Shots {
             a = a,
             marks = marks,
             made = made,
+            using = using,
         )
 
     // the catalog as model.rs has it, nothing downloaded, or the English model here
@@ -1001,6 +1007,19 @@ class Shots {
         shot("transcribing", true) { work("transcribing", 0.42, segments.take(6)) }
 
     @Test fun done() = shot("done", false) { work("done", 1.0, position = 30.0, playing = true) }
+
+    // its language a menu under its name, the line the model's name had while it ran
+    @Test
+    fun doneMade() =
+        shot("done-made", false) {
+            work(
+                "done",
+                1.0,
+                position = 30.0,
+                a = againActions,
+                made = "English" to "Language: English",
+            )
+        }
 
     @Test fun doneDark() = shot("done", true) { work("done", 1.0, position = 30.0, playing = true) }
 

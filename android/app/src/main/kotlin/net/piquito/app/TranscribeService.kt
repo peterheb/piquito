@@ -52,6 +52,9 @@ class TranscribeService : Service() {
             // longer answer Piquito, which then named it by the link's last part ("38", the S24)
             val again = Transcriber.again != null && Transcriber.name.isNotEmpty()
             Transcriber.begin(if (again) Transcriber.name else nameOf(uri), uri)
+            // the model at work from the first moment, for the line under the name (Work's
+            // using), which the engine's own word for it replaces when it is done
+            Transcriber.model = Transcriber.runs(this, Transcriber.again?.model) ?: ""
         }
         startForeground(NOTE, note(getString(R.string.status_reading), -1), type())
         if (uri == null) {
