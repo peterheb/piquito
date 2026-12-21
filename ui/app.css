@@ -2904,6 +2904,23 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-made[hidden] {
   display: none;
 }
+/* the name and its menu on one baseline. Centred in the row, as the
+   buttons are, the name's 14 px and the menu's 13 px put their baselines
+   (ascent - descent) / 2 px apart, 0.34 in Archivo, and a 1x screen drew
+   them a pixel apart (35 and 36, the system WebKit at 788 px); a fallback
+   font, as a language's name may take, puts them further. Aligned on
+   their baselines the two go to the row's top, so the menu's 28 px box
+   keeps its place in the buttons' 32 by a margin of the difference's half;
+   under the buttons (.pk-head-name) it is the line's height, as it was
+   centred. The name alone, while the menu is hidden, stays centred. */
+.pk-head h1:has(+ .pk-made:not([hidden])),
+.pk-head-name h1:has(+ .pk-made:not([hidden])),
+.pk-made {
+  align-self: baseline;
+}
+.pk-head > .pk-made {
+  margin-block: 2px;
+}
 .pk-kept li {
   display: flex;
   align-items: center;
