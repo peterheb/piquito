@@ -87,7 +87,8 @@ typedef struct {
 
 /* Probe CPU speed for every catalog transcriber; if gpu != 0, also calls
  * pk_probe_gpu(out) to populate GPU estimates where an ASR GPU is adopted.
- * threads <= 0 uses pk_os_cores(). Returns 0, or -1 with reason in err. */
+ * threads <= 0 uses pk_os_cores(). Returns 0, or -1 with the reason in err
+ * where err is not NULL and errlen not 0. */
 int pk_probe(int gpu, int threads, pk_probe_result *out, char *err, size_t errlen);
 
 /* sizeof(pk_probe_result) as this library was built: a binding that mirrors
@@ -100,6 +101,15 @@ size_t pk_probe_result_size(void);
  * GPU estimates in place. Safe to run on a background thread after an instant
  * pk_probe(0, 0, &r, ...). Returns 1 if an ASR GPU is active, 0 otherwise. */
 int pk_probe_gpu(pk_probe_result *r);
+
+/* The GPU pk_probe_gpu measures on: pk_gpu_asr_probe's answer (lazy, cached
+ * once per process), 1 with it in *out where a transcriber is given one
+ * (pk_probe_gpu's condition), else 0 with *out saying why. A binding that
+ * keeps the probe's answer keys it on this GPU's api, device and tier, not
+ * on pk_gpu_describe's machine-wide one: where CUDA takes the GPU but not
+ * the recognizers, that one names CUDA's device and tier while Vulkan's
+ * run them and the probe measures them (gpu/gpu.c, pk_gpu_probe). */
+int pk_probe_gpu_info(pk_gpu_info *out);
 
 /* Apply a GPU probe verdict and available VRAM to a CPU-probed result without
  * touching any GPU driver (pure arithmetic; used by pk_probe_gpu and tests). */
