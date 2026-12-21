@@ -145,11 +145,15 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   and right after it (desktop start-up, the phones' Engine.adopt and
   pkapp_adopt, never a window's thread), about 0.05 s on an M4 Pro's CPU, so
   that it times a CPU nothing else of the app's is using; a list ranked
-  before then only reads the kept answer back (`probe::load`), and never
-  starts a measurement. The answer is kept in `models/speeds.json` under the
-  engine's version, CPU backend, the GPU the probe measures on (libpiquito's
-  pk_probe_gpu_info, CUDA's or Vulkan's) and logical CPUs, and measured
-  again only when one of those changes. Not the GPU's free memory, which
+  before then only reads the kept answer back (`probe::load`), never starts
+  a measurement and never asks the GPU, whose driver's first call opens
+  CUDA and Vulkan (0.35 to 0.39 s on a GB10): it checks the engine's
+  version, CPU backend and logical CPUs alone, so its answer is
+  provisional. The answer is kept in `models/speeds.json` under those and
+  the GPU the probe measures on (libpiquito's pk_probe_gpu_info, CUDA's or
+  Vulkan's: its API, device and tier), which the post-adopt call
+  checks; it measures again where any of them changed, and where the probe
+  then fails it withdraws the provisional answer. Not the GPU's free memory, which
   decides which models fit it but moves from launch to launch (a GB10's
   vLLM worker leaves about 9.2 GB, and that moves): the file keeps the
   measurement from before that fit too, and after adopt each launch fits

@@ -226,14 +226,16 @@ encoder's compiled copy is the system's to evict, about 1.2 GB each
 
 The speed probe's answer (`src-tauri/src/probe.rs`) is the core's second
 file in the models folder, `models/speeds.json`: the key it was measured
-under (libpiquito's version, its CPU backend, the GPU the probe measures a
-transcriber on, from `pk_probe_gpu_info`, the logical CPUs) and each
-transcriber's speed as times real time. `editions::speed` takes it over
-models.json's figure for a model run from its CPU edition; an NPU's
-edition keeps models.json's. A launch whose key matches reads it back
-rather than probing again, so the lists don't move with the probe's
-run-to-run spread; a new app, a new GPU or driver tier, or a new CPU count
-measures again. The GPU's free memory, which decides which models fit it,
+under (libpiquito's version, its CPU backend, the logical CPUs), the GPU
+the probe measures a transcriber on (from `pk_probe_gpu_info`: its API,
+device and tier) and each transcriber's speed as times real time.
+`editions::speed` takes it over models.json's figure for a model run from
+its CPU edition; an NPU's edition keeps models.json's. A launch where all
+of those match reads it back rather than probing again, so the lists don't
+move with the probe's run-to-run spread; a new app, a new GPU or tier, or
+a new CPU count measures again. A ranking checks the key alone,
+since asking the GPU wakes its driver (0.35 to 0.39 s on a GB10), so what
+it reads back is provisional until the post-adopt call checks the GPU. The GPU's free memory, which decides which models fit it,
 is not in the key, since it moves from launch to launch with what else
 holds the GPU: the file keeps what the fit was made from (each model's CPU
 estimate, the kernel rates, the GPU's measured rate and tier), and after

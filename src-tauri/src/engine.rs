@@ -784,21 +784,14 @@ pub fn gpu() -> Gpu {
     Gpu::of(&g)
 }
 
-/// The GPU the speed probe measures a transcriber's speed on, and whether it
-/// measures one (libpiquito's pk_probe_gpu_info: pk_gpu_asr_probe's
-/// answer). gpu() is the machine's, which names CUDA's device where CUDA
-/// takes the GPU but leaves the recognizers to Vulkan's (gpu/gpu.c), so
-/// probe.rs keys its kept answer on this one. Opens CUDA and Vulkan as
-/// gpu() does: not on a thread that draws a window.
-pub fn probe_gpu() -> (bool, Gpu) {
-    let (on, g, _) = probe_gpu_raw();
-    (on, Gpu::of(&g))
-}
-
-/// probe_gpu's GPU as the library gives it, and the bytes it has free now
-/// (0 where the probe measures none), read at each call as the runtime
-/// reads them when it opens a model: what probe.rs fits its kept answer
-/// against (pk_probe_apply_gpu).
+/// The GPU the speed probe measures a transcriber's speed on, whether it
+/// measures one, and the bytes it has free now, 0 where it measures none
+/// (libpiquito's pk_probe_gpu_info: pk_gpu_asr_probe's answer). gpu() is the
+/// machine's, which names CUDA's device where CUDA takes the GPU but leaves
+/// the recognizers to Vulkan's (gpu/gpu.c), so probe.rs holds its kept
+/// answer to this one, and fits it against the free bytes, read at each
+/// call as the runtime reads them when it opens a model. Opens CUDA and
+/// Vulkan as gpu() does: not on a thread that draws a window.
 pub(crate) fn probe_gpu_raw() -> (bool, RawGpu, u64) {
     let mut g: RawGpu = unsafe { std::mem::zeroed() };
     let mut free = 0u64;
