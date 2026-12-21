@@ -903,6 +903,19 @@ object Models {
      */
     fun labelOf(f: File): String = f.name.removeSuffix(".pkf").removeSuffix(".PKF")
 
+    /**
+     * A model's names by its offer: the retired v3's its own, by its name, since its key is
+     * Parakeet Ultra's ("multilingual") and its row and its question had read "Parakeet Ultra" (the
+     * desktop's catalog.NAME); else its key's.
+     */
+    fun label(res: Resources, o: Offer): String =
+        if (o.name == V3) res.getString(R.string.catalog_parakeet_v3) else label(res, o.key)
+
+    fun full(res: Resources, o: Offer): String =
+        if (o.name == V3) res.getString(R.string.catalog_parakeet_v3_full) else full(res, o.key)
+
+    private const val V3 = "parakeet-tdt-0.6b-v3"
+
     /** A catalog model's words, as the desktop's window has them (catalog.KEY). */
     fun label(res: Resources, key: String): String =
         res.getString(
@@ -917,8 +930,9 @@ object Models {
         )
 
     /**
-     * A catalog model's full name, the model menu's rows (catalog.KEY.full): "Cohere Transcribe 2
-     * Nano", where the button has "Cohere nano".
+     * A catalog model's full name, a list's: the model menu's rows, Manage models' and the cards'
+     * (catalog.KEY.full): "Cohere Transcribe 2 Nano", where the button and a sentence have "Cohere
+     * nano".
      */
     fun full(res: Resources, key: String): String =
         res.getString(

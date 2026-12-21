@@ -331,7 +331,9 @@ struct Manage: View {
         var out: [Row] = []
         for r in ranked {
             guard let o = m.offer(r.name) else { continue }
+            // the row's name is the full one, the model menu's; a sentence's the short
             let name = label(o.key)
+            let title = full(o)
             let dl = d?.name == o.name ? d : nil
             // a retired model in use, which the catalog's list no longer
             // has: its row where its successor's would be, and on it the
@@ -342,7 +344,7 @@ struct Manage: View {
             if let old = m.retiredInUse, successor {
                 let inUse = m.own == nil && o.name == m.model
                 let bytes = old.entry.bytes
-                let q = ask(label(old.key), bytes, inUse: inUse, deleting: o.name)
+                let q = ask(label(old), bytes, inUse: inUse, deleting: o.name)
                 let better: Line? =
                     o.have
                     ? nil
@@ -354,7 +356,7 @@ struct Manage: View {
                             button: (L("manage_get"), { Downloads.shared.ask(o) }))
                 out.append(
                     Row(
-                        id: "retired:" + old.name, title: label(old.key),
+                        id: "retired:" + old.name, title: full(old),
                         size: sizeText(bytes), note: old.name, line: better, offer: old,
                         on: inUse,
                         delete: (q.0, q.1, { s.deleted(m.delete(old)) }),
@@ -367,7 +369,7 @@ struct Manage: View {
                 let q = ask(name, bytes, inUse: inUse, deleting: o.name)
                 out.append(
                     Row(
-                        id: "have:" + o.name, title: name, size: sizeText(bytes), ranked: r,
+                        id: "have:" + o.name, title: title, size: sizeText(bytes), ranked: r,
                         line: more(o, dl), offer: o, on: inUse,
                         choose: {
                             Models.shared.use(o.name)
@@ -383,7 +385,7 @@ struct Manage: View {
             } else if let dl, dl.going {
                 out.append(
                     Row(
-                        id: "part:" + o.name, title: name, size: sizeText(o.bytes),
+                        id: "part:" + o.name, title: title, size: sizeText(o.bytes),
                         note: L("manage_downloading", sizeText(dl.got), sizeText(dl.total)),
                         act: single
                             ? (
@@ -397,7 +399,7 @@ struct Manage: View {
                 let got = dl?.got ?? o.partial
                 out.append(
                     Row(
-                        id: "part:" + o.name, title: name, size: sizeText(o.bytes),
+                        id: "part:" + o.name, title: title, size: sizeText(o.bytes),
                         note: L("manage_paused", sizeText(got), sizeText(o.bytes)),
                         delete: (
                             L("manage_ask_part_title"), L("manage_ask_part_text", sizeText(got)),

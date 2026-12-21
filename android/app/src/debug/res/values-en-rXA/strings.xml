@@ -155,6 +155,8 @@
     <string name="catalog_cohere_nano_full">[Čőhęřę Țřąńșčřįbę 2 Ńąńő ····· ·]</string>
     <string name="catalog_cohere_full">[Čőhęřę Țřąńșčřįbę 2 (2B) ····· ·]</string>
     <string name="catalog_gigaam_full">[GįgąĄM Műłțįłįńgűął v2 ······]</string>
+    <string name="catalog_parakeet_v3">[Pąřąkęęț v3 ····]</string>
+    <string name="catalog_parakeet_v3_full">[Pąřąkęęț ȚĎȚ 0.6B v3 ····· ···]</string>
     <string name="mark_gap">[Ńő wőřďș főř %1$s őf șpęęčh ····· ·]</string>
     <string name="mark_sparse">[Fęw wőřďș főř %1$s őf șpęęčh ····· ·]</string>
     <string name="mark_loop">[Řępęąțęď wőřďș főř %1$s ····· ···]</string>

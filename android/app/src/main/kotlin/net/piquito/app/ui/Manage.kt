@@ -192,14 +192,16 @@ fun Manage(
     val rows = buildList {
         for (r in ranked) {
             val o = offers.find { it.name == r.name } ?: continue
+            // the row's name is the full one, the model menu's; a sentence's the short
             val label = Models.label(res, o.key)
+            val title = Models.full(res, o)
             val d = download?.takeIf { it.name == o.name }
             if (retired != null && retired.retiredBy == o.name) {
                 val inUse = own == null && o.name == model
                 add(
                     Row(
                         "retired:${retired.name}",
-                        Models.label(res, retired.key),
+                        Models.full(res, retired),
                         sizeOf(res, retired.taken),
                         note = retired.name,
                         offer = retired,
@@ -244,7 +246,7 @@ fun Manage(
                     add(
                         Row(
                             "have:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.taken),
                             ranked = r,
                             offer = o,
@@ -265,7 +267,7 @@ fun Manage(
                     add(
                         Row(
                             "refused:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.taken),
                             note = Editions.cpuGetWords(context, o.bytes),
                             offer = o,
@@ -280,7 +282,7 @@ fun Manage(
                     add(
                         Row(
                             "part:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.bytes),
                             note =
                                 res.getString(
@@ -298,7 +300,7 @@ fun Manage(
                     add(
                         Row(
                             "part:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.bytes),
                             note =
                                 res.getString(
@@ -522,7 +524,7 @@ private fun ask(
                 res.getString(R.string.manage_ask_text_switch, size, Models.label(res, then.key))
             else -> res.getString(R.string.manage_ask_text_last, size)
         }
-    return res.getString(R.string.manage_ask_title, Models.label(res, o.key)) to text
+    return res.getString(R.string.manage_ask_title, Models.label(res, o)) to text
 }
 
 /**

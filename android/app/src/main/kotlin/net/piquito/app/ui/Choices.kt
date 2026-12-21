@@ -156,7 +156,7 @@ fun ModelChoice(
         }
         Column(Modifier.weight(1f)) {
             NameAndSize(
-                { Text(Models.label(res, o.key), style = ChoiceName, color = p.ink) },
+                { Text(Models.full(res, o), style = ChoiceName, color = p.ink) },
                 {
                     Text(
                         size

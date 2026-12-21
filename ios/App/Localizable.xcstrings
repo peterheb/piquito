@@ -389,7 +389,7 @@
     },
     "catalog_english_full": {
       "extractionState": "manual",
-      "comment": "each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's",
+      "comment": "each model's full name, a list's: the model menu's rows, Manage models' and the cards' (catalog.KEY.full); the short names above are the button's and a sentence's",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -461,6 +461,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet Ultra"
+          }
+        }
+      }
+    },
+    "catalog_parakeet_v3": {
+      "extractionState": "manual",
+      "comment": "the retired v3's names, by its name: its key is Parakeet Ultra's (catalog.parakeet-tdt-0.6b-v3)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3"
+          }
+        }
+      }
+    },
+    "catalog_parakeet_v3_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet TDT 0.6B v3"
           }
         }
       }

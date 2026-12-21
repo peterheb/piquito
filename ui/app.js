@@ -684,7 +684,9 @@ function modelLabel(long) {
 }
 
 /* a catalog model's name and what it transcribes, in the window's words;
-   and its full name, the model menu's (Cohere Transcribe 2 Nano) */
+   and its full name (Cohere Transcribe 2 Nano), the one a list of models
+   gives it: the model menu's, Manage models' and the cards'. The short
+   name (Cohere nano) is the header's button's and a sentence's. */
 const labelOf = (m) => t(`catalog.${m.key}`);
 const aboutOf = (m) => t(`catalog.${m.key}.about`);
 const fullOf = (m) => t(`catalog.${m.key}.full`);
@@ -1059,7 +1061,7 @@ function cardHtml(r, o = {}) {
     (o.group
       ? `<input type="radio" name="${o.group}" value="${m.name}"${o.on ? " checked" : ""}${o.disabled ? " disabled" : ""} aria-describedby="${id}">`
       : "") +
-    `<span class="pk-name">${esc(labelOf(m))}</span>` +
+    `<span class="pk-name">${esc(fullOf(m))}</span>` +
     `<span class="pk-stamp">${esc(stamp)}</span>` +
     `<span class="pk-desc" id="${id}"><span class="pk-by">${by}</span>` +
     `<span class="pk-l3">${o.line != null ? esc(o.line) : rankHtml(r)}${marks}</span>` +
@@ -1388,11 +1390,11 @@ function renderManage() {
             ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
             : "") +
           `<button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>`
-        : moreBtn(m.name, labelOf(m));
+        : moreBtn(m.name, fullOf(m));
       return (
         `<li><label class="pk-mrow${on ? " is-on" : ""}">` +
         `<input type="radio" name="here" value="${m.name}"${on ? " checked" : ""}${d ? " disabled" : ""} aria-describedby="${id}">` +
-        `<span class="pk-name">${esc(labelOf(m))}</span>` +
+        `<span class="pk-name">${esc(fullOf(m))}</span>` +
         `<span class="pk-stamp">${esc(sizeOf(m.bytes))}</span>` +
         `<span class="pk-mrow-acts">${acts}</span>` +
         `<span class="pk-mrow-sub" id="${id}">${sub}</span>` +
@@ -1417,8 +1419,8 @@ function renderManage() {
     const got = { got: num(mb(m.partial)), total: num(mb(m.bytes)) };
     rows.push(
       `<li><div class="pk-mrow is-part"><span class="pk-mrow-pad"></span>` +
-        `<span class="pk-name">${esc(labelOf(m))}</span><span class="pk-stamp"></span>` +
-        `<span class="pk-mrow-acts">${moreBtn(m.name, labelOf(m), true)}</span>` +
+        `<span class="pk-name">${esc(fullOf(m))}</span><span class="pk-stamp"></span>` +
+        `<span class="pk-mrow-acts">${moreBtn(m.name, fullOf(m), true)}</span>` +
         `<span class="pk-mrow-sub pk-small">${esc(t("manage.paused", got))}</span></div></li>`,
     );
   }

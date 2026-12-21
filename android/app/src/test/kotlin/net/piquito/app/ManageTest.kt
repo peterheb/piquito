@@ -138,7 +138,7 @@ class ManageTest {
     fun theModelInUseIsTheOneChosen() {
         show(both)
         compose
-            .onNode(hasText("Parakeet v2", substring = true) and isSelectable())
+            .onNode(hasText("Parakeet TDT 0.6B v2", substring = true) and isSelectable())
             .assertIsSelected()
         compose.onAllNodesWithText("Delete").assertCountEquals(0)
     }
@@ -158,14 +158,14 @@ class ManageTest {
     @Test
     fun whileATranscriptionRunsTheModelInUsesDeleteWaits() {
         show(both, running = true)
-        menu("Parakeet v2")
+        menu("Parakeet TDT 0.6B v2")
         compose.onNodeWithText("Delete…").assertIsNotEnabled()
     }
 
     @Test
     fun aTranscriptionThatDimsItsDeletePutsItsQuestionAway() {
         show(both)
-        menu("Parakeet v2")
+        menu("Parakeet TDT 0.6B v2")
         compose.onNodeWithText("Delete…").performClick()
         compose.onNodeWithText("Cancel").assertExists()
         transcribing = true
