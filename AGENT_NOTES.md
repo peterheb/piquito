@@ -111,10 +111,68 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   different model" lists every model; the 2B is chosen by hand on phones.
 - **Nothing downloads unasked.** No model: the setup screen asks. A model
   out of date: it stays in use, and one notice leads to Manage models,
-  where the newer one is offered. The two speaker models are one set, and
-  Manage models offers whichever is missing.
+  where the newer one is offered. A new model is one more such notice
+  where models.json announces it to the person's first language (its
+  announce: the version it came in and the languages, chosen by hand a
+  release at a time; GigaAM, since 1.1.0, to Russian and Romanian), an
+  earlier version ran here last (each app records the version at launch:
+  the desktop's settings' ran, the phones' last_run; a first run is told
+  nothing), and it is the recommended model, not here, with more accuracy
+  units in that language than the model in use (GigaAM over Ultra in
+  Russian, 5 to 4). It leads to Add a model with it chosen; its Not now
+  holds for that model and those languages (app.js, moreAccurate,
+  model.rs, announced, and each phone's Models). Like the other notices it
+  stays until the person acts on it: the launch that first makes it keeps
+  its key (pending_offer: the desktop's prefs, the phones' defaults and
+  preferences), and later launches offer it from there until Not now, a
+  download of the model begun (let go as it starts, so one cancelled
+  before any of it is kept does not bring it back, and not made again
+  that run), or a refresh at which it would not be made now: the
+  languages changed, by the person or, where they set none, by the
+  system's, or the recommendation or the model in use did. Let go then, it
+  is gone for good, not back when they change back; a ranking that failed
+  or a catalog not read lets nothing go. Opening Manage models without
+  downloading keeps it. The two speaker models are
+  one set, and Manage models offers whichever is missing.
 - **Lists** show the recommended models first (Cohere nano, the 2B,
   Parakeet Ultra) and Parakeet v2 last; v3 is retired, its place Ultra's.
+- **Speed** in the lists and the recommendation is libpiquito's speed probe
+  (`src-tauri/src/probe.rs`, core/probe.h) for a model run from its CPU
+  edition (the GPU's estimate where a transcriber is given one): models.json's
+  class figure is the class's slowest device's, a Surface Pro 8's for every
+  computer, so an M4 Pro or a 5090 showed every model at its floor. The
+  probe measures once a launch, on the thread that ran the launch's adopt
+  and right after it (desktop start-up, the phones' Engine.adopt and
+  pkapp_adopt, never a window's thread), about 0.05 s on an M4 Pro's CPU, so
+  that it times a CPU nothing else of the app's is using; a list ranked
+  before then only reads the kept answer back (`probe::load`), never starts
+  a measurement and never asks the GPU, whose driver's first call opens
+  CUDA and Vulkan (0.35 to 0.39 s on a GB10): it checks the engine's
+  version, CPU backend and logical CPUs alone, so its answer is
+  provisional. The answer is kept in `models/speeds.json` under those and
+  the GPU the probe measures on (libpiquito's pk_probe_gpu_info, CUDA's or
+  Vulkan's: its API, device, tier and driver), which the post-adopt call
+  checks; it measures again where any of them changed, and where the probe
+  then fails it withdraws the provisional answer. Not the GPU's free memory, which
+  decides which models fit it but moves from launch to launch (a GB10's
+  vLLM worker leaves about 9.2 GB, and that moves): the file keeps the
+  measurement from before that fit too, and after adopt each launch fits
+  it again against the bytes free then, by the library's rule, the
+  runtime's (pk_probe_apply_gpu), publishing anew only where a model moves
+  between GPU and CPU. It is published once, whole (the
+  GPU's where one is measured), and every open list ranks again: the
+  desktop's on main.rs's "speeds" event, the phones' when the count
+  (Engine.speeds, pkapp_speeds) has moved, which they look at after the
+  launch's refresh, as a model list opens and as the app comes back. Until
+  then, or where it fails, the lists keep models.json's figures. NPU editions keep models.json's, one reference
+  device's per NPU. Where it has run, the bolts a list shows weigh each
+  model's speed against the fastest model offered for the person's
+  languages (`editions::hybrid_bolts`, libpiquito's pk_probe_bolts and its
+  tests/hybrid.tsv); "runs well", which the recommendation asks, stays
+  20x on that speed, and so does a row's "slow". Between models as
+  accurate, the recommendation takes the one with more of the bolts the
+  list shows, and its reason's "faster" counts them too, so the reason
+  agrees with the bolts beside it.
 
 A download can be paused. One that stops keeps what it has and asks only
 for the rest (an HTTP range request); after a lost connection it tries again

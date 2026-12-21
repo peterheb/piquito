@@ -30,12 +30,16 @@ extension Models {
     func setLanguages(_ l: [String]) {
         guard !l.isEmpty else { return }
         UserDefaults.standard.set(l, forKey: "languages")
-        refresh()
+        refresh()  // the kept offer checked for them (keepOffer)
     }
 
     /// The catalog ranked for langs, the person's languages by default
-    /// (Core.ranked): the recommended model first.
-    func ranked(_ langs: [String]? = nil) -> [Ranked] { Core.ranked(langs ?? languages) }
+    /// (Core.ranked): the recommended model first. A view that lists it is
+    /// drawn again when the speed probe's answer lands (speeds).
+    func ranked(_ langs: [String]? = nil) -> [Ranked] {
+        _ = speeds
+        return Core.ranked(langs ?? languages)
+    }
 
     /// The model the core recommends for the person's languages.
     var recommended: Ranked? { ranked().first { $0.recommended } }

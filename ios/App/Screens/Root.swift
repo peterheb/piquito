@@ -111,13 +111,9 @@ struct Root: View {
         ) {
             SpeakerCard(n: $0.id).presentationBackground(Pk.ground)
         }
-        // Transcribe again, from a mark or the model's menu under the name,
-        // and the transcript's earlier versions
+        // Transcribe again, from a mark or the model's menu under the name
         .sheet(item: Binding(get: { s.again }, set: { s.again = $0 })) {
             AgainSheet(open: $0).presentationBackground(Pk.ground)
-        }
-        .sheet(isPresented: Binding(get: { s.versions }, set: { s.versions = $0 })) {
-            VersionsSheet().presentationBackground(Pk.ground)
         }
         // Saved speakers, from the Speakers menu and the line under the strip
         .sheet(
@@ -189,7 +185,11 @@ struct Root: View {
                 // if iOS ended the app meanwhile
                 Recents.shared.letGo()
             }
-            if phase == .active { Transcriber.shared.prepareIfNew() }
+            if phase == .active {
+                Transcriber.shared.prepareIfNew()
+                // a model list ranked before the speed probe's answer
+                Models.shared.checkSpeeds()
+            }
         }
         // the models folder put right (Models.start); a download a run before
         // began goes on; Core ML compiles a Neural Engine edition's encoder

@@ -95,7 +95,6 @@ import net.piquito.app.ui.TellApart
 import net.piquito.app.ui.Timebase
 import net.piquito.app.ui.Toast
 import net.piquito.app.ui.UndoToast
-import net.piquito.app.ui.VersionsSheet
 import net.piquito.app.ui.Work
 import net.piquito.app.ui.WorkActions
 import net.piquito.app.ui.byFinger
@@ -108,6 +107,7 @@ import net.piquito.app.ui.pk
 import net.piquito.app.ui.shownRows
 import net.piquito.app.ui.stepped
 import net.piquito.app.ui.turnsOf
+import net.piquito.app.ui.versionRows
 
 /**
  * The settings' file, shared_prefs/pktito.xml: its name before 1.0, kept, as renaming it would lose
@@ -185,15 +185,12 @@ class MainActivity : ComponentActivity() {
     private var managing by mutableStateOf(false)
     /** Add a model, Manage models' page, up: the system's back returns to Manage models. */
     private var adding by mutableStateOf(false)
-    /** The catalog ranked for languages on this phone, for the screens that list models. */
-    private val rank: (List<String>) -> List<Ranked> = { Models.ranked(this, it) }
     /**
      * Transcribe again's sheet, up (againOpen), from a mark (againMark: its passage first) or from
-     * the transcript's menu (null); and Earlier versions' (Again.kt).
+     * the transcript's menu (null).
      */
     private var againOpen by mutableStateOf(false)
     private var againMark by mutableStateOf<Mark?>(null)
-    private var versionsOpen by mutableStateOf(false)
     /**
      * About's version line: the app's, the engine's code for this processor by its name, and the
      * NPU's Hexagon where QNN found one ("69,79,8,1,0" is a V79: Editions.chip), so that a report
@@ -226,6 +223,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // the version that ran before, then this one in its place, before anything is offered
+        Models.launched(this)
         enableEdgeToEdge()
         Downloads.watchNetwork(applicationContext)
         // the volume keys set playback's level while Piquito is in front, playing
@@ -355,6 +354,12 @@ class MainActivity : ComponentActivity() {
         val t = Transcriber
         if (t.step == "done" && Recents.items.any { it.id == t.id })
             outState.putString("recent", t.id)
+    }
+
+    // back in front: a model list ranked before the speed probe's answer is ranked again
+    override fun onResume() {
+        super.onResume()
+        Speeds.check()
     }
 
     // the transcript's audio stops with the screen, but not for a turn or a
@@ -634,6 +639,13 @@ class MainActivity : ComponentActivity() {
         }
         // the recording that waited for a model, once there is one
         val setup = setup()
+        // the catalog ranked for languages on this phone, for the screens that list models:
+        // anew for each answer of the speed probe's (Speeds), which their lists key on; the
+        // count looked at as one opens
+        val speeds = Speeds.generation
+        val rank: (List<String>) -> List<Ranked> =
+            remember(speeds) { { langs -> Models.ranked(this@MainActivity, langs) } }
+        LaunchedEffect(setup, managing, adding, againOpen) { Speeds.check() }
         LaunchedEffect(setup, waiting) {
             val w = waiting
             if (!setup && w != null && t.step.isEmpty()) {
@@ -680,7 +692,11 @@ class MainActivity : ComponentActivity() {
                     },
                 // what this build offers that is not here, never downloaded unasked
                 offer = Models.notice(this@MainActivity),
-                manage = { managing = true },
+                manage = {
+                    // on Add a model where a model not here is the one thing offered
+                    adding = Models.noticeAdds(this@MainActivity)
+                    managing = true
+                },
                 notNow = { Models.notNow(this@MainActivity) },
                 asking = askingClear,
                 ask = { askingClear = it },
@@ -747,6 +763,16 @@ class MainActivity : ComponentActivity() {
                                         else R.string.model_label,
                                         words,
                                     )
+                            },
+                    // the model at work, as the start screen's model button names it
+                    using =
+                        t.model
+                            .takeIf { it.isNotEmpty() }
+                            ?.let { m ->
+                                Models.offers
+                                    .find { it.name == m }
+                                    ?.let { Models.label(resources, it.key) }
+                                    ?: m.substringAfterLast('/').substringBeforeLast('.')
                             },
                     // and Clean where it was written so (app.js, statsHtml)
                     stats =
@@ -866,8 +892,21 @@ class MainActivity : ComponentActivity() {
                                 else null,
                             versions =
                                 if (t.step == "done" && t.earlier.isNotEmpty())
-                                    ({ versionsOpen = true })
-                                else null,
+                                    versionRows(
+                                        this@MainActivity,
+                                        t.model,
+                                        t.clean,
+                                        t.passages,
+                                        t.earlier,
+                                        Models.offers,
+                                    )
+                                else emptyList(),
+                            useVersion = { n ->
+                                Player.pause(this@MainActivity)
+                                t.useVersion(this@MainActivity, n) { e ->
+                                    if (e != null) toast = failed(e)
+                                }
+                            },
                         ),
                     spk =
                         SpeakersView(
@@ -1122,21 +1161,6 @@ class MainActivity : ComponentActivity() {
                         close = { againOpen = false },
                     ),
                     rank,
-                )
-            if (versionsOpen && t.step == "done" && t.earlier.isNotEmpty())
-                VersionsSheet(
-                    t.model,
-                    t.clean,
-                    t.passages,
-                    t.earlier,
-                    Models.offers,
-                    compact = maxWidth < 600.dp,
-                    onPick = { n ->
-                        versionsOpen = false
-                        Player.pause(this@MainActivity)
-                        t.useVersion(this@MainActivity, n) { e -> if (e != null) toast = failed(e) }
-                    },
-                    onClose = { versionsOpen = false },
                 )
             // Saved speakers, from the Speakers menu, the names' line and the line under them
             if (Voices.showing)

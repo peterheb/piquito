@@ -27,8 +27,10 @@ char *pkapp_backend(void);
 char *pkapp_catalog(const char *dir, const char *device);
 /* The catalog for languages (a JSON array of codes, the first the one
  * spoken most), in the order the screens list it: [{"name", "recommended",
- * "larger_for" (a language, or null), "dots": [[language, 0-5 or null for
- * one it lacks]], "bytes", "slow"}] (editions::ranked) */
+ * "why" ("only", "runs_well", "accurate", "faster", "smaller", or null for
+ * all but the recommended), "dots": [[language, accuracy units 0-5, or
+ * null for one it lacks]], "only": [languages it alone is offered for],
+ * "bolts" (1-3), "bytes", "slow"}] (editions::ranked) */
 char *pkapp_ranked(const char *dir, const char *device, const char *languages);
 /* The catalog or retired model a file of bytes with this SHA-256 is:
  * {"name", "key", "file"}, file its whole .pkf's name in the models folder,
@@ -38,8 +40,12 @@ char *pkapp_copy_of(uint64_t bytes, const char *sha);
  * "license_url", "source", and "changes" and "notice" where it has them}] */
 char *pkapp_credits(void);
 /* Once a launch, off the main thread: records for files from before 0.9.6,
- * swaps cut short finished */
+ * swaps cut short finished, then the speed probe's answer, read back or
+ * measured */
 void pkapp_adopt(const char *dir);
+/* How many answers the speed probe has given in this run, 0 before the
+ * first: a model list ranked under an older count is ranked again */
+uint64_t pkapp_speeds(void);
 /* A file of name's that URLSession brought, at got, checked and put where it
  * lands with its record: {"path"}, or {"error", "key", "detail"} */
 char *pkapp_land(const char *dir, const char *name, const char *file, const char *got);

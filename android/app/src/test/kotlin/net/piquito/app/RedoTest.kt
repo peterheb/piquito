@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class RedoTest {
     private fun ranked(name: String, n: Int?, recommended: Boolean = false) =
-        Ranked(name, recommended, null, listOf("el" to n), 1000, false)
+        Ranked(name, recommended, null, listOf("el" to n), emptyList(), 2, 1000)
 
     private val big = ranked("2b", 5, recommended = true)
     private val ultra = ranked("ultra", 4)
@@ -117,25 +117,28 @@ class RedoTest {
         val r =
             Ranked.of(
                 JSONObject(
-                    """{"name":"CohereLabs/cohere-transcribe-2.0","recommended":true,
-                    "larger_for":"zh","dots":[["en",5],["zh",5],["el",null]],
-                    "bytes":2053000000,"slow":false}"""
+                    """{"name":"gigaam-multilingual-v2","recommended":true,"why":"only",
+                    "dots":[["kk",null],["el",null],["ru",5]],"only":["kk"],"bolts":1,
+                    "bytes":239000000,"slow":false}"""
                 )
             )
-        assertEquals("zh", r.largerFor)
-        assertEquals(listOf("el"), r.lacks)
-        assertEquals(5, r.dots[1].second)
+        assertEquals("only", r.why)
+        assertEquals(listOf("kk", "el"), r.lacks)
+        assertEquals(listOf("kk"), r.only)
+        assertEquals(5, r.dots[2].second)
+        assertEquals(1, r.bolts)
         assertEquals(true, r.recommended)
         val none =
             Ranked.of(
                 JSONObject(
-                    """{"name":"nvidia/parakeet-tdt-0.6b-v2","recommended":false,
-                    "larger_for":null,"dots":[["en",0]],"bytes":559000000,"slow":true}"""
+                    """{"name":"parakeet-tdt-0.6b-v2","recommended":false,"why":null,
+                    "dots":[["en",0]],"only":[],"bolts":3,"bytes":559000000,"slow":true}"""
                 )
             )
-        assertEquals(null, none.largerFor)
+        assertEquals(null, none.why)
         assertEquals(0, none.dots[0].second)
-        assertEquals(true, none.slow)
+        assertEquals(emptyList<String>(), none.only)
+        assertEquals(3, none.bolts)
     }
 
     @Test

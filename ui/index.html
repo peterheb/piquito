@@ -81,6 +81,22 @@
             id="side-choose"
             type="button"
           ></button>
+          <!-- the drop zone before the list, as it is drawn in a narrow
+           window and is read in a wide one, so that Tab reaches Choose
+           files from the model menu, before Clear and the files (app.css
+           places it beside the side in a wide window) -->
+          <div class="pk-ready-drop">
+            <div class="pk-ready-text">
+              <h1 class="pk-lead" data-t="ready.drop"></h1>
+            </div>
+            <div class="pk-ready-act">
+              <button
+                class="pk-btn pk-btn-primary pk-btn-lg"
+                id="choose"
+                type="button"
+              ></button>
+            </div>
+          </div>
           <section class="pk-recent" id="recent" hidden>
             <div class="pk-spread">
               <h2 class="pk-ui" data-t="recent.title"></h2>
@@ -148,18 +164,6 @@
             data-t-aria-label="side.width"
             data-t-title="side.width_tip"
           ></div>
-        </div>
-        <div class="pk-ready-drop">
-          <div class="pk-ready-text">
-            <h1 class="pk-lead" data-t="ready.drop"></h1>
-          </div>
-          <div class="pk-ready-act">
-            <button
-              class="pk-btn pk-btn-primary pk-btn-lg"
-              id="choose"
-              type="button"
-            ></button>
-          </div>
         </div>
       </div>
     </section>
@@ -451,6 +455,7 @@
                 data-t="about.privacy"
               ></button>
               <a href="https://github.com/peterheb/piquito">GitHub</a>
+              <a href="https://discord.gg/FuusfrrDSW">Discord</a>
             </span>
           </p>
           <dl class="pk-credits">
@@ -626,6 +631,33 @@
         </div>
         <div class="pk-notices-body pk-redo-body" id="redo-body"></div>
         <div class="pk-redo-foot" id="redo-foot"></div>
+      </div>
+    </div>
+
+    <!-- How do I select a model?: how a list of models is ranked, over setup
+     or Add a model, from the link under their lists; app.js fills it
+     (openRankHelp) -->
+    <div class="pk-notices" id="rankhelp" hidden>
+      <div
+        class="pk-notices-box pk-privacy-box pk-rankhelp-box"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="rankhelp-title"
+        aria-describedby="rankhelp-body"
+      >
+        <div class="pk-notices-head">
+          <h2 class="pk-ui" id="rankhelp-title" data-t="models.how"></h2>
+          <button
+            class="pk-btn pk-btn-ghost pk-btn-ico"
+            id="rankhelp-close"
+            type="button"
+            data-t-aria-label="sheet.close"
+          ></button>
+        </div>
+        <div
+          class="pk-notices-body pk-privacy pk-rankhelp-text"
+          id="rankhelp-body"
+        ></div>
       </div>
     </div>
 

@@ -161,6 +161,100 @@
         }
       }
     },
+    "add_all_here_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's manage.add_all_here",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this computer."
+          }
+        }
+      }
+    },
+    "add_all_here_ios": {
+      "extractionState": "manual",
+      "comment": "Add a model, in place of its list, where every model Piquito offers is on the device already (Android's add_all_here_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this %1$@."
+          }
+        }
+      }
+    },
+    "add_all_here_phone": {
+      "extractionState": "manual",
+      "comment": "Add a model, in place of its list, where every model Piquito offers is on the device already",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this phone."
+          }
+        }
+      }
+    },
+    "add_all_here_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this tablet."
+          }
+        }
+      }
+    },
+    "add_have_langs_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's manage.add_have_langs",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this computer."
+          }
+        }
+      }
+    },
+    "add_have_langs_ios": {
+      "extractionState": "manual",
+      "comment": "Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen (Android's add_have_langs_phone); %1$s is a list of their names, %2$s \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this %2$@."
+          }
+        }
+      }
+    },
+    "add_have_langs_phone": {
+      "extractionState": "manual",
+      "comment": "Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen; %1$s is a list of their names",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this phone."
+          }
+        }
+      }
+    },
+    "add_have_langs_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model for %1$@ is already on this tablet."
+          }
+        }
+      }
+    },
     "add_ranked": {
       "extractionState": "manual",
       "comment": "Add a model, over its list; %1$s is a list of the person's language names",
@@ -342,12 +436,45 @@
     },
     "catalog_english_full": {
       "extractionState": "manual",
-      "comment": "each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's",
+      "comment": "each model's full name, a list's: the model menu's rows, Manage models' and the cards' (catalog.KEY.full); the short names above are the button's and a sentence's",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet TDT 0.6B v2"
+          }
+        }
+      }
+    },
+    "catalog_gigaam": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GigaAM"
+          }
+        }
+      }
+    },
+    "catalog_gigaam_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "20 languages, including Russian and Kazakh"
+          }
+        }
+      }
+    },
+    "catalog_gigaam_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GigaAM Multilingual v2"
           }
         }
       }
@@ -381,6 +508,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet Ultra"
+          }
+        }
+      }
+    },
+    "catalog_parakeet_v3": {
+      "extractionState": "manual",
+      "comment": "the retired v3's names, by its name: its key is Parakeet Ultra's (catalog.parakeet-tdt-0.6b-v3)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3"
+          }
+        }
+      }
+    },
+    "catalog_parakeet_v3_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet TDT 0.6B v3"
           }
         }
       }
@@ -1834,7 +1984,7 @@
     },
     "models_accuracy_in": {
       "extractionState": "manual",
-      "comment": "the dots' spoken words: %1$s is a language's name, %2$d how many of five",
+      "comment": "a model's accuracy meter, five units, read aloud: %1$s is a language's name, %2$d how many of five; the desktop's models.accuracy_in",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1901,14 +2051,62 @@
         }
       }
     },
-    "models_here_ios": {
+    "models_how": {
       "extractionState": "manual",
-      "comment": "in place of a model's size, where it is on the device; %1$s is \"iPhone\" or \"iPad\" (Android's models_kept_phone)",
+      "comment": "a link under a list of models, and the title of the sheet it opens; the desktop's models.how",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "On this %1$@"
+            "value": "How do I select a model?"
+          }
+        }
+      }
+    },
+    "models_how_accuracy": {
+      "extractionState": "manual",
+      "comment": "the sheet, beside a drawing of the accuracy meter; the desktop's models.how_accuracy_html",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Accuracy:** How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same."
+          }
+        }
+      }
+    },
+    "models_how_ranked": {
+      "extractionState": "manual",
+      "comment": "the sheet: the first line, over the two that follow; the desktop's models.how_ranked",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How models are ranked:"
+          }
+        }
+      }
+    },
+    "models_how_recommended": {
+      "extractionState": "manual",
+      "comment": "the sheet's last paragraph; the desktop's models.how_recommended",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model."
+          }
+        }
+      }
+    },
+    "models_how_speed": {
+      "extractionState": "manual",
+      "comment": "the sheet, beside a drawing of the speed bolts; the desktop's models.how_speed_html",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**Speed:** How fast it runs on this device, relative to the other models on the list."
           }
         }
       }
@@ -1924,45 +2122,9 @@
         }
       }
     },
-    "models_kept_computer": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this computer"
-          }
-        }
-      }
-    },
-    "models_kept_phone": {
-      "extractionState": "manual",
-      "comment": "under a model whose family has another size; %1$s is the other's name, \"Cohere 2B\"; the desktop's models.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this phone"
-          }
-        }
-      }
-    },
-    "models_kept_tablet": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this tablet"
-          }
-        }
-      }
-    },
     "models_lacks": {
       "extractionState": "manual",
-      "comment": "in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names",
+      "comment": "in a model's row, where it doesn't transcribe some of the person's languages; %1$s is a list of their names; the desktop's models.lacks",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -1991,6 +2153,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage models…"
+          }
+        }
+      }
+    },
+    "models_only": {
+      "extractionState": "manual",
+      "comment": "in a model's row, in place of its accuracy, where no other model transcribes these of the person's languages; %1$s is a list of their names; the desktop's models.only",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The only model for %1$@"
           }
         }
       }
@@ -2041,48 +2215,38 @@
         }
       }
     },
-    "models_slow_computer": {
+    "models_speed_1": {
       "extractionState": "manual",
+      "comment": "the desktop's models.speed_1",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slow on this computer"
+            "value": "Speed: slow"
           }
         }
       }
     },
-    "models_slow_ios": {
+    "models_speed_2": {
       "extractionState": "manual",
-      "comment": "a model's row, where this iPhone or iPad runs it well under the recommended model's speed (Android's models_slow_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "comment": "the desktop's models.speed_2",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slow on this %1$@"
+            "value": "Speed: medium"
           }
         }
       }
     },
-    "models_slow_phone": {
+    "models_speed_3": {
       "extractionState": "manual",
-      "comment": "in a model's row, where this device runs it well under the recommended model's speed",
+      "comment": "a model's speed on this device, three bolts, read aloud: three, two or one of them lit; the desktop's models.speed_3",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Slow on this phone"
-          }
-        }
-      }
-    },
-    "models_slow_tablet": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slow on this tablet"
+            "value": "Speed: fast"
           }
         }
       }
@@ -2352,6 +2516,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tablet's NPU can't run this model. Using the processor."
+          }
+        }
+      }
+    },
+    "offers_accurate": {
+      "extractionState": "manual",
+      "comment": "the start screen's line where the model recommended for the person's languages is more accurate in the first of them, the one they speak most, than the model in use (offers.accurate); %1$s is the model's name in the menu, %2$s that language's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, more accurate for %2$@, is available."
+          }
+        }
+      }
+    },
+    "offers_accurate_also": {
+      "extractionState": "manual",
+      "comment": "the same, where the model also covers others of the person's languages (offers.accurate_also); %3$s is their names as a list, \"English and Kazakh\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, which is more accurate for %2$@ and also covers %3$@, is available."
           }
         }
       }
@@ -2986,18 +3174,6 @@
         }
       }
     },
-    "redo_accuracy": {
-      "extractionState": "manual",
-      "comment": "the dots beside a model, read aloud; the desktop's redo.accuracy",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Accuracy %1$lld of 5"
-          }
-        }
-      }
-    },
     "redo_download_go": {
       "extractionState": "manual",
       "comment": "the desktop's redo.download_go",
@@ -3106,7 +3282,7 @@
     },
     "redo_more": {
       "extractionState": "manual",
-      "comment": "the desktop's redo.more",
+      "comment": "a model's second line: the size of a model not downloaded, 647 MB; the desktop's redo.more",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3518,26 +3694,142 @@
         }
       }
     },
-    "setup_why_balance": {
+    "setup_why_accurate": {
       "extractionState": "manual",
-      "comment": "under the recommended model, why: %1$s is a list of the person's language names it covers",
+      "comment": "under the recommended model, why: no other is as accurate in the person's languages; %1$s is a list of their names; the desktop's setup.why_accurate",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recommended for its balance of speed and accuracy in %1$@."
+            "value": "The most accurate model for %1$@."
           }
         }
       }
     },
-    "setup_why_larger": {
+    "setup_why_accurate_many": {
       "extractionState": "manual",
-      "comment": "under the recommended model where a larger one is recommended for a language: %1$s is that language's name",
+      "comment": "the reasons above where the person has two or more languages: each holds among the models that cover them all, which the sentence says, rather than in each language; %1$s is a list of their names; the desktop's setup.why_accurate_several",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This larger model is recommended for %1$@, where it makes fewer errors."
+            "value": "The most accurate model that covers %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_faster": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: as accurate as others, and faster on this device; the desktop's setup.why_faster",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest of the most accurate models."
+          }
+        }
+      }
+    },
+    "setup_why_faster_many": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_faster_several",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest of the most accurate models that cover %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_fastest",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this computer, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_ios": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: no model runs well on this device, and this one is the fastest (Android's setup_why_fastest_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this %1$@, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_many_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_fastest_several",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this computer that covers %1$@, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_many_ios": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this %2$@ that covers %1$@, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_many_phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this phone that covers %1$@, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_many_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this tablet that covers %1$@, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_phone": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: no model runs well on this device, and this one is the fastest",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this phone, where more accurate models would be slower."
+          }
+        }
+      }
+    },
+    "setup_why_fastest_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The fastest model on this tablet, where more accurate models would be slower."
           }
         }
       }
@@ -3550,6 +3842,147 @@
           "stringUnit": {
             "state": "translated",
             "value": "No model covers all of your languages, and this one covers the most of them."
+          }
+        }
+      }
+    },
+    "setup_why_only": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: no other model transcribes the person's languages; %1$s is a list of their names; the desktop's setup.why_only",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The only model for %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_only_many": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_only_several",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The only model that covers %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_runs_well",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this computer."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_ios": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: a more accurate one is slow on this device (Android's setup_why_runs_well_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_many_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_runs_well_several",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that covers %1$@ and runs well on this computer."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_many_ios": {
+      "extractionState": "manual",
+      "comment": "the two above where the person has two or more languages: each holds among the models that cover them all (Android's setup_why_runs_well_many_phone, setup_why_fastest_many_phone); %1$s is a list of their names, %2$s \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that covers %1$@ and runs well on this %2$@."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_many_phone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that covers %1$@ and runs well on this phone."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_many_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that covers %1$@ and runs well on this tablet."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_phone": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: a more accurate one is slow on this device",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this phone."
+          }
+        }
+      }
+    },
+    "setup_why_runs_well_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The most accurate model that runs well on this tablet."
+          }
+        }
+      }
+    },
+    "setup_why_smaller": {
+      "extractionState": "manual",
+      "comment": "under the recommended model, why: as accurate and fast as others, and a smaller download; the desktop's setup.why_smaller",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The smallest download of the most accurate and fastest models."
+          }
+        }
+      }
+    },
+    "setup_why_smaller_many": {
+      "extractionState": "manual",
+      "comment": "the desktop's setup.why_smaller_several",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The smallest download of the most accurate and fastest models that cover %1$@."
           }
         }
       }
@@ -3709,18 +4142,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Downloading the speaker models, %1$lld%%"
-          }
-        }
-      }
-    },
-    "speakers_find": {
-      "extractionState": "manual",
-      "comment": "in Who's speaking: their turns as a search's matches, to step through and hear",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find where %1$@ speaks"
           }
         }
       }
@@ -4348,7 +4769,7 @@
     },
     "versions_now": {
       "extractionState": "manual",
-      "comment": "the desktop's versions.now",
+      "comment": "the transcript's menu, under Transcribe again: its versions, the one shown first; the desktop's versions.now",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4358,37 +4779,14 @@
         }
       }
     },
-    "versions_passage": {
+    "versions_partly": {
       "extractionState": "manual",
-      "comment": "a version's line for a passage transcribed again: the model, then 3:24 to 4:36; the desktop's versions.passage",
+      "comment": "a version's line where other models transcribed passages of it again: the models, \"Cohere 2B\" or \"Cohere 2B and GigaAM\"; the desktop's versions.partly",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ for %2$@"
-          }
-        }
-      }
-    },
-    "versions_range": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "versions_title": {
-      "extractionState": "manual",
-      "comment": "the transcript's menu item and its sheet: the transcripts a Transcribe again replaced",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earlier versions"
+            "value": "partly by %1$@"
           }
         }
       }

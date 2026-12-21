@@ -148,15 +148,31 @@ private fun Screen(
                 Modifier.widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(min = least)
-                    // as deep top and bottom, the parts 24 apart and the foot
-                    // at least that under them (space-4)
-                    .padding(start = side, end = side, top = Space.space4, bottom = Space.space4),
+                    // the wordmark on the start screen's line (SetupWordmark),
+                    // the parts 24 apart, the foot at least that under them
+                    // and 24 from the bottom (space-4)
+                    .padding(start = side, end = side, top = 11.dp, bottom = Space.space4),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.space4), content = top)
                 Column(Modifier.padding(top = Space.space4), content = foot)
             }
         }
+    }
+}
+
+/**
+ * The wordmark where the start screen's top row has it (Ready: 11 dp down, in the middle of the
+ * model button's 40), so that it stays where it is as setup gives way to the start screen: 24 dp
+ * down, setup's had sat 3 dp lower (the Robolectric shots, setup and ready, 2026-12-21). Its line
+ * ends with the wordmark, so that the parts under it keep their 24.
+ */
+@Composable
+private fun SetupWordmark(onAbout: () -> Unit) {
+    Layout({ WordmarkButton(onAbout) }) { ms, c ->
+        val w = ms[0].measure(c.copy(minHeight = 0))
+        val down = maxOf(0, (40.dp.roundToPx() - w.height) / 2)
+        layout(w.width, down + w.height) { w.place(0, down) }
     }
 }
 
@@ -222,9 +238,10 @@ private fun Spread(
  * the core recommends on this phone for them (Models.ranked), with the languages of theirs it
  * covers and its details, then why it is the one; its button says what choosing it does. The switch
  * over it, Recommended or All models, lists every model, ranked for the person's languages, as a
- * radio card with its dots in each of them, the recommended one chosen and open, with the way to a
- * model file of one's own. A change of languages takes the choice back to the recommendation for
- * them.
+ * radio card with its accuracy in each of them and its speed here (RankLine), the recommended one
+ * chosen and open, with the way to a model file of one's own. Under either, How do I select a
+ * model? opens the sheet that says how the list is ranked (RankHelp). A change of languages takes
+ * the choice back to the recommendation for them.
  */
 @Composable
 private fun Choose(
@@ -237,17 +254,18 @@ private fun Choose(
     val res = LocalResources.current
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val list = remember(langs, offers) { rank(langs) }
+    val list = remember(langs, offers, rank) { rank(langs) }
     val rec = list.firstOrNull { it.recommended } ?: list.firstOrNull() ?: return
     var all by rememberSaveable { mutableStateOf(false) }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
+    var helping by rememberSaveable { mutableStateOf(false) }
     val pick = if (all) list.find { it.name == choice } ?: rec else rec
     val chosen = offers.find { it.name == pick.name } ?: return
     val legend = stringResource(R.string.setup_legend)
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(stringResource(R.string.setup_title))
             // the languages a part of their own (LanguagesLine's 24), the
             // switch between the recommendation and every model 16 over what
@@ -271,21 +289,29 @@ private fun Choose(
                     ModelChoice(chosen, on = true, radio = false, details = true) {
                         Text(covers(res, chosen, rec, langs), style = Text14, color = pk.inkMuted)
                     }
-                    Text(
-                        why(res, chosen, rec, langs),
-                        style = Text14,
-                        color = pk.inkMuted,
-                        modifier =
-                            Modifier.padding(
-                                start = 2.dp,
-                                end = 2.dp,
-                                // 16 from the card to its ink (space-3),
-                                // less the note's line over its letters
-                                // (17.1 at 12)
-                                top = 11.dp,
-                            ),
+                    val why = whyLine(context, rec, inList = false)
+                    if (why.isNotEmpty())
+                        Text(
+                            why,
+                            style = Text14,
+                            color = pk.inkMuted,
+                            modifier =
+                                Modifier.padding(
+                                    start = 2.dp,
+                                    end = 2.dp,
+                                    // 16 from the card to its ink (space-3),
+                                    // less the note's line over its letters
+                                    // (17.1 at 12)
+                                    top = 11.dp,
+                                ),
+                        )
+                    // 16 under the note, ink to ink: less the note's line under
+                    // its letters and the link's over its own
+                    RankHelpLink(
+                        { helping = true },
+                        Modifier.padding(top = if (why.isNotEmpty()) 10.dp else 13.dp),
                     )
-                } else
+                } else {
                     Column(
                         Modifier.selectableGroup().semantics { contentDescription = legend },
                         verticalArrangement = Arrangement.spacedBy(Space.space2),
@@ -294,10 +320,13 @@ private fun Choose(
                             val o = offers.find { it.name == r.name } ?: continue
                             val on = r.name == pick.name
                             ModelChoice(o, on = on, open = on, onTap = { choice = r.name }) {
-                                LanguageDots(r)
+                                RankLine(r)
                             }
                         }
                     }
+                    // 16 under the cards, less the link's line over its letters
+                    RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
+                }
             }
         },
         foot = {
@@ -353,6 +382,7 @@ private fun Choose(
     )
     if (picking)
         LanguagesDialog(offers, langs, { Models.setLanguages(context, it) }, { picking = false })
+    if (helping) RankHelp { helping = false }
 }
 
 /**
@@ -398,21 +428,6 @@ private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): St
 }
 
 /**
- * Why a model is recommended: it covers the most of the person's languages, or it is the larger
- * model for a language where it makes fewer errors, or it balances speed and accuracy in theirs.
- */
-private fun why(res: Resources, o: Offer, r: Ranked, langs: List<String>): String =
-    when {
-        r.lacks.isNotEmpty() -> res.getString(R.string.setup_why_most)
-        r.largerFor != null -> res.getString(R.string.setup_why_larger, Redo.name(r.largerFor))
-        else ->
-            res.getString(
-                R.string.setup_why_balance,
-                listOfLanguages(res, langs.filter { it in o.languages }),
-            )
-    }
-
-/**
  * A download under way (app.js, downloadHtml): the model's, from where, how far in a figure and in
  * megabytes, at what speed and how long is left, its bar, and the buttons to pause it or let it go.
  */
@@ -430,7 +445,7 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
     val paused = d.step == "paused"
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(
                 if (of == null && d.name == Speakers.offer?.name) {
                     stringResource(R.string.download_title_speakers)
@@ -524,7 +539,7 @@ private fun Failed(download: Download, a: SetupActions) {
     val done = if (d.total > 0) d.got.toDouble() / d.total else 0.0
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(words(res, d.problem?.key, d.problem?.host ?: ""))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Bar(done, stopped = true, stringResource(R.string.download_bar_stopped))
@@ -648,7 +663,7 @@ private fun Copying(c: Copy, a: SetupActions) {
     val done = if (c.checking) 1.0 else if (c.total > 0) c.got.toDouble() / c.total else 0.0
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(stringResource(R.string.copy_title), c.name)
             Column(
                 Modifier.padding(top = 8.dp),

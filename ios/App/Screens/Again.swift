@@ -189,7 +189,7 @@ struct AgainSheet: View {
                                 o: m.o, on: m.o.name == chosen?.o.name,
                                 tap: going ? nil : { pick = m.o.name }
                             ) {
-                                LanguageDots(r: m.r, tag: false)
+                                RankLine(r: m.r, tag: false)
                             }
                         }
                     }
@@ -483,100 +483,42 @@ struct MarkRow: View {
     }
 }
 
-/// The transcript's versions (app.js, versionsMenu): the one shown, with
-/// the passages another model heard again in it, and each earlier one, the
-/// newest first, with when it was made; one picked is shown in its place,
-/// the one shown kept where it was (recent.rs, use_version).
-struct VersionsSheet: View {
-    @State private var problem: String?
-    @Environment(\.horizontalSizeClass) private var size
-    @Environment(\.dismiss) private var dismiss
+/// A version as the transcript's menu gives it (Made): n its index among the
+/// earlier ones, -1 for the one shown.
+struct VersionRow: Identifiable {
+    let n: Int
+    let title: String
+    let line: String
+    var now: Bool { n < 0 }
+    var id: Int { n }
+}
 
-    var body: some View {
-        let t = Transcriber.shared
-        let order = t.earlier.indices.sorted { t.earlier[$0].finished > t.earlier[$1].finished }
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Space.space2) {
-                    version(
-                        madeBy(t.transcript?.model ?? "", clean: t.transcript?.clean == true),
-                        [L("versions_now")] + t.passages.map(passageLine), on: true
-                    ) {}
-                    ForEach(order, id: \.self) { n in
-                        let v = t.earlier[n]
-                        version(
-                            madeBy(v.model, clean: v.clean),
-                            [made(v.finished)] + v.passages.map(passageLine), on: false
-                        ) {
-                            Task {
-                                do {
-                                    try await t.useVersion(n)
-                                    dismiss()
-                                } catch {
-                                    problem = error.localizedDescription
-                                }
-                            }
-                        }
-                    }
-                    if let problem {
-                        Text(problem).pk(PkType.small).foregroundStyle(Pk.err)
-                            .padding(.top, Space.space3 - Space.space2)
-                    }
-                }
-                .padding(.horizontal, sheetEdge(size))
-                .padding(.vertical, Space.space3)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .background(Pk.ground)
-            .sheetBar(L("versions_title")) { dismiss() }
+/// The transcript's versions, as its menu lists them under Transcribe again
+/// (the desktop's app.js, versionItems): the one shown, checked, then those
+/// Transcribe again replaced, newest first, each by its model, and Clean
+/// where it was written so, with when it was made, and "partly by" the
+/// models that heard passages of it again. They were a sheet of their own,
+/// Earlier versions, one step further than the desktop's menu, which lists
+/// them in it, and a phone's menu has the room for the few a transcript has.
+@MainActor func versionRows() -> [VersionRow] {
+    let t = Transcriber.shared
+    let order = t.earlier.indices.sorted { t.earlier[$0].finished > t.earlier[$1].finished }
+    let shown = VersionRow(
+        n: -1, title: madeBy(t.transcript?.model ?? "", clean: t.transcript?.clean == true),
+        line: ([L("versions_now")] + heardAgain(t.passages)).joined(separator: dot))
+    return [shown]
+        + order.map { n in
+            let v = t.earlier[n]
+            return VersionRow(
+                n: n, title: madeBy(v.model, clean: v.clean),
+                line: ([madeWhen(v.finished)] + heardAgain(v.passages)).joined(separator: dot))
         }
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .background(Pk.ground)
-    }
+}
 
-    /// A version as a choice, as Transcribe again's models are: its model,
-    /// when it was made and what was heard again in it; the one shown chosen.
-    private func version(_ name: String, _ lines: [String], on: Bool, act: @escaping () -> Void)
-        -> some View
-    {
-        Button(action: act) {
-            HStack(alignment: .firstTextBaseline, spacing: 14) {
-                ChoiceRadio(on: on)
-                    .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                VStack(alignment: .leading, spacing: Space.space1) {
-                    Text(name).font(PkType.figure.font(17)).tracking(-0.17).foregroundStyle(Pk.ink)
-                    Text(lines.joined(separator: dot))
-                        .pk(PkType.small)
-                        .foregroundStyle(Pk.inkMuted)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .padding(Space.space3)
-            .frame(minHeight: 44)
-            .background(
-                on ? Pk.ground : Pk.surface, in: RoundedRectangle(cornerRadius: Radius.radiusUi)
-            )
-            .overlay {
-                if on {
-                    RoundedRectangle(cornerRadius: Radius.radiusUi).strokeBorder(
-                        Pk.ink, lineWidth: 2)
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        // the one shown is chosen; another picked is shown in its place
-        .allowsHitTesting(!on)
-        .accessibilityAddTraits(on ? .isSelected : [])
-    }
-
-    /// When a version was made: its day, month and time (app.js, madeWhen).
-    private func made(_ secs: UInt64) -> String {
-        Date(timeIntervalSince1970: Double(secs)).formatted(
-            .dateTime.day().month(.abbreviated).hour().minute())
-    }
+/// When a version was made: its day, month and time (app.js, madeWhen).
+private func madeWhen(_ secs: UInt64) -> String {
+    Date(timeIntervalSince1970: Double(secs)).formatted(
+        .dateTime.day().month(.abbreviated).hour().minute())
 }
 
 /// A version's model, and Clean where it was written so (app.js, madeBy):
@@ -586,10 +528,15 @@ struct VersionsSheet: View {
     return clean ? name + dot + L("models_clean") : name
 }
 
-/// A passage another model heard again in a version, said so (app.js,
-/// heardAgain): "Cohere 2B for 3:24 to 4:36".
-@MainActor func passageLine(_ p: Passage) -> String {
-    L(
-        "versions_passage", Models.shared.labelOf(p.model),
-        L("versions_range", clock(p.start), clock(p.end)))
+/// That other models heard passages of a version again, and which (app.js,
+/// heardAgain): "partly by Cohere 2B". Each passage with its times made the
+/// line several times as long as the model's name; where they are is the
+/// transcript's to show.
+@MainActor func heardAgain(_ passages: [Passage]) -> [String] {
+    var by: [String] = []
+    for p in passages {
+        let name = Models.shared.labelOf(p.model)
+        if !by.contains(name) { by.append(name) }
+    }
+    return by.isEmpty ? [] : [L("versions_partly", ListFormatter.localizedString(byJoining: by))]
 }

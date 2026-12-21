@@ -198,11 +198,17 @@
     <string name="catalog_cohere_nano_about">14 languages, including Chinese and Japanese</string>
     <string name="catalog_cohere">Cohere 2B</string>
     <string name="catalog_cohere_about">14 languages, more accurate than nano</string>
-    <!-- each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's -->
+    <string name="catalog_gigaam">GigaAM</string>
+    <string name="catalog_gigaam_about">20 languages, including Russian and Kazakh</string>
+    <!-- each model's full name, a list's: the model menu's rows, Manage models' and the cards' (catalog.KEY.full); the short names above are the button's and a sentence's -->
     <string name="catalog_english_full">Parakeet TDT 0.6B v2</string>
     <string name="catalog_multilingual_full">Parakeet Ultra</string>
     <string name="catalog_cohere_nano_full">Cohere Transcribe 2 Nano</string>
     <string name="catalog_cohere_full">Cohere Transcribe 2 (2B)</string>
+    <string name="catalog_gigaam_full">GigaAM Multilingual v2</string>
+    <!-- the retired v3's names, by its name: its key is Parakeet Ultra's (catalog.parakeet-tdt-0.6b-v3) -->
+    <string name="catalog_parakeet_v3">Parakeet v3</string>
+    <string name="catalog_parakeet_v3_full">Parakeet TDT 0.6B v3</string>
     <!-- Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12 -->
     <string name="mark_gap">No words for %1$s of speech</string><!-- mark.gap -->
     <string name="mark_sparse">Few words for %1$s of speech</string><!-- mark.sparse -->
@@ -218,8 +224,6 @@
     <string name="redo_passage">This passage</string>
     <string name="redo_whole">Whole recording</string><!-- redo.whole -->
     <!-- a model's second line: the size of a model not downloaded, 647 MB -->
-    <!-- the dots beside a model, read aloud -->
-    <string name="redo_accuracy">Accuracy %1$d of 5</string><!-- redo.accuracy -->
     <string name="redo_more">Show %1$d more</string><!-- redo.more -->
     <string name="redo_none">No other model here transcribes %1$s.</string><!-- redo.none -->
     <!-- the sheet's note: the model that made the transcript, then what happens to it -->
@@ -232,12 +236,10 @@
     <string name="redo_go">Transcribe</string><!-- redo.go -->
     <string name="redo_download_go">Download and transcribe</string><!-- redo.download_go -->
     <string name="redo_hearing">Transcribing the passage…</string><!-- redo.hearing -->
-    <!-- the transcript's menu item and its sheet: the transcripts a Transcribe again replaced -->
-    <string name="versions_title">Earlier versions</string>
+    <!-- the transcript's menu, under Transcribe again: its versions, the one shown first -->
     <string name="versions_now">Shown now</string><!-- versions.now -->
-    <!-- a version's line for a passage transcribed again: the model, then 3:24 to 4:36 -->
-    <string name="versions_passage">%1$s for %2$s</string><!-- versions.passage -->
-    <string name="versions_range">%1$s to %2$s</string>
+    <!-- a version's line where other models transcribed passages of it again: the models, "Cohere 2B" or "Cohere 2B and GigaAM" -->
+    <string name="versions_partly">partly by %1$s</string><!-- versions.partly -->
     <string name="models_downloaded">Downloaded</string>
     <string name="models_open_file">Open a model file…</string>
     <string name="models_using">Using the %1$s model</string>
@@ -257,11 +259,6 @@
     <string name="manage_title">Manage models</string>
     <!-- Manage models' language chips: the one that opens the list of every language to add or remove -->
     <string name="models_langs_title">Your languages</string>
-    <!-- %2$s is a language's name -->
-    <!-- under a model whose family has another size; %1$s is the other's name, "Cohere 2B" -->
-    <string name="models_kept_phone">On this phone</string><!-- models.kept -->
-    <string name="models_kept_tablet">On this tablet</string><!-- models.kept -->
-    <string name="models_kept_computer">On this computer</string><!-- models.kept -->
     <!-- Manage models, over the models on the device, as choices: the one chosen is the one a new transcription uses -->
     <string name="manage_here_phone">On this phone&#160;· new transcriptions use the selected model</string>
     <string name="manage_here_tablet">On this tablet&#160;· new transcriptions use the selected model</string>
@@ -271,6 +268,14 @@
     <string name="add_title">Add a model</string>
     <!-- Add a model, over its list; %1$s is a list of the person's language names -->
     <string name="add_ranked">Ranked for %1$s</string>
+    <!-- Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen; %1$s is a list of their names -->
+    <string name="add_have_langs_phone">Every model for %1$s is already on this phone.</string>
+    <string name="add_have_langs_tablet">Every model for %1$s is already on this tablet.</string>
+    <string name="add_have_langs_computer">Every model for %1$s is already on this computer.</string><!-- manage.add_have_langs -->
+    <!-- Add a model, in place of its list, where every model Piquito offers is on the device already -->
+    <string name="add_all_here_phone">Every model Piquito offers is on this phone.</string>
+    <string name="add_all_here_tablet">Every model Piquito offers is on this tablet.</string>
+    <string name="add_all_here_computer">Every model Piquito offers is on this computer.</string><!-- manage.add_all_here -->
     <!-- a model row's menu in Manage models: what it is, and its delete, which asks first -->
     <string name="manage_delete_ask">Delete…</string>
     <!-- the spoken name of a model row's menu button; %1$s is the model's name -->
@@ -344,6 +349,10 @@
     <string name="offers_faster_computer">The %1$s model can run faster on this computer.</string>
     <string name="offers_update">An update to the %1$s model is available.</string>
     <string name="offers_speakers">Speakers needs a model update.</string>
+    <!-- the start screen's line where the model recommended for the person's languages is more accurate in the first of them, the one they speak most, than the model in use (offers.accurate); %1$s is the model's name in the menu, %2$s that language's name -->
+    <string name="offers_accurate">%1$s, more accurate for %2$s, is available.</string>
+    <!-- the same, where the model also covers others of the person's languages (offers.accurate_also); %3$s is their names as a list, "English and Kazakh" -->
+    <string name="offers_accurate_also">%1$s, which is more accurate for %2$s and also covers %3$s, is available.</string>
     <!-- the same line where several are offered -->
     <plurals name="offers_several">
         <item quantity="one">%d model update is available.</item>
@@ -383,24 +392,59 @@
     <string name="setup_lacks">Lacks %1$s.</string>
     <!-- a model's card, under its name; %1$s is its maker, "Cohere" or "NVIDIA", %2$s its id, "cohere-transcribe-2.0-nano" -->
     <string name="setup_by">by %1$s, %2$s</string>
-    <!-- under the recommended model, why: %1$s is a list of the person's language names it covers -->
-    <string name="setup_why_balance">Recommended for its balance of speed and accuracy in %1$s.</string>
-    <!-- under the recommended model where a larger one is recommended for a language: %1$s is that language's name -->
-    <string name="setup_why_larger">This larger model is recommended for %1$s, where it makes fewer errors.</string>
+    <!-- under the recommended model, why: no other is as accurate in the person's languages; %1$s is a list of their names -->
+    <string name="setup_why_accurate">The most accurate model for %1$s.</string><!-- setup.why_accurate -->
+    <!-- under the recommended model, why: a more accurate one is slow on this device -->
+    <string name="setup_why_runs_well_phone">The most accurate model that runs well on this phone.</string>
+    <string name="setup_why_runs_well_tablet">The most accurate model that runs well on this tablet.</string>
+    <string name="setup_why_runs_well_computer">The most accurate model that runs well on this computer.</string><!-- setup.why_runs_well -->
+    <!-- under the recommended model, why: no model runs well on this device, and this one is the fastest -->
+    <string name="setup_why_fastest_phone">The fastest model on this phone, where more accurate models would be slower.</string>
+    <string name="setup_why_fastest_tablet">The fastest model on this tablet, where more accurate models would be slower.</string>
+    <string name="setup_why_fastest_computer">The fastest model on this computer, where more accurate models would be slower.</string><!-- setup.why_fastest -->
+    <!-- under the recommended model, why: as accurate as others, and faster on this device -->
+    <string name="setup_why_faster">The fastest of the most accurate models.</string><!-- setup.why_faster -->
+    <!-- under the recommended model, why: as accurate and fast as others, and a smaller download -->
+    <string name="setup_why_smaller">The smallest download of the most accurate and fastest models.</string><!-- setup.why_smaller -->
+    <!-- under the recommended model, why: no other model transcribes the person's languages; %1$s is a list of their names -->
+    <string name="setup_why_only">The only model for %1$s.</string><!-- setup.why_only -->
+    <!-- the reasons above where the person has two or more languages: each holds among the models that cover them all, which the sentence says, rather than in each language; %1$s is a list of their names -->
+    <string name="setup_why_accurate_many">The most accurate model that covers %1$s.</string><!-- setup.why_accurate_several -->
+    <string name="setup_why_runs_well_many_phone">The most accurate model that covers %1$s and runs well on this phone.</string>
+    <string name="setup_why_runs_well_many_tablet">The most accurate model that covers %1$s and runs well on this tablet.</string>
+    <string name="setup_why_runs_well_many_computer">The most accurate model that covers %1$s and runs well on this computer.</string><!-- setup.why_runs_well_several -->
+    <string name="setup_why_fastest_many_phone">The fastest model on this phone that covers %1$s, where more accurate models would be slower.</string>
+    <string name="setup_why_fastest_many_tablet">The fastest model on this tablet that covers %1$s, where more accurate models would be slower.</string>
+    <string name="setup_why_fastest_many_computer">The fastest model on this computer that covers %1$s, where more accurate models would be slower.</string><!-- setup.why_fastest_several -->
+    <string name="setup_why_faster_many">The fastest of the most accurate models that cover %1$s.</string><!-- setup.why_faster_several -->
+    <string name="setup_why_smaller_many">The smallest download of the most accurate and fastest models that cover %1$s.</string><!-- setup.why_smaller_several -->
+    <string name="setup_why_only_many">The only model that covers %1$s.</string><!-- setup.why_only_several -->
     <!-- under the recommended model where no model covers every language of the person's -->
     <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them.</string>
     <!-- a model card's link that opens what it is: its languages, release, license and page -->
     <string name="setup_details">Details</string>
     <!-- the tag on the recommended model in a list of models -->
     <string name="models_recommended">Recommended</string>
-    <!-- in a model's row, beside five empty dots, where it doesn't transcribe some of the person's languages; %1$s is a list of their names -->
-    <string name="models_lacks">Lacks %1$s</string>
-    <!-- in a model's row, where this device runs it well under the recommended model's speed -->
-    <string name="models_slow_phone">Slow on this phone</string>
-    <string name="models_slow_tablet">Slow on this tablet</string>
-    <string name="models_slow_computer">Slow on this computer</string>
-    <!-- the dots' spoken words: %1$s is a language's name, %2$d how many of five -->
-    <string name="models_accuracy_in">Accuracy in %1$s: %2$d of 5</string>
+    <!-- in a model's row, where it doesn't transcribe some of the person's languages; %1$s is a list of their names -->
+    <string name="models_lacks">Lacks %1$s</string><!-- models.lacks -->
+    <!-- in a model's row, in place of its accuracy, where no other model transcribes these of the person's languages; %1$s is a list of their names -->
+    <string name="models_only">The only model for %1$s</string><!-- models.only -->
+    <!-- a model's accuracy meter, five units, read aloud: %1$s is a language's name, %2$d how many of five -->
+    <string name="models_accuracy_in">Accuracy in %1$s: %2$d of 5</string><!-- models.accuracy_in -->
+    <!-- a model's speed on this device, three bolts, read aloud: three, two or one of them lit -->
+    <string name="models_speed_3">Speed: fast</string><!-- models.speed_3 -->
+    <string name="models_speed_2">Speed: medium</string><!-- models.speed_2 -->
+    <string name="models_speed_1">Speed: slow</string><!-- models.speed_1 -->
+    <!-- a link under a list of models, and the title of the sheet it opens -->
+    <string name="models_how">How do I select a model?</string><!-- models.how -->
+    <!-- the sheet: the first line, over the two that follow -->
+    <string name="models_how_ranked">How models are ranked:</string><!-- models.how_ranked -->
+    <!-- the sheet, beside a drawing of the accuracy meter -->
+    <string name="models_how_accuracy"><![CDATA[<b>Accuracy:</b> How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same.]]></string><!-- models.how_accuracy_html -->
+    <!-- the sheet, beside a drawing of the speed bolts -->
+    <string name="models_how_speed"><![CDATA[<b>Speed:</b> How fast it runs on this device, relative to the other models on the list.]]></string><!-- models.how_speed_html -->
+    <!-- the sheet's last paragraph -->
+    <string name="models_how_recommended">The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model.</string><!-- models.how_recommended -->
     <!-- a model's details, the labels beside each line -->
     <string name="details_languages">Languages</string>
     <string name="details_released">Released</string>
@@ -483,8 +527,6 @@
     <!-- in the menu a press-and-hold's text selection brings, beside Copy: gives the sentence held to another speaker -->
     <string name="speakers_change">Change speaker</string>
     <string name="speakers_rename">Rename %1$s…</string>
-    <!-- in Who's speaking: their turns as a search's matches, to step through and hear -->
-    <string name="speakers_find">Find where %1$s speaks</string>
     <string name="speakers_rename_title">Rename %1$s</string>
     <!-- the rename's button: a phone's keyboard has no Enter for it, as the desktop's field has -->
     <string name="speakers_rename_do">Rename</string>

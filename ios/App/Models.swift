@@ -22,6 +22,15 @@ final class Flag: @unchecked Sendable {
 /// A catalog model as it stands here (Android's Offer): the core's view of
 /// it (ModelView), and the bytes a download of its offer that stopped kept,
 /// URLSession's resume data and files that came but aren't checked yet.
+/// A version as models.json and the bundle write it, "1.1.0", as numbers
+/// that order as versions do; a pre-release, "1.1.0-rc.2", as its release
+/// (model.rs, version). Nil for one that isn't.
+func versionOf(_ v: String) -> (Int, Int, Int)? {
+    let n = (v.split(separator: "-").first ?? "").split(separator: ".").map { Int($0) }
+    guard n.count == 3, let a = n[0], let b = n[1], let c = n[2] else { return nil }
+    return (a, b, c)
+}
+
 struct Offer: Identifiable {
     let entry: ModelView
     let partial: Int64
@@ -74,6 +83,9 @@ final class Models {
     private(set) var own: URL?
     /// whether there is a model to transcribe with (usable)
     private(set) var ready = false
+    /// the speed probe's answers as of the last look (Core.speeds): a list
+    /// ranked under an older count is ranked again (ranked reads it)
+    private(set) var speeds: UInt64 = 0
     /// a file of the person's own on its way in
     var copying: Copy?
     /// a word for the screen's toast once a model is in use: "English model ready"
@@ -99,13 +111,58 @@ final class Models {
     /// the offers said Not now to, by their keys (notices, notNow): the
     /// defaults' offers_seen
     private var seen: Set<String> = []
+    /// A new model's offer (moreAccurate) by its key, kept from the run
+    /// after an upgrade that first made it (announced) until Not now, the
+    /// model's download or a refresh where it would not be made now
+    /// (keepOffer): the defaults' pending_offer, as the
+    /// desktop's prefs.pending_offer and Android's
+    private var kept: String?
+    /// the kept offer's model (accurate:NAME:LANGUAGES)
+    private var keptName: String? {
+        kept.flatMap { k in
+            let parts = k.split(separator: ":", omittingEmptySubsequences: false)
+            return parts.count == 3 && parts[0] == "accurate" ? String(parts[1]) : nil
+        }
+    }
 
     private let stopCopy = Flag()
     /// what refresh last told the log of the catalog
     private var told = ""
 
     private init() {
+        ranBefore = Models.recordRun()
         refresh()
+    }
+
+    /// the app version that ran here before this run, read once and this
+    /// one recorded in its place ("last_run"): nil on a first run, whose
+    /// setup chooses its model; "0.0.0" where a model was chosen before
+    /// 1.1.0, which recorded none. What a new model's announce goes by.
+    private let ranBefore: String?
+
+    nonisolated static let build =
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0"
+
+    private static func recordRun() -> String? {
+        let d = UserDefaults.standard
+        let before =
+            d.string(forKey: "last_run")
+            ?? (d.object(forKey: "model") != nil || d.object(forKey: "model_file") != nil
+                ? "0.0.0" : nil)
+        d.set(build, forKey: "last_run")
+        return before
+    }
+
+    /// The languages a model is announced to on this run (models.json's
+    /// announce, chosen by hand a release at a time): its own where it came
+    /// in after the version that ran here before and no later than this
+    /// build, else none, as the desktop's (model.rs, announced).
+    func announced(_ o: ModelView) -> [String] {
+        guard let since = versionOf(o.announce_since ?? ""),
+            let before = ranBefore.flatMap(versionOf),
+            let build = versionOf(Models.build), before < since, since <= build
+        else { return [] }
+        return o.announce ?? []
     }
 
     nonisolated static let ownDir: URL = {
@@ -126,7 +183,7 @@ final class Models {
     /// own or retired, else its file's without .pkf (app.js, nameOfModel):
     /// a file of the person's own by its name, whatever it holds.
     func labelOf(_ name: String) -> String {
-        if let o = offer(name) ?? retired.first(where: { $0.name == name }) { return label(o.key) }
+        if let o = offer(name) ?? retired.first(where: { $0.name == name }) { return label(o) }
         let file = (name as NSString).lastPathComponent
         return (file as NSString).deletingPathExtension.isEmpty
             ? file : (file as NSString).deletingPathExtension
@@ -147,9 +204,20 @@ final class Models {
         refresh()
     }
 
+    /// The speed probe's answers looked at again: where one has landed
+    /// since (pkapp_adopt's, after the records; one read back for a list
+    /// ranked before them), every view that lists models ranks them again.
+    /// From refresh and when the app comes back (Root); never waits for the
+    /// probe.
+    func checkSpeeds() {
+        let now = Core.speeds()
+        if now != speeds { speeds = now }
+    }
+
     /// The screen's state anew, from the core's view of the models folder
     /// and the defaults.
     func refresh() {
+        checkSpeeds()
         let views = (try? Core.catalog()) ?? []
         let all = views.map { Offer(entry: $0, partial: Downloads.shared.kept($0)) }
         offers = all.filter { $0.entry.retired_by == nil }
@@ -166,6 +234,7 @@ final class Models {
         let d = UserDefaults.standard
         named = d.string(forKey: "model")
         seen = Set(d.stringArray(forKey: "offers_seen") ?? [])
+        kept = d.string(forKey: "pending_offer")
         successor = nil
         retiredInUse = nil
         if let old = retired.first(where: { $0.name == named }) { retire(old) }
@@ -175,6 +244,61 @@ final class Models {
         own = d.string(forKey: "model_file").map { URL(fileURLWithPath: $0) }
             .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
         ready = usable() != nil
+        keepOffer()
+    }
+
+    /// The new model's offer kept until the person acts on it, as the other
+    /// offers stay until Not now: from the run after an upgrade that first
+    /// made it, by its key, rewritten as the languages change while it
+    /// still fits (its words name them); let go once the model is here, a
+    /// download of it begun or under way, and with Not now (notNow).
+    /// Checked at every refresh, it is let go for good where it would not be
+    /// made now (moreAccurate): the languages changed, by the person or,
+    /// where they set none, by the system's (languages), or the
+    /// recommendation or the model in use did, so it does not come back when
+    /// they change back. Not where the catalog is not read or the ranking
+    /// failed or came back empty (Core.ranked answers a failure with none),
+    /// which says nothing of it. As the desktop's (app.js, keepOffer) and
+    /// Android's (rankingKnown).
+    private func keepOffer() {
+        let d = UserDefaults.standard
+        if let name = keptName, let o = offer(name),
+            o.have || o.partial > 0 || Downloads.shared.state?.name == name || begun.contains(name)
+        {
+            kept = nil
+            d.removeObject(forKey: "pending_offer")
+            return
+        }
+        let ranking = ranked()
+        if let n = notices(ranking: ranking).first(where: { $0.key.hasPrefix("accurate:") }) {
+            if n.key != kept, !seen.contains(n.key) {
+                kept = n.key
+                d.set(n.key, forKey: "pending_offer")
+            }
+        } else if kept != nil, !offers.isEmpty, !ranking.isEmpty {
+            kept = nil
+            d.removeObject(forKey: "pending_offer")
+        }
+    }
+
+    /// The models a download was begun of this run (downloadBegun): the new
+    /// model's offer is not made again for one (moreAccurate), even where the
+    /// download was cancelled before any of it was kept. A later launch, past
+    /// the one it was announced on, has neither the announcement nor the
+    /// record to make it from.
+    private var begun: Set<String> = []
+
+    /// A model's download begun (Downloads.start), from any screen that
+    /// starts one: the offer kept for it let go at once, so a download
+    /// cancelled before any of it is kept does not leave it to come back, and
+    /// none made for it again this run (begun), as the desktop's (app.js,
+    /// downloadModel) and Android's.
+    func downloadBegun(_ name: String) {
+        begun.insert(name)
+        if keptName == name {
+            kept = nil
+            UserDefaults.standard.removeObject(forKey: "pending_offer")
+        }
     }
 
     /// A retired model in use (old): it transcribes until its successor is
@@ -265,30 +389,79 @@ final class Models {
     /// policy where each had its own), as the desktop's (app.js, offers) and
     /// Android's (Models.notices): a retired model's successor, the Neural
     /// Engine's edition of a model that runs on the processor, the catalog's
-    /// newer files for one, and what an update of the app added to the
-    /// speaker models where some of them are here. The build's catalog
-    /// against the models folder: nothing is asked of the network to know.
-    /// Each by its key, so that one said Not now to stays unsaid until it is
-    /// another.
-    func notices() -> [(key: String, text: String)] {
-        var out: [(key: String, text: String)] = []
+    /// newer files for one, the model recommended for the person's languages
+    /// where it is more accurate than the one in use (moreAccurate), and
+    /// what an update of the app added to the speaker models where some of
+    /// them are here. The build's catalog against the models folder: nothing
+    /// is asked of the network to know. Each by its key, so that one said
+    /// Not now to stays unsaid until it is another; add where Manage models
+    /// offers it on Add a model. ranking: the core's for the person's
+    /// languages, where the caller has it already (keepOffer).
+    func notices(ranking: [Ranked]? = nil) -> [(key: String, text: String, add: Bool)] {
+        var out: [(key: String, text: String, add: Bool)] = []
+        if own == nil,
+            let r = moreAccurate(ranking ?? ranked(), used: model, first: languages.first),
+            let o = offer(r.name), let first = languages.first
+        {
+            let also = r.dots.filter { $0.language != first && $0.n != nil }.map(\.language)
+            let text =
+                also.isEmpty
+                ? L("offers_accurate", label(o.key), languageName(first))
+                : L(
+                    "offers_accurate_also", label(o.key), languageName(first),
+                    languageList(also))
+            out.append(("accurate:\(r.name):\(languages.joined(separator: ","))", text, true))
+        }
         for o in offers {
             let name = label(o.key)
             if o.name == successor, !o.have, o.partial == 0 {
-                out.append(("better:\(o.name)", L("offers_better")))
+                out.append(("better:\(o.name)", L("offers_better"), false))
             }
             if o.faster > 0 {
                 out.append(
-                    ("faster:\(o.name):\(o.faster)", L("offers_faster_ios", deviceKind, name)))
+                    (
+                        "faster:\(o.name):\(o.faster)", L("offers_faster_ios", deviceKind, name),
+                        false
+                    ))
             }
             if o.update > 0 {
-                out.append(("update:\(o.name):\(o.update)", L("offers_update", name)))
+                out.append(("update:\(o.name):\(o.update)", L("offers_update", name), false))
             }
         }
         if let s = Speakers.shared.offer, s.some, !s.have {
-            out.append(("speakers:\(s.bytes)", L("offers_speakers")))
+            out.append(("speakers:\(s.bytes)", L("offers_speakers"), false))
         }
         return out
+    }
+
+    /// A new model announced to the first of the person's languages on this
+    /// run (announced) or kept since then (keepOffer), where it is the model
+    /// the core recommends for their languages (ranked), not here, and has
+    /// more accuracy units than the model in use in that one, the one they
+    /// speak most: GigaAM for Russian where Ultra is in use (5 units to 4),
+    /// as the desktop's (app.js, moreAccurate) and Android's. A copy of a
+    /// catalog model is that model here already (open); none in use (the
+    /// setup screen's to choose) is offered nothing, and neither is a
+    /// retired model, whose successor is offered as such (the ranking has
+    /// no retired model to compare). A language the model in use does not
+    /// take counts as no units there.
+    func moreAccurate(_ ranked: [Ranked], used: String?, first: String?) -> Ranked? {
+        guard let used, let first, let rec = ranked.first(where: \.recommended),
+            let now = ranked.first(where: { $0.name == used }),
+            rec.name != used, rec.name != successor, !begun.contains(rec.name),
+            let o = offer(rec.name), !o.have, o.partial == 0,
+            announced(o.entry).contains(first)
+                || (keptName == rec.name && (o.entry.announce ?? []).contains(first))
+        else { return nil }
+        func units(_ r: Ranked) -> Int { r.dots.first { $0.language == first }?.n ?? 0 }
+        return units(rec) > units(now) ? rec : nil
+    }
+
+    /// Manage models from the start screen's line: on Add a model, its
+    /// choice the recommended model, where that is the one thing offered
+    var noticeAdds: Bool {
+        let all = notices()
+        return all.count == 1 && all[0].add
     }
 
     /// The start screen's one line for them (OfferLine): what it is where
@@ -305,6 +478,8 @@ final class Models {
     func notNow() {
         seen.formUnion(notices().map(\.key))
         UserDefaults.standard.set(Array(seen).sorted(), forKey: "offers_seen")
+        kept = nil
+        UserDefaults.standard.removeObject(forKey: "pending_offer")
     }
 
     /// The person's own file deleted, the copy of it the app kept.

@@ -231,8 +231,8 @@ pub extern "C" fn pkapp_copy_of(bytes: u64, sha: *const c_char) -> *mut c_char {
 
 /// The catalog for the languages someone speaks (languages, a JSON array
 /// of codes, the first the one spoken most), in the order the screens list
-/// it, each model with whether it is the recommended one and the language
-/// that took it larger, its dots in each language, its download here and
+/// it, each model with whether it is the recommended one and why, its
+/// accuracy units in each language, its bolts and download here and
 /// whether it would be slow here (editions::ranked).
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_ranked(
@@ -242,7 +242,11 @@ pub extern "C" fn pkapp_ranked(
 ) -> *mut c_char {
     let (dir, device, languages) = (PathBuf::from(arg(dir)), arg(device), arg(languages));
     answer(|| {
-        let d = self::device(&device)?;
+        // the speeds the probe kept, where they hold here: read, never
+        // measured, since a list may come before pkapp_adopt, which measures
+        // after the records (probe::load)
+        crate::probe::load(&dir);
+        let d = self::device(&device)?.probed();
         let languages: Vec<String> =
             serde_json::from_str(&languages).map_err(|e| format!("languages: {e}"))?;
         let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
@@ -314,6 +318,19 @@ pub extern "C" fn pkapp_credits() -> *mut c_char {
 pub extern "C" fn pkapp_adopt(dir: *const c_char) {
     let dir = PathBuf::from(arg(dir));
     let _ = catch_unwind(|| editions::adopt(&dir));
+    // then the speed probe, on this thread (Models.start's detached task,
+    // never the main one), after the records so that it times an idle CPU,
+    // and before Models.start's refresh, which ranks with it
+    // (probe::measure)
+    let _ = catch_unwind(|| crate::probe::measure(&dir));
+}
+
+/// How many answers the speed probe has given in this run
+/// (probe::generation), 0 before the first: a model list ranked under an
+/// older count is ranked again (Models.checkSpeeds).
+#[unsafe(no_mangle)]
+pub extern "C" fn pkapp_speeds() -> u64 {
+    crate::probe::generation()
 }
 
 /// name's file that URLSession brought, at got: checked against the

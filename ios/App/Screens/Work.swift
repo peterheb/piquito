@@ -182,7 +182,7 @@ struct Work: View {
                 }
                 // with the names shown on a screen wider than a phone's, each
                 // speaker's name, which finds where they speak (app.css,
-                // .pk-names); a phone finds them from Who's speaking
+                // .pk-names); a phone finds them from the Speakers menu
                 if review && !rows.isEmpty && spk.offer != nil && spoken && !room && roomy {
                     Chips(
                         present: present, nameOf: { Speakers.nameOf(t.names, $0) }, found: who,
@@ -431,7 +431,11 @@ private struct Header: View {
                 // until the ring has progress: reading, the model loading, the first chunk
                 if t.running && !(t.step == .transcribing && t.done > 0) { Spinner() }
             }
-            if t.step == .done, let made = t.transcript?.model, !t.id.isEmpty { Made(model: made) }
+            if t.step == .done, let made = t.transcript?.model, !t.id.isEmpty {
+                Made(model: made)
+            } else if t.running || t.step == .stopped, !t.using.isEmpty {
+                NameLine(words: Models.shared.labelOf(t.using))
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -452,11 +456,29 @@ private struct Header: View {
 
 /// Under a finished transcript's name, its language (the mocks' "English"),
 /// a menu: Transcribe again, the whole recording with another model (Again),
-/// and where it has them, its earlier versions (VersionsSheet). The language
+/// and under it, where Transcribe again replaced the transcript, its versions,
+/// the one shown checked, each its model and a line under it (versionRows;
+/// the desktop's name menu, app.js nameMenu). The language
 /// stays on screen because a wrong one is the likeliest bad transcript and
 /// the menu mends it; the model is in the stats under the transcript, since
 /// most people never change it. A model of one language
 /// says it; one with no language heard gives its name.
+/// The line under the name with no menu in it: while the recording is
+/// transcribed, the model doing it, as Made's words and in its place. The
+/// header keeps the height it has once the transcript is done, so that the
+/// strip and the rows under it stay where they are as it finishes: without
+/// the line the header was 62 while it ran and 71.7 once done, and the
+/// strip moved down 9.7 (the iPhone 17e Simulator, 2026-12-21).
+private struct NameLine: View {
+    let words: String
+
+    var body: some View {
+        Text(words).font(PkType.small.font(14)).lineLimit(1)
+            .foregroundStyle(Pk.inkMuted)
+            .frame(minHeight: 28)
+    }
+}
+
 private struct Made: View {
     let model: String
 
@@ -471,7 +493,29 @@ private struct Made: View {
         Menu {
             Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
             if !t.earlier.isEmpty {
-                Button(L("versions_title")) { s.versions = true }
+                Section {
+                    // toggles, as the model menu's (Setup): the check in the
+                    // menu's own column at every text size, and a subtitle
+                    ForEach(versionRows()) { v in
+                        Toggle(
+                            isOn: Binding(
+                                get: { v.now },
+                                set: { _ in
+                                    guard !v.now else { return }
+                                    Task {
+                                        do {
+                                            try await t.useVersion(v.n)
+                                        } catch {
+                                            s.say(error.localizedDescription, err: true)
+                                        }
+                                    }
+                                })
+                        ) {
+                            Text(v.title)
+                            Text(v.line)
+                        }
+                    }
+                }
             }
         } label: {
             HStack(spacing: 4) {
@@ -612,8 +656,16 @@ struct FindLine: View {
         let f = AppState.shared.finder
         let typed = !f.query.trimmingCharacters(in: .whitespaces).isEmpty
         let wide = f.who != 0 ? finding : typed ? searching : narrow
-        let before = speakers == nil ? 0 : switchWidth + 12
-        let field: CGFloat? = !alone && width > 0 && before + wide <= width ? wide : nil
+        // the (i) after the Speakers menu with all eight in use (Limit):
+        // its 30 come out of the field's width where the line is short of
+        // them, up to 40, which still shows "Find" whole; a 16e's line is
+        // 4 short (358 of 119.7 + 30 + 12 + 200)
+        let limit =
+            speakers?.busy == false && people.map { $0.present.count >= Speakers.most } == true
+        let before = speakers == nil ? 0 : switchWidth + 12 + (limit ? 30 : 0)
+        let give: CGFloat = limit ? 40 : 0
+        let field: CGFloat? =
+            !alone && width > 0 && before + wide - give <= width ? min(wide, width - before) : nil
         let across = alone || (field == nil && (f.open || typed || f.who != 0))
         let o = alone ? nil : only
         let inline = o != nil && field.map { before + $0 + 12 + onlyWidth <= width } == true
@@ -621,13 +673,16 @@ struct FindLine: View {
             HStack(spacing: 12) {
                 if let s = speakers, !across {
                     if let people, !s.busy {
-                        SpeakersMenu(people: people) {
-                            SwitchFace(on: s.on, label: L("speakers_switch"), menu: true)
+                        HStack(spacing: 2) {
+                            SpeakersMenu(people: people) {
+                                SwitchFace(on: s.on, label: L("speakers_switch"), menu: true)
+                            }
+                            .fixedSize()
+                            // whether they are shown: a menu's button said only its word
+                            .accessibilityValue(L(s.on ? "state_on" : "state_off"))
+                            .accessibilityHint(s.hint)
+                            if limit { Limit(side: 28) }
                         }
-                        .fixedSize()
-                        // whether they are shown: a menu's button said only its word
-                        .accessibilityValue(L(s.on ? "state_on" : "state_off"))
-                        .accessibilityHint(s.hint)
                     } else {
                         SpeakersSwitch(on: s.on, busy: s.busy, hint: s.hint, action: s.toggle)
                             .fixedSize()

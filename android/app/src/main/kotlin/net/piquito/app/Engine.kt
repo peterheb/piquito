@@ -384,8 +384,10 @@ object Engine {
 
     /**
      * The catalog's models ranked for languages (a JSON list of codes, the one spoken most first)
-     * on device, as JSON (editions.rs, Ranked): the recommended one first, each with its dots per
-     * language, null where the model does not take that language, and whether it is slow here.
+     * on device, as JSON (editions.rs, Ranked): the recommended one first, with why it was chosen;
+     * each with its accuracy units (0 to 5) per language under dots, null where the model does not
+     * take that language; the languages it alone is offered for (only); its speed here in bolts (1
+     * to 3); and its download here in bytes (Models.Ranked reads them).
      */
     @JvmStatic external fun ranked(dir: String, device: String, languages: String): String
 
@@ -396,10 +398,18 @@ object Engine {
     @JvmStatic external fun copyOf(bytes: Long, sha: String): String?
 
     /**
-     * The files in dir from before 0.9.6 given their records, and swaps cut short finished: once a
-     * launch, off the main thread.
+     * The files in dir from before 0.9.6 given their records, and swaps cut short finished, then
+     * the speed probe's answer, read back or measured (probe.rs, measure): once a launch, off the
+     * main thread.
      */
     @JvmStatic external fun adopt(dir: String)
+
+    /**
+     * How many answers the speed probe has given in this run (probe.rs, generation): 0 before the
+     * first. adopt gives one, read back or measured after the records; ranked, one read back where
+     * a list comes first. A model list ranked under an older count is ranked again (Speeds).
+     */
+    @JvmStatic external fun speeds(): Long
 
     /** Whether name has a download that checked and waits to be put in place (settle). */
     @JvmStatic external fun pending(dir: String, name: String): Boolean

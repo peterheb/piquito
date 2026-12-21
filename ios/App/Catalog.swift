@@ -61,6 +61,11 @@ struct ModelView: Decodable, Identifiable {
     /// writes_clean): the model menu's and Transcribe again's Transcript
     /// choice is offered for it
     let clean: Bool
+    /// the app version it came in and the languages the start screen names
+    /// it to (models.json's announce): "" and none for a model without
+    /// (Models.announced)
+    let announce_since: String?
+    let announce: [String]?
     let editions: [EditionInfo]
     /// the edition chosen for this device: "coreml", or "cpu" where the
     /// Neural Engine refused it here
@@ -104,10 +109,11 @@ struct ModelView: Decodable, Identifiable {
 
 /// A model in the list the screens show for the person's languages, in
 /// the core's order (editions.rs, Ranked): whether it is the recommended
-/// one, and the language that took the recommendation to a larger model;
-/// its dots in each language, nil for one it lacks, 0 for one it has no
-/// rate in; its download here; and whether this device runs it well under
-/// the recommended model's speed.
+/// one and why ("only", "runs_well", "fastest", "accurate", "faster",
+/// "smaller"; nil for the others); its accuracy units in each language, 0
+/// to 5, nil for one it lacks, 0 for one it has no rate in; the person's
+/// languages it alone is offered for, which show no meter; its speed on
+/// this device in bolts, 1 to 3; and its download here.
 struct Ranked: Decodable, Identifiable {
     struct Dots: Decodable {
         let language: String
@@ -122,10 +128,11 @@ struct Ranked: Decodable, Identifiable {
 
     let name: String
     let recommended: Bool
-    let larger_for: String?
+    let why: String?
     let dots: [Dots]
+    let only: [String]
+    let bolts: Int
     let bytes: Int64
-    let slow: Bool
 
     var id: String { name }
 

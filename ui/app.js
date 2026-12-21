@@ -525,12 +525,16 @@ async function refresh() {
    downloaded unasked and all told the same way (one policy where each had its own): a retired model's
    successor (st.upgrade: Parakeet Ultra in v3's place), an
    NPU's edition of a model that runs here, the catalog's newer files for
-   one, and the speaker model an update of the app added to the set while
-   Speakers was on. The build's catalog against the models folder: nothing
-   is asked of the network to know. Each has a key, what is offered and its
-   size, so that one said Not now to stays unsaid until it is another. */
+   one, the model recommended for the person's languages where it is more
+   accurate than the one in use (moreAccurate), and the speaker model an
+   update of the app added to the set while Speakers was on. The build's
+   catalog against the models folder: nothing is asked of the network to
+   know. Each has a key, what is offered and its size, so that one said
+   Not now to stays unsaid until it is another. */
 function offers() {
   const out = [];
+  const better = moreAccurate();
+  if (better) out.push(better);
   for (const m of st.catalog) {
     const what = { label: labelOf(m), mb: num(mb(m.bytes)) };
     if (m.name === st.upgrade && !m.have && !m.partial)
@@ -552,6 +556,89 @@ function offers() {
       text: t("offers.speakers"),
     });
   return out;
+}
+/* A new model announced to the first of the person's languages, the one
+   they speak most (the catalog's announce: models.json's, chosen by hand
+   a release at a time), on the run after an upgrade past the version it
+   came in (announced, model::announced) or since then while its offer is
+   kept (prefs.pending_offer, keepOffer), where it is the model the core
+   recommends for their languages (st.ranked), not here, and has more
+   accuracy units there than the model in use: GigaAM for Russian where
+   Ultra is in use (5 units to 4). A file of the person's own counts as
+   the catalog model it is a copy of (st.model_file_is); one that is no
+   catalog model's, or none in use (setup's to choose), is offered
+   nothing, and neither is a retired model, whose successor is offered as
+   such (st.upgrade; the ranking has no retired model to compare). Its key
+   is the model and the languages, so that Not now holds until either
+   changes. Its words name the other languages it covers too, which the
+   person would not lose by it; a language the model in use does not take
+   counts as no units there. */
+function moreAccurate() {
+  const ranked = st.ranked || [];
+  const used = st.model_file ? st.model_file_is : st.model;
+  const rec = ranked.find((r) => r.recommended);
+  if (!used || !rec || rec.name === used || rec.name === st.upgrade)
+    return null;
+  const m = entryOf(rec.name),
+    now = ranked.find((r) => r.name === used);
+  if (!m || m.have || m.partial || !now) return null;
+  if (begun.has(m.name)) return null; // a download of it begun this run
+  const langs = myLangs(),
+    first = langs[0];
+  if (!(m.announced || keptName() === m.name)) return null;
+  if (!(m.announce || []).includes(first)) return null;
+  const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
+  if (units(rec) <= units(now)) return null;
+  const also = rec.dots
+    .filter(([l, n]) => l !== first && n != null)
+    .map(([l]) => langName(l));
+  const what = { label: labelOf(m), lang: langName(first) };
+  return {
+    key: `accurate:${m.name}:${langs.join(",")}`,
+    add: true,
+    text: also.length
+      ? t("offers.accurate_also", { ...what, langs: listOf(also) })
+      : t("offers.accurate", what),
+  };
+}
+/* The model of the new model's offer kept (prefs.pending_offer,
+   accurate:NAME:LANGUAGES), "" for none */
+const keptName = () =>
+  (/^accurate:([^:]+):/.exec(prefs.pending_offer || "") || [])[1] || "";
+/* The new model's offer kept until the person acts on it, as the other
+   offers stay until Not now: from the run after an upgrade that first
+   made it, by its key, rewritten as the languages change while it still
+   fits (its words name them); let go once the model is downloaded or a
+   download of it begun, and with Not now. Checked at every refresh, it
+   is let go for good where it would not be made now (moreAccurate): the
+   languages changed, by the person or, where they set none, by the
+   system's (myLangs), or the recommendation or the model in use did, so
+   it does not come back when they change back. Not on a ranking that
+   failed or is not asked yet, which says nothing of it. */
+function keepOffer() {
+  const name = keptName(),
+    m = name && entryOf(name);
+  if (m && (m.have || m.partial || begun.has(name))) {
+    setPref("pending_offer", null);
+    return;
+  }
+  const o = moreAccurate();
+  if (o && o.key !== prefs.pending_offer && !offerSeen(o))
+    setPref("pending_offer", o.key);
+  else if (!o && name && (st.ranked || []).length)
+    setPref("pending_offer", null);
+}
+/* The models a download was begun of this run (downloadModel): the new
+   model's offer is not made again for one (moreAccurate), even where the
+   download was cancelled before any of it was kept, and one kept is let
+   go (keepOffer). A later run, past the one it was announced on, has
+   neither the announcement nor the record to make it from. */
+const begun = new Set();
+/* A model's download begun, from any of the screens that start one */
+async function downloadModel(args) {
+  begun.add(args.name);
+  if (keptName() === args.name) await setPref("pending_offer", null);
+  return invoke("download_model", args);
 }
 /* Speakers asked for, and some of its models here but not all: an update
    of the app added one. Speakers is off until it is downloaded. */
@@ -576,6 +663,7 @@ function upgrade() {
     invoke("seen_replaced").catch(() => {});
     if (m) toast(t("models.replaced", { label: labelOf(m) }));
   }
+  keepOffer();
   const all = offers(),
     show = all.some((o) => !offerSeen(o)) && !dl && !enc;
   $("upgrade").hidden = !show;
@@ -601,7 +689,9 @@ function modelLabel(long) {
 }
 
 /* a catalog model's name and what it transcribes, in the window's words;
-   and its full name, the model menu's (Cohere Transcribe 2 Nano) */
+   and its full name (Cohere Transcribe 2 Nano), the one a list of models
+   gives it: the model menu's, Manage models' and the cards'. The short
+   name (Cohere nano) is the header's button's and a sentence's. */
 const labelOf = (m) => t(`catalog.${m.key}`);
 const aboutOf = (m) => t(`catalog.${m.key}.about`);
 const fullOf = (m) => t(`catalog.${m.key}.full`);
@@ -645,7 +735,7 @@ async function startDownload(m) {
   };
   render();
   try {
-    await invoke("download_model", { name: m.name });
+    await downloadModel({ name: m.name });
   } catch (e) {
     dl = null;
     render();
@@ -675,7 +765,15 @@ const langNames = (() => {
     return null;
   }
 })();
-const langName = (c) => (langNames && langNames.of(c)) || c;
+/* The names Intl leaves out come from the app's own words, lang.<code>, so
+   they are translated with the rest: WebView2's gives Bashkir back as "ba"
+   (its add-language menu and GigaAM's languages, on the X Elite under
+   Windows 11, 2026-12-19), the one code of the catalog's it could not name */
+const langName = (c) => {
+  const n = langNames && langNames.of(c);
+  if (n && n !== c) return n;
+  return typeof WORDS[`lang.${c}`] === "string" ? t(`lang.${c}`) : c;
+};
 const langLabel = (c) => {
   const n = langName(c);
   return n.charAt(0).toLocaleUpperCase(LANG) + n.slice(1);
@@ -733,11 +831,16 @@ function modelMenu(anchor, keys) {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
-      closeMenu();
+      // Space's choice leaves the menu open, drawn again for it: a model's
+      // may bring the Transcript choice or take it away
+      const stay = menuStay && b.getAttribute("role") === "menuitemradio",
+        again = () => stay && remenu(anchor, () => modelMenu(anchor, true));
+      if (!stay) closeMenu();
       if (b.dataset.clean) {
         const clean = b.dataset.clean === "1";
         if (clean === !!prefs.clean) return;
         await setPref("clean", clean);
+        again();
         return toast(t(clean ? "models.clean_on" : "models.verbatim_on"));
       }
       if (b.dataset.manage) {
@@ -749,10 +852,14 @@ function modelMenu(anchor, keys) {
       }
       const entry = st.catalog.find((x) => x.name === b.dataset.model);
       if (!entry || (!st.model_file && st.model === entry.name)) return;
-      if (!entry.have) return startDownload(entry);
+      if (!entry.have) {
+        closeMenu();
+        return startDownload(entry);
+      }
       try {
         await invoke("choose_model", { name: entry.name });
         await refresh();
+        again();
         toast(t("models.using", { label: labelOf(entry) }));
       } catch (err) {
         toastErr(err);
@@ -775,15 +882,18 @@ const myLangs = () => {
 
 /* The catalog ranked for some languages by the core's rule (main.rs,
    ranked; editions::recommend, which the site's guide prints): the
-   recommended model first, the smallest download that covers them unless
-   a larger one that runs fast here makes 1.5 fewer errors in a hundred
-   words in one of them; then those that cover more of them, the more
-   dots, the smaller. Each with its dots in each language (null where it
-   is not offered for one), its download here, and whether it would be
-   slow here. One ranking for every list, so that a recommendation never
-   contradicts the dots under it: setup's, Manage models' and Add a
-   model's are the person's languages' (st.ranked, asked with each
-   status), Transcribe again's the transcript's language's. */
+   recommended model first, of those that cover the most of them the most
+   accurate that runs well here (the fastest where none does), then the
+   fastest, then the smaller download, and why (only, runs_well, fastest,
+   accurate, faster, smaller); then
+   those that cover more of them, the more accurate, the faster, the
+   smaller. Each with its accuracy units in each language (dots, null
+   where it is not offered for one), the languages it alone is offered
+   for (only), its speed here in bolts and its download here. One ranking
+   for every list, so that a recommendation never contradicts the meters
+   under it: setup's, Manage models' and Add a model's are the person's
+   languages' (st.ranked, asked with each status), Transcribe again's the
+   transcript's language's. */
 const rankedFor = (languages) => invoke("ranked", { languages });
 
 /* the languages changed: the lists ranked for them again */
@@ -825,35 +935,78 @@ const listShort = (xs) => {
   }
 };
 
-/* Accuracy as five dots (editions::dots): by how many more words in a
-   hundred a model gets wrong than the most accurate one in the language,
-   on the everyday recordings the recommendation goes by: five within one,
-   then 2.5, 5 and 10. All five empty where it has no rate there or is not
-   offered for it, which the words beside them say. */
-const dotsHtml = (n, label) =>
-  `<span class="pk-dots"${label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"'}>` +
+/* Accuracy in a language as a meter of five units (editions::units): the
+   part of a model's gap to the language's most accurate model that the
+   everyday recordings are sure of, five within one more error in a hundred
+   words, then 2.5, 5 and 10. Its words, "Accuracy in German: 4 of 5", are
+   a screen reader's and a pointer's (the tooltip); one with none is a
+   drawing alone. */
+const named = (label) =>
+  label
+    ? ` role="img" aria-label="${esc(label)}" title="${esc(label)}"`
+    : ' aria-hidden="true"';
+const meterHtml = (n, label) =>
+  `<span class="pk-meter"${named(label)}>` +
   [1, 2, 3, 4, 5]
-    .map((i) => `<span${i <= n ? ' class="is-on"' : ""}></span>`)
+    .map((i) => `<i${i <= n ? ' class="is-on"' : ""}></i>`)
     .join("") +
   `</span>`;
 
-/* A model's dots in each of the languages asked for, each named, in their
-   order; those it is not offered for after them, together, as five empty
-   dots and "Lacks Chinese and Arabic". */
-function langDotsHtml(r) {
-  const one = (dots, words) =>
-    `<span class="pk-dlang">${dots}<span>${esc(words)}</span></span>`;
-  const out = r.dots
-    .filter(([, n]) => n != null)
-    .map(([l, n]) =>
-      one(
-        dotsHtml(n, n ? t("models.accuracy", { n }) : t("models.not_measured")),
-        langLabel(l),
-      ),
+/* Speed on this computer as one to three bolts (Ranked.bolts): beside the
+   list's fastest model where the speed probe has measured this computer
+   (editions::hybrid_bolts), else 60x real time or more, 20x or more, under
+   that; the unlit ones say it is out of three. Feather's zap, filled, the
+   design system's speed mark. */
+const BOLT = '<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>';
+const SPEED = ["", "models.speed_1", "models.speed_2", "models.speed_3"];
+function boltsHtml(n, said = true) {
+  if (!n) return "";
+  return (
+    `<span class="pk-bolts"${named(said && t(SPEED[n]))}>` +
+    [1, 2, 3]
+      .map(
+        (i) =>
+          `<svg viewBox="0 0 24 24" aria-hidden="true"${i <= n ? ' class="is-on"' : ""}>${BOLT}</svg>`,
+      )
+      .join("") +
+    `</span>`
+  );
+}
+
+/* What a model does in the languages asked for, in a row's line: the ones
+   it alone is offered for in words ("The only model for Kazakh"), where a
+   meter would compare it with nothing; its meter in each of the others it
+   is offered for, named, in their order (only the name where it has no
+   rate there); those it lacks together ("Lacks Chinese and Arabic"); then
+   its speed here, where it is offered for one of them: a model that
+   transcribes none of them is no choice for them, however fast. */
+function rankHtml(r) {
+  const only = r.only || [];
+  const out = [];
+  if (only.length)
+    out.push(
+      `<span class="pk-only">${esc(t("models.only", { langs: listOf(only.map(langName)) }))}</span>`,
     );
+  for (const [l, n] of r.dots) {
+    if (n == null || only.includes(l)) continue;
+    const label = langLabel(l);
+    out.push(
+      `<span class="pk-dlang">` +
+        (n
+          ? meterHtml(
+              n,
+              t("models.accuracy_in", { language: langName(l), n }),
+            ) + `<span aria-hidden="true">${esc(label)}</span>`
+          : `<span>${esc(label)}</span>`) +
+        `</span>`,
+    );
+  }
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
   if (lacks.length)
-    out.push(one(dotsHtml(0), t("models.lacks", { langs: listOf(lacks) })));
+    out.push(
+      `<span>${esc(t("models.lacks", { langs: listOf(lacks) }))}</span>`,
+    );
+  if (r.dots.some(([, n]) => n != null)) out.push(boltsHtml(r.bolts));
   return out.join("");
 }
 
@@ -891,19 +1044,20 @@ function detailsHtml(m) {
 
 /* A model as a card, setup's, Add a model's and Transcribe again's: its
    name, and its download's size or Downloaded; who made it and its
-   catalog name; then o.line, or its dots in each language asked for with
-   Recommended (not where o.noTag) or Slow on this computer; then its
+   catalog name; then o.line, or its meter in each language asked for and
+   its speed here (rankHtml), with Recommended (not where o.noTag) and why
+   under them where that says something the line doesn't; then its
    details where open. One of several has a radio (o.group): chosen
-   (o.on), or not to be chosen (o.disabled); one already here in Add a
-   model is drawn as such (o.here). A Details button where o.details. */
+   (o.on), or not to be chosen (o.disabled). A Details button where
+   o.details. */
 function cardHtml(r, o = {}) {
   const m = entryOf(r.name);
   const id = `${o.group || "rec"}-${m.key}`;
-  const marks =
-    (r.recommended && !o.noTag
-      ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
-      : "") +
-    (r.slow ? `<span class="pk-slow">${esc(t("models.slow"))}</span>` : "");
+  const tagged = r.recommended && !o.noTag && o.line == null;
+  const marks = tagged
+    ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
+    : "";
+  const why = tagged ? whyLine(r, true) : "";
   // its catalog name in the line's words, in the mono of the files'
   const by = esc(t("models.by", { by: m.by, name: "⁣" })).replace(
     "⁣",
@@ -916,14 +1070,16 @@ function cardHtml(r, o = {}) {
       ? t("models.downloaded")
       : sizeOf(Math.max(0, r.bytes - (m.partial || 0))));
   return (
-    `<${tag} class="pk-choice pk-card${o.group ? "" : " pk-rec"}${o.on ? " is-on" : ""}${o.here ? " is-here" : ""}" data-card="${m.name}">` +
+    `<${tag} class="pk-choice pk-card${o.group ? "" : " pk-rec"}${o.on ? " is-on" : ""}" data-card="${m.name}">` +
     (o.group
       ? `<input type="radio" name="${o.group}" value="${m.name}"${o.on ? " checked" : ""}${o.disabled ? " disabled" : ""} aria-describedby="${id}">`
       : "") +
-    `<span class="pk-name">${esc(labelOf(m))}</span>` +
+    `<span class="pk-name">${esc(fullOf(m))}</span>` +
     `<span class="pk-stamp">${esc(stamp)}</span>` +
     `<span class="pk-desc" id="${id}"><span class="pk-by">${by}</span>` +
-    `<span class="pk-l3">${o.line != null ? esc(o.line) : langDotsHtml(r)}${marks}</span></span>` +
+    `<span class="pk-l3">${o.line != null ? esc(o.line) : rankHtml(r)}${marks}</span>` +
+    (why ? `<span class="pk-whyline">${esc(why)}</span>` : "") +
+    `</span>` +
     (o.details
       ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}">${esc(t("models.details"))}</button>`
       : "") +
@@ -943,15 +1099,58 @@ function coversLine(m, langs) {
     : t("setup.covers", { langs: listOf(mine) });
 }
 
-/* Why the recommended model is: the languages it lacks, where none covers
-   them all; the language that took it larger; else its balance */
-function whyLine(r, langs) {
+/* Why the recommended model is the one, in a sentence: the languages it
+   lacks, where none covers them all; else the rule's reason (editions::Why),
+   said of the person's languages it covers, or of this computer where its
+   speed here decided it. In a list (inList), nothing where the card's line
+   says it already ("The only model for Kazakh", of every language), or where the core gave no
+   reason (the catalog's order, setupList's). */
+function whyLine(r, inList) {
+  const has = r.dots.filter(([, n]) => n != null).map(([l]) => langName(l));
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
   if (lacks.length) return t("setup.why_lacks", { langs: listOf(lacks) });
-  if (r.larger_for)
-    return t("setup.why_larger", { language: langName(r.larger_for) });
-  return t("setup.why", { langs: listOf(langs.map(langName)) });
+  // with several languages each reason holds among the models that cover
+  // them all (editions.rs, recommend), and the sentence says so: "The most
+  // accurate model for Russian and English" read as the most accurate in
+  // each, where GigaAM has 4 units in English and nano 5
+  const langs = listOf(has);
+  const many = has.length > 1;
+  switch (r.why) {
+    case "only":
+      // the card's line names the languages only it takes ("The only
+      // model for Kazakh"), so the sentence adds nothing where those are
+      // all of them; with Kazakh and English it says it covers both
+      return inList && r.dots.every(([l]) => r.only.includes(l))
+        ? ""
+        : t(many ? "setup.why_only_several" : "setup.why_only", { langs });
+    case "runs_well":
+      return many
+        ? t("setup.why_runs_well_several", { langs })
+        : t("setup.why_runs_well");
+    case "fastest":
+      return many
+        ? t("setup.why_fastest_several", { langs })
+        : t("setup.why_fastest");
+    case "accurate":
+      return t(many ? "setup.why_accurate_several" : "setup.why_accurate", {
+        langs,
+      });
+    case "faster":
+      return many
+        ? t("setup.why_faster_several", { langs })
+        : t("setup.why_faster");
+    case "smaller":
+      return many
+        ? t("setup.why_smaller_several", { langs })
+        : t("setup.why_smaller");
+  }
+  return inList ? "" : t("setup.why", { langs });
 }
+
+/* How do I select a model?, under a list of models to choose from: a
+   part's own link, 16 under it, which opens the sheet of the same title */
+const rankHelpHtml = () =>
+  `<p class="pk-rankhelp"><button class="pk-linkbtn" type="button" data-rankhelp="1" aria-haspopup="dialog">${esc(t("models.how"))}</button></p>`;
 
 /* The person's languages, named in a line with Change; changed in place,
    setup's or Manage models' (where): each a chip with its ✕ (not the last
@@ -988,6 +1187,8 @@ function langsRedraw() {
   if (!st.ready) {
     setupKey = "";
     renderSetup();
+  } else {
+    upgrade(); // the start screen's line, which may offer for them, and the kept one checked (keepOffer)
   }
 }
 
@@ -1059,7 +1260,7 @@ async function addModel(name) {
   renderManage();
   focusManage();
   try {
-    await invoke("download_model", { name, only: true });
+    await downloadModel({ name, only: true });
   } catch (e) {
     pickDl = null;
     renderManage();
@@ -1093,7 +1294,8 @@ async function pickDownload(s) {
 /* Manage models, in every edition's model menu (the approved review's):
    the person's languages; the models on this computer as one list of
    choices, the chosen one the model new transcriptions use, each with its
-   size, its dots in their languages and a ⋯ menu of Details and Delete…,
+   size, its meter in their languages and its speed here (rankHtml) and a
+   ⋯ menu of Details and Delete…,
    and a file of the person's own in use; under them what this build
    offers for one of them (Faster on the NPU, an Update, a retired model's
    successor), and Add a model…, which opens setup's ranked list in the
@@ -1115,6 +1317,7 @@ let manageFrom = null; // the button it opened from, which gets the keyboard bac
 let manageView = "list"; // "list", or "add": Add a model
 let manageOpen = new Set(); // the models whose details are open, by name
 let addPick = null; // the model chosen in Add a model
+let addLangs = null; // the languages it was chosen for
 
 async function openManage(from, view = "list") {
   if (!$("manage").hidden) return;
@@ -1194,17 +1397,17 @@ function renderManage() {
           (d.step !== "failed"
             ? `<span class="pk-bar pk-bar-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`
             : "")
-        : langDotsHtml(r);
+        : rankHtml(r);
       const acts = d
         ? (d.step === "failed"
             ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
             : "") +
           `<button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>`
-        : moreBtn(m.name, labelOf(m));
+        : moreBtn(m.name, fullOf(m));
       return (
         `<li><label class="pk-mrow${on ? " is-on" : ""}">` +
         `<input type="radio" name="here" value="${m.name}"${on ? " checked" : ""}${d ? " disabled" : ""} aria-describedby="${id}">` +
-        `<span class="pk-name">${esc(labelOf(m))}</span>` +
+        `<span class="pk-name">${esc(fullOf(m))}</span>` +
         `<span class="pk-stamp">${esc(sizeOf(m.bytes))}</span>` +
         `<span class="pk-mrow-acts">${acts}</span>` +
         `<span class="pk-mrow-sub" id="${id}">${sub}</span>` +
@@ -1229,8 +1432,8 @@ function renderManage() {
     const got = { got: num(mb(m.partial)), total: num(mb(m.bytes)) };
     rows.push(
       `<li><div class="pk-mrow is-part"><span class="pk-mrow-pad"></span>` +
-        `<span class="pk-name">${esc(labelOf(m))}</span><span class="pk-stamp"></span>` +
-        `<span class="pk-mrow-acts">${moreBtn(m.name, labelOf(m), true)}</span>` +
+        `<span class="pk-name">${esc(fullOf(m))}</span><span class="pk-stamp"></span>` +
+        `<span class="pk-mrow-acts">${moreBtn(m.name, fullOf(m), true)}</span>` +
         `<span class="pk-mrow-sub pk-small">${esc(t("manage.paused", got))}</span></div></li>`,
     );
   }
@@ -1304,21 +1507,32 @@ function renderManage() {
 
 /* Add a model (the approved review's): setup's list, ranked for the
    person's languages by the same rule, each model not here a card to
-   choose, the recommended one chosen where it is not here; those already
-   here under On this computer, not to be chosen. Download returns to the
-   list, where the model shows its progress and then becomes the chosen
-   one (addModel); Open a model file… beside it. With nothing left to add
-   it still lists them, every one here. */
+   choose, the recommended one chosen where it is not here, and How do I
+   select a model? under them. The models already here are Manage
+   models' list, the view before this one (Android's AddModel says why).
+   Download returns to the list, where the model shows its progress and
+   then becomes the chosen one (addModel); Open a model file… beside it.
+   With nothing left to add, one line says so. */
 function renderAdd() {
   const ranked = (st.ranked || []).filter((r) => entryOf(r.name));
   const notHere = ranked.filter((r) => !entryOf(r.name).have);
-  const here = ranked.filter((r) => entryOf(r.name).have);
-  if (!notHere.some((r) => r.name === addPick))
-    addPick = (notHere.find((r) => r.recommended) || notHere[0] || {}).name;
+  // chosen to begin with: the recommended one, else the first that takes
+  // one of the person's languages; none where every model that does is
+  // here already, which a line says, Download waiting for a choice (it
+  // had chosen Parakeet v2 for Russian, which it lacks)
+  const takes = (r) => r.dots.some(([, n]) => n != null);
+  const none = !notHere.some(takes);
+  // a choice lasts until the languages change, as Android's does: one
+  // made for Russian stayed chosen, and Download stayed on, under a line
+  // saying every model for the new languages was here
+  const langs = myLangs().join(",");
+  if (langs !== addLangs || !notHere.some((r) => r.name === addPick))
+    addPick = (notHere.find((r) => r.recommended) || notHere.find(takes) || {})
+      .name;
+  addLangs = langs;
   const card = (r, o) =>
     cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
-  // every model this build offers already here: one line says so, where
-  // the downloaded ones' cards, unchoosable, repeated Manage models' list
+  // every model this build offers already here: one line says so
   if (!notHere.length) {
     $("manage-body").innerHTML =
       `<p class="pk-small pk-all-here">${esc(t("manage.add_all_here"))}</p>`;
@@ -1329,27 +1543,15 @@ function renderAdd() {
   }
   $("manage-body").innerHTML =
     langsHtml("add", "manage.ranked_for") +
-    (notHere.length
-      ? `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
-        notHere
-          .map((r) => card(r, { group: "add", on: r.name === addPick }))
-          .join("") +
-        `</div>`
+    (none
+      ? `<p class="pk-small pk-add-none">${esc(t("manage.add_have_langs", { langs: listOf(myLangs().map(langName)) }))}</p>`
       : "") +
-    (here.length
-      ? `<h3 class="pk-gl">${esc(t("models.kept"))}</h3><div class="pk-cards">` +
-        here
-          .map((r) =>
-            card(r, {
-              group: "add-here",
-              here: true,
-              disabled: true,
-              noTag: true,
-            }),
-          )
-          .join("") +
-        `</div>`
-      : "");
+    `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
+    notHere
+      .map((r) => card(r, { group: "add", on: r.name === addPick }))
+      .join("") +
+    `</div>` +
+    rankHelpHtml();
   const m = entryOf(addPick);
   const busy = !!pickDl || !!dl;
   const goWords = !m
@@ -1428,7 +1630,7 @@ async function nextEncoder() {
   renderManage();
   try {
     if (isSpeakers(j.name)) await invoke("download_diarizer");
-    else await invoke("download_model", { name: j.name });
+    else await downloadModel({ name: j.name });
   } catch (e) {
     enc = null;
     job = [];
@@ -1610,7 +1812,7 @@ function manageRunning() {
 
 /* A row's ⋯: Details, which opens the row's (not the speaker models',
    which About's Models has), and Delete… */
-function rowMenu(anchor, keys) {
+function rowMenu(anchor, keys, back = null) {
   const name = anchor.dataset.more,
     part = !!anchor.dataset.part;
   const model = !part && entryOf(name);
@@ -1628,13 +1830,16 @@ function rowMenu(anchor, keys) {
       if (b.dataset.act === "details") {
         if (!manageOpen.delete(name)) manageOpen.add(name);
         renderManage();
-        return $("manage-body")
-          .querySelector(`[data-more="${name}"]`)
-          ?.focus({ preventScroll: true });
+        const more = $("manage-body").querySelector(`[data-more="${name}"]`),
+          r = more?.closest(".pk-mrow")?.querySelector('input[name="here"]');
+        // the list drawn again, the keys still on that row, not chosen
+        if (r && !r.checked) r.dataset.rove = "1";
+        return more?.focus({ preventScroll: true });
       }
       deleteKept(name, part, anchor);
     };
   });
+  if (back && menuFor === anchor) menuBack = back;
 }
 
 async function deleteKept(name, part, from) {
@@ -1728,6 +1933,54 @@ async function useHere(name) {
   }
 }
 
+/* Manage models' list: the arrows move the keys from model to model
+   without choosing, and Space or Enter makes the one they are on the
+   model in use (useHere). Choosing there changes what the app uses, saved
+   and said, and choosing as the arrows went made a model the one in use
+   to reach its ⋯, so that deleting it then fell back to the first other
+   model, not the person's. The row the keys are on (data-rove) is the
+   list's Tab stop and its ⋯ the next (holdTab), until the keys leave the
+   list, which they come back to on the chosen model. */
+$("manage-body").addEventListener("keydown", (e) => {
+  const r = e.target;
+  if (r.name !== "here" || r.type !== "radio") return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  if (e.key === " " || e.key === "Enter") {
+    e.preventDefault();
+    if (!r.checked) r.click();
+    return;
+  }
+  const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[
+    e.key
+  ];
+  if (!step) return;
+  e.preventDefault();
+  const all = [
+      ...$("manage-body").querySelectorAll(
+        'input[name="here"]:not([disabled])',
+      ),
+    ],
+    to = all[(all.indexOf(r) + step + all.length) % all.length];
+  for (const x of all) delete x.dataset.rove;
+  to.dataset.rove = "1";
+  to.focus();
+});
+$("manage").addEventListener("focusin", (e) => {
+  const at = $("manage-body").querySelector('input[name="here"][data-rove]');
+  if (at && !at.closest(".pk-mrow").contains(e.target)) delete at.dataset.rove;
+});
+
+/* Shift+F10 or the context-menu key on a row, its radio, opens the row's
+   ⋯ menu, as on a system's list, the keys going back to the radio */
+$("manage-body").addEventListener("keydown", (e) => {
+  if (e.key !== "ContextMenu" && !(e.key === "F10" && e.shiftKey)) return;
+  const row = e.target.closest?.(".pk-mrow"),
+    more = row && row.querySelector("[data-more]");
+  if (!more || e.target === more) return;
+  e.preventDefault();
+  rowMenu(more, true, e.target);
+});
+
 $("manage-body").onchange = (e) => {
   const r = e.target;
   if (r.name === "here" && r.value) return useHere(r.value);
@@ -1741,6 +1994,8 @@ $("manage-body").onchange = (e) => {
 };
 $("manage-body").onclick = async (e) => {
   if (await langsClick(e)) return;
+  const help = e.target.closest("[data-rankhelp]");
+  if (help) return openRankHelp(help);
   const more = e.target.closest("[data-more]");
   if (more) {
     e.preventDefault();
@@ -1811,6 +2066,40 @@ $("manage-foot").onclick = async (e) => {
 };
 $("manage-close").onclick = () => closeManage(true);
 $("manage-back").onclick = () => closeManage();
+
+/* How do I select a model?: how the lists are ranked, each of the two
+   ranks marked by its own drawing as a row shows it (a meter four of five,
+   two bolts of three), so that the sheet says which is which; over setup
+   or Add a model, the keyboard kept in it and given back to the link it
+   came from. */
+let rankHelpFrom = null;
+function openRankHelp(from) {
+  if (!$("rankhelp").hidden) return;
+  rankHelpFrom = from;
+  const mark = (html, key) =>
+    `<li><span class="pk-rankhelp-mark" aria-hidden="true">${html}</span><span>${t(key)}</span></li>`;
+  $("rankhelp-body").innerHTML =
+    `<p>${esc(t("models.how_ranked"))}</p><ul>` +
+    mark(meterHtml(4), "models.how_accuracy_html") +
+    mark(boltsHtml(2, false), "models.how_speed_html") +
+    `</ul><p>${esc(t("models.how_recommended"))}</p>`;
+  $("rankhelp").hidden = false;
+  $("rankhelp-close").focus({ preventScroll: true });
+}
+/* false if it was not open */
+function closeRankHelp() {
+  if ($("rankhelp").hidden) return false;
+  $("rankhelp").hidden = true;
+  if (rankHelpFrom && rankHelpFrom.isConnected)
+    rankHelpFrom.focus({ preventScroll: true });
+  rankHelpFrom = null;
+  return true;
+}
+$("rankhelp-close").onclick = () => closeRankHelp();
+$("rankhelp").addEventListener("click", (e) => {
+  if (e.target === $("rankhelp")) closeRankHelp();
+});
+$("rankhelp").addEventListener("keydown", (e) => holdTab($("rankhelp"), e));
 
 /* --------------------------------------------------------------- redo -- */
 
@@ -1908,6 +2197,88 @@ async function openRedo(f, from, mark) {
   b.focus({ preventScroll: true });
 }
 
+/* The Transcript switch beside the language where the line holds both,
+   else a row of its own as on the phones (Again.kt): its name in the
+   language's column, the switch at the chip's edge, and under the passage
+   | whole recording switch, so that choosing Whole recording adds it
+   below that switch, not over it (the sheet, centred, still moves by half
+   of whatever height it gains or loses). On the line at 480 its name had
+   been cut to "Tra" (WebView2, 2026-12-18). Fitted, not by a width: the
+   names' lengths are the language's. */
+function fitRedoStyle() {
+  const row = $("redo-style-row");
+  if (!row) return;
+  const body = $("redo-body"),
+    line = body.querySelector(".pk-redo-lang"),
+    names = [line.querySelector(".pk-small"), row.querySelector(".pk-small")],
+    had = row.contains(document.activeElement) ? document.activeElement : null;
+  for (const n of names) n.style.minWidth = "";
+  row.classList.remove("is-own");
+  line.append(row);
+  if (
+    row.getBoundingClientRect().right >
+    line.getBoundingClientRect().right + 0.5
+  ) {
+    row.classList.add("is-own");
+    (body.querySelector(".pk-redo-scope") || line).after(row);
+    const w = Math.max(...names.map((n) => n.getBoundingClientRect().width));
+    for (const n of names) n.style.minWidth = `${Math.ceil(w)}px`;
+  }
+  if (had && document.activeElement !== had) had.focus({ preventScroll: true });
+}
+let redoWidth = 0;
+new ResizeObserver(([e]) => {
+  // its width alone: the row's move changes its height
+  if (e.contentRect.width === redoWidth) return;
+  redoWidth = e.contentRect.width;
+  if (redo) fitRedoStyle();
+}).observe($("redo-body"));
+
+/* A switch's halves are one Tab stop, the half that is on, and the arrows
+   move between them and choose, as in a radio group (WAI-ARIA's radio
+   group pattern): the arrows had scrolled the models under Transcribe
+   again's Verbatim | Clean, and Tab went half by half (WebView2,
+   2026-12-18). The choosing is the half's own click. */
+function half(on) {
+  return on ? "" : ' tabindex="-1"';
+}
+document.addEventListener("keydown", (e) => {
+  const b = e.target.closest?.('.pk-switch > [role="radio"]'),
+    step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+  if (!b || !step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  const all = [
+      ...b.parentElement.querySelectorAll(
+        ':scope > [role="radio"]:not(:disabled)',
+      ),
+    ],
+    to = all[(all.indexOf(b) + step + all.length) % all.length];
+  if (to && to !== b) to.click();
+});
+/* Enter on a choice presses its sheet's primary button, as Enter (Return
+   on a Mac) presses a system dialog's default one, where a model chosen by
+   the arrows in Transcribe again, then Enter, had done nothing. A choice
+   is a radio, a model card's or a switch's half, in Transcribe again, Add
+   a model or setup. A real button keeps its own Enter, and in Manage
+   models' list, which has no primary button, Enter chooses the model the
+   keys are on (its list's keys). */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const pick = e.target.closest?.(
+      'input[type="radio"], .pk-switch > [role="radio"]',
+    ),
+    sheet = pick && pick.closest("#redo, #manage, #setup"),
+    go =
+      sheet &&
+      sheet.querySelector(
+        "#redo-foot .pk-btn-primary, #manage-foot .pk-btn-primary, #go",
+      );
+  if (!go || go.disabled || !go.getClientRects().length) return;
+  e.preventDefault();
+  go.click();
+});
+
 /* false if it was not open */
 function closeRedo() {
   if ($("redo").hidden) return false;
@@ -1949,17 +2320,18 @@ function renderRedo() {
     : "";
   const scope = k
     ? `<div class="pk-switch pk-redo-scope" role="radiogroup" aria-label="${esc(t("redo.scope"))}">` +
-      `<button type="button" role="radio" aria-checked="${!redo.whole}" data-scope="passage"${going ? " disabled" : ""}>` +
+      `<button type="button" role="radio" aria-checked="${!redo.whole}"${half(!redo.whole)} data-scope="passage"${going ? " disabled" : ""}>` +
       esc(t("redo.passage", { range: "⁣" })).replace("⁣", range) +
-      `</button><button type="button" role="radio" aria-checked="${redo.whole}" data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
+      `</button><button type="button" role="radio" aria-checked="${redo.whole}"${half(redo.whole)} data-scope="whole"${going ? " disabled" : ""}>${esc(t("redo.whole"))}</button></div>`
     : "";
-  // the way the whole recording is written, beside its language
+  // the way the whole recording is written, beside its language where the
+  // line holds both (fitRedoStyle)
   const styles = redoStyles();
   const style = styles
-    ? `<span class="pk-small pk-redo-style-label" id="redo-style-label">${esc(t("models.transcript"))}</span>` +
+    ? `<div class="pk-redo-style-row" id="redo-style-row"><span class="pk-small pk-redo-style-label" id="redo-style-label">${esc(t("models.transcript"))}</span>` +
       `<div class="pk-switch pk-redo-style" role="radiogroup" aria-labelledby="redo-style-label">` +
-      `<button type="button" role="radio" aria-checked="${!redo.clean}" data-style="verbatim"${going ? " disabled" : ""}>${esc(t("models.verbatim"))}</button>` +
-      `<button type="button" role="radio" aria-checked="${redo.clean}" data-style="clean"${going ? " disabled" : ""}>${esc(t("models.clean"))}</button></div>`
+      `<button type="button" role="radio" aria-checked="${!redo.clean}"${half(!redo.clean)} data-style="verbatim"${going ? " disabled" : ""}>${esc(t("models.verbatim"))}</button>` +
+      `<button type="button" role="radio" aria-checked="${redo.clean}"${half(redo.clean)} data-style="clean"${going ? " disabled" : ""}>${esc(t("models.clean"))}</button></div></div>`
     : "";
   // where the transcript there now goes: kept, as an earlier version, its
   // way said where it may be written the other
@@ -1986,6 +2358,7 @@ function renderRedo() {
       ? `<button class="pk-linkbtn pk-redo-more" type="button" data-more="1">${esc(t("redo.more", { n: num(more) }))}</button>`
       : "") +
     `</div><p class="pk-small pk-redo-kept">${esc(kept)}</p>`;
+  fitRedoStyle();
   const r = models.find((x) => x.name === redo.pick);
   const m = r && entryOf(r.name);
   let foot;
@@ -2069,12 +2442,16 @@ function redoLangMenu(anchor, keys) {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
-      closeMenu();
+      const stay = menuStay;
+      if (!stay) closeMenu();
       redo.lang = b.dataset.lang;
       redo.more = false;
       if (!(await redoRank())) return;
       renderRedo();
-      $("redo-lang").focus({ preventScroll: true });
+      // the sheet drawn again has a new language button, which the menu
+      // left open goes with
+      if (stay) remenu(anchor, () => redoLangMenu($("redo-lang"), true));
+      else $("redo-lang").focus({ preventScroll: true });
     };
   });
 }
@@ -2093,7 +2470,7 @@ async function redoGo() {
     };
     renderRedo();
     try {
-      await invoke("download_model", { name: m.name, only: true });
+      await downloadModel({ name: m.name, only: true });
     } catch (e) {
       if (redo) {
         redo.dl = null;
@@ -2191,14 +2568,15 @@ const madeWhen = (secs) =>
     minute: "2-digit",
   });
 
-/* the passages another model heard again in a version, each said so */
-const heardAgain = (passages) =>
-  (passages || []).map((p) =>
-    t("versions.passage", {
-      model: nameOfModel(p.model),
-      range: `${clock(p.start)}\u2013${clock(p.end)}`,
-    }),
-  );
+/* that another model heard passages of a version again, and which: "partly
+   by Cohere 2B". Each passage with its times, "Cohere 2B for 3:24-4:36", made
+   the line under the version's model several times as long as the model's
+   name once two or three were heard again; where they are is the
+   transcript's to show. */
+const heardAgain = (passages) => {
+  const by = [...new Set((passages || []).map((p) => nameOfModel(p.model)))];
+  return by.length ? [t("versions.partly", { models: listOf(by) })] : [];
+};
 
 /* a version's model, and Clean where it was written so (recent.rs, Shown):
    two versions of one model may differ in that alone */
@@ -2209,10 +2587,10 @@ const madeBy = (model, clean) =>
 
 /* Beside a finished transcript's name, its menu: Transcribe again, and
    under it the versions Transcribe again kept, the one shown checked, to
-   switch between (the phones' Made, whose Earlier versions is a sheet of
-   its own). Transcribe again was a button in the header, the widest there,
-   between Copy and Save as, for something done seldom: at 480 px it put
-   Save as past the window's edge, and it left the name less room. */
+   switch between (the phones' Made has them so too). Transcribe again was
+   a button in the header, the widest there, between Copy and Save as, for
+   something done seldom: at 480 px it put Save as past the window's edge,
+   and it left the name less room. */
 function nameMenu(anchor, keys) {
   const f = current();
   if (!f || !f.recentId) return;
@@ -2225,7 +2603,8 @@ function nameMenu(anchor, keys) {
     m.onclick = async (e) => {
       const b = e.target.closest(".pk-mi");
       if (!b) return;
-      closeMenu();
+      const stay = menuStay && !b.dataset.again;
+      if (!stay) closeMenu();
       if (b.dataset.again) return openRedo(f, anchor);
       const n = Number(b.dataset.n);
       if (n < 0) return;
@@ -2236,6 +2615,7 @@ function nameMenu(anchor, keys) {
         render();
         recent = unparted(await invoke("recent_list").catch(() => recent));
         if (sideMode() === "open") renderReady();
+        if (stay) remenu(anchor, () => nameMenu(anchor, true));
       } catch (err) {
         toastErr(err);
       }
@@ -2260,15 +2640,19 @@ function versionItems(f) {
   ];
 }
 $("made").onclick = (e) => nameMenu(e.currentTarget, !e.detail);
+/* Manage models, where each is offered: on Add a model, its choice the
+   recommended model, where that is the one thing offered */
 $("upgrade-yes").onclick = async () => {
   await refresh().catch(toastErr);
-  openManage($("upgrade-yes"));
+  const all = offers();
+  openManage($("upgrade-yes"), all.length === 1 && all[0].add ? "add" : "list");
 };
 $("upgrade-no").onclick = async () => {
   await setPref(
     "offers_seen",
     offers().map((o) => o.key),
   );
+  await setPref("pending_offer", null);
   upgrade();
   $("side-choose").focus({ preventScroll: true });
 };
@@ -2284,10 +2668,27 @@ $("manage").addEventListener("keydown", (e) => holdTab($("manage"), e));
    the arrow keys move from. Those out of sight are passed over: Manage
    models' back arrow, hidden in its list, took the keys and kept them, so
    that Tab past Show in Finder went nowhere and never reached Close (the
-   keyboard audit, 2026-12-17). */
+   keyboard audit, 2026-12-17). A group's stop is the radio the keys are
+   on where they move without choosing (Manage models', data-rove), else
+   the chosen one. Of a list whose rows each have a radio (Manage models',
+   Add a model's), the buttons and links of the stop's row alone, after
+   it, as WAI-ARIA's radio group makes a list one stop:
+   every row's ⋯ and Details had been one, Tab going row by row; a row
+   whose radio can't be chosen (On this computer) keeps its own. A box inside another (a sheet over About)
+   keeps the keys first: the outer one leaves a Tab already taken. */
 function holdTab(box, e) {
-  if (e.key !== "Tab") return;
+  if (e.key !== "Tab" || e.defaultPrevented) return;
   e.preventDefault();
+  const stop = (name) =>
+    box.querySelector(`input[name="${name}"][data-rove]:not([disabled])`) ||
+    box.querySelector(`input[name="${name}"]:checked`) ||
+    box.querySelector(`input[name="${name}"]:not([disabled])`);
+  const inOtherRow = (el) => {
+    const r = el
+      .closest(".pk-mrow, .pk-choice")
+      ?.querySelector(':scope > input[type="radio"]');
+    return !!r && !r.disabled && r !== stop(r.name);
+  };
   const all = [
       ...box.querySelectorAll(
         "button:not([disabled]), a[href], input:not([disabled]), [tabindex]",
@@ -2296,11 +2697,7 @@ function holdTab(box, e) {
       (el) =>
         el.tabIndex >= 0 &&
         el.getClientRects().length &&
-        (el.type !== "radio" ||
-          el.checked ||
-          (!box.querySelector(`input[name="${el.name}"]:checked`) &&
-            el ===
-              box.querySelector(`input[name="${el.name}"]:not([disabled])`))),
+        (el.type === "radio" ? el === stop(el.name) : !inOtherRow(el)),
     ),
     i = all.indexOf(document.activeElement),
     n = all.length;
@@ -2367,7 +2764,7 @@ function renderSetup() {
     invoke("cancel_download").catch((e) => toastErr(e));
   if (mode === "failed") {
     $("dl-retry").onclick = () =>
-      invoke("download_model", { name: dl.name }).catch((e) => toastErr(e));
+      downloadModel({ name: dl.name }).catch((e) => toastErr(e));
     $("dl-file").onclick = useOwnFile;
   } else {
     $("dl-pause").onclick = () =>
@@ -2375,7 +2772,7 @@ function renderSetup() {
         ? invoke("pause_download")
         : dl.speakers
           ? invoke("download_diarizer")
-          : invoke("download_model", { name: dl.name })
+          : downloadModel({ name: dl.name })
       ).catch((e) => toastErr(e));
   }
   updateDownload();
@@ -2386,8 +2783,10 @@ function renderSetup() {
    editions::recommend) as one card, who made it and the languages it
    covers, its details a click away, and under it why it is the one; the
    primary button downloads it. The switch over it, Recommended or All
-   models, lists every model as a card in the same order, each with its dots in each of their
-   languages, the chosen one's details open. The choice follows the
+   models, lists every model as a card in the same order, each with its
+   meter in each of their languages and its speed here, the chosen one's
+   details open. Under either, How do I select a model? opens the sheet
+   that says how the list is ranked (openRankHelp). The choice follows the
    recommendation when the languages change, unless the person chose in
    the list since (setupPicked). Change changes the languages in place. */
 let setupAll = false;
@@ -2401,10 +2800,11 @@ function setupList(langs) {
   return st.catalog.map((m, i) => ({
     name: m.name,
     recommended: i === 0,
-    larger_for: null,
+    why: null,
     dots: langs.map((l) => [l, m.languages.includes(l) ? 0 : null]),
+    only: [],
+    bolts: 0,
     bytes: m.bytes,
-    slow: false,
   }));
 }
 
@@ -2427,7 +2827,7 @@ function chooseHtml() {
         details: true,
         open: setupOpen,
         noTag: true,
-      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, langs))}</p>`
+      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, false))}</p>`
     : `<fieldset class="pk-choices"><legend>${esc(t("setup.legend"))}</legend>` +
       list
         .map((r) =>
@@ -2449,13 +2849,13 @@ function chooseHtml() {
     ]
       .map(
         ([v, k, on]) =>
-          `<button type="button" role="radio" aria-checked="${on}" data-show="${v}">${esc(t(k))}</button>`,
+          `<button type="button" role="radio" aria-checked="${on}"${half(on)} data-show="${v}">${esc(t(k))}</button>`,
       )
       .join("") +
     `</div>`;
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(t("setup.title"))}</h1></div>
-    ${langsHtml("setup", "setup.your_langs")}${show}${cards}
+    ${langsHtml("setup", "setup.your_langs")}${show}${cards}${rankHelpHtml()}
     <div class="pk-foot-col">
       <button class="pk-btn pk-btn-primary pk-btn-lg pk-wide" id="go" type="button"></button>
       <div class="pk-spread">
@@ -2490,6 +2890,8 @@ function updateChoose() {
 $("setup-body").addEventListener("click", async (e) => {
   if (setupMode() !== "choose") return;
   if (await langsClick(e)) return;
+  const help = e.target.closest("[data-rankhelp]");
+  if (help) return openRankHelp(help);
   const a = e.target.closest("a.pk-ext[href]");
   if (a) {
     e.preventDefault();
@@ -2668,6 +3070,18 @@ listen("preparing", (e) => {
   // each file waiting on it, its row and its view, says so, its count
   // starting again
   tickLoading();
+});
+/* the speed probe's answer landed, read back or measured after the models
+   folder's records (probe.rs; main.rs emits "speeds"): every list ranked
+   again by it, setup's, Manage models' and Add a model's for the person's
+   languages and Transcribe again's for its own, and drawn, so that a list
+   and its recommendation drawn before it are not left on models.json's
+   figures. Never waited for: until it comes the lists keep those. */
+listen("speeds", async () => {
+  if (!st) return;
+  st.ranked = await rankedFor(myLangs()).catch(() => st.ranked);
+  if (redo && !$("redo").hidden && (await redoRank())) renderRedo();
+  render();
 });
 /* Core ML ran the model on the processor without saying so: its run took
    over twice the least it has on this Mac (main.rs, neural), until a
@@ -4772,7 +5186,8 @@ function speedMenu(anchor, keys) {
         b = e.target.closest("[data-step]");
       if (c) {
         setSpeed(Number(c.dataset.speed));
-        closeMenu();
+        if (menuStay) remenu(anchor, () => speedMenu(anchor, true));
+        else closeMenu();
       } else if (b) stepSpeed(Number(b.dataset.step));
     };
   });
@@ -4984,6 +5399,46 @@ function inSight(el) {
   return r.bottom > box.top + (lifted ? lifted.cover : 0) && r.top < box.bottom;
 }
 
+/* The playing row brought into sight, its middle a third of the way down
+   the rows in sight (under the strip where it is over them, as inSight has
+   it): a listener reads ahead, and the rows' middle sits below the
+   window's, under the strip, the speakers and Find, so a row centred in
+   them looked low in the window (rc2 centred it). A row taller than two
+   thirds of them comes to their top. Where the strip is over the rows it
+   goes up as they scroll (liftTo), so the top of the rows in sight depends
+   on where the scroll lands: the landing is found by halves, since the row
+   rises a pixel for each pixel scrolled and its goal by at most that. */
+function bringRow(seg, behavior) {
+  // a row Only matches hides has no box: its rect is all zeros, which put
+  // the row at the rows' top and scrolled there; it stays where it is, as
+  // scrollIntoView left it
+  if (!seg.getClientRects().length) return;
+  const tr = $("transcript"),
+    box = tr.getBoundingClientRect(),
+    r = seg.getBoundingClientRect(),
+    // the row's top in the rows, and the rows' height in the window
+    at = r.top - box.top + tr.scrollTop,
+    h = box.height;
+  // how much of the rows the strip covers at a scroll of y (liftTo)
+  const cover = (y) =>
+    lifted
+      ? lifted.h - Math.min(Math.max(y, 0), lifted.most, lifted.cap ?? Infinity)
+      : 0;
+  // how far the row's top would be under where it should be, at y
+  const off = (y) => {
+    const c = cover(y);
+    return at - y - Math.max(c, c + (h - c) / 3 - r.height / 2);
+  };
+  let lo = -h,
+    hi = tr.scrollHeight;
+  for (let k = 0; k < 40 && hi - lo > 0.5; k++) {
+    const mid = (lo + hi) / 2;
+    if (off(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  tr.scrollTo({ top: Math.max(0, hi), behavior });
+}
+
 /* last index whose start is at or before t, or -1 */
 function at(list, t) {
   let lo = 0,
@@ -5080,12 +5535,8 @@ function showTime(t, follow = false) {
     if (curSeg) curSeg.classList.remove("is-current");
     if (seg) {
       seg.classList.add("is-current");
-      // in the middle, the words to come in sight as well as those gone
       if (along)
-        seg.scrollIntoView({
-          block: "center",
-          behavior: follow === "smooth" && !calm.matches ? "smooth" : "auto",
-        });
+        bringRow(seg, follow === "smooth" && !calm.matches ? "smooth" : "auto");
     }
     curSeg = seg;
     if (playing && !$("transcript").contains(document.activeElement)) {
@@ -5145,11 +5596,7 @@ function nowBtn() {
   b.hidden = false;
 }
 $("nowbtn").addEventListener("click", () => {
-  if (curSeg)
-    curSeg.scrollIntoView({
-      block: "center",
-      behavior: calm.matches ? "auto" : "smooth",
-    });
+  if (curSeg) bringRow(curSeg, calm.matches ? "auto" : "smooth");
 });
 // above a toast while one shows, wherever it is shown and hidden from
 new MutationObserver(() =>
@@ -5217,10 +5664,12 @@ function timeMenu(anchor, keys) {
         // picked over a video's own rate, it is the rate for every video
         if (f.fps > 0) prefs.video_rate = false;
       }
+      const stay = menuStay;
+      if (!stay) closeMenu();
       // a rate picked is a rate to count in
       await setPref("frames", r ? true : b.dataset.frames === "1");
-      closeMenu();
       retime();
+      if (stay) remenu(anchor, () => timeMenu(anchor, true));
     };
   });
 }
@@ -5876,6 +6325,40 @@ const recd = (f, n) =>
     : "";
 const recdName = (f, n) =>
   isRecd(f, n) ? t("voices.recd_name", { name: nameOf(f, n) }) : nameOf(f, n);
+/* The mark's words where the keys bring the focus to a name that has it
+   (Tab along the legend, the arrows along a turn's line or the Speakers
+   menu): its title shows only under the mouse, so to the keys the mark
+   said nothing. A bubble by the mark, inside the window, until the focus
+   moves, anything scrolls, or Escape. A reader of the screen has the words
+   in the name's label already (recdName), so the bubble is hidden from it. */
+const markTip = document.createElement("div");
+markTip.className = "pk-tip";
+markTip.hidden = true;
+markTip.setAttribute("aria-hidden", "true");
+document.body.append(markTip);
+document.addEventListener("focusin", (e) => {
+  const mark = e.target.querySelector?.(".pk-recd-w");
+  markTip.hidden = !mark || !e.target.matches(":focus-visible");
+  if (markTip.hidden) return;
+  markTip.textContent = mark.title;
+  const r = mark.getBoundingClientRect(),
+    w = markTip.offsetWidth,
+    h = markTip.offsetHeight,
+    below = r.bottom + 6 + h <= innerHeight - 8;
+  markTip.style.left =
+    Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) +
+    "px";
+  markTip.style.top = (below ? r.bottom + 6 : r.top - 6 - h) + "px";
+});
+document.addEventListener("focusout", () => (markTip.hidden = true));
+addEventListener("scroll", () => (markTip.hidden = true), true);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Escape") markTip.hidden = true;
+  },
+  true,
+);
 const nameBtn = (f, i) => {
   const n = f.segments[i].speaker,
     name = nameOf(f, n),
@@ -5929,7 +6412,9 @@ function rowsHtml(f, rows, base, filling) {
    between the rows: how much speech it wrote nothing for, or how long it
    wrote too few words or the same ones over and over, and another model to
    try there (the design's "Transcript with a marker", 2026-12-10). Not a
-   row: rowEl and the search count .pk-seg alone. */
+   row: rowEl and the search count .pk-seg alone. Its button is out of the
+   tab order, as a line's are: Right reaches it along the line (lineKeys),
+   where each mark had been a Tab stop of its own in the transcript's one. */
 function passageHtml(k) {
   const time = clock(k.kinds.includes("gap") ? k.unheard : k.end - k.start),
     what = k.kinds.includes("gap")
@@ -5941,7 +6426,7 @@ function passageHtml(k) {
     `<div class="pk-unheard" data-t="${k.start}"><div class="pk-seg-times"><button class="pk-seg-t" type="button" tabindex="-1" ` +
     `aria-label="${esc(t("seg.play_from", { time: tc(k.start) }))}" aria-describedby="mark-${k.start}">${tc(k.start)}</button></div>` +
     `<p id="mark-${k.start}"><span class="pk-unheard-rule"></span><span>${esc(t(what, { time }))}</span>` +
-    `<button class="pk-unheard-try" type="button">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
+    `<button class="pk-unheard-try" type="button" tabindex="-1">${esc(t("mark.try"))}</button><span class="pk-unheard-rule"></span></p></div>`
   );
 }
 
@@ -6114,8 +6599,13 @@ function speakersMenu(f, anchor, keys) {
       }
       const b = e.target.closest("[data-s]");
       if (!b) return;
-      closeMenu();
-      findWho(f, Number(b.dataset.s));
+      if (!menuStay) {
+        closeMenu();
+        return findWho(f, Number(b.dataset.s));
+      }
+      // Space: found, the keys left in the menu
+      findWho(f, Number(b.dataset.s), true);
+      remenu(anchor, () => speakersMenu(f, anchor, true));
     };
     m.onchange = async (e) => {
       const c = e.target.closest("[data-pref]");
@@ -6973,7 +7463,12 @@ function moveStretches(list, from, to, a, b) {
    whose mark was (dotBtn): the speakers as radio buttons, then Rename and
    New speaker. New speaker is for a voice
    the model merged into someone else's: the lowest number not in use, so
-   that no two share a color, and none past eight. */
+   that no two share a color, and none past eight. Space on a speaker
+   gives them the turn at once and leaves the menu open (WAI-ARIA's menu
+   pattern), Enter gives it and closes it: each choice made from the
+   transcript as the menu found it, so that Space on the first speaker
+   gives the turn back, as a joined sentence or a merged turn could not
+   be undone by giving it again. */
 function openWho(btn) {
   const f = current();
   if (!f || modeOf(f) !== "review") return;
@@ -6986,47 +7481,84 @@ function openWho(btn) {
     // leaves a speaker (with none the transcript shows no speakers)
     other =
       u.s === 0 ||
-      f.segments.some((g, k) => g.speaker > 0 && (k < u.from || k > u.to));
-  const html =
+      f.segments.some((g, k) => g.speaker > 0 && (k < u.from || k > u.to)),
+    found = {
+      segments: f.segments.map((g) => ({ ...g })),
+      names: [...f.names],
+      stretches: f.stretches,
+    };
+  let now = u.s,
+    anchor = btn;
+  // the radio, then the speaker's mark and name in a row of their own,
+  // each centred on the line, the mark on the radio's middle (app.css,
+  // .pk-rn)
+  const radio = (x) =>
+    `<button class="pk-radio" type="button" role="menuitemradio" aria-checked="${x === now}" data-to="${x}"><span class="pk-dot"></span><span class="pk-rn">${markHtml(x)}<span>${esc(nameOf(f, x))}</span></span></button>`;
+  const html = () =>
     `<div class="pk-pop-head">${esc(t("speakers.who"))}</div><div class="pk-pop-sub">${esc(tc(u.start))}–${esc(tc(u.end))}</div>` +
-    all
-      .map(
-        (x) =>
-          `<button class="pk-radio" type="button" role="menuitemradio" aria-checked="${x === u.s}" data-to="${x}"><span class="pk-dot"></span><span class="pk-rn">${markHtml(x)}${esc(nameOf(f, x))}</span></button>`,
-      )
-      .join("") +
-    (other
-      ? `<button class="pk-radio" type="button" role="menuitemradio" aria-checked="${u.s === 0}" data-to="0"><span class="pk-dot"></span><span class="pk-rn">${markHtml(0)}${esc(nameOf(f, 0))}</span></button>`
-      : "") +
+    all.map(radio).join("") +
+    (other ? radio(0) : "") +
     `<div class="pk-menu-sep" aria-hidden="true"></div>` +
-    (u.s === 0
+    (now === 0
       ? ""
-      : `<button class="pk-mi" type="button" role="menuitem" data-rename="1"><span>${esc(t("speakers.rename", { name: nameOf(f, u.s) }))}</span></button>`) +
+      : `<button class="pk-mi" type="button" role="menuitem" data-rename="1"><span>${esc(t("speakers.rename", { name: nameOf(f, now) }))}</span></button>`) +
     `<button class="pk-mi" type="button" role="menuitem" data-new="1"${all.length >= SPEAKERS ? " disabled" : ""}><span>${esc(t("speakers.new"))}</span></button>`;
-  openMenu(btn, true, html, "down who", (m) => {
+  // the turn's row now, by its time: a change draws the transcript again
+  const rowNow = () => rowEl(at(f.segments, u.start));
+  openMenu(btn, true, html(), "down who", (m) => {
     m.setAttribute("aria-label", t("speakers.who"));
     m.onclick = (e) => {
       const r = e.target.closest(".pk-radio, [data-new]");
       if (r && !r.disabled) {
         const fresh = !!r.dataset.new,
+          stay = menuStay && !fresh,
           to = fresh
             ? [1, 2, 3, 4, 5, 6, 7, 8].find((n) => !all.includes(n))
             : Number(r.dataset.to);
-        closeMenu();
-        if (to === u.s) return;
-        return edit(
-          f,
-          () => {
-            if (fresh) setName(f, to, "");
-            for (let k = u.from; k <= u.to; k++) f.segments[k].speaker = to;
-            f.stretches = moveStretches(f.stretches, u.s, to, u.start, u.end);
-            return rejoin(f, u.from, u.to);
-          },
-          t("speakers.moved", { name: nameOf(f, to) }),
-          btn.closest(".pk-seg"),
-        );
+        if (!stay) closeMenu();
+        if (to === now) return;
+        const row = rowNow();
+        if (now !== u.s) {
+          f.segments = found.segments.map((g) => ({ ...g }));
+          f.names = [...found.names];
+          f.stretches = found.stretches;
+        }
+        now = to;
+        if (to === u.s) spkChanged(f, row);
+        else
+          edit(
+            f,
+            () => {
+              if (fresh) setName(f, to, "");
+              for (let k = u.from; k <= u.to; k++) f.segments[k].speaker = to;
+              f.stretches = moveStretches(f.stretches, u.s, to, u.start, u.end);
+              return rejoin(f, u.from, u.to);
+            },
+            t("speakers.moved", { name: nameOf(f, to) }),
+            row,
+          );
+        if (!stay) return;
+        // still open, beside the turn's line drawn again: its name where
+        // the turn still starts there, else its sentence's mark
+        const line = rowNow(),
+          kind = btn.classList.contains("pk-sdot") ? ".pk-sdot" : ".pk-speaker",
+          next =
+            line &&
+            (line.querySelector(kind) ||
+              line.querySelector(".pk-sdot, .pk-speaker, .pk-seg-t"));
+        if (next && menuFor === anchor) {
+          anchor = next;
+          menuFor = next;
+          next.setAttribute("aria-expanded", "true");
+        }
+        m.innerHTML = html();
+        placeMenu();
+        m.querySelector(`.pk-radio[data-to="${to}"]`)?.focus({
+          preventScroll: true,
+        });
+        return;
       }
-      if (e.target.closest("[data-rename]")) renameIn($("menu"), f, u.s);
+      if (e.target.closest("[data-rename]")) renameIn($("menu"), f, now);
     };
   });
   const on = $("menu").querySelector('.pk-radio[aria-checked="true"]');
@@ -7289,10 +7821,10 @@ $("chips").onclick = (e) => {
    speaker go and keeps the words, Esc both, and a turn's name has Rename
    (Who's speaking). Before, a name over the transcript renamed its
    speaker. */
-function findWho(f, n) {
+function findWho(f, n, stay = false) {
   who = who === n ? 0 : n;
   runFind(true);
-  if (who) $("find").focus({ preventScroll: true });
+  if (who && !stay) $("find").focus({ preventScroll: true });
 }
 
 /* Whether f's strip has the speaker bar: with its speakers shown, while
@@ -7635,6 +8167,54 @@ $("again").onclick = () => current() && again(current());
 /* --------------------------------------------------------------- menus -- */
 
 let menuFor = null;
+/* where the keys go back to when the menu closes, where that is not its
+   button: a Manage models row's radio, whose ⋯ menu Shift+F10 opened */
+let menuBack = null;
+/* A checkable item's click is Space's while this is set: the item checked
+   and the menu left open, as WAI-ARIA's menu pattern has it, where Enter
+   checks it and closes the menu. Space and Enter had both closed the
+   model menu, and Enter did nothing on the Speakers menu's checkbox. Each
+   menu with such items reads it as its click begins and, staying open,
+   draws itself again (remenu). */
+let menuStay = false;
+
+/* the items the arrows go between: a row of choices (the rates, the
+   speeds) one stop, its checked one, Left and Right going along it */
+function menuItems(m) {
+  return [...m.querySelectorAll("button, input")].filter((el) => {
+    if (el.disabled || !el.getClientRects().length) return false;
+    const row = el.parentElement.closest('[role="group"]');
+    return !row || el === rowStop(row);
+  });
+}
+const rowStop = (row) =>
+  row.querySelector('[aria-checked="true"]') ||
+  row.querySelector("button:not(:disabled)");
+
+/* The open menu drawn again by build, its own function with its button,
+   after a choice that leaves it open: the keys on the item they were on,
+   or, where that is no longer the one checked (a transcript's versions,
+   newest shown first), on the checked one. */
+function remenu(was, build) {
+  if (menuFor !== was) return;
+  const m = $("menu"),
+    on = m.contains(document.activeElement) ? document.activeElement : null,
+    key = on
+      ? [...on.attributes]
+          .filter((a) => a.name.startsWith("data-"))
+          .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`)
+          .join("")
+      : "";
+  m.hidden = true;
+  menuFor = null;
+  build();
+  const same = key && m.querySelector(key);
+  const to =
+    same && same.getAttribute("aria-checked") !== "false"
+      ? same
+      : m.querySelector('[aria-checked="true"]') || same;
+  if (to) to.focus({ preventScroll: true });
+}
 
 /* One menu at a time, by its button: below it, or above for "up"; its
    right edge on the button's for "right"; "wide" for a row of choices that
@@ -7655,7 +8235,7 @@ function openMenu(anchor, keys, html, place, wire) {
   anchor.setAttribute("aria-expanded", "true");
   wire(m);
   placeMenu();
-  const first = m.querySelector("button, input");
+  const first = menuItems(m)[0];
   if (first && keys) first.focus({ preventScroll: true });
 }
 
@@ -7724,11 +8304,13 @@ function closeMenu() {
     cardAudio.pause();
     cardAudio = null;
   }
-  const was = $("menu").contains(document.activeElement);
+  const was = $("menu").contains(document.activeElement),
+    back = menuBack && menuBack.isConnected ? menuBack : menuFor;
   $("menu").hidden = true;
   menuFor.setAttribute("aria-expanded", "false");
-  if (was) menuFor.focus({ preventScroll: true });
+  if (was) back.focus({ preventScroll: true });
   menuFor = null;
+  menuBack = null;
   return true;
 }
 
@@ -7752,11 +8334,54 @@ $("menu").addEventListener("keydown", (e) => {
     else closeMenu();
     return;
   }
-  const items = [...m.querySelectorAll("button, input")].filter(
-    (el) => !el.disabled && el.getClientRects().length,
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  // Space checks a checkable item and leaves the menu open; Enter checks it
+  // and closes the menu, a checkbox's change (which leaves it open) too
+  const check = e.target.closest?.(
+    '[role="menuitemradio"], [role="menuitemcheckbox"]',
   );
+  if (check && (e.key === " " || e.key === "Enter") && !e.shiftKey) {
+    e.preventDefault();
+    if (check.disabled) return;
+    menuStay = e.key === " ";
+    try {
+      check.click();
+    } finally {
+      menuStay = false;
+    }
+    if (e.key === "Enter" && check.type === "checkbox") closeMenu();
+    return;
+  }
+  // along a row of choices, Left and Right choose as they go, as in a radio
+  // group, the menu left open: Left and Right had done nothing among the
+  // frame rates
+  const row = e.target.closest?.('[role="group"]');
+  if (row && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+    e.preventDefault();
+    const all = [...row.querySelectorAll('[role="menuitemradio"]')].filter(
+        (el) => !el.disabled,
+      ),
+      to =
+        all[
+          (all.indexOf(e.target) +
+            (e.key === "ArrowRight" ? 1 : -1) +
+            all.length) %
+            all.length
+        ];
+    if (!to || to === e.target) return;
+    to.focus({ preventScroll: true });
+    menuStay = true;
+    try {
+      to.click();
+    } finally {
+      menuStay = false;
+    }
+    return;
+  }
+  const items = menuItems(m);
   if (!items.length) return;
-  const i = items.indexOf(document.activeElement),
+  const on = row ? rowStop(row) : document.activeElement,
+    i = items.indexOf(on),
     to = {
       ArrowDown: (i + 1) % items.length,
       ArrowUp: (i - 1 + items.length) % items.length,
@@ -7964,6 +8589,12 @@ document.addEventListener("click", (e) => {
   if (e.target.closest("[data-about]")) openAbout();
 });
 $("about-back").onclick = () => closeAbout();
+/* the keyboard stays in About, from Back round through its links and
+   buttons: past the last, Tab had left the page (Chromium's body, out of
+   WebView2), and WebKit, whose Tab skips a page's links unless asked to,
+   never reached Documentation or GitHub at all (keys-rc1.js, the UI
+   harness) */
+$("about").addEventListener("keydown", (e) => holdTab($("about"), e));
 /* its links in the browser, not in the window */
 $("about").addEventListener("click", (e) => {
   const a = e.target.closest("a[href]");
@@ -8133,16 +8764,11 @@ for (const id of ["credits", "notices", "privacy"]) {
   $(id).addEventListener("click", (e) => {
     if (e.target === $(id)) closeSheet();
   });
-  /* the keyboard stays in the sheet: its two places, the close button and
-     the text, whose links Tab passes over (the arrow keys scroll it) */
-  $(id).addEventListener("keydown", (e) => {
-    if (e.key !== "Tab") return;
-    e.preventDefault();
-    (document.activeElement === $(`${id}-close`)
-      ? $(`${id}-body`)
-      : $(`${id}-close`)
-    ).focus();
-  });
+  /* the keyboard stays in the sheet, Tab going on from the close button to
+     the text (which the arrow keys scroll) and through its links: it had
+     gone between the close button and the text alone, passing the links
+     over, so that a model's page or its license was the mouse's only */
+  $(id).addEventListener("keydown", (e) => holdTab($(id), e));
 }
 
 /* ------------------------------------------------------- drag and drop -- */
@@ -8193,11 +8819,13 @@ const typing = (el) =>
 /* No page menu: WebView2's and WebKit's (back, reload, print, save the
    page) are no part of the app. Text fields and selected text keep theirs,
    for cut, copy and paste, which on Windows is all it holds (main.rs,
-   tame_webview). On Windows a right-click where the window drags, its
-   header rows and bands, opens the window's menu, as on a title bar (the
-   Windows test, 2026-10-22). */
+   tame_webview); a radio or a checkbox is no text field, and the
+   context-menu key on a Manage models row opens the row's own menu. On
+   Windows a right-click where the window drags, its header rows and bands,
+   opens the window's menu, as on a title bar (the Windows test,
+   2026-10-22). */
 document.addEventListener("contextmenu", (e) => {
-  if (e.target.closest("input, textarea") || String(getSelection())) return;
+  if (typing(e.target) || String(getSelection())) return;
   e.preventDefault();
   if (
     window.__PK_CHROME === "win" &&
@@ -8260,6 +8888,7 @@ document.addEventListener("keydown", (e) => {
     if (
       closeAsk() ||
       closeMenu() ||
+      closeRankHelp() ||
       closeRedo() ||
       closeManage() ||
       closeVoices() ||
@@ -8394,6 +9023,7 @@ async function start() {
     "manage-close",
     "redo-close",
     "voices-close",
+    "rankhelp-close",
   ]) {
     $(id).innerHTML = ICON.x;
     $(id).title = keyTip(t("sheet.close"), t("key.esc"));

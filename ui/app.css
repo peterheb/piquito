@@ -661,17 +661,14 @@ h1[tabindex="-1"]:focus {
 .pk-langs-done {
   margin-left: auto;
 }
-.pk-choice .pk-desc .pk-dots {
-  display: inline-flex;
-  vertical-align: middle;
-  margin-right: 10px;
-}
 .pk-choice.is-on {
   background: var(--ground);
   box-shadow: inset 0 0 0 2px var(--ink);
 }
-/* the keyboard's ring, not a click's: the card holds a link and a button */
-.pk-choice:has(:focus-visible) {
+/* the keyboard's ring, not a click's, and its radio's alone: the card
+   holds a link and a button, which draw their own, and a ring around the
+   card as well had shown two at once */
+.pk-choice:has(> input:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
@@ -693,9 +690,10 @@ h1[tabindex="-1"]:focus {
 }
 /* A model as a card (the approved review's), setup's, Add a model's and
    Transcribe again's: under its name and size, who made it and its
-   catalog name, in the files' mono; its dots in each language, each
-   named, the Recommended tag at the line's end; then Details, and the
-   details under a hairline, names in ink and values muted. */
+   catalog name, in the files' mono; its meter in each language, each
+   named, and its bolts, the Recommended tag at the line's end, and why
+   under them; then Details, and the details under a hairline, names in
+   ink and values muted. */
 .pk-choice .pk-linkbtn {
   color: inherit;
 }
@@ -726,8 +724,43 @@ h1[tabindex="-1"]:focus {
   gap: 6px;
   white-space: nowrap;
 }
-.pk-dlang .pk-dots {
+/* Accuracy, five units (app.js, meterHtml), and speed, three bolts
+   (boltsHtml): lit in ink, the rest half ink-muted, so that each says how
+   many of how many; the dots' 40% all but vanished on the dark theme's
+   cards. A unit is a block wider than tall, the ▰ of a level meter, 3
+   apart so that five lit read as five, not a dashed line. */
+.pk-meter,
+.pk-bolts {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
   color: var(--ink);
+  --unlit: color-mix(in srgb, var(--ink-muted) 50%, var(--ground));
+}
+.pk-meter {
+  gap: 3px;
+}
+.pk-meter i {
+  width: 9px;
+  height: 6px;
+  border-radius: 1.5px;
+  background: var(--unlit);
+}
+.pk-meter i.is-on {
+  background: currentColor;
+}
+.pk-bolts svg {
+  width: 14px;
+  height: 14px;
+  fill: var(--unlit);
+}
+.pk-bolts svg.is-on {
+  fill: currentColor;
+}
+/* why the recommended one is (app.js, whyLine), its card's last line */
+.pk-whyline {
+  font: 400 13px/1.45 var(--font-sans);
+  color: var(--ink-muted);
 }
 .pk-tag {
   margin-left: auto;
@@ -738,10 +771,6 @@ h1[tabindex="-1"]:focus {
   background: var(--sunk);
   color: var(--ink);
   font: 500 13px/1.3 var(--font-sans);
-}
-.pk-slow {
-  margin-left: auto;
-  font: 400 13px/1.45 var(--font-sans);
 }
 .pk-chev {
   grid-column: 2 / -1;
@@ -791,15 +820,6 @@ h1[tabindex="-1"]:focus {
   height: 12px;
   vertical-align: -1px;
   margin-left: 3px;
-}
-/* Add a model's models already here: drawn, not to be chosen */
-.pk-choice.is-here {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--sunk);
-  cursor: auto;
-}
-.pk-choice.is-here input {
-  opacity: 0.35;
 }
 /* cards in a group: 8 px apart (24 between groups, .pk-gl) */
 .pk-cards {
@@ -856,8 +876,39 @@ h1[tabindex="-1"]:focus {
 #setup-body > .pk-why {
   margin-top: 13px; /* 16 */
 }
-#setup-body > .pk-why + .pk-foot-col {
+#setup-body > .pk-why + .pk-foot-col,
+#setup-body > .pk-rankhelp + .pk-foot-col {
   margin-top: 21px; /* 24 */
+}
+/* How do I select a model?, the list's own link, 16 under its last card
+   or the recommendation's note (app.js, rankHelpHtml) */
+.pk-rankhelp {
+  margin: 0;
+}
+:is(#setup-body, #manage-body) > :is(.pk-choices, .pk-cards) + .pk-rankhelp {
+  margin-top: 13px; /* 16 */
+}
+#setup-body > .pk-why + .pk-rankhelp {
+  margin-top: 10px; /* 16 */
+}
+/* Add a model's line where every model for the person's languages is
+   here already (app.js, renderAdd): the cards' own note, 24 under the
+   languages' part and 16 over the cards they say nothing is chosen in */
+#manage-body > .pk-langs-line + .pk-add-none {
+  margin-top: 18px; /* 24, ink to ink */
+}
+#manage-body > .pk-langchips + .pk-add-none {
+  margin-top: 21px; /* 24, to its letters */
+}
+.pk-add-none {
+  margin: 0;
+  color: var(--ink-muted);
+}
+#manage-body > .pk-add-none + .pk-cards {
+  margin-top: 13px; /* 16, from its letters */
+}
+#manage-body > .pk-rankhelp + .pk-gl {
+  margin-top: 19px; /* 24, to the group label's letters */
 }
 #setup-body .pk-foot-col {
   gap: 13px; /* 16, the button to the links under it */
@@ -1149,12 +1200,14 @@ html[data-side="open"] .pk-empty-bird {
 
 /* -------------------------------------------------------------- the side -- */
 /* The start screen is one column: its top row, the drop zone and the recent
-   list, in that order whatever the markup's. A wide window keeps the top
-   row and the list in a column of their own at its left, the side (app.js,
-   sideMode): beside the drop zone while the list has anything in it, and
-   beside a file or the batch open, whose row it marks; Choose stands in
-   there for the drop zone's. A window from 920: the side at its least,
-   240, and the work at the 680 the window opens at; the side 300 from 980.
+   list, in that order, the markup's too, which is Tab's: with the zone
+   after the side, Tab went from the model menu to Clear and the whole list
+   before Choose files. A wide window keeps the top row and the list in a
+   column of their own at its left, the side (app.js, sideMode), the drop
+   zone placed beside it out of the side's flow, and the side beside a
+   file or the batch open, whose row it marks; Choose stands in there for
+   the drop zone's. A window from 920: the side at its least, 240, and the
+   work at the 680 the window opens at; the side 300 from 980.
    One column left the transcript's text at its 560 from a window of about
    770, and everything past that empty beside it (436 px at 1160, where the
    side first came). The work's narrow rules ask its own
@@ -1180,6 +1233,7 @@ html[data-side] {
   --side: 300px;
 }
 html[data-side] .pk-ready {
+  position: relative;
   width: 100%;
   height: 100%;
   padding: 0;
@@ -1188,7 +1242,6 @@ html[data-side] .pk-ready {
   gap: 0;
 }
 html[data-side] .pk-side {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -1202,6 +1255,17 @@ html[data-side] .pk-side {
      over the list */
   padding: 15px 16px 16px 20px;
   border-right: 1px solid var(--sunk);
+}
+/* the wordmark on the model menu's line, the 32 of a button (.pk-btn),
+   alone on it too: where the Speakers switch and the menu went under it on
+   the start screen, its line was its own 20 and it sat 6 px higher than
+   beside a transcript, where the menu fits beside it (the harness,
+   ypos-1221.js, 2026-12-21); the line under it 16 from its letters still */
+html[data-side] .pk-side > .pk-spread {
+  row-gap: 10px;
+}
+html[data-side] .pk-side > .pk-spread > button.pk-wm {
+  margin-block: 2px;
 }
 html[data-side] .pk-recent {
   flex: 1 1 auto;
@@ -1236,7 +1300,9 @@ html[data-side] .pk-side-edge {
   position: absolute;
   top: 0;
   bottom: 0;
-  right: -1px;
+  /* its right edge on the side's line's: placed in the screen, as the
+     drop zone is, not in the side */
+  left: calc(var(--side) - 7px);
   width: 7px;
   z-index: 2;
   cursor: col-resize;
@@ -1256,10 +1322,20 @@ html.is-sizing * {
   cursor: col-resize !important;
   user-select: none;
 }
+/* the drop zone in the middle of the room beside the side, as the grid's
+   second column had it; in the side's markup, for Tab's order */
 html[data-side] .pk-ready-drop {
-  align-self: center;
-  justify-self: center;
-  width: min(560px, calc(100% - 80px));
+  position: absolute;
+  inset: 0 0 0 var(--side);
+  margin: auto;
+  width: min(560px, calc(100% - var(--side) - 80px));
+  height: fit-content;
+}
+/* both from the side's top, which a Mac window's keeps 15 under its own
+   (the lights' rule, .pk-ready's padding there) */
+html[data-chrome="mac"][data-side]:not([data-fullscreen])
+  :is(.pk-ready-drop, .pk-side-edge) {
+  top: 15px;
 }
 html[data-side="open"] #ready {
   position: fixed;
@@ -2268,7 +2344,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
-/* Documentation, Privacy and GitHub on one line, under the copyright */
+/* Documentation, Privacy, GitHub and Discord on one line, under the copyright */
 .pk-about-links {
   display: flex;
   flex-wrap: wrap;
@@ -2422,6 +2498,36 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   font: 700 17px/1.3 var(--font-sans);
   letter-spacing: -0.005em;
 }
+/* How do I select a model? (app.js, openRankHelp): narrower than Privacy, its
+   few lines near the measure; each rank's item starts with its drawing,
+   in a column as wide as the meter, the words' first line on its middle */
+.pk-rankhelp-box {
+  width: min(520px, 100%);
+}
+.pk-rankhelp-text ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+.pk-rankhelp-text li {
+  display: grid;
+  grid-template-columns: 57px 1fr;
+  column-gap: 12px;
+  margin: 0 0 8px;
+}
+.pk-rankhelp-mark {
+  display: flex;
+  align-items: center;
+  height: 1.45em;
+}
+.pk-rankhelp-text {
+  /* 24 to the first line's letters and from the last's (vertical rhythm) */
+  padding: 21px 24px;
+}
+.pk-rankhelp-text > :last-child {
+  margin-bottom: 0;
+}
+
 /* Models: a model's credit, its name the ink's and the rest muted, as
    About's credits are */
 .pk-mcredits h3 {
@@ -2717,32 +2823,36 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   align-items: center;
   gap: 12px;
 }
-.pk-redo-lang .pk-small {
+.pk-redo-lang > .pk-small {
   min-width: 72px;
+}
+/* the names whole: one that does not fit takes the Transcript choice to a
+   row of its own (fitRedoStyle) */
+.pk-redo-lang > *,
+.pk-redo-style-row > * {
+  flex: none;
+  white-space: nowrap;
 }
 /* the Transcript choice on the language's line, its name 24 after the
    chip (the line's gap and this) */
-.pk-redo-lang .pk-redo-style-label {
-  min-width: 0;
+.pk-redo-style-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
   margin-left: 12px;
+}
+/* or its own row, 16 under the line or the switch over it, as the phones'
+   (space-3: its own control; their band is 24) */
+.pk-redo-style-row.is-own {
+  margin: 16px 0 0;
+}
+.pk-redo-style-row.is-own .pk-small {
+  min-width: 72px;
 }
 .pk-redo-chip svg {
   width: 14px;
   height: 14px;
-}
-.pk-dots {
-  display: flex;
-  gap: 3px;
-  flex: none;
-}
-.pk-dots span {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--ink-muted) 40%, var(--ground));
-}
-.pk-dots span.is-on {
-  background: currentColor;
 }
 .pk-redo-more {
   align-self: flex-start;
@@ -2795,6 +2905,23 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 }
 .pk-made[hidden] {
   display: none;
+}
+/* the name and its menu on one baseline. Centred in the row, as the
+   buttons are, the name's 14 px and the menu's 13 px put their baselines
+   (ascent - descent) / 2 px apart, 0.34 in Archivo, and a 1x screen drew
+   them a pixel apart (35 and 36, the system WebKit at 788 px); a fallback
+   font, as a language's name may take, puts them further. Aligned on
+   their baselines the two go to the row's top, so the menu's 28 px box
+   keeps its place in the buttons' 32 by a margin of the difference's half;
+   under the buttons (.pk-head-name) it is the line's height, as it was
+   centred. The name alone, while the menu is hidden, stays centred. */
+.pk-head h1:has(+ .pk-made:not([hidden])),
+.pk-head-name h1:has(+ .pk-made:not([hidden])),
+.pk-made {
+  align-self: baseline;
+}
+.pk-head > .pk-made {
+  margin-block: 2px;
 }
 .pk-kept li {
   display: flex;
@@ -2878,8 +3005,14 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* A sheet's foot, under its list however far that is scrolled (Saved
    speakers', Manage models'): as the head is, 10 px above and below, what
    it says on the left line and its button's last letter on the right, 12
-   px inside the button */
+   px inside the button. Never shrunk under what it holds: Manage models'
+   min-height took the place of the flex item's own floor, its content's,
+   so under a long list the sheet shrank it to 52 px, and at 480 px, where
+   Add a model's Open a model file and its two buttons take two lines, the
+   buttons hung 14 px past it and the sheet's edge cut them
+   (manage-foot-1221.js) */
 .pk-sheet-foot {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3023,6 +3156,26 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   display: inline-flex;
   margin-left: 4px;
   vertical-align: 1px;
+}
+/* its words for the keys, where the title shows only under the mouse
+   (app.js, markTip): a bubble in ink, the menus' shadow under it */
+.pk-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ground);
+  box-shadow: var(--shadow-float);
+  font: 400 12px/16px var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pk-tip[hidden] {
+  display: none;
 }
 /* in the speakers' menu a row is the name, which finds them, and a pencil
    for their card */
@@ -3960,6 +4113,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
     transition: opacity 0.1s ease;
   }
   .pk-seg:hover .pk-sdot,
+  .pk-seg:has(:focus-visible) .pk-sdot,
   .pk-sdot:focus-visible,
   .pk-sdot[aria-expanded="true"] {
     opacity: 1;
@@ -4211,7 +4365,19 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   border-color: var(--ink);
   background: radial-gradient(circle, var(--ink) 0 3.5px, transparent 4px);
 }
+/* the mark and the name in a row, each centred on the line as the radio
+   is, so that the mark is on the radio's middle: inline in the name, on
+   the middle of its lowercase letters, it sat 0.98 px under it in WebKit
+   and 0.31 in Chromium (keys-rc1.js, the UI harness) */
 .pk-rn {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.pk-rn > .pk-mark {
+  flex: none;
+}
+.pk-rn > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

@@ -715,8 +715,18 @@ fn retire_idle(state: &AppState, data: &Path) {
     model::retire(data, |_| false);
 }
 
+/// The version that ran here before this run (model::ran_before), read
+/// and replaced once at start, before the window asks: what a new model's
+/// announce goes by all this run.
+static RAN_BEFORE: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+
+// async, so Tauri runs it off the window's thread, where a sync command
+// runs: editions::view's Device::this() probes the GPU on its first call
+// in a run (0.35 to 0.39 s on a GB10), or waits for start-up's probe to
+// finish, and the window would stop meanwhile. Each command that reaches
+// Device::this() is async for it.
 #[tauri::command]
-fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
+async fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
     let data = data_dir()?;
     let mut s = model::load_settings(&data);
     if s.model_file.as_ref().map(|p| !p.is_file()).unwrap_or(false) {
@@ -760,6 +770,12 @@ fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
                 let v = editions::view(&dir, e, editions::Device::this());
                 let mut entry = serde_json::to_value(e).unwrap_or_default();
                 entry["bytes"] = v.bytes.into();
+                // a new model, announced on this run, where an earlier version
+                // ran here: the window offers it, and keeps the offer
+                // (prefs.pending_offer) until the person acts on it
+                let before = RAN_BEFORE.get().and_then(|b| b.as_deref());
+                entry["announced"] =
+                    (!model::announced(e, before, env!("CARGO_PKG_VERSION")).is_empty()).into();
                 let of = |k| v.offer.as_ref().filter(|o| o.kind == k);
                 Offer {
                     entry,
@@ -789,17 +805,21 @@ fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
 
 /// The catalog for the languages someone speaks, the first the one spoken
 /// most, in the order the window lists it, each model with whether it is
-/// the recommended one and the language that took it larger, its dots in
-/// each language, its download here and whether it would be slow here
+/// the recommended one and why, its accuracy units in each language, its
+/// bolts and download here and whether it would be slow here
 /// (editions::ranked).
+// async, off the window's thread, as status is: Device::this()
 #[tauri::command]
-fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
+async fn ranked(languages: Vec<String>) -> Result<Vec<editions::Ranked>, Problem> {
     let dir = data_dir()?.join("models");
+    // the speeds the probe kept, where they hold here; never measured from a
+    // list (probe::load): that is the start-up thread's, after adopt
+    piquito_app::probe::load(&dir);
     let languages: Vec<&str> = languages.iter().map(String::as_str).collect();
     Ok(editions::ranked(
         model::CATALOG,
         &languages,
-        editions::Device::this(),
+        &editions::Device::this().probed(),
         &editions::Refusals::read(&dir),
     ))
 }
@@ -863,8 +883,10 @@ fn npu_notice(app: AppHandle) -> Option<(String, Vec<(String, String)>)> {
 }
 
 /// Use a catalog model that is on this computer.
+// async, off the window's thread, as status is (model::have_any reaches
+// Device::this())
 #[tauri::command]
-fn choose_model(name: String) -> Result<(), Problem> {
+async fn choose_model(name: String) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
     let data = data_dir()?;
     if !model::have_any(&data.join("models"), e) {
@@ -879,8 +901,10 @@ fn choose_model(name: String) -> Result<(), Problem> {
 /// Download a catalog model, or go on with its download; once it checks it
 /// is the model in use, but with only, for Transcribe again, whose run is
 /// the model's alone. "download" events say how it goes.
+// async, off the window's thread, as status is (model::runs and Job::new
+// reach Device::this())
 #[tauri::command]
-fn download_model(
+async fn download_model(
     app: AppHandle,
     state: State<'_, AppState>,
     name: String,
@@ -1145,8 +1169,10 @@ fn pause_download(state: State<'_, AppState>) {
 }
 
 /// Stop the download and delete what it had.
+// async, off the window's thread, as status is (model::remove_parts
+// reaches Device::this())
 #[tauri::command]
-fn cancel_download(app: AppHandle, state: State<'_, AppState>) -> Result<(), Problem> {
+async fn cancel_download(app: AppHandle, state: State<'_, AppState>) -> Result<(), Problem> {
     match state.download.lock().unwrap().as_ref() {
         Some(j) => cancel(&app, j),
         None => Ok(()),
@@ -1177,8 +1203,10 @@ fn cancel(app: &AppHandle, j: &download::Job) -> Result<(), Problem> {
 /// its room only once nothing maps it. A transcription's model waits for it
 /// to end, in use or not: a model chosen during it is in use while the one
 /// before is still transcribing. The window greys their Deletes meanwhile.
+// async, off the window's thread, as status is (model::remove_parts
+// reaches Device::this())
 #[tauri::command]
-fn delete_model(
+async fn delete_model(
     app: AppHandle,
     state: State<'_, AppState>,
     name: String,
@@ -2578,8 +2606,10 @@ fn reveal(path: String) -> Result<(), Problem> {
 
 /// The model in use, in Finder or Explorer: its file selected, or the
 /// folder the app keeps its models in when none is there.
+// async, off the window's thread, as status is (model::usable reaches
+// Device::this())
 #[tauri::command]
-fn reveal_model() -> Result<(), Problem> {
+async fn reveal_model() -> Result<(), Problem> {
     let data = data_dir()?;
     match model::usable(&data, &model::load_settings(&data)) {
         Some(file) => reveal_in_folder(&file),
@@ -3333,6 +3363,11 @@ fn main() {
         }
         return;
     }
+    // the version that ran before, then this one in its place: a window's
+    // run, not a --download or --transcribe one
+    if let Some(data) = model::data_dir() {
+        let _ = RAN_BEFORE.set(model::ran_before(&data, env!("CARGO_PKG_VERSION")));
+    }
     // WebKitGTK's DMA-BUF renderer draws the window as stripes on a Pi 5
     // under Raspberry Pi OS 13 (WebKitGTK 2.54, Mesa 26.2's V3D, labwc); with
     // it off the window is right (the pi5a test, 2026-10-23). A value
@@ -3378,11 +3413,34 @@ fn main() {
                     scoped::open(&scoped::recording(&data, &i.id));
                 }
             }
+            // each answer of the speed probe's (probe.rs), read back or
+            // measured, told to the window, which ranks its lists again
+            let handle = app.handle().clone();
+            piquito_app::probe::on_publish(move || {
+                let _ = handle.emit("speeds", ());
+            });
             // files downloaded before 0.9.6 given their records, once, off
-            // the window's thread (editions::adopt)
+            // the window's thread (editions::adopt); then the speed probe
+            // (probe::measure), on this thread after them and after the GPU's
+            // probe, so that it times a CPU nothing else of the app's is using
             if let Ok(data) = data_dir() {
-                std::thread::spawn(move || editions::adopt(&data.join("models")));
+                std::thread::spawn(move || {
+                    let dir = data.join("models");
+                    editions::adopt(&dir);
+                    editions::Device::this();
+                    piquito_app::probe::measure(&dir);
+                });
             }
+            // this computer as the model lists read it, its GPU probed (0.35
+            // to 0.39 s on a GB10), and the speeds the probe kept, read back
+            // (probe::load), off the window's thread before a list asks
+            let data = data_dir().ok();
+            std::thread::spawn(move || {
+                editions::Device::this();
+                if let Some(data) = data {
+                    piquito_app::probe::load(&data.join("models"));
+                }
+            });
             // the audio no transcript on the recent list needs, from runs
             // before; before the window opens, so none of this run's goes
             // too. Not where the list can't be read (recent::ids), which

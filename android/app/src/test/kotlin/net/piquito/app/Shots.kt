@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.awaitCancellation
 import net.piquito.app.ui.About
+import net.piquito.app.ui.AddModel
 import net.piquito.app.ui.AgainActions
 import net.piquito.app.ui.AgainSheet
 import net.piquito.app.ui.Confirm
@@ -76,7 +77,6 @@ import net.piquito.app.ui.SpeakerCard
 import net.piquito.app.ui.SpeakersView
 import net.piquito.app.ui.Timebase
 import net.piquito.app.ui.UndoToast
-import net.piquito.app.ui.VersionsSheet
 import net.piquito.app.ui.Work
 import net.piquito.app.ui.WorkActions
 import net.piquito.app.ui.findIn
@@ -84,6 +84,7 @@ import net.piquito.app.ui.firstTurns
 import net.piquito.app.ui.pk
 import net.piquito.app.ui.shownRows
 import net.piquito.app.ui.turnsOf
+import net.piquito.app.ui.versionRows
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -117,6 +118,9 @@ class Shots {
     private val peaks = resource("alice-peaks.bin")
     private val actions = WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
 
+    // a finished transcript on the recent list, whose language is a menu (Made)
+    private val againActions = WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, again = {})
+
     /**
      * The screen, or what act leads to on it (a menu, its own window); with keys, as with the
      * Googlebook's keyboard, which a qualifier cannot say (its hardKeyboardHidden is the device's,
@@ -136,26 +140,32 @@ class Shots {
         targets: Boolean = false,
         xa: Boolean = false,
         scale: Float = 1f,
+        /** A window of its own, as Robolectric's qualifiers give it, before the named ones. */
+        screen: String? = null,
         act: (() -> SemanticsNodeInteraction)? = null,
         content: @Composable () -> Unit,
     ) {
         RuntimeEnvironment.setQualifiers(
-            when {
-                tab == 1 -> "w1205dp-h753dp-xhdpi"
-                tab == 2 -> "w753dp-h1205dp-xhdpi"
-                // the least window with the side (MainActivity, sided)
-                tab == 3 -> "w840dp-h480dp-xhdpi"
-                land -> "w1100dp-h760dp-xhdpi"
-                // a phone on its side, the emulator's Pixel 5
-                short -> "w851dp-h393dp-xxhdpi"
-                window -> "w680dp-h800dp-hdpi"
-                wide -> "w840dp-h900dp-xhdpi"
-                narrow -> "w360dp-h780dp-xxhdpi"
-                else -> "w411dp-h891dp-xxhdpi"
-            }
+            screen
+                ?: when {
+                    tab == 1 -> "w1205dp-h753dp-xhdpi"
+                    tab == 2 -> "w753dp-h1205dp-xhdpi"
+                    // the least window with the side (MainActivity, sided)
+                    tab == 3 -> "w840dp-h480dp-xhdpi"
+                    land -> "w1100dp-h760dp-xhdpi"
+                    // a phone on its side, the emulator's Pixel 5
+                    short -> "w851dp-h393dp-xxhdpi"
+                    window -> "w680dp-h800dp-hdpi"
+                    wide -> "w840dp-h900dp-xhdpi"
+                    narrow -> "w360dp-h780dp-xxhdpi"
+                    else -> "w411dp-h891dp-xxhdpi"
+                }
         )
         RuntimeEnvironment.setQualifiers(if (dark) "+night" else "+notnight")
         if (xa) RuntimeEnvironment.setQualifiers("+en-rXA")
+        // the text size set where the app reads it, the density's, which a fontScale in
+        // LocalConfiguration alone left at 1: the "large" shots came out at the default size
+        RuntimeEnvironment.setFontScale(scale)
         compose.setContent {
             val c = Configuration(LocalConfiguration.current)
             c.fontScale = scale
@@ -247,6 +257,9 @@ class Shots {
         locate: Boolean = false,
         marks: List<Mark> = emptyList(),
         a: WorkActions = actions,
+        made: Pair<String, String>? = null,
+        // the model at work, which the app names from a run's first moment
+        using: String? = "Cohere nano",
     ) =
         Work(
             name = name,
@@ -271,6 +284,8 @@ class Shots {
             hits = if (step == "done") findIn(rows, find.query) else emptyList(),
             a = a,
             marks = marks,
+            made = made,
+            using = using,
         )
 
     // the catalog as model.rs has it, nothing downloaded, or the English model here
@@ -770,9 +785,9 @@ class Shots {
         )
 
     /**
-     * The ranked list the core would give for offers (editions.rs, ranked), for the screens that
-     * take one: in the offers' order, the first recommended, five dots in each language a model
-     * takes and null where it does not, none slow.
+     * The ranked list the core would give for offers (editions.rs, ranked): in the offers' order,
+     * the first recommended as the most accurate, each a unit and a bolt less accurate and slower
+     * than the one before it, in each language it takes, null where it does not.
      */
     private fun rankOf(offers: List<Offer>) = { langs: List<String> ->
         offers
@@ -781,10 +796,11 @@ class Shots {
                 Ranked(
                     o.name,
                     i == 0,
-                    null,
-                    langs.map { l -> l to (if (l in o.languages) 5 else null) },
+                    if (i == 0) "accurate" else null,
+                    langs.map { l -> l to (if (l in o.languages) maxOf(1, 5 - i) else null) },
+                    emptyList(),
+                    maxOf(1, 3 - i),
                     o.bytes,
-                    false,
                 )
             }
     }
@@ -835,6 +851,55 @@ class Shots {
 
     @Test fun setupWindow() = shot("setup", false, window = true) { setupScreen(waiting = 1) }
 
+    // Add a model as a first run leaves it, Cohere nano here and the rest of English's list to
+    // add, and with every model here: in the S24's window under its bars, 384 by 749 dp, and the
+    // first again tall enough for the whole page
+    private fun addOffers(all: Boolean) =
+        listOf(
+                Triple("cohere-transcribe-2.0", "cohere", 2_300_000_000L),
+                Triple("cohere-transcribe-2-nano", "cohere-nano", 479_000_000L),
+                Triple("parakeet-tdt-0.6b-v2", "english", 727_000_000L),
+                Triple("parakeet-ultra", "multilingual", 750_000_000L),
+                Triple("gigaam-multilingual-v2", "gigaam", 817_000_000L),
+            )
+            .map { (name, key, bytes) ->
+                val have = all || key == "cohere-nano"
+                offer(name, key, listOf("en"), "", bytes, 0, 0, have, 0, false, false, false)
+            }
+
+    // the S24's own list: nano recommended, the fastest of the accurate ones on it, and so here,
+    // which leaves the 2B chosen with no Recommended on it
+    @Composable
+    private fun addModel(all: Boolean = false) =
+        addOffers(all).let { o ->
+            val rank = { langs: List<String> ->
+                rankOf(o)(langs).map {
+                    val rec = it.name == "cohere-transcribe-2-nano"
+                    Ranked(
+                        it.name,
+                        rec,
+                        if (rec) "fastest" else null,
+                        it.dots,
+                        it.only,
+                        it.bolts,
+                        it.bytes,
+                    )
+                }
+            }
+            AddModel(o, null, {}, {}, {}, rank)
+        }
+
+    @Test
+    fun addModelFirst() = shot("add-model", false, screen = "w384dp-h749dp-xxhdpi") { addModel() }
+
+    @Test
+    fun addModelFirstWhole() =
+        shot("add-model-whole", false, screen = "w384dp-h1500dp-xxhdpi") { addModel() }
+
+    @Test
+    fun addModelAll() =
+        shot("add-model-all", false, screen = "w384dp-h749dp-xxhdpi") { addModel(all = true) }
+
     // the person's languages, which Change beside them opens (1.0's first run
     // has no count link on a card)
     private val languagesOpen = {
@@ -847,6 +912,37 @@ class Shots {
 
     @Test
     fun setupLanguagesDark() = shot("setup-languages", true, act = languagesOpen) { setupScreen() }
+
+    // every model, each with its accuracy meter and speed bolts, and How do
+    // I select a model? under them, which opens its sheet
+    private fun words(id: Int) = RuntimeEnvironment.getApplication().getString(id)
+
+    private val allModels = {
+        compose.onNodeWithText(words(R.string.setup_show_all)).performClick()
+        compose.onRoot()
+    }
+    private val rankHelp = {
+        compose.onNodeWithText(words(R.string.models_how)).performClick()
+        compose.onNode(isDialog())
+    }
+
+    @Test fun setupAll() = shot("setup-all", false, act = allModels) { setupScreen() }
+
+    @Test fun setupAllDark() = shot("setup-all", true, act = allModels) { setupScreen() }
+
+    @Test
+    fun setupAllXa() =
+        shot("setup-all-360", false, narrow = true, xa = true, scale = 1.15f, act = allModels) {
+            setupScreen()
+        }
+
+    @Test fun setupHelp() = shot("setup-help", false, act = rankHelp) { setupScreen() }
+
+    @Test fun setupHelpDark() = shot("setup-help", true, act = rankHelp) { setupScreen() }
+
+    @Test
+    fun setupHelpWindow() =
+        shot("setup-help", false, window = true, act = rankHelp) { setupScreen() }
 
     @Test
     fun downloading() =
@@ -964,6 +1060,19 @@ class Shots {
         shot("transcribing", true) { work("transcribing", 0.42, segments.take(6)) }
 
     @Test fun done() = shot("done", false) { work("done", 1.0, position = 30.0, playing = true) }
+
+    // its language a menu under its name, the line the model's name had while it ran
+    @Test
+    fun doneMade() =
+        shot("done-made", false) {
+            work(
+                "done",
+                1.0,
+                position = 30.0,
+                a = againActions,
+                made = "English" to "Language: English",
+            )
+        }
 
     @Test fun doneDark() = shot("done", true) { work("done", 1.0, position = 30.0, playing = true) }
 
@@ -1510,12 +1619,21 @@ class Shots {
         }
     }
 
-    // a phone has no names over the transcript: Who's speaking finds them
+    // a phone has no names over the transcript: the Speakers menu finds them
     @Test
     fun speakersFindWho() {
         val asked = ArrayList<Int>()
-        shot("speakers-find-who", false, act = whoDialog) { talk(onFind = { asked += it }) }
-        compose.onNodeWithText("Find where Speaker 2 speaks").performClick()
+        shot(
+            "speakers-find-who",
+            false,
+            act = {
+                compose.onNodeWithText("Speakers").performClick()
+                compose.onNode(isPopup())
+            },
+        ) {
+            talk(onFind = { asked += it })
+        }
+        compose.onNodeWithContentDescription("Speaker 2: find where they speak").performClick()
         assertEquals(listOf(2), asked)
     }
 
@@ -1720,10 +1838,17 @@ class Shots {
     fun speakersEightWide() =
         shot("speakers-eight", false, wide = true) { talk(rows = eight, bar = eightBar) }
 
-    // a phone's: the note at Who's speaking's foot, where New speaker is off
+    // a phone's at eight: Who's speaking without New speaker, and the (i) after the switch, whose
+    // note was at the foot of it
     @Test
-    fun speakersEightWho() =
+    fun speakersEightWho() {
         shot("speakers-eight-who", false, act = whoDialog) { talk(rows = eight, bar = eightBar) }
+        compose.onNodeWithText("New speaker").assertDoesNotExist()
+    }
+
+    @Test
+    fun speakersLimitPhone() =
+        shot("speakers-limit", false, act = limitNote) { talk(rows = eight, bar = eightBar) }
 
     @Test
     fun speakersLimit() =
@@ -2147,6 +2272,33 @@ class Shots {
             Ready(recent, offering(better), models)
         }
 
+    // the model recommended for the person's languages, more accurate in the first than the one
+    // in use (Models.moreAccurate): GigaAM for Russian where Ultra is in use, and with English, a
+    // language of theirs it also covers, named
+    @Test
+    fun readyOfferAccurate() =
+        shot("ready-offer-accurate", false) {
+            val res = LocalContext.current.resources
+            Ready(
+                emptyList(),
+                offering(res.getString(R.string.offers_accurate, "GigaAM", "Russian")),
+                models,
+            )
+        }
+
+    @Test
+    fun readyOfferAccurateNarrow() =
+        shot("ready-offer-accurate-360", false, narrow = true, xa = true) {
+            val res = LocalContext.current.resources
+            Ready(
+                recent,
+                offering(
+                    res.getString(R.string.offers_accurate_also, "GigaAM", "Russian", "English")
+                ),
+                models,
+            )
+        }
+
     @Test
     fun manageBetter() =
         shot("manage-better", false, act = manageUp) {
@@ -2172,12 +2324,12 @@ class Shots {
 
     // Transcribe again (Again.kt): a mark between the rows, 1:12 of speech with no words, and the
     // transcript's More with Transcribe again in it; the sheet from the mark, its passage, and from
-    // the menu, the whole recording; a model downloading for it; and Earlier versions. The models
+    // the menu, the whole recording; a model downloading for it; and the menu's versions. The
+    // models
     // and their error rates are models.json's (2026-12-08): English all five dots
     private val unheard =
         listOf(Mark(segments[3].start - 0.2, segments[3].start + 72.0, 72.0, listOf("gap")))
-    private val againWork =
-        WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, again = {}, versions = {})
+    private val againWork = WorkActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {}, again = {})
 
     private fun redoOffer(
         name: String,
@@ -2339,22 +2491,52 @@ class Shots {
     fun againXa() =
         shot("again-passage", false, xa = true, act = sheetUp) { againSheet(unheard[0]) }
 
+    // the language's menu with the versions: Ultra's, three passages heard again by Cohere 2B, and
+    // two earlier ones
     @Test
     fun againVersions() =
-        shot("again-versions", false, act = sheetUp) {
-            work("done", 1.0, a = againWork)
-            VersionsSheet(
-                "cohere-transcribe-2.0-nano",
-                true,
-                listOf(Passage(40.0, 112.0, "cohere-transcribe-2.0-nano")),
-                listOf(
-                    Earlier("cohere-transcribe-2.0-nano", 1_765_400_000, emptyList()),
-                    Earlier("parakeet-tdt-0.6b-v2", 1_765_300_000, emptyList()),
-                ),
-                redoOffers,
-                compact = true,
-                {},
-                {},
+        shot(
+            "again-versions",
+            false,
+            act = {
+                compose.onNodeWithText("English").performClick()
+                compose.onNode(isPopup())
+            },
+        ) {
+            val rows =
+                versionRows(
+                    LocalContext.current,
+                    "parakeet-ultra",
+                    false,
+                    listOf(
+                        Passage(151.4, 164.2, "cohere-transcribe-2.0"),
+                        Passage(310.0, 322.5, "cohere-transcribe-2.0"),
+                        Passage(498.1, 507.9, "cohere-transcribe-2.0"),
+                    ),
+                    listOf(
+                        Earlier("cohere-transcribe-2.0-nano", 1_765_400_000, emptyList(), true),
+                        Earlier("parakeet-tdt-0.6b-v2", 1_765_300_000, emptyList()),
+                    ),
+                    redoOffers,
+                )
+            work(
+                "done",
+                1.0,
+                a =
+                    WorkActions(
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        {},
+                        { _, _ -> },
+                        {},
+                        {},
+                        again = {},
+                        versions = rows,
+                    ),
+                made = "English" to "Language: English",
             )
         }
 }

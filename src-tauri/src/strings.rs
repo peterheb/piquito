@@ -313,8 +313,9 @@ mod tests {
     /// Keys put together at run time, which no file names whole: each catalog
     /// model's name and languages (model.rs, Entry::key; app.js, labelOf),
     /// what a credited model does, by its task (app.js, the Models sheet),
-    /// and a GPU's arithmetic, by the engine's tier (app.js, About's tooltip).
-    const MADE: &[&str] = &["catalog.", "credits.task.", "about.gpu_tier"];
+    /// a GPU's arithmetic, by the engine's tier (app.js, About's tooltip),
+    /// and a language's name where the system has none (app.js, langName).
+    const MADE: &[&str] = &["catalog.", "credits.task.", "about.gpu_tier", "lang."];
 
     /// How a key is named, up to its opening quote: the page's data-t
     /// attributes and t calls, and Rust's t, tf, Problem::new and Unreadable.
@@ -470,6 +471,27 @@ mod tests {
         assert!(known(&en, "n_few") && known(&en, "n_many"));
         assert!(!known(&en, "b") && !known(&en, "a_few"));
         assert_eq!(fill(&en, "n", &[("n", "2")]), "2 files");
+    }
+
+    /// A key named as a plural's form (key_one, key_many) is one, beside
+    /// its key_other: i18next and Weblate's i18next v4 read every such name
+    /// as a form, so setup.why_accurate_many would have been a form of
+    /// setup.why_accurate, and credits.task_other one of credits.task.
+    #[test]
+    fn only_a_plural_is_named_as_its_forms() {
+        let en = parse(EN);
+        let odd: Vec<&String> = en
+            .keys()
+            .filter(|k| {
+                k.rsplit_once('_').is_some_and(|(base, form)| {
+                    FORMS.contains(&form) && !en.contains_key(&format!("{base}_other"))
+                })
+            })
+            .collect();
+        assert!(
+            odd.is_empty(),
+            "named as a plural's form, with no key_other beside it: {odd:?}"
+        );
     }
 
     #[test]

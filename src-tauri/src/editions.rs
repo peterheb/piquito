@@ -78,10 +78,16 @@ pub struct Device {
     #[serde(default)]
     pub here: String,
     /// Logical CPUs, 0 for not known: a computer under SMALL_CORES with no
-    /// GPU is not fast for a larger model on its CPU (recommend).
+    /// GPU is of the small class (class).
     #[serde(default)]
     pub cores: u32,
-    /// A transcriber left to choose runs on the GPU (pk_gpu_info.asr).
+    /// They are Arm's (aarch64): an Arm computer that is not a Mac, with no
+    /// GPU and no NPU QNN runs on, is of the small class whatever its count
+    /// (class).
+    #[serde(default)]
+    pub arm: bool,
+    /// A transcriber left to choose runs on the GPU (pk_gpu_info.asr): a
+    /// computer's CPU editions are of the GPU's class (class).
     #[serde(default)]
     pub gpu: bool,
     /// The memory the device reports, in GiB rounded down, 0 for not known:
@@ -89,11 +95,27 @@ pub struct Device {
     /// reports a little under 8.
     #[serde(default)]
     pub memory: u32,
+    /// Each transcriber's speed the speed probe measured here (probe.rs),
+    /// which speed takes over models.json's for a model run from its CPU
+    /// edition; none where the probe has not run. The platforms do not send
+    /// it: the core attaches what it measured (Device::probed).
+    #[serde(default)]
+    pub probed: Vec<Probed>,
+}
+
+/// A transcriber's speed the probe measured on this device, as times real
+/// time: libpiquito's ed_probed, the estimate of core/probe.h (the GPU's
+/// where one is adopted and the model fits it, else the CPU's).
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+pub struct Probed {
+    pub model: String,
+    pub x: f64,
 }
 
 /// libpiquito's ED_SMALL_CORES: a computer with fewer logical CPUs than this and
-/// no GPU a transcriber runs on is not fast for a larger model on its CPU
-/// (core/editions.h says why).
+/// no GPU a transcriber runs on is of the small class, Class::CpuSmall, and
+/// so is an Arm computer that is not a Mac with no GPU and no QNN NPU
+/// (core/editions.h has the devices measured in each).
 pub const SMALL_CORES: u32 = 8;
 
 impl Device {
@@ -111,6 +133,7 @@ impl Device {
                 (major, minor) => format!(" {major}.{minor}"),
             };
             Device {
+                probed: Vec::new(),
                 here: format!(
                     "{system}{version} {}{}",
                     env!("CARGO_PKG_VERSION"),
@@ -120,15 +143,31 @@ impl Device {
                 os,
                 qnn: model::chip().map(str::to_string),
                 cores,
-                // the engine's GPU probe (0.35-0.39 s on a GB10) only where the
-                // answer can change a pick
-                gpu: cores > 0 && cores < SMALL_CORES && crate::engine::gpu().asr,
+                arm: std::env::consts::ARCH == "aarch64",
+                // the engine's GPU probe (0.35-0.39 s on a GB10) on every
+                // computer, since a GPU sets the class a model's bolts are
+                // read from (class): the 2B is 44.1x on the slowest GPU
+                // measured and 18.5x on the slowest CPU. main.rs asks for this
+                // device off the window's thread at start, so the probe is
+                // done before a list needs it
+                gpu: crate::engine::gpu().asr,
                 // not read: only a Core ML edition asks for memory
                 // (fast_memory), and every Mac with a Neural Engine has 8 GB
                 // or more; 0, not known, the rule takes as enough
                 memory: 0,
             }
         })
+    }
+}
+
+impl Device {
+    /// This device with the speeds the probe has measured on it so far
+    /// (probe::speeds), for the lists: none until it has run.
+    pub fn probed(&self) -> Device {
+        Device {
+            probed: crate::probe::speeds(),
+            ..self.clone()
+        }
     }
 }
 
@@ -373,13 +412,141 @@ fn best(e: &Entry, d: &Device, allowed: impl Fn(&Edition) -> bool) -> &'static E
 }
 
 /// libpiquito's ED_SAME_SIZE: downloads closer than this, as a fraction of the
-/// smaller, are one size to recommend (core/editions.h says why).
+/// smaller, are one size to recommend, which then takes the later released
+/// (core/editions.h says why).
 pub const SAME_SIZE: f64 = 0.01;
 
-/// libpiquito's ED_STEP_UP: how many fewer errors in 100 words a larger
-/// download must make, in one of the languages, for recommend to take it
-/// over a smaller one (core/editions.h has the figures it keeps).
-pub const STEP_UP: f64 = 0.015;
+/// libpiquito's ED_BOLT_3, ED_BOLT_2 and ED_RUNS_WELL: a model's speed on a
+/// device is 3 bolts at BOLT_3 times real time or more (an hour in a
+/// minute), 2 at BOLT_2 (an hour in three minutes), else 1, and RUNS_WELL
+/// bolts or more run well, which recommend asks before accuracy.
+pub const BOLT_3: f64 = 60.0;
+pub const BOLT_2: f64 = 20.0;
+pub const RUNS_WELL: u8 = 2;
+
+/// libpiquito's PK_PROBE_HYBRID_3, _2 and _FAST (core/probe.h): the bolts a list
+/// shows for a model at 60% of the list's fastest or more are 3, at 30% 2,
+/// else 1, never fewer than 2 at HYBRID_FAST times real time
+/// (hybrid_bolts).
+pub const HYBRID_3: f64 = 0.60;
+pub const HYBRID_2: f64 = 0.30;
+pub const HYBRID_FAST: f64 = 120.0;
+
+/// The classes of device a model's speed is measured on (models.json's
+/// speed, Entry::speed in this order): libpiquito's ED_NPU_COREML ...
+/// ED_CPU_PHONE. A CPU class holds the slowest device measured in it, an
+/// NPU's its reference device (the iPhone 16e for Core ML, the Galaxy S24
+/// Ultra for QNN).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    /// a Core ML edition, on the Neural Engine
+    NpuCoreml,
+    /// a QNN edition, on a Snapdragon's Hexagon
+    NpuQnn,
+    /// the CPU's edition on a computer whose GPU runs a transcriber
+    Gpu,
+    /// the CPU's on a computer of SMALL_CORES logical CPUs or more, or not known
+    CpuComputer,
+    /// the CPU's on a smaller computer, or an Arm one that is not a Mac with
+    /// no QNN NPU
+    CpuSmall,
+    /// the CPU's on a phone or tablet (Android, iOS)
+    CpuPhone,
+}
+
+/// The class ed is of on d: libpiquito's ed_class.
+pub fn class(ed: &Edition, d: &Device) -> Class {
+    match ed.runtime {
+        Runtime::CoreMl { .. } => Class::NpuCoreml,
+        Runtime::Qnn { .. } => Class::NpuQnn,
+        Runtime::Cpu if matches!(d.system.as_str(), "android" | "ios") => Class::CpuPhone,
+        Runtime::Cpu if d.gpu => Class::Gpu,
+        Runtime::Cpu if d.arm && d.system != "macos" && d.qnn.is_none() => Class::CpuSmall,
+        Runtime::Cpu if d.cores == 0 || d.cores >= SMALL_CORES => Class::CpuComputer,
+        Runtime::Cpu => Class::CpuSmall,
+    }
+}
+
+/// e's speed on d from its edition ed, as times real time: for the CPU's
+/// edition the probe's speed for e where d has one (d.probed), which tells
+/// a class's devices apart (an M4 Pro's CPU runs GigaAM at 146x where the
+/// computer class's figure is the Surface Pro 8's 27.7x), else its class's
+/// figure; 0 where it has none, or where ed is an NPU's on a device with
+/// less memory than it asks (fast_memory), whose speed there is not known.
+/// libpiquito's ed_speed.
+pub fn speed(e: &Entry, ed: &Edition, d: &Device) -> f64 {
+    if ed.npu() && ed.fast_memory > 0 && d.memory > 0 && d.memory < ed.fast_memory {
+        return 0.0;
+    }
+    if !ed.npu() {
+        if let Some(p) = d.probed.iter().find(|p| p.x > 0.0 && p.model == e.name) {
+            return p.x;
+        }
+    }
+    e.speed[class(ed, d) as usize]
+}
+
+/// x times real time as bolts, 1 to 3: 3 at BOLT_3 or more, 2 at BOLT_2,
+/// else 1
+fn absolute(x: f64) -> u8 {
+    if x >= BOLT_3 {
+        3
+    } else if x >= BOLT_2 {
+        2
+    } else {
+        1
+    }
+}
+
+/// e's speed on d from its edition ed, as bolts, 1 to 3: speed as BOLT_3
+/// and BOLT_2 count it, 1 where it is 0. Absolute, so that "runs well"
+/// means the same on every device: recommend asks it, and the lists' slow.
+/// libpiquito's ed_bolts.
+pub fn bolts(e: &Entry, ed: &Edition, d: &Device) -> u8 {
+    absolute(speed(e, ed, d))
+}
+
+/// The bolts a list shows for a model at x times real time beside the
+/// fastest of the list's models at max_x: 3 at HYBRID_3 of max_x or more,
+/// 2 at HYBRID_2, else 1; never more than 2 under BOLT_2 nor fewer than 2
+/// at HYBRID_FAST, and 1 under real time; where max_x is 0 or less, x's
+/// absolute bolts. Every model of nano, Ultra, GigaAM and the 2B is 3 on an
+/// M4 Pro's CPU at BOLT_2 and BOLT_3 alone, and 1 on a Pi 3B+'s; here 3 3 2
+/// 1 and 2 2 1 1 (libpiquito's docs/PROBE.md). libpiquito's
+/// pk_probe_bolts, held to its tests/hybrid.tsv.
+pub fn hybrid_bolts(x: f64, max_x: f64) -> u8 {
+    if max_x <= 0.0 {
+        return absolute(x);
+    }
+    let mut b = if x >= HYBRID_3 * max_x {
+        3
+    } else if x >= HYBRID_2 * max_x {
+        2
+    } else {
+        1
+    };
+    if x < 1.0 {
+        b = 1;
+    } else if x < BOLT_2 && b == 3 {
+        b = 2;
+    }
+    if x >= HYBRID_FAST && b == 1 {
+        b = 2;
+    }
+    b
+}
+
+/// e's accuracy in a language in units, 0 to 5: 5 less the lines of 1,
+/// 2.5, 5 and 10 errors in 100 words its sure gap to the language's most
+/// accurate model is over (models.json's meter); 0 where it has none.
+/// libpiquito's ed_units.
+pub fn units(e: &Entry, language: &str) -> u8 {
+    e.units
+        .iter()
+        .find(|(l, _)| *l == language)
+        .map_or(0, |&(_, u)| u)
+}
 
 /// Whether a model released at a came after one released at b: 1, -1 for
 /// before, 0 where they cannot be told apart. A model with no date ("") is
@@ -397,13 +564,47 @@ fn newer(a: &str, b: &str) -> i8 {
     }
 }
 
-/// What recommend gives: the model, the language whose errors took it to a
-/// larger model than the smallest that covers the languages (None: the
-/// smallest), and the languages it is not offered for. libpiquito's ed_pick.
+/// Why recommend took its model, for the screens to say in a sentence:
+/// libpiquito's ED_WHY_*.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    /// the only model offered for the most of the languages
+    Only,
+    /// a more accurate one runs slowly here (under RUNS_WELL bolts)
+    RunsWell,
+    /// the most accurate of those that run well
+    Accurate,
+    /// the fastest of the most accurate
+    Faster,
+    /// the smaller download of the most accurate and fastest (one the same
+    /// size, behind it only by its release, says nothing)
+    Smaller,
+    /// none runs well here; this is the fastest, and a more accurate one is
+    /// slower
+    Fastest,
+}
+
+impl Why {
+    /// As libpiquito's tables write it
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Why::Only => "only",
+            Why::RunsWell => "runs_well",
+            Why::Accurate => "accurate",
+            Why::Faster => "faster",
+            Why::Smaller => "smaller",
+            Why::Fastest => "fastest",
+        }
+    }
+}
+
+/// What recommend gives: the model, why, and the languages it is not
+/// offered for. libpiquito's ed_pick.
 #[derive(Clone, Debug)]
 pub struct Recommended<'a, 'l> {
     pub entry: &'a Entry,
-    pub larger_for: Option<&'l str>,
+    pub why: Why,
     pub lacks: Vec<&'l str>,
 }
 
@@ -411,19 +612,6 @@ pub struct Recommended<'a, 'l> {
 fn download(e: &Entry, d: &Device, r: &Refusals) -> u64 {
     let ed = choose(e, d, r);
     ed.model.bytes + ed.encoder.as_ref().map_or(0, |p| p.bytes)
-}
-
-/// Whether ed runs fast enough on d for recommend to take its model over a
-/// smaller one: an NPU's edition with the memory it asks, or the CPU's on
-/// a computer that is not small (SMALL_CORES). libpiquito's fast.
-fn fast(ed: &Edition, d: &Device) -> bool {
-    if ed.npu() {
-        return ed.fast_memory == 0 || d.memory == 0 || d.memory >= ed.fast_memory;
-    }
-    if matches!(d.system.as_str(), "android" | "ios") {
-        return false;
-    }
-    d.gpu || d.cores == 0 || d.cores >= SMALL_CORES
 }
 
 /// A model's everyday error rate in a language, where it has one.
@@ -434,14 +622,22 @@ pub fn everyday(e: &Entry, language: &str) -> Option<f64> {
         .map(|&(_, rate)| rate)
 }
 
+/// The most languages recommend is asked about at once, a bit each in a
+/// u64: libpiquito's ED_MAX_LANGUAGES. The catalog's languages, 41 now,
+/// can all be chosen at once.
+pub const MAX_LANGUAGES: usize = 64;
+
 /// The languages of languages e is offered for, as bits read from the
-/// first (the first language the highest bit): libpiquito's has
-fn covers(e: &Entry, languages: &[&str]) -> u32 {
+/// first (the first language the highest bit): libpiquito's covers. Past
+/// MAX_LANGUAGES none counts, so ranked's list of more is ordered by the
+/// first MAX_LANGUAGES.
+fn covers(e: &Entry, languages: &[&str]) -> u64 {
     languages
         .iter()
+        .take(MAX_LANGUAGES)
         .enumerate()
         .filter(|(_, l)| e.languages.contains(l))
-        .fold(0, |has, (k, _)| has | 1 << (31 - k))
+        .fold(0, |has, (k, _)| has | 1 << (MAX_LANGUAGES - 1 - k))
 }
 
 /// Whether two downloads are one size to recommend (SAME_SIZE)
@@ -450,140 +646,189 @@ fn same_size(a: u64, b: u64) -> bool {
     (hi - lo) as f64 <= SAME_SIZE * lo as f64
 }
 
-/// a's mean everyday rate against b's over the languages both have one
-/// for: Less where a's is lower, Equal where they are equal or share none
-fn fewer(a: &Entry, b: &Entry, languages: &[&str]) -> std::cmp::Ordering {
-    let (mut sa, mut sb) = (0.0, 0.0);
-    for l in languages {
-        if let (Some(ra), Some(rb)) = (everyday(a, l), everyday(b, l)) {
-            sa += ra;
-            sb += rb;
-        }
-    }
-    sa.partial_cmp(&sb).unwrap_or(std::cmp::Ordering::Equal)
+/// a's accuracy against b's in the languages of want (covers' bits): the
+/// units in the first of them, then their sum over the others (the mean,
+/// the count being the same). Greater where a is the more accurate.
+fn accuracy(a: &Entry, b: &Entry, languages: &[&str], want: u64) -> std::cmp::Ordering {
+    let mut of = languages
+        .iter()
+        .enumerate()
+        .take(MAX_LANGUAGES)
+        .filter(|(k, _)| want >> (MAX_LANGUAGES - 1 - k) & 1 == 1)
+        .map(|(_, l)| (units(a, l), units(b, l)));
+    let Some(first) = of.next() else {
+        return std::cmp::Ordering::Equal;
+    };
+    let (sa, sb) = of.fold((0u32, 0u32), |(sa, sb), (ua, ub)| {
+        (sa + u32::from(ua), sb + u32::from(ub))
+    });
+    first.0.cmp(&first.1).then(sa.cmp(&sb))
 }
 
-/// Whether c, of bytes, comes before best of best_bytes by recommend's
-/// order of one size: the smaller, within SAME_SIZE the fewer errors,
-/// then the later released
-fn before(c: &Entry, bytes: u64, best: &Entry, best_bytes: u64, languages: &[&str]) -> bool {
-    if !same_size(bytes, best_bytes) {
-        return bytes < best_bytes;
-    }
-    match fewer(c, best, languages) {
-        std::cmp::Ordering::Equal => newer(c.released, best.released) > 0,
-        o => o.is_lt(),
-    }
+/// A model recommend weighs: the entry, its download here, and its speed
+/// and bolts
+#[derive(Clone, Copy)]
+struct Candidate<'a> {
+    entry: &'a Entry,
+    bytes: u64,
+    x: f64,
+    /// bolts', which "runs well" asks
+    bolts: u8,
+    /// the bolts the list shows (list_max): the tie-break's
+    shown: u8,
 }
 
-/// The language of languages in which big makes STEP_UP fewer errors than
-/// small, the most fewer where several do: its index
-fn step_up(small: &Entry, big: &Entry, languages: &[&str]) -> Option<usize> {
-    let mut at = None;
-    let mut most = 0.0;
-    for (i, l) in languages.iter().enumerate() {
-        if let (Some(rs), Some(rb)) = (everyday(small, l), everyday(big, l)) {
-            // the rates are written to four places: exactly 1.5 in 100 is
-            // STEP_UP to within rounding, and counts
-            if rs - rb >= STEP_UP - 1e-9 && rs - rb > most {
-                most = rs - rb;
-                at = Some(i);
-            }
-        }
+/// The fastest at speed of the models offered for one of languages, the
+/// rows a list draws bolts on, where the probe has run on d (d.probed):
+/// what the bolts the list shows are counted beside (hybrid_bolts). 0 where
+/// it has not, and hybrid_bolts counts as bolts does. libpiquito's
+/// list_max (core/editions.c).
+fn list_max(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> f64 {
+    if d.probed.is_empty() {
+        return 0.0;
     }
-    at
+    catalog
+        .iter()
+        .filter(|e| covers(e, languages) != 0)
+        .map(|e| speed(e, choose(e, d, r), d))
+        .fold(0.0, f64::max)
+}
+
+/// Whether c comes before b in recommend's order: where both run well
+/// (well), the more accurate, then the more bolts the list shows; where
+/// neither does, the faster, then the more accurate; then the smaller
+/// download, then, one size, the later released
+fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u64, well: bool) -> bool {
+    if !well && c.x != b.x {
+        return c.x > b.x;
+    }
+    match accuracy(c.entry, b.entry, languages, want) {
+        std::cmp::Ordering::Equal => {}
+        o => return o.is_gt(),
+    }
+    if well && c.shown != b.shown {
+        return c.shown > b.shown;
+    }
+    if !same_size(c.bytes, b.bytes) {
+        return c.bytes < b.bytes;
+    }
+    newer(c.entry.released, b.entry.released) > 0
 }
 
 /// The transcriber to start on for the languages someone speaks, the first
 /// the one they speak most, of a catalog on this device: libpiquito's ed_best
-/// (core/editions.c), which the tests hold this to by libpiquito's own tables.
-/// Of the models offered for the most of the languages (the first language
-/// breaking a tie), the smallest download, within SAME_SIZE the fewer
-/// everyday errors, then the later released; then a larger one where it
-/// makes STEP_UP fewer errors in one of the languages and runs fast here
-/// (fast), the smallest such, and again from there. None where no model is
-/// offered for any of them.
+/// (core/editions.c, whose editions.h has the numbers behind each clause),
+/// which the tests hold this to by libpiquito's own tables. Of the models
+/// offered for the most of the languages (the first language breaking a
+/// tie), those that run well here (RUNS_WELL bolts or more, absolute); of
+/// those the most accurate (accuracy), then the most bolts the list shows
+/// (hybrid_bolts beside list_max, where the probe has run; bolts' where it
+/// has not), so that the reason agrees with the bolts beside it, then the
+/// smaller download, within SAME_SIZE the later released, then the
+/// catalog's first. Where none runs well, the fastest (speed), then the most
+/// accurate, then the same. None where no model is offered for any of
+/// them.
 pub fn recommend<'a, 'l>(
     catalog: &'a [Entry],
     languages: &[&'l str],
     d: &Device,
     r: &Refusals,
 ) -> Option<Recommended<'a, 'l>> {
-    if languages.is_empty() || languages.len() > 32 {
+    if languages.is_empty() || languages.len() > MAX_LANGUAGES {
         return None;
     }
-    // the highest count, then the highest bits, is the set each candidate covers
+    // the highest count, then the highest bits, is the set each candidate
+    // covers
     let want = catalog
         .iter()
         .map(|e| covers(e, languages))
-        .max_by_key(|&has| (has.count_ones(), has))
-        .filter(|&has| has != 0)?;
-    let candidates: Vec<(&Entry, u64)> = catalog
+        .fold(0u64, |want, has| {
+            if (has.count_ones(), has) > (want.count_ones(), want) {
+                has
+            } else {
+                want
+            }
+        });
+    if want == 0 {
+        return None;
+    }
+    let max_x = list_max(catalog, languages, d, r);
+    let candidates: Vec<Candidate> = catalog
         .iter()
         .filter(|e| covers(e, languages) == want)
-        .map(|e| (e, download(e, d, r)))
+        .map(|e| {
+            let ed = choose(e, d, r);
+            let x = speed(e, ed, d);
+            Candidate {
+                entry: e,
+                bytes: download(e, d, r),
+                x,
+                bolts: bolts(e, ed, d),
+                shown: hybrid_bolts(x, max_x),
+            }
+        })
         .collect();
-    let mut best = candidates[0];
-    for &(e, bytes) in &candidates[1..] {
-        if before(e, bytes, best.0, best.1, languages) {
-            best = (e, bytes);
+    // those that run well here, or all where none does; the first in
+    // before's order of those, which where none runs well puts the fastest
+    // first
+    let any_well = candidates.iter().any(|c| c.bolts >= RUNS_WELL);
+    let kept = |c: &&Candidate| !any_well || c.bolts >= RUNS_WELL;
+    let mut best: Option<&Candidate> = None;
+    for c in candidates.iter().filter(kept) {
+        if best.is_none_or(|b| before(c, b, languages, want, any_well)) {
+            best = Some(c);
         }
     }
-    // then a larger one that makes enough fewer errors and runs fast here,
-    // the smallest such, again from there until none does
-    let mut larger_for = None;
-    loop {
-        let mut next: Option<((&Entry, u64), usize)> = None;
-        for &(e, bytes) in &candidates {
-            if std::ptr::eq(e, best.0)
-                || bytes <= best.1
-                || same_size(bytes, best.1)
-                || !fast(choose(e, d, r), d)
-            {
-                continue;
-            }
-            let Some(at) = step_up(best.0, e, languages) else {
-                continue;
-            };
-            if next.is_none_or(|((n, nb), _)| before(e, bytes, n, nb, languages)) {
-                next = Some(((e, bytes), at));
-            }
+    let best = best?;
+    // and why: the only one; one more accurate and slower, left out as slow
+    // or, where none runs well, behind it; else what set it before the
+    // closest of the others: one as accurate and as fast and larger, one as
+    // accurate and slower (left out as slow, or kept), or none (one alike
+    // but for its release, same_size, says nothing: Ultra's CPU download is
+    // 256 bytes larger than v3's). Speed is the bolts the list shows where
+    // some run well, so that the reason agrees with the bolts beside it,
+    // and the times real time where none does.
+    let others = candidates
+        .iter()
+        .filter(|c| !std::ptr::eq(c.entry, best.entry));
+    let (mut slow_better, mut level, mut level_slower) = (false, false, false);
+    for c in others {
+        let a = accuracy(c.entry, best.entry, languages, want);
+        let slower = if any_well {
+            c.shown < best.shown
+        } else {
+            c.x < best.x
+        };
+        if a.is_gt() {
+            slow_better = true;
+        } else if a.is_eq() && !slower && !same_size(c.bytes, best.bytes) {
+            level = true;
+        } else if a.is_eq() && slower {
+            level_slower = true;
         }
-        let Some((n, at)) = next else { break };
-        best = n;
-        larger_for = Some(languages[at]);
     }
+    let why = if candidates.len() == 1 {
+        Why::Only
+    } else if slow_better && any_well {
+        Why::RunsWell
+    } else if slow_better {
+        Why::Fastest
+    } else if level {
+        Why::Smaller
+    } else if level_slower {
+        Why::Faster
+    } else {
+        Why::Accurate
+    };
     Some(Recommended {
-        entry: best.0,
-        larger_for,
+        entry: best.entry,
+        why,
         lacks: languages
             .iter()
             .copied()
-            .filter(|l| !best.0.languages.contains(l))
+            .filter(|l| !best.entry.languages.contains(l))
             .collect(),
     })
-}
-
-/// A model's accuracy in a language as five dots, by how many more words in
-/// a hundred it gets wrong on everyday recordings than the catalog's most
-/// accurate model there: five within one, then 2.5, 5 and 10. By the
-/// difference and not the ratio, because they're all fairly good in
-/// English and a ratio made a word in four hundred a dot. None where the
-/// model is not offered for the language, 0 where it is but has no rate.
-pub fn dots(catalog: &[Entry], e: &Entry, language: &str) -> Option<u8> {
-    if !e.languages.contains(&language) {
-        return None;
-    }
-    let least = catalog
-        .iter()
-        .filter(|c| c.languages.contains(&language))
-        .filter_map(|c| everyday(c, language))
-        .fold(f64::INFINITY, f64::min);
-    let Some(rate) = everyday(e, language) else {
-        return Some(0);
-    };
-    let more = (rate - least) * 100.0;
-    Some(5 - [1.0, 2.5, 5.0, 10.0].iter().filter(|&&b| more > b).count() as u8)
 }
 
 /// A model in the list the screens show for some languages: setup's, Add a
@@ -591,61 +836,89 @@ pub fn dots(catalog: &[Entry], e: &Entry, language: &str) -> Option<u8> {
 #[derive(Clone, Debug, Serialize)]
 pub struct Ranked {
     pub name: &'static str,
-    /// recommend's model, and the language that took it larger
+    /// recommend's model, and why it took it (None for the others)
     pub recommended: bool,
-    pub larger_for: Option<String>,
-    /// Its dots in each language, None where it is not offered for it (the
-    /// screens say "Lacks ..."), 0 where it has no rate
+    pub why: Option<Why>,
+    /// Its accuracy units in each language, 0 to 5 (units), None where it is
+    /// not offered for it (the screens say "Lacks ..."), 0 where it has no
+    /// rate. Named dots, as the screens before units read it.
     pub dots: Vec<(String, Option<u8>)>,
+    /// The languages of the list it alone is offered for, of the catalog:
+    /// no meter is drawn there ("The only model for ...")
+    pub only: Vec<String>,
+    /// Its speed here, 1 to 3, from the edition this device runs: where the
+    /// probe has run (d.probed), beside the fastest of the models offered
+    /// for one of the languages (hybrid_bolts); else bolts'
+    pub bolts: u8,
     /// Its download here, the files of the edition this device runs
     pub bytes: u64,
-    /// It would run here, but well under the recommended model's speed: a
-    /// model more than twice its size that recommend does not count fast
-    /// ("Slow on this phone")
+    /// It is offered for one of the languages and would run here, but
+    /// slowly where the recommended model runs well: under RUNS_WELL bolts,
+    /// the recommended RUNS_WELL or more ("Slow on this phone")
     pub slow: bool,
 }
 
 /// The catalog for languages, in the order the screens list it: the
 /// recommended model first, then those offered for more of the languages
-/// (the first language breaking a tie), then the more dots over them, then
-/// the smaller download, then the catalog's order.
+/// (the first language breaking a tie), then the more accurate (accuracy:
+/// units in the first language, then over the others), then the more
+/// bolts it shows, then the smaller download, then the catalog's order.
+/// Where the probe has run on d, the bolts it shows weigh each model's
+/// speed against the fastest of those offered for one of the languages,
+/// the rows the screens draw bolts on (hybrid_bolts); slow stays bolts'.
 pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> Vec<Ranked> {
     let rec = recommend(catalog, languages, d, r);
-    let rec_bytes = rec.as_ref().map_or(0, |p| download(p.entry, d, r));
-    let mut list: Vec<(u32, u32, Ranked)> = catalog
+    let rec_bolts = rec
+        .as_ref()
+        .map_or(0, |p| bolts(p.entry, choose(p.entry, d, r), d));
+    let max_x = list_max(catalog, languages, d, r);
+    let mut list: Vec<(&Entry, u64, Ranked)> = catalog
         .iter()
         .map(|e| {
             let dots: Vec<(String, Option<u8>)> = languages
                 .iter()
-                .map(|&l| (l.to_string(), self::dots(catalog, e, l)))
+                .map(|&l| {
+                    let units = e.languages.contains(&l).then(|| units(e, l));
+                    (l.to_string(), units)
+                })
                 .collect();
-            let total = dots.iter().map(|(_, n)| u32::from(n.unwrap_or(0))).sum();
-            let recommended = rec.as_ref().is_some_and(|p| std::ptr::eq(p.entry, e));
-            let bytes = download(e, d, r);
+            let only = languages
+                .iter()
+                .filter(|l| e.languages.contains(l))
+                .filter(|l| {
+                    !catalog
+                        .iter()
+                        .any(|c| !std::ptr::eq(c, e) && c.languages.contains(l))
+                })
+                .map(|l| l.to_string())
+                .collect();
+            let rec = rec.as_ref().filter(|p| std::ptr::eq(p.entry, e));
+            let ed = choose(e, d, r);
+            let bolts = bolts(e, ed, d);
+            let shown = hybrid_bolts(speed(e, ed, d), max_x);
+            let covers = covers(e, languages);
             let ranked = Ranked {
                 name: e.name,
-                recommended,
-                larger_for: rec
-                    .as_ref()
-                    .filter(|_| recommended)
-                    .and_then(|p| p.larger_for)
-                    .map(str::to_string),
+                recommended: rec.is_some(),
+                why: rec.map(|p| p.why),
                 dots,
-                bytes,
-                slow: rec.is_some()
-                    && !recommended
-                    && !fast(choose(e, d, r), d)
-                    && bytes > 2 * rec_bytes,
+                only,
+                bolts: shown,
+                bytes: download(e, d, r),
+                slow: covers != 0 && rec.is_none() && rec_bolts >= RUNS_WELL && bolts < RUNS_WELL,
             };
-            (covers(e, languages), total, ranked)
+            (e, covers, ranked)
         })
         .collect();
-    // a stable sort keeps the catalog's order last
+    // a stable sort keeps the catalog's order last; accuracy over all the
+    // languages, a model's units being 0 in those it lacks
+    let all = u64::MAX;
     list.sort_by(|a, b| {
         b.2.recommended
             .cmp(&a.2.recommended)
-            .then((b.0.count_ones(), b.0).cmp(&(a.0.count_ones(), a.0)))
-            .then(b.1.cmp(&a.1))
+            .then((b.1.count_ones(), b.1).cmp(&(a.1.count_ones(), a.1)))
+            .then(accuracy(b.0, a.0, languages, all))
+            .then(b.2.bolts.cmp(&a.2.bolts))
             .then(a.2.bytes.cmp(&b.2.bytes))
     });
     list.into_iter().map(|(_, _, r)| r).collect()
@@ -1246,8 +1519,10 @@ mod tests {
             qnn: qnn.map(str::to_string),
             here: format!("{system} test"),
             cores: 0,
+            arm: false,
             gpu: false,
             memory: 0,
+            probed: Vec::new(),
         }
     }
 
@@ -1268,6 +1543,9 @@ mod tests {
     /// tests/best-rules.tsv
     const BEST_TABLE: &str = include_str!("../../vendor/piquito/tests/best.tsv");
     const BEST_RULES_TABLE: &str = include_str!("../../vendor/piquito/tests/best-rules.tsv");
+
+    /// Each model's bolts on each device: libpiquito's tests/bolts.tsv
+    const BOLTS_TABLE: &str = include_str!("../../vendor/piquito/tests/bolts.tsv");
 
     /// What build.rs makes of the made-up catalog, by the rules that make
     /// the app's of models.json: RULES, the models it offers, with their
@@ -1404,7 +1682,7 @@ mod tests {
         rules::RULES
             .iter()
             .map(
-                |&(name, editions, languages, measured, released, everyday)| Entry {
+                |&(name, editions, languages, measured, released, everyday, units, speed)| Entry {
                     name,
                     key: name,
                     label: name,
@@ -1417,52 +1695,101 @@ mod tests {
                     clean: false,
                     by: "",
                     everyday,
+                    units,
+                    speed,
+                    announce_since: "",
+                    announce: &[],
                     editions,
                 },
             )
             .collect()
     }
 
+    /// A device as libpiquito's best and bolts tables write one: system, os,
+    /// qnn, cores ("-" not known), arm ("arm" or "-"), gpu ("gpu" or "-"),
+    /// memory in GiB ("-" not known)
+    fn device_of(f: &[&str]) -> Device {
+        let (major, minor) = f[1].split_once('.').expect("an os, major.minor");
+        Device {
+            cores: f[3].parse().unwrap_or(0),
+            arm: f[4] == "arm",
+            gpu: f[5] == "gpu",
+            memory: f[6].parse().unwrap_or(0),
+            ..device(
+                f[0],
+                (major.parse().unwrap(), minor.parse().unwrap()),
+                (f[2] != "-").then_some(f[2]),
+            )
+        }
+    }
+
+    /// The speeds the probe measured, as a table of libpiquito's writes them:
+    /// "model=x,model=x", "-" for none
+    fn probed_of(f: &str) -> Vec<Probed> {
+        f.split(',')
+            .filter(|t| *t != "-")
+            .map(|t| {
+                let (model, x) = t.split_once('=').expect("model=x");
+                Probed {
+                    model: model.to_string(),
+                    x: x.parse().expect("a speed"),
+                }
+            })
+            .collect()
+    }
+
     /// The model for some languages, on the device of each row of a table of
     /// libpiquito's that its editioncheck holds ed_best to: the languages
-    /// (comma-separated, the first the one spoken most), system, os, qnn,
-    /// cores ("-" not known), gpu ("gpu" or "-"), memory in GiB ("-" not
-    /// known), then the model, the language that took it to a larger one
-    /// and those it lacks, "-" for none of each
-    fn best_holds_to(tsv: &str, catalog: &[Entry]) {
+    /// (comma-separated, the first the one spoken most) and the device
+    /// (device_of), then the model, why, its units in the first language,
+    /// its bolts here and the languages it lacks, "-" for none; where a row
+    /// has a fourteenth column, the speeds the probe measured on the device
+    /// (probed_of). With whys false, the model alone.
+    fn best_holds_to(tsv: &str, catalog: &[Entry], whys: bool) {
         let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
-        assert_eq!(
-            rows.next().expect("a best table's header"),
-            "languages\tsystem\tos\tqnn\tcores\tgpu\tmemory\tmodel\tlarger_for\tlacks"
+        let head =
+            "languages\tsystem\tos\tqnn\tcores\tarm\tgpu\tmemory\tmodel\twhy\tunits\tbolts\tlacks";
+        let header = rows.next().expect("a best table's header");
+        assert!(
+            header == head || header == format!("{head}\tspeeds"),
+            "{header}"
         );
+        let r = Refusals::default();
         let mut n = 0;
         for l in rows {
             let f: Vec<&str> = l.split('\t').collect();
-            assert_eq!(f.len(), 10, "{l}");
-            let (major, minor) = f[2].split_once('.').expect("an os, major.minor");
+            assert!(f.len() == 13 || f.len() == 14, "{l}");
             let d = Device {
-                cores: f[4].parse().unwrap_or(0),
-                gpu: f[5] == "gpu",
-                memory: f[6].parse().unwrap_or(0),
-                ..device(
-                    f[1],
-                    (major.parse().unwrap(), minor.parse().unwrap()),
-                    (f[3] != "-").then_some(f[3]),
-                )
+                probed: f.get(13).map_or(Vec::new(), |f| probed_of(f)),
+                ..device_of(&f[1..8])
             };
             let languages: Vec<&str> = f[0].split(',').collect();
-            let got = recommend(catalog, &languages, &d, &Refusals::default());
+            let got = recommend(catalog, &languages, &d, &r);
             let lacks = got.as_ref().map(|p| p.lacks.join(",")).unwrap_or_default();
+            let (units, bolts) = got
+                .as_ref()
+                .map_or((String::from("-"), String::from("-")), |p| {
+                    (
+                        super::units(p.entry, languages[0]).to_string(),
+                        super::bolts(p.entry, choose(p.entry, &d, &r), &d).to_string(),
+                    )
+                });
             let got = (
                 got.as_ref().map_or("-", |p| p.entry.name),
-                got.as_ref().and_then(|p| p.larger_for).unwrap_or("-"),
+                got.as_ref().map_or("-", |p| p.why.as_str()),
+                units.as_str(),
+                bolts.as_str(),
                 if lacks.is_empty() {
                     "-"
                 } else {
                     lacks.as_str()
                 },
             );
-            assert_eq!(got, (f[7], f[8], f[9]), "{l}");
+            if whys {
+                assert_eq!(got, (f[8], f[9], f[10], f[11], f[12]), "{l}");
+            } else {
+                assert_eq!(got.0, f[8], "{l}");
+            }
             n += 1;
         }
         assert!(n > 0);
@@ -1470,57 +1797,289 @@ mod tests {
 
     /// The app recommends the model for some languages that libpiquito does: on
     /// the catalog (tests/best.tsv) and on the made-up one, whose rows hold
-    /// each clause of the rule (tests/best-rules.tsv)
+    /// each clause of the rule (tests/best-rules.tsv). Why, too, on
+    /// models.json as libpiquito reads it, the retired models with the
+    /// catalog's: without v3 the app's Ultra is the only model for the
+    /// languages only Parakeet lists, where libpiquito's is the more
+    /// accurate of two.
     #[test]
     fn the_recommended_model_is_libpiquitos() {
-        best_holds_to(BEST_TABLE, CATALOG);
-        best_holds_to(BEST_RULES_TABLE, &rules_catalog());
+        best_holds_to(BEST_TABLE, CATALOG, false);
+        let mut all: Vec<Entry> = CATALOG.to_vec();
+        all.extend(model::RETIRED.iter().map(|r| r.entry));
+        all.sort_by_key(|e| model::MODELS.iter().position(|m| *m == e.name));
+        best_holds_to(BEST_TABLE, &all, true);
+        best_holds_to(BEST_RULES_TABLE, &rules_catalog(), true);
     }
 
-    /// Dots by the more words in a hundred wrong than the best on everyday
-    /// recordings: nano five in English (0.82 more than the 2B), two in
-    /// Chinese (6.06 more); none drawn for Ultra in Chinese, which it is not
-    /// offered for
+    /// The bolts a list shows for a speed beside its fastest, as libpiquito's
+    /// tests/hybrid.tsv has them, which its probecheck holds
+    /// pk_probe_bolts to: x, max_x and the bolts
     #[test]
-    fn dots_count_the_errors_more_than_the_best() {
+    fn a_list_shows_libpiquitos_bolts() {
+        let tsv = include_str!("../../vendor/piquito/tests/hybrid.tsv");
+        let mut rows = tsv.lines().filter(|l| !l.is_empty() && !l.starts_with('#'));
+        assert_eq!(rows.next(), Some("x\tmax_x\tbolts"));
+        let mut n = 0;
+        for l in rows {
+            let f: Vec<f64> = l.split('\t').map(|f| f.parse().unwrap()).collect();
+            assert_eq!(f.len(), 3, "{l}");
+            assert_eq!(hybrid_bolts(f[0], f[1]) as f64, f[2], "{l}");
+            n += 1;
+        }
+        assert!(n > 0);
+    }
+
+    /// Where the probe has run, a list shows each model's bolts beside the
+    /// fastest of those offered for the languages, and slow stays the
+    /// absolute count. An M4 Pro's CPU on macOS 14 (no Core ML; the probe,
+    /// libpiquito 455392a): for Chinese the 2B, at 83.5x, runs well and is
+    /// recommended, and nano at 356.5x is the list's fastest, so the 2B
+    /// shows 1 bolt beside nano's 3 and is not slow; without the probe the
+    /// computer class's 18.5x leaves the 2B slow, and nano is recommended.
+    #[test]
+    fn probed_lists_weigh_speeds_against_the_fastest() {
+        let d = Device {
+            cores: 12,
+            arm: true,
+            memory: 48,
+            ..device("macos", (14, 7), None)
+        };
+        let probed = Device {
+            probed: probed_of(
+                "parakeet-ultra=264.5,parakeet-tdt-0.6b-v3=262.4,parakeet-tdt-0.6b-v2=262.3,\
+                 gigaam-multilingual-v2=146.4,cohere-transcribe-2.0-nano=356.5,cohere-transcribe-2.0=83.5",
+            ),
+            ..d.clone()
+        };
+        let r = Refusals::default();
+        let row =
+            |list: &[Ranked], name: &str| list.iter().find(|x| x.name == name).cloned().unwrap();
+        let list = ranked(CATALOG, &["zh"], &probed, &r);
+        assert_eq!(list[0].name, "cohere-transcribe-2.0");
+        assert_eq!((list[0].bolts, list[0].slow), (1, false));
+        assert_eq!(row(&list, "cohere-transcribe-2.0-nano").bolts, 3);
+        let list = ranked(CATALOG, &["zh"], &d, &r);
+        assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        let two_b = row(&list, "cohere-transcribe-2.0");
+        assert_eq!((two_b.bolts, two_b.slow), (1, true));
+    }
+
+    /// Each model's bolts on each device of libpiquito's tests/bolts.tsv,
+    /// which its editioncheck holds ed_bolts to: "-" for a model the device
+    /// runs nothing of unasked, or one the catalog no longer offers
+    #[test]
+    fn each_device_gets_libpiquitos_bolts() {
+        let mut rows = BOLTS_TABLE
+            .lines()
+            .filter(|l| !l.is_empty() && !l.starts_with('#'));
+        let head: Vec<&str> = rows
+            .next()
+            .expect("bolts.tsv's header")
+            .split('\t')
+            .collect();
+        assert_eq!(
+            head[..8],
+            ["device", "system", "os", "qnn", "cores", "arm", "gpu", "memory"]
+        );
+        let r = Refusals::default();
+        let mut n = 0;
+        for l in rows {
+            let f: Vec<&str> = l.split('\t').collect();
+            assert_eq!(f.len(), head.len(), "{l}");
+            let d = device_of(&f[1..8]);
+            for (name, want) in head[8..].iter().zip(&f[8..]) {
+                let Some(e) = CATALOG.iter().find(|e| e.name == *name) else {
+                    assert!(model::retired(name).is_some(), "{name}: not in the catalog");
+                    continue;
+                };
+                let got = bolts(e, choose(e, &d, &r), &d).to_string();
+                assert_eq!(got, *want, "{name} on {}", f[0]);
+                n += 1;
+            }
+        }
+        assert!(n > 0);
+    }
+
+    /// Units are models.json's meter: nano 5 in English and German, 3 in
+    /// Chinese (2.94 points surely behind the 2B); Ultra 4 in English, and
+    /// none drawn for it in Chinese, which it is not offered for
+    #[test]
+    fn units_are_the_meters() {
         let nano = model::entry("cohere-transcribe-2.0-nano").unwrap();
         let ultra = model::entry("parakeet-ultra").unwrap();
-        assert_eq!(dots(CATALOG, nano, "en"), Some(5));
-        assert_eq!(dots(CATALOG, nano, "zh"), Some(2));
-        assert_eq!(dots(CATALOG, ultra, "zh"), None);
+        assert_eq!(units(nano, "en"), 5);
+        assert_eq!(units(nano, "de"), 5);
+        assert_eq!(units(nano, "zh"), 3);
+        assert_eq!(units(ultra, "en"), 4);
+        let list = ranked(
+            CATALOG,
+            &["zh"],
+            &device("macos", (26, 0), None),
+            &Refusals::default(),
+        );
+        let ultra = list.iter().find(|r| r.name == "parakeet-ultra").unwrap();
+        assert_eq!(ultra.dots, [("zh".to_string(), None)]);
     }
 
-    /// The screens' list for English and Chinese on a Mac: the 2B first
-    /// (recommended, for Chinese), then nano, which covers both, then the
-    /// Parakeets that lack Chinese, the more accurate first
+    /// The screens' list for German on a Mac: nano first, recommended as the
+    /// smallest of the four with 5 units and 3 bolts (the list that showed
+    /// nano at 4 dots above three 5-dot models before units), then by units,
+    /// bolts and download the others offered for German, all at 3 bolts
+    /// (the 2B at the 16e's 82.6x): Ultra's 580 MB before GigaAM's 718 MB
+    /// and the 2B's 2,014 MB, then v2, which is not;
+    /// on a four-core laptop, a small computer, nano for Chinese, which runs
+    /// well there (21.7x on a Pi 5), and the 2B, more accurate at 5.3x, slow;
+    /// and on the 7c, eight Arm cores and no NPU QNN runs on, also a small
+    /// computer, Russian's Ultra, at 15.8x the faster of two that do not run
+    /// well, before GigaAM, the more accurate at 8.5x
     #[test]
-    fn the_list_puts_the_recommended_first_then_coverage_then_dots() {
-        let d = Device {
+    fn the_list_puts_the_recommended_first_then_coverage_then_units() {
+        let r = Refusals::default();
+        let mac = Device {
+            cores: 12,
             memory: 16,
             ..device("macos", (26, 0), None)
         };
-        let list = ranked(CATALOG, &["en", "zh"], &d, &Refusals::default());
+        let list = ranked(CATALOG, &["de"], &mac, &r);
         let names: Vec<&str> = list.iter().map(|r| r.name).collect();
         assert_eq!(
             names,
             [
-                "cohere-transcribe-2.0",
                 "cohere-transcribe-2.0-nano",
                 "parakeet-ultra",
-                "parakeet-tdt-0.6b-v2"
+                "gigaam-multilingual-v2",
+                "cohere-transcribe-2.0",
+                "parakeet-tdt-0.6b-v2",
             ]
         );
-        assert_eq!(list[0].larger_for.as_deref(), Some("zh"));
+        assert_eq!(list[0].why, Some(Why::Smaller));
+        assert!(list[1..].iter().all(|r| r.why.is_none()));
+        let units: Vec<Option<u8>> = list.iter().map(|r| r.dots[0].1).collect();
+        assert_eq!(units, [Some(5), Some(5), Some(5), Some(5), None]);
+        let bolts: Vec<u8> = list.iter().map(|r| r.bolts).collect();
+        assert_eq!(bolts, [3, 3, 3, 3, 3]);
         assert!(list.iter().all(|r| !r.slow));
-        // on an iPhone of 6 GB nano, and the 2B, past twice its size on a
-        // Neural Engine that is not fast for it, slow
+        let laptop = Device {
+            cores: 4,
+            ..device("windows", (0, 0), None)
+        };
+        let list = ranked(CATALOG, &["zh"], &laptop, &r);
+        assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        assert_eq!((list[0].why, list[0].bolts), (Some(Why::RunsWell), 2));
+        assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow && list[1].bolts == 1);
+        let seven_c = Device {
+            cores: 8,
+            arm: true,
+            ..device("windows", (0, 0), None)
+        };
+        let list = ranked(CATALOG, &["ru"], &seven_c, &r);
+        assert_eq!(list[0].name, "parakeet-ultra");
+        assert_eq!(list[0].why, Some(Why::Fastest));
+        assert_eq!(list[1].name, "gigaam-multilingual-v2");
+        assert_eq!((list[0].bolts, list[1].bolts), (1, 1));
+        assert!(list.iter().all(|r| !r.slow));
+        // on an iPhone of 6 GB the 2B, under its memory on the Neural
+        // Engine, is slow where nano runs well
         let small = Device {
             memory: 5,
             ..device("ios", (26, 0), None)
         };
-        let list = ranked(CATALOG, &["en", "zh"], &small, &Refusals::default());
+        let list = ranked(CATALOG, &["zh"], &small, &r);
         assert_eq!(list[0].name, "cohere-transcribe-2.0-nano");
+        assert_eq!(list[0].why, Some(Why::RunsWell));
         assert!(list[1].name == "cohere-transcribe-2.0" && list[1].slow);
+    }
+
+    /// Russian on a phone with no NPU QNN runs on: Ultra, 2 bolts on the
+    /// phone's CPU, where GigaAM, the more accurate (5 units to 4), runs
+    /// there at 13.8x, slow. On the S24 GigaAM's QNN edition runs it at 3
+    /// bolts (77.0x, the class's slowest chip), so it is first, the more
+    /// accurate; and in Chinese, which GigaAM is not offered for, nothing
+    /// on the S24 is called slow
+    #[test]
+    fn a_more_accurate_model_slow_here_is_said_to_be() {
+        let phone = Device {
+            cores: 8,
+            arm: true,
+            ..device("android", (34, 0), None)
+        };
+        let r = Refusals::default();
+        let list = ranked(CATALOG, &["ru"], &phone, &r);
+        assert_eq!(list[0].name, "parakeet-ultra");
+        assert_eq!(list[0].why, Some(Why::RunsWell));
+        assert!(list[1].name == "gigaam-multilingual-v2" && list[1].slow && list[1].bolts == 1);
+        let s24 = Device {
+            cores: 8,
+            arm: true,
+            ..device("android", (36, 0), Some("57,75,8,1,0"))
+        };
+        let list = ranked(CATALOG, &["ru"], &s24, &r);
+        assert_eq!(list[0].name, "gigaam-multilingual-v2");
+        assert_eq!(list[0].why, Some(Why::Accurate));
+        assert_eq!(list[0].bolts, 3);
+        assert!(list.iter().all(|r| !r.slow));
+        let list = ranked(CATALOG, &["zh"], &s24, &r);
+        assert!(list.iter().all(|r| !r.slow));
+    }
+
+    /// A language one model alone is offered for: GigaAM's Kazakh, no
+    /// meter there, and the only model's why
+    #[test]
+    fn the_only_model_for_a_language_says_so() {
+        let mac = device("macos", (26, 0), None);
+        let list = ranked(CATALOG, &["kk", "en"], &mac, &Refusals::default());
+        assert_eq!(list[0].name, "gigaam-multilingual-v2");
+        assert_eq!(list[0].why, Some(Why::Only));
+        assert_eq!(list[0].only, ["kk"]);
+        assert!(list[1..].iter().all(|r| r.only.is_empty()));
+    }
+
+    /// Every language of the catalog's at once, more than a u32's bits:
+    /// the list and the recommendation as for fewer, the model offered for
+    /// the most of them first; and past MAX_LANGUAGES no recommendation,
+    /// as libpiquito's ed_best gives none, the list still ordered
+    #[test]
+    fn more_than_32_languages_are_ranked() {
+        let mut all: Vec<&str> = Vec::new();
+        for e in CATALOG {
+            for l in e.languages {
+                if !all.contains(l) {
+                    all.push(l);
+                }
+            }
+        }
+        assert!(all.len() > 32, "{} languages", all.len());
+        let mac = device("macos", (26, 0), None);
+        let r = Refusals::default();
+        for langs in [&all[..33], &all[..]] {
+            let list = ranked(CATALOG, langs, &mac, &r);
+            assert_eq!(list.len(), CATALOG.len());
+            assert!(list[0].recommended);
+            assert!(list[1..].iter().all(|r| !r.recommended));
+            let rec = recommend(CATALOG, langs, &mac, &r).unwrap();
+            assert_eq!(rec.entry.name, list[0].name);
+            let most = CATALOG
+                .iter()
+                .map(|e| langs.iter().filter(|l| e.languages.contains(l)).count())
+                .max()
+                .unwrap();
+            let offered = |n: &str| {
+                let e = CATALOG.iter().find(|e| e.name == n).unwrap();
+                langs.iter().filter(|l| e.languages.contains(l)).count()
+            };
+            assert_eq!(offered(list[0].name), most);
+            assert!(list.iter().all(|r| r.dots.len() == langs.len()));
+        }
+        let mut many: Vec<String> = all.iter().map(|l| l.to_string()).collect();
+        for k in many.len()..=MAX_LANGUAGES {
+            many.push(format!("x{k}"));
+        }
+        let many: Vec<&str> = many.iter().map(|l| l.as_str()).collect();
+        assert!(recommend(CATALOG, &many, &mac, &r).is_none());
+        let list = ranked(CATALOG, &many, &mac, &r);
+        assert_eq!(list.len(), CATALOG.len());
+        assert!(list.iter().all(|r| !r.recommended));
     }
 
     /// A release with no date is before any; a month and a day in it are
