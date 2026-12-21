@@ -6297,6 +6297,40 @@ const recd = (f, n) =>
     : "";
 const recdName = (f, n) =>
   isRecd(f, n) ? t("voices.recd_name", { name: nameOf(f, n) }) : nameOf(f, n);
+/* The mark's words where the keys bring the focus to a name that has it
+   (Tab along the legend, the arrows along a turn's line or the Speakers
+   menu): its title shows only under the mouse, so to the keys the mark
+   said nothing. A bubble by the mark, inside the window, until the focus
+   moves, anything scrolls, or Escape. A reader of the screen has the words
+   in the name's label already (recdName), so the bubble is hidden from it. */
+const markTip = document.createElement("div");
+markTip.className = "pk-tip";
+markTip.hidden = true;
+markTip.setAttribute("aria-hidden", "true");
+document.body.append(markTip);
+document.addEventListener("focusin", (e) => {
+  const mark = e.target.querySelector?.(".pk-recd-w");
+  markTip.hidden = !mark || !e.target.matches(":focus-visible");
+  if (markTip.hidden) return;
+  markTip.textContent = mark.title;
+  const r = mark.getBoundingClientRect(),
+    w = markTip.offsetWidth,
+    h = markTip.offsetHeight,
+    below = r.bottom + 6 + h <= innerHeight - 8;
+  markTip.style.left =
+    Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) +
+    "px";
+  markTip.style.top = (below ? r.bottom + 6 : r.top - 6 - h) + "px";
+});
+document.addEventListener("focusout", () => (markTip.hidden = true));
+addEventListener("scroll", () => (markTip.hidden = true), true);
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key === "Escape") markTip.hidden = true;
+  },
+  true,
+);
 const nameBtn = (f, i) => {
   const n = f.segments[i].speaker,
     name = nameOf(f, n),

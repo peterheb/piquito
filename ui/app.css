@@ -3138,6 +3138,26 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   margin-left: 4px;
   vertical-align: 1px;
 }
+/* its words for the keys, where the title shows only under the mouse
+   (app.js, markTip): a bubble in ink, the menus' shadow under it */
+.pk-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ground);
+  box-shadow: var(--shadow-float);
+  font: 400 12px/16px var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pk-tip[hidden] {
+  display: none;
+}
 /* in the speakers' menu a row is the name, which finds them, and a pencil
    for their card */
 .pk-mi-row {
