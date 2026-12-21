@@ -151,7 +151,7 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   version, CPU backend and logical CPUs alone, so its answer is
   provisional. The answer is kept in `models/speeds.json` under those and
   the GPU the probe measures on (libpiquito's pk_probe_gpu_info, CUDA's or
-  Vulkan's: its API, device and tier), which the post-adopt call
+  Vulkan's: its API, device, tier and driver), which the post-adopt call
   checks; it measures again where any of them changed, and where the probe
   then fails it withdraws the provisional answer. Not the GPU's free memory, which
   decides which models fit it but moves from launch to launch (a GB10's

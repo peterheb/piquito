@@ -9,11 +9,11 @@
 //! Its answer is kept in the models folder (speeds.json, beside
 //! refusals.json, which every platform's core keeps there) with what it was
 //! measured under: the engine's version, its CPU backend and the logical
-//! CPUs (key), and the GPU the probe measures on, its API, device and tier
-//! (engine::probe_gpu_raw; Basis.gpu). A later start with the same reads it
-//! back rather than measuring again, so the lists do not move with the
-//! probe's run-to-run spread (about 15% on a Mac in use). Not the GPU's free
-//! memory, which decides which models fit it (core/
+//! CPUs (key), and the GPU the probe measures on, its API, device, tier and
+//! driver (engine::probe_gpu_raw; Basis.gpu). A later start with the same
+//! reads it back rather than measuring again, so the lists do not move with
+//! the probe's run-to-run spread (about 15% on a Mac in use), and a new
+//! driver or ICD measures again. Not the GPU's free memory, which decides which models fit it (core/
 //! probe.h, pk_probe_apply_gpu) but moves from launch to launch with what
 //! else holds the GPU (a GB10's vLLM worker leaves about 9.2 GB, and that
 //! moves): a key holding it would almost never match. The answer is kept
@@ -29,7 +29,7 @@
 //! records (editions::adopt), asks the GPU: where the kept answer was
 //! measured on it, it fits it again against the GPU's free bytes and
 //! publishes it anew only where a model moves between GPU and CPU; where
-//! nothing kept holds, or it was measured on another GPU, it
+//! nothing kept holds, or it was measured on another GPU or driver, it
 //! measures, after those records, so that it times a CPU nothing else of
 //! the app's is using, and never on a thread that draws a window. Each
 //! answer is made speeds()' once, whole: the GPU's where one is measured,
@@ -277,12 +277,15 @@ fn gpu_now() -> GpuNow {
 }
 
 /// Whether a kept answer measured on kept (Basis.gpu) holds for now, the GPU
-/// the probe measures on in this run: the same API, device and tier
-/// (pk_probe_gpu_info's); or none then and none now.
+/// the probe measures on in this run: the same API, device, tier and driver
+/// (pk_probe_gpu_info's), so that a new driver or ICD measures again; or
+/// none then and none now.
 fn same_gpu(kept: &Option<KeptGpu>, now: &Option<KeptGpu>) -> bool {
     match (kept, now) {
         (None, None) => true,
-        (Some(k), Some(n)) => (&k.api, &k.device, &k.tier) == (&n.api, &n.device, &n.tier),
+        (Some(k), Some(n)) => {
+            (&k.api, &k.device, &k.tier, &k.driver) == (&n.api, &n.device, &n.tier, &n.driver)
+        }
         _ => false,
     }
 }
@@ -435,13 +438,13 @@ fn fit(b: &Basis, free: u64) -> Option<(Vec<Probed>, Vec<String>)> {
 
 /// The probe's speeds for dir, the models folder, made speeds()' answer
 /// once a run: its kept answer where one holds (load) and was measured on
-/// this GPU (same_gpu), fitted again against the bytes the GPU
+/// this GPU and driver (same_gpu), fitted again against the bytes the GPU
 /// has free now, else measured (measured), fitted and kept. On the caller's
 /// thread, which is the one that gave the folder its records
 /// (editions::adopt) and so never one that draws a window: it asks the GPU
 /// (gpu_now), and the measurement comes after the records with nothing of
 /// the app's beside it. Nothing new where the probe fails, and a kept answer
-/// load gave for another GPU withdrawn: the lists go back to
+/// load gave for another GPU or driver withdrawn: the lists go back to
 /// models.json's figures.
 pub fn measure(dir: &Path) {
     measure_with(dir, &gpu_now)
@@ -485,7 +488,7 @@ fn measure_with(dir: &Path, gpu: &dyn Fn() -> GpuNow) {
             publish(k.speeds.clone());
             keep(dir, &k);
         }
-        // the answer load gave was another GPU's
+        // the answer load gave was another GPU's or driver's
         None if found => publish(Vec::new()),
         None => {}
     }
@@ -770,6 +773,49 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&empty);
+    }
+
+    /// A kept answer measured on another driver of the same GPU (or another
+    /// ICD) is published provisionally by load and replaced after the
+    /// records: measure finds the driver changed and measures again, keeping
+    /// the new driver's answer.
+    #[test]
+    fn a_new_driver_measures_again() {
+        let _one = serial();
+        let fake = |driver: &str| KeptGpu {
+            status: 3, // PK_GPU_ACTIVE
+            api: "vulkan".into(),
+            device: "a discrete GPU".into(),
+            driver: driver.into(),
+            tier: "tier2-q8 (dot4x8, exact)".into(),
+            reason: String::new(),
+            gpu_gmac: 20000.0,
+            cpu_gmac: 0.0,
+            exact: 1,
+            asr: 1,
+            diar: 1,
+        };
+        let mut old = marked(0.5);
+        old.basis.gpu = Some(fake("Vulkan 1.4.300 (discrete)"));
+        let dir = folder("driver");
+        keep(&dir, &old);
+        assert!(load(&dir), "provisionally, before the GPU is asked");
+        assert_eq!(speeds(), old.speeds);
+        let before = generation();
+        let now = fake("Vulkan 1.4.335 (discrete)").raw();
+        measure_with(&dir, &|| (true, now, 3072 << 20));
+        assert_eq!(generation(), before + 1, "measured again");
+        let k = kept(&dir).unwrap();
+        assert_eq!(
+            k.basis.gpu.as_ref().unwrap().driver,
+            "Vulkan 1.4.335 (discrete)"
+        );
+        assert_eq!(speeds(), k.speeds);
+        assert!(
+            k.speeds.iter().all(|p| p.x != 0.5),
+            "the old driver's answer replaced"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// on_publish's listener hears each answer
