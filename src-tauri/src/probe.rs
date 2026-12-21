@@ -357,15 +357,9 @@ mod tests {
         }
         let kept: Kept = serde_json::from_slice(&std::fs::read(kept_in(&dir)).unwrap()).unwrap();
         assert_eq!(kept.key, key());
-        // the kept figures are the published ones, to serde_json's parse of
-        // a float, which may come back one ulp off
-        assert_eq!(kept.speeds.len(), first.len());
-        for (k, f) in kept.speeds.iter().zip(&first) {
-            assert!(
-                k.model == f.model && (k.x - f.x).abs() <= f.x * 1e-12,
-                "{k:?} {f:?}"
-            );
-        }
+        // the kept figures are the published ones, bit for bit
+        // (Cargo.toml's float_roundtrip)
+        assert_eq!(kept.speeds, first);
         measure(&dir);
         assert_eq!(generation(), before + 1);
         let _ = std::fs::remove_dir_all(&dir);
