@@ -1330,6 +1330,8 @@ private fun SpeakersLine(
     // found yet, it finds them (MainActivity.toggleSpeakers)
     val pressed = spk.on && (spk.present.isNotEmpty() || spk.busy)
     val menu = compact && pressed && spk.present.isNotEmpty() && !spk.busy
+    // all eight in use: the (i) after the switch, where a phone has the names' menu (Limit)
+    val limit = menu && spk.present.size >= Speakers.MOST
     var menuOpen by remember { mutableStateOf(false) }
     val state =
         stringResource(
@@ -1362,27 +1364,36 @@ private fun SpeakersLine(
         val v =
             if (spk.offered)
                 subcompose("switch") {
-                        Box {
-                            SpeakersSwitch(
-                                pressed,
-                                spk.busy,
-                                state,
-                                if (menu) ({ menuOpen = true }) else spk.toggle,
-                                menu = menu,
-                            )
-                            SpeakersMenu(menu && menuOpen, { menuOpen = false }, spk, find.who)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        ) {
+                            Box {
+                                SpeakersSwitch(
+                                    pressed,
+                                    spk.busy,
+                                    state,
+                                    if (menu) ({ menuOpen = true }) else spk.toggle,
+                                    menu = menu,
+                                )
+                                SpeakersMenu(menu && menuOpen, { menuOpen = false }, spk, find.who)
+                            }
+                            if (limit) Limit(40.dp, 32.dp)
                         }
                     }
                     .first()
                     .measure(loose.copy(maxWidth = c.maxWidth - gap - 40.dp.roundToPx()))
             else null
         val field = width.roundToPx()
-        val beside = !alone && (v?.let { it.width + gap } ?: 0) + field <= c.maxWidth
+        // the (i)'s 34 dp come out of the field where the line is short of them, up to 40, which
+        // still shows "Find" whole
+        val room = c.maxWidth - (v?.let { it.width + gap } ?: 0)
+        val beside = !alone && field - (if (limit) 40.dp.roundToPx() else 0) <= room
         // one field at either width, which keeps the keys when a search
         // makes it too wide to stay beside the switch, or the keyboard needs the room
         val f =
             if (beside || opened || alone) {
-                val w = if (beside) field else c.maxWidth
+                val w = if (beside) minOf(field, room) else c.maxWidth
                 subcompose("field") {
                         FindField(
                             find,

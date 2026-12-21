@@ -528,8 +528,6 @@
     <!-- in the menu a press-and-hold's text selection brings, beside Copy: gives the sentence held to another speaker -->
     <string name="speakers_change">Change speaker</string>
     <string name="speakers_rename">Rename %1$s…</string>
-    <!-- in Who's speaking: their turns as a search's matches, to step through and hear -->
-    <string name="speakers_find">Find where %1$s speaks</string>
     <string name="speakers_rename_title">Rename %1$s</string>
     <!-- the rename's button: a phone's keyboard has no Enter for it, as the desktop's field has -->
     <string name="speakers_rename_do">Rename</string>

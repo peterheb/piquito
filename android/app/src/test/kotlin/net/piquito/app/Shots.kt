@@ -1547,12 +1547,21 @@ class Shots {
         }
     }
 
-    // a phone has no names over the transcript: Who's speaking finds them
+    // a phone has no names over the transcript: the Speakers menu finds them
     @Test
     fun speakersFindWho() {
         val asked = ArrayList<Int>()
-        shot("speakers-find-who", false, act = whoDialog) { talk(onFind = { asked += it }) }
-        compose.onNodeWithText("Find where Speaker 2 speaks").performClick()
+        shot(
+            "speakers-find-who",
+            false,
+            act = {
+                compose.onNodeWithText("Speakers").performClick()
+                compose.onNode(isPopup())
+            },
+        ) {
+            talk(onFind = { asked += it })
+        }
+        compose.onNodeWithContentDescription("Speaker 2: find where they speak").performClick()
         assertEquals(listOf(2), asked)
     }
 
@@ -1757,10 +1766,17 @@ class Shots {
     fun speakersEightWide() =
         shot("speakers-eight", false, wide = true) { talk(rows = eight, bar = eightBar) }
 
-    // a phone's: the note at Who's speaking's foot, where New speaker is off
+    // a phone's at eight: Who's speaking without New speaker, and the (i) after the switch, whose
+    // note was at the foot of it
     @Test
-    fun speakersEightWho() =
+    fun speakersEightWho() {
         shot("speakers-eight-who", false, act = whoDialog) { talk(rows = eight, bar = eightBar) }
+        compose.onNodeWithText("New speaker").assertDoesNotExist()
+    }
+
+    @Test
+    fun speakersLimitPhone() =
+        shot("speakers-limit", false, act = limitNote) { talk(rows = eight, bar = eightBar) }
 
     @Test
     fun speakersLimit() =

@@ -4147,18 +4147,6 @@
         }
       }
     },
-    "speakers_find": {
-      "extractionState": "manual",
-      "comment": "in Who's speaking: their turns as a search's matches, to step through and hear",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find where %1$@ speaks"
-          }
-        }
-      }
-    },
     "speakers_finding": {
       "extractionState": "manual",
       "localizations": {

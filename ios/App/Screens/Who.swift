@@ -421,9 +421,14 @@ struct Chips: View {
 }
 
 /// The (i) after the names with all 8 of the diarizer's speakers in use
-/// (app.js, limitHtml): a recording with more voices has some of them mixed
-/// up, which at 12 readers of 12 chapters looked like a fault (Alice's chapter 11). A tap says so, in a popover.
-private struct Limit: View {
+/// (app.js, limitHtml), and on a phone after the Speakers menu that stands
+/// for them: a recording with more voices has some of them mixed up, which
+/// at 12 readers of 12 chapters looked like a fault (Alice's chapter 11). A
+/// tap says so, in a popover.
+struct Limit: View {
+    /// 32, or a phone's 28 beside the Speakers menu, 2 from it, whose line
+    /// has Find beside them too (FindLine)
+    var side: CGFloat = 32
     @State private var open = false
 
     var body: some View {
@@ -432,8 +437,8 @@ private struct Limit: View {
             open = true
         } label: {
             PkIcon.info.frame(width: 16, height: 16).foregroundStyle(Pk.inkMuted)
-                .frame(width: 32, height: 32)
-                .contentShape(Rectangle().inset(by: -6))
+                .frame(width: side, height: 32)
+                .contentShape(Rectangle().inset(by: (side - 44) / 2))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(head)
@@ -486,12 +491,16 @@ struct TurnLineShape: Shape {
 
 /// Who's speaking, for a turn, or with alone for one sentence of it
 /// (Change speaker; app.js, openWho): the speakers as a choice, the turn's
-/// own checked, its times over them; then Rename, Find where they speak, to
-/// hear who they are (a phone has no names over the transcript to find them
-/// by), and New speaker, for a voice the model merged into someone else's:
-/// the lowest number not in use, so that no two share a color, none past
-/// eight, which the note under it says. iOS's menu, the way an iOS app
-/// offers a choice and the actions beside it.
+/// own checked, its times over them; then Rename, and New speaker, for a
+/// voice the model merged into someone else's: the lowest number not in
+/// use, so that no two share a color, while one of the eight is free. iOS's
+/// menu, the way an iOS app offers a choice and the actions beside it.
+/// With all eight and Other it is as tall as a phone's menu goes (520 pt
+/// on the iPhone 17e Simulator, a 16e's size, 2026-12-21):
+/// Find where they speak and the note on the eight, under New speaker
+/// greyed, made it scroll, and cut the note off after three lines. The
+/// Speakers menu finds a speaker, and the (i) beside it (Limit) says why
+/// there are no more.
 struct WhoItems: View {
     let turn: Speakers.Turn
     let present: [Int]
@@ -543,15 +552,10 @@ struct WhoItems: View {
             // Other has no name to give and is no one to find
             if turn.speaker > 0 {
                 Button(L("speakers_rename", name)) { s.renaming = turn.speaker }
-                Button(L("speakers_find", name)) { s.finder.findWho(turn.speaker) }
             }
-            Button(L("speakers_new")) {
-                if let fresh { s.moveSpeaker(turn, to: fresh, fresh: true) }
+            if let fresh {
+                Button(L("speakers_new")) { s.moveSpeaker(turn, to: fresh, fresh: true) }
             }
-            .disabled(fresh == nil)
-        }
-        if fresh == nil {
-            Section { Text(L("speakers_limit_about", Speakers.most)) }
         }
     }
 }
