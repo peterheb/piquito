@@ -238,7 +238,7 @@ private fun Choose(
     val res = LocalResources.current
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val list = remember(langs, offers) { rank(langs) }
+    val list = remember(langs, offers, rank) { rank(langs) }
     val rec = list.firstOrNull { it.recommended } ?: list.firstOrNull() ?: return
     var all by rememberSaveable { mutableStateOf(false) }
     var choice by rememberSaveable(langs) { mutableStateOf("") }

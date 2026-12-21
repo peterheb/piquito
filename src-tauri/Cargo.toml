@@ -22,7 +22,11 @@ serde_json = "1"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+# float_roundtrip: a float parsed back is the one written (serde_json's
+# default parser can land an ulp off, 209.66260984716394 read as
+# 209.6626098471639), so what speeds.json keeps reads back as measured and a
+# rewrite does not drift it (probe.rs); about twice the cost per float parsed
+serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 # socks-proxy: a SOCKS ALL_PROXY, where a sandbox names one (model.rs, proxy_for)
 ureq = { version = "2", features = ["socks-proxy"] }

@@ -553,18 +553,20 @@ fun Chips(
 }
 
 /**
- * With all 8 of the diarizer's speakers in use, an (i) after their names (app.js, limitHtml): a
- * recording with more voices has some of them mixed up, which at 12 readers of 12 chapters looked
- * like a fault (Alice's chapter 11). A tap says so, in a menu's box as Who's speaking is.
+ * With all 8 of the diarizer's speakers in use, an (i) after their names (app.js, limitHtml), and
+ * on a phone after the Speakers menu that stands for them (SpeakersLine): a recording with more
+ * voices has some of them mixed up, which at 12 readers of 12 chapters looked like a fault (Alice's
+ * chapter 11). A tap says so, in a menu's box as Who's speaking is. wide, a phone's 32 beside the
+ * switch, under the tall line's 40.
  */
 @Composable
-private fun Limit(tall: Dp) {
+fun Limit(tall: Dp, wide: Dp = tall) {
     val p = pk
     var open by remember { mutableStateOf(false) }
     val head = stringResource(R.string.speakers_limit, Speakers.MOST)
     Box {
         Box(
-            Modifier.control(CornerSm, label = head) { open = true }.size(tall),
+            Modifier.control(CornerSm, label = head) { open = true }.size(wide, tall),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.info, null, tint = p.inkMuted, modifier = Modifier.size(16.dp))
@@ -704,7 +706,11 @@ fun WhoPicker(
 /**
  * Who's speaking, for the turn whose name was tapped (app.js, openWho): its times, the speakers as
  * a choice, then Rename and New speaker. New speaker is for a voice the model merged into someone
- * else's: the lowest number not in use, so that no two share a color, and none past eight.
+ * else's: the lowest number not in use, so that no two share a color, while one of the eight is
+ * free. With all eight and Other it is as tall as a phone's menu goes (iOS's, 520 pt on the iPhone
+ * 17e Simulator, a 16e's size, 2026-12-21): Find where they speak and the note on the eight, under
+ * New speaker greyed, made it scroll there, and cut the note off after three lines. The Speakers
+ * menu finds a speaker, and the (i) beside it (Limit) says why there are no more.
  */
 @Composable
 private fun Who(turn: Speakers.Turn, spk: SpeakersView, close: () -> Unit) {
@@ -738,27 +744,13 @@ private fun Who(turn: Speakers.Turn, spk: SpeakersView, close: () -> Unit) {
             close()
             spk.rename(turn.speaker)
         }
-        // where they speak, turn by turn, to hear who they are: a phone has no
-        // names over the transcript to find them by (Chips)
-        Item(stringResource(R.string.speakers_find, spk.nameOf(turn.speaker)), null) {
+    }
+    Speakers.fresh(spk.present)?.let { fresh ->
+        Item(stringResource(R.string.speakers_new), null) {
             close()
-            spk.find(turn.speaker)
+            spk.move(turn, fresh, true)
         }
     }
-    val fresh = Speakers.fresh(spk.present)
-    Item(stringResource(R.string.speakers_new), null, enabled = fresh != null) {
-        close()
-        if (fresh != null) spk.move(turn, fresh, true)
-    }
-    // with all 8 in use, why New speaker is off, and why voices may be mixed up: a phone has no
-    // chips for the (i) to follow (Limit)
-    if (fresh == null)
-        Text(
-            stringResource(R.string.speakers_limit_about, Speakers.MOST),
-            style = Type.ui.copy(fontSize = 13.sp, lineHeight = 20.sp),
-            color = p.inkMuted,
-            modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
-        )
 }
 
 /** One of Who's speaking's speakers (app.css, .pk-radio): the dot, the mark and the name. */

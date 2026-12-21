@@ -746,7 +746,12 @@ fun Item(
         if (hint != null) {
             val line = with(LocalDensity.current) { (words.fontSize * 1.35f).toDp() }
             Box(
-                Modifier.align(if (sub != null) Alignment.Top else Alignment.CenterVertically)
+                // on the words' first line where a second is under them: the versions'
+                // check sat between their two
+                Modifier.align(
+                        if (sub != null || note != null) Alignment.Top
+                        else Alignment.CenterVertically
+                    )
                     .heightIn(min = line),
                 contentAlignment = Alignment.Center,
             ) {

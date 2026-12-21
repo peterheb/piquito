@@ -398,10 +398,18 @@ object Engine {
     @JvmStatic external fun copyOf(bytes: Long, sha: String): String?
 
     /**
-     * The files in dir from before 0.9.6 given their records, and swaps cut short finished: once a
-     * launch, off the main thread.
+     * The files in dir from before 0.9.6 given their records, and swaps cut short finished, then
+     * the speed probe's answer, read back or measured (probe.rs, measure): once a launch, off the
+     * main thread.
      */
     @JvmStatic external fun adopt(dir: String)
+
+    /**
+     * How many answers the speed probe has given in this run (probe.rs, generation): 0 before the
+     * first. adopt gives one, read back or measured after the records; ranked, one read back where
+     * a list comes first. A model list ranked under an older count is ranked again (Speeds).
+     */
+    @JvmStatic external fun speeds(): Long
 
     /** Whether name has a download that checked and waits to be put in place (settle). */
     @JvmStatic external fun pending(dir: String, name: String): Boolean

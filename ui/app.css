@@ -2904,6 +2904,23 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-made[hidden] {
   display: none;
 }
+/* the name and its menu on one baseline. Centred in the row, as the
+   buttons are, the name's 14 px and the menu's 13 px put their baselines
+   (ascent - descent) / 2 px apart, 0.34 in Archivo, and a 1x screen drew
+   them a pixel apart (35 and 36, the system WebKit at 788 px); a fallback
+   font, as a language's name may take, puts them further. Aligned on
+   their baselines the two go to the row's top, so the menu's 28 px box
+   keeps its place in the buttons' 32 by a margin of the difference's half;
+   under the buttons (.pk-head-name) it is the line's height, as it was
+   centred. The name alone, while the menu is hidden, stays centred. */
+.pk-head h1:has(+ .pk-made:not([hidden])),
+.pk-head-name h1:has(+ .pk-made:not([hidden])),
+.pk-made {
+  align-self: baseline;
+}
+.pk-head > .pk-made {
+  margin-block: 2px;
+}
 .pk-kept li {
   display: flex;
   align-items: center;
@@ -2986,8 +3003,14 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* A sheet's foot, under its list however far that is scrolled (Saved
    speakers', Manage models'): as the head is, 10 px above and below, what
    it says on the left line and its button's last letter on the right, 12
-   px inside the button */
+   px inside the button. Never shrunk under what it holds: Manage models'
+   min-height took the place of the flex item's own floor, its content's,
+   so under a long list the sheet shrank it to 52 px, and at 480 px, where
+   Add a model's Open a model file and its two buttons take two lines, the
+   buttons hung 14 px past it and the sheet's edge cut them
+   (manage-foot-1221.js) */
 .pk-sheet-foot {
+  flex-shrink: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3131,6 +3154,26 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   display: inline-flex;
   margin-left: 4px;
   vertical-align: 1px;
+}
+/* its words for the keys, where the title shows only under the mouse
+   (app.js, markTip): a bubble in ink, the menus' shadow under it */
+.pk-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: calc(100vw - 16px);
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--ground);
+  box-shadow: var(--shadow-float);
+  font: 400 12px/16px var(--font-sans);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.pk-tip[hidden] {
+  display: none;
 }
 /* in the speakers' menu a row is the name, which finds them, and a pencil
    for their card */

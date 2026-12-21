@@ -72,6 +72,9 @@ const CORE: &[&str] = &[
     "qwen_text.c",
     // GigaAM Multilingual v2 (core/gigaam.h)
     "gigaam.c",
+    // each transcriber's speed here, estimated before any model is
+    // downloaded (core/probe.h; probe.rs)
+    "probe.c",
 ];
 
 /// A function in the instructions a backend's assembly names for itself,

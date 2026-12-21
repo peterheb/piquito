@@ -108,7 +108,7 @@ struct ModelChoice<Line: View>: View {
     }
 
     private var name: some View {
-        Text(label(o.key)).font(PkType.figure.font(17)).tracking(-0.17).foregroundStyle(Pk.ink)
+        Text(full(o)).font(PkType.figure.font(17)).tracking(-0.17).foregroundStyle(Pk.ink)
     }
 
     private var sizeView: some View {

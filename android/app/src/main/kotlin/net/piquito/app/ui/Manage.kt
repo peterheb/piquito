@@ -187,19 +187,21 @@ fun Manage(
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val ranked = remember(langs, offers) { rank(langs) }
+    val ranked = remember(langs, offers, rank) { rank(langs) }
     val ownBytes = remember(own) { own?.length() ?: 0L }
     val rows = buildList {
         for (r in ranked) {
             val o = offers.find { it.name == r.name } ?: continue
+            // the row's name is the full one, the model menu's; a sentence's the short
             val label = Models.label(res, o.key)
+            val title = Models.full(res, o)
             val d = download?.takeIf { it.name == o.name }
             if (retired != null && retired.retiredBy == o.name) {
                 val inUse = own == null && o.name == model
                 add(
                     Row(
                         "retired:${retired.name}",
-                        Models.label(res, retired.key),
+                        Models.full(res, retired),
                         sizeOf(res, retired.taken),
                         note = retired.name,
                         offer = retired,
@@ -244,7 +246,7 @@ fun Manage(
                     add(
                         Row(
                             "have:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.taken),
                             ranked = r,
                             offer = o,
@@ -265,7 +267,7 @@ fun Manage(
                     add(
                         Row(
                             "refused:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.taken),
                             note = Editions.cpuGetWords(context, o.bytes),
                             offer = o,
@@ -280,7 +282,7 @@ fun Manage(
                     add(
                         Row(
                             "part:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.bytes),
                             note =
                                 res.getString(
@@ -298,7 +300,7 @@ fun Manage(
                     add(
                         Row(
                             "part:${o.name}",
-                            label,
+                            title,
                             sizeOf(res, o.bytes),
                             note =
                                 res.getString(
@@ -522,7 +524,7 @@ private fun ask(
                 res.getString(R.string.manage_ask_text_switch, size, Models.label(res, then.key))
             else -> res.getString(R.string.manage_ask_text_last, size)
         }
-    return res.getString(R.string.manage_ask_title, Models.label(res, o.key)) to text
+    return res.getString(R.string.manage_ask_title, Models.label(res, o)) to text
 }
 
 /**
@@ -920,7 +922,7 @@ fun AddModel(
     val res = LocalResources.current
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val list = remember(langs, offers) { rank(langs) }
+    val list = remember(langs, offers, rank) { rank(langs) }
     val offer = { r: Ranked -> offers.find { it.name == r.name } }
     val missing = list.filter { offer(it)?.have == false }
     val here = list.filter { offer(it)?.have == true }

@@ -389,7 +389,7 @@
     },
     "catalog_english_full": {
       "extractionState": "manual",
-      "comment": "each model's full name, the model menu's rows (catalog.KEY.full); the short names above are the button's",
+      "comment": "each model's full name, a list's: the model menu's rows, Manage models' and the cards' (catalog.KEY.full); the short names above are the button's and a sentence's",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -461,6 +461,29 @@
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet Ultra"
+          }
+        }
+      }
+    },
+    "catalog_parakeet_v3": {
+      "extractionState": "manual",
+      "comment": "the retired v3's names, by its name: its key is Parakeet Ultra's (catalog.parakeet-tdt-0.6b-v3)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3"
+          }
+        }
+      }
+    },
+    "catalog_parakeet_v3_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet TDT 0.6B v3"
           }
         }
       }
@@ -2048,7 +2071,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Speed:** How fast it runs on this device."
+            "value": "**Speed:** How fast it runs on this device, relative to the other models on the list."
           }
         }
       }
@@ -4124,18 +4147,6 @@
         }
       }
     },
-    "speakers_find": {
-      "extractionState": "manual",
-      "comment": "in Who's speaking: their turns as a search's matches, to step through and hear",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Find where %1$@ speaks"
-          }
-        }
-      }
-    },
     "speakers_finding": {
       "extractionState": "manual",
       "localizations": {
@@ -4759,7 +4770,7 @@
     },
     "versions_now": {
       "extractionState": "manual",
-      "comment": "the desktop's versions.now",
+      "comment": "the transcript's menu, under Transcribe again: its versions, the one shown first; the desktop's versions.now",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4769,37 +4780,14 @@
         }
       }
     },
-    "versions_passage": {
+    "versions_partly": {
       "extractionState": "manual",
-      "comment": "a version's line for a passage transcribed again: the model, then 3:24 to 4:36; the desktop's versions.passage",
+      "comment": "a version's line where other models transcribed passages of it again: the models, \"Cohere 2B\" or \"Cohere 2B and GigaAM\"; the desktop's versions.partly",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ for %2$@"
-          }
-        }
-      }
-    },
-    "versions_range": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "versions_title": {
-      "extractionState": "manual",
-      "comment": "the transcript's menu item and its sheet: the transcripts a Transcribe again replaced",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earlier versions"
+            "value": "partly by %1$@"
           }
         }
       }

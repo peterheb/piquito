@@ -23,6 +23,7 @@ pub mod model;
 pub mod mp3;
 pub mod mp4;
 pub mod npucheck;
+pub mod probe;
 // build.rs's comparison of libpiquito's versions, here for its tests alone
 pub mod engine;
 #[cfg(test)]

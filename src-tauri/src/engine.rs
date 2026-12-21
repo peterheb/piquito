@@ -653,24 +653,50 @@ pub fn version() -> String {
 
 // libpiquito's gpu/: the encoders on a GPU (CUDA and Vulkan, where build.rs builds them:
 // Linux and Windows), and what every build answers about one. pk_gpu_info,
-// field for field.
+// field for field. probe.rs keeps one and gives it back to pk_probe_apply_gpu.
 #[repr(C)]
-struct RawGpu {
-    status: c_int,
-    api: [c_char; 16],
-    device: [c_char; 128],
-    driver: [c_char; 64],
-    tier: [c_char; 64],
-    reason: [c_char; 160],
-    gpu_gmac: f64,
-    cpu_gmac: f64,
-    exact: c_int,
-    asr: c_int,
-    diar: c_int,
+#[derive(Clone, Copy)]
+pub(crate) struct RawGpu {
+    pub(crate) status: c_int,
+    pub(crate) api: [c_char; 16],
+    pub(crate) device: [c_char; 128],
+    pub(crate) driver: [c_char; 64],
+    pub(crate) tier: [c_char; 64],
+    pub(crate) reason: [c_char; 160],
+    pub(crate) gpu_gmac: f64,
+    pub(crate) cpu_gmac: f64,
+    pub(crate) exact: c_int,
+    pub(crate) asr: c_int,
+    pub(crate) diar: c_int,
+}
+
+/// A C string in a fixed array, as text: up to its first NUL
+pub(crate) fn c_text(c: &[c_char]) -> String {
+    let b: Vec<u8> = c
+        .iter()
+        .take_while(|&&c| c != 0)
+        // c_char is u8 on Arm Linux and Android, i8 elsewhere
+        .map(|&c| {
+            #[allow(clippy::unnecessary_cast)]
+            let b = c as u8;
+            b
+        })
+        .collect();
+    String::from_utf8_lossy(&b).into_owned()
+}
+
+/// s into a fixed array as a C string, cut to fit with its NUL
+pub(crate) fn put_c_text(dst: &mut [c_char], s: &str) {
+    dst.fill(0);
+    let n = s.len().min(dst.len().saturating_sub(1));
+    for (d, &b) in dst.iter_mut().zip(&s.as_bytes()[..n]) {
+        *d = b as c_char;
+    }
 }
 
 extern "C" {
     fn pk_gpu_describe(out: *mut RawGpu);
+    fn pk_probe_gpu_info(out: *mut RawGpu, vram_out: *mut u64) -> c_int;
     fn pk_asr_set_gpu(a: *mut RawAsr, mode: c_int) -> c_int;
     fn pk_asr_gpu(a: *const RawAsr, out: *mut RawGpu) -> c_int;
     fn pk_asr_gpu_open(a: *mut RawAsr, out: *mut RawGpu) -> c_int;
@@ -728,19 +754,7 @@ pub struct Gpu {
 
 impl Gpu {
     fn of(g: &RawGpu) -> Gpu {
-        let text = |c: &[c_char]| {
-            let b: Vec<u8> = c
-                .iter()
-                .take_while(|&&c| c != 0)
-                // c_char is u8 on Arm Linux and Android, i8 elsewhere
-                .map(|&c| {
-                    #[allow(clippy::unnecessary_cast)]
-                    let b = c as u8;
-                    b
-                })
-                .collect();
-            String::from_utf8_lossy(&b).into_owned()
-        };
+        let text = c_text;
         Gpu {
             status: match g.status {
                 1 => GpuStatus::None,
@@ -768,6 +782,21 @@ pub fn gpu() -> Gpu {
     let mut g: RawGpu = unsafe { std::mem::zeroed() };
     unsafe { pk_gpu_describe(&mut g) };
     Gpu::of(&g)
+}
+
+/// The GPU the speed probe measures a transcriber's speed on, whether it
+/// measures one, and the bytes it has free now, 0 where it measures none
+/// (libpiquito's pk_probe_gpu_info: pk_gpu_asr_probe's answer). gpu() is the
+/// machine's, which names CUDA's device where CUDA takes the GPU but leaves
+/// the recognizers to Vulkan's (gpu/gpu.c), so probe.rs holds its kept
+/// answer to this one, and fits it against the free bytes, read at each
+/// call as the runtime reads them when it opens a model. Opens CUDA and
+/// Vulkan as gpu() does: not on a thread that draws a window.
+pub(crate) fn probe_gpu_raw() -> (bool, RawGpu, u64) {
+    let mut g: RawGpu = unsafe { std::mem::zeroed() };
+    let mut free = 0u64;
+    let on = unsafe { pk_probe_gpu_info(&mut g, &mut free) } != 0;
+    (on, g, free)
 }
 
 /// pk_model_caps, field for field
