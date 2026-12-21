@@ -3073,6 +3073,18 @@ listen("preparing", (e) => {
   // starting again
   tickLoading();
 });
+/* the speed probe's answer landed, read back or measured after the models
+   folder's records (probe.rs; main.rs emits "speeds"): every list ranked
+   again by it, setup's, Manage models' and Add a model's for the person's
+   languages and Transcribe again's for its own, and drawn, so that a list
+   and its recommendation drawn before it are not left on models.json's
+   figures. Never waited for: until it comes the lists keep those. */
+listen("speeds", async () => {
+  if (!st) return;
+  st.ranked = await rankedFor(myLangs()).catch(() => st.ranked);
+  if (redo && !$("redo").hidden && (await redoRank())) renderRedo();
+  render();
+});
 /* Core ML ran the model on the processor without saying so: its run took
    over twice the least it has on this Mac (main.rs, neural), until a
    restart */
