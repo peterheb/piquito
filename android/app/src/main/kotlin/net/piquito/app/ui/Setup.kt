@@ -148,15 +148,31 @@ private fun Screen(
                 Modifier.widthIn(max = 640.dp)
                     .fillMaxWidth()
                     .heightIn(min = least)
-                    // as deep top and bottom, the parts 24 apart and the foot
-                    // at least that under them (space-4)
-                    .padding(start = side, end = side, top = Space.space4, bottom = Space.space4),
+                    // the wordmark on the start screen's line (SetupWordmark),
+                    // the parts 24 apart, the foot at least that under them
+                    // and 24 from the bottom (space-4)
+                    .padding(start = side, end = side, top = 11.dp, bottom = Space.space4),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.space4), content = top)
                 Column(Modifier.padding(top = Space.space4), content = foot)
             }
         }
+    }
+}
+
+/**
+ * The wordmark where the start screen's top row has it (Ready: 11 dp down, in the middle of the
+ * model button's 40), so that it stays where it is as setup gives way to the start screen: 24 dp
+ * down, setup's had sat 3 dp lower (the Robolectric shots, setup and ready, 2026-12-21). Its line
+ * ends with the wordmark, so that the parts under it keep their 24.
+ */
+@Composable
+private fun SetupWordmark(onAbout: () -> Unit) {
+    Layout({ WordmarkButton(onAbout) }) { ms, c ->
+        val w = ms[0].measure(c.copy(minHeight = 0))
+        val down = maxOf(0, (40.dp.roundToPx() - w.height) / 2)
+        layout(w.width, down + w.height) { w.place(0, down) }
     }
 }
 
@@ -249,7 +265,7 @@ private fun Choose(
     val legend = stringResource(R.string.setup_legend)
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(stringResource(R.string.setup_title))
             // the languages a part of their own (LanguagesLine's 24), the
             // switch between the recommendation and every model 16 over what
@@ -429,7 +445,7 @@ private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: Setup
     val paused = d.step == "paused"
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(
                 if (of == null && d.name == Speakers.offer?.name) {
                     stringResource(R.string.download_title_speakers)
@@ -523,7 +539,7 @@ private fun Failed(download: Download, a: SetupActions) {
     val done = if (d.total > 0) d.got.toDouble() / d.total else 0.0
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(words(res, d.problem?.key, d.problem?.host ?: ""))
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Bar(done, stopped = true, stringResource(R.string.download_bar_stopped))
@@ -647,7 +663,7 @@ private fun Copying(c: Copy, a: SetupActions) {
     val done = if (c.checking) 1.0 else if (c.total > 0) c.got.toDouble() / c.total else 0.0
     Screen(
         top = {
-            WordmarkButton(a.about)
+            SetupWordmark(a.about)
             Intro(stringResource(R.string.copy_title), c.name)
             Column(
                 Modifier.padding(top = 8.dp),

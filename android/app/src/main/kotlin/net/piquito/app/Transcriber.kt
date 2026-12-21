@@ -165,7 +165,10 @@ object Transcriber {
      */
     var resume by mutableStateOf<Uri?>(null)
 
-    /** The model that made it, its catalog name or its file's (Engine.transcribe's model). */
+    /**
+     * The model that made it, its catalog name or its file's (Engine.transcribe's model); while it
+     * is transcribed, the one it runs with (runs), from its first moment.
+     */
     var model by mutableStateOf("")
     /**
      * Whether it was written clean (writtenClean): its stats and Earlier versions say so, and
@@ -378,6 +381,13 @@ object Transcriber {
     }
 
     private fun key(u: Models.Use) = u.file.path + (u.graph?.let { " " + it.path } ?: "")
+
+    /**
+     * What a run with chosen transcribes with (pick), as Engine.transcribe names it when it is
+     * done: its catalog name, or its file's path for one's own.
+     */
+    fun runs(context: Context, chosen: String?): String? =
+        pick(context, chosen)?.let { it.offer?.name ?: it.file.path }
 
     /**
      * The file of the model loaded, which a transcription running uses, whichever is in use now.

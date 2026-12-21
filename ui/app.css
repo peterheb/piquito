@@ -1265,6 +1265,17 @@ html[data-side] .pk-side {
   padding: 15px 16px 16px 20px;
   border-right: 1px solid var(--sunk);
 }
+/* the wordmark on the model menu's line, the 32 of a button (.pk-btn),
+   alone on it too: where the Speakers switch and the menu went under it on
+   the start screen, its line was its own 20 and it sat 6 px higher than
+   beside a transcript, where the menu fits beside it (the harness,
+   ypos-1221.js, 2026-12-21); the line under it 16 from its letters still */
+html[data-side] .pk-side > .pk-spread {
+  row-gap: 10px;
+}
+html[data-side] .pk-side > .pk-spread > button.pk-wm {
+  margin-block: 2px;
+}
 html[data-side] .pk-recent {
   flex: 1 1 auto;
 }
