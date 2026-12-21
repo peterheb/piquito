@@ -5401,6 +5401,46 @@ function inSight(el) {
   return r.bottom > box.top + (lifted ? lifted.cover : 0) && r.top < box.bottom;
 }
 
+/* The playing row brought into sight, its middle a third of the way down
+   the rows in sight (under the strip where it is over them, as inSight has
+   it): a listener reads ahead, and the rows' middle sits below the
+   window's, under the strip, the speakers and Find, so a row centred in
+   them looked low in the window (rc2 centred it). A row taller than two
+   thirds of them comes to their top. Where the strip is over the rows it
+   goes up as they scroll (liftTo), so the top of the rows in sight depends
+   on where the scroll lands: the landing is found by halves, since the row
+   rises a pixel for each pixel scrolled and its goal by at most that. */
+function bringRow(seg, behavior) {
+  // a row Only matches hides has no box: its rect is all zeros, which put
+  // the row at the rows' top and scrolled there; it stays where it is, as
+  // scrollIntoView left it
+  if (!seg.getClientRects().length) return;
+  const tr = $("transcript"),
+    box = tr.getBoundingClientRect(),
+    r = seg.getBoundingClientRect(),
+    // the row's top in the rows, and the rows' height in the window
+    at = r.top - box.top + tr.scrollTop,
+    h = box.height;
+  // how much of the rows the strip covers at a scroll of y (liftTo)
+  const cover = (y) =>
+    lifted
+      ? lifted.h - Math.min(Math.max(y, 0), lifted.most, lifted.cap ?? Infinity)
+      : 0;
+  // how far the row's top would be under where it should be, at y
+  const off = (y) => {
+    const c = cover(y);
+    return at - y - Math.max(c, c + (h - c) / 3 - r.height / 2);
+  };
+  let lo = -h,
+    hi = tr.scrollHeight;
+  for (let k = 0; k < 40 && hi - lo > 0.5; k++) {
+    const mid = (lo + hi) / 2;
+    if (off(mid) > 0) lo = mid;
+    else hi = mid;
+  }
+  tr.scrollTo({ top: Math.max(0, hi), behavior });
+}
+
 /* last index whose start is at or before t, or -1 */
 function at(list, t) {
   let lo = 0,
@@ -5497,12 +5537,8 @@ function showTime(t, follow = false) {
     if (curSeg) curSeg.classList.remove("is-current");
     if (seg) {
       seg.classList.add("is-current");
-      // in the middle, the words to come in sight as well as those gone
       if (along)
-        seg.scrollIntoView({
-          block: "center",
-          behavior: follow === "smooth" && !calm.matches ? "smooth" : "auto",
-        });
+        bringRow(seg, follow === "smooth" && !calm.matches ? "smooth" : "auto");
     }
     curSeg = seg;
     if (playing && !$("transcript").contains(document.activeElement)) {
@@ -5562,11 +5598,7 @@ function nowBtn() {
   b.hidden = false;
 }
 $("nowbtn").addEventListener("click", () => {
-  if (curSeg)
-    curSeg.scrollIntoView({
-      block: "center",
-      behavior: calm.matches ? "auto" : "smooth",
-    });
+  if (curSeg) bringRow(curSeg, calm.matches ? "auto" : "smooth");
 });
 // above a toast while one shows, wherever it is shown and hidden from
 new MutationObserver(() =>
