@@ -149,7 +149,13 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   starts a measurement. The answer is kept in `models/speeds.json` under the
   engine's version, CPU backend, the GPU the probe measures on (libpiquito's
   pk_probe_gpu_info, CUDA's or Vulkan's) and logical CPUs, and measured
-  again only when one of those changes. It is published once, whole (the
+  again only when one of those changes. Not the GPU's free memory, which
+  decides which models fit it but moves from launch to launch (a GB10's
+  vLLM worker leaves about 9.2 GB, and that moves): the file keeps the
+  measurement from before that fit too, and after adopt each launch fits
+  it again against the bytes free then, by the library's rule, the
+  runtime's (pk_probe_apply_gpu), publishing anew only where a model moves
+  between GPU and CPU. It is published once, whole (the
   GPU's where one is measured), and every open list ranks again: the
   desktop's on main.rs's "speeds" event, the phones' when the count
   (Engine.speeds, pkapp_speeds) has moved, which they look at after the

@@ -12,15 +12,24 @@
 //! measures on (engine::probe_gpu) and the logical CPUs. A later start with
 //! the same four reads it back rather than measuring again, so the lists do
 //! not move with the probe's run-to-run spread (about 15% on a Mac in use).
+//! Not the GPU's free memory, which decides which models fit it (core/
+//! probe.h, pk_probe_apply_gpu) but moves from launch to launch with what
+//! else holds the GPU (a GB10's vLLM worker leaves about 9.2 GB, and that
+//! moves): a key holding it would almost never match. The answer is kept
+//! from before that fit too (Basis), and measure fits it again against the
+//! bytes free then, as the runtime does when it opens a model.
 //!
 //! Two ways in. load, which a list's ranking calls (main.rs's ranked,
 //! android.rs's Engine.ranked, ios.rs's pkapp_ranked), only reads the kept
-//! answer back. measure, which runs once a launch on the thread that gave
-//! the models folder its records (editions::adopt), measures where nothing
-//! kept holds: after those records, so that it times a CPU nothing else of
-//! the app's is using, and never on a thread that draws a window. Each
-//! answer is made speeds()' once, whole: the GPU's where one is measured,
-//! never the CPU's alone first. Each one counts (generation) and is told
+//! answer back, as it was last fitted. measure, which runs once a launch on
+//! the thread that gave the models folder its records (editions::adopt),
+//! fits a kept answer again against the GPU's free bytes and publishes it
+//! anew only where a model moves between GPU and CPU, and measures where
+//! nothing kept holds: after those records, so that it times a CPU nothing
+//! else of the app's is using, and never on a thread that draws a window.
+//! Each answer is made speeds()' once, whole: the GPU's where one is
+//! measured, never the CPU's alone first. Each one counts (generation) and
+//! is told
 //! (on_publish: main.rs's "speeds" event), so that a list ranked before it
 //! is ranked again; Android and iOS compare the count when a model list
 //! opens and when the app comes back. Until then, and where the probe
@@ -53,9 +62,9 @@ struct RawEst {
     runs_well: c_int,
 }
 
-/// pk_probe_rates, field for field
+/// pk_probe_rates, field for field; kept as it is in speeds.json (Basis)
 #[repr(C)]
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 struct RawRates {
     q8_gmac_s: f64,
     att_gfmac_s: f64,
@@ -94,7 +103,7 @@ extern "C" {
         err: *mut c_char,
         errlen: usize,
     ) -> c_int;
-    fn pk_probe_gpu(r: *mut RawResult) -> c_int;
+    fn pk_probe_apply_gpu(r: *mut RawResult, gi: *const engine::RawGpu, vram_bytes: u64);
     fn pk_probe_result_size() -> usize;
 }
 
@@ -107,12 +116,86 @@ fn same_layout() -> bool {
     size == std::mem::size_of::<RawResult>()
 }
 
-/// What the probe measured, as kept in speeds.json: under what (key), and
-/// each transcriber's speed.
-#[derive(Serialize, Deserialize)]
+/// What the probe measured, as kept in speeds.json: under what (key), each
+/// transcriber's speed as last fitted to the GPU's free bytes (speeds), the
+/// models that fit put on the GPU (on_gpu), and what that fit was made from
+/// (basis), which measure fits again at each launch.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 struct Kept {
     key: String,
     speeds: Vec<Probed>,
+    on_gpu: Vec<String>,
+    basis: Basis,
+}
+
+/// What pk_probe_apply_gpu reads of a CPU-probed result and its GPU (core/
+/// probe.h): each estimate's model, cpu_x and decoder, the kernel rates,
+/// and the GPU as pk_probe_gpu_info gave it, none where it gave none. It
+/// rebuilds the result from these and fits it again (fit); the GPU's rate
+/// stays the one measured, so a speed moves only where a model does.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+struct Basis {
+    cpu: Vec<CpuEst>,
+    rates: RawRates,
+    gpu: Option<KeptGpu>,
+}
+
+/// An estimate as Basis keeps it
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+struct CpuEst {
+    model: String,
+    cpu_x: f64,
+    decoder: f64,
+}
+
+/// pk_gpu_info as Basis keeps it, field for field
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+struct KeptGpu {
+    status: i32,
+    api: String,
+    device: String,
+    driver: String,
+    tier: String,
+    reason: String,
+    gpu_gmac: f64,
+    cpu_gmac: f64,
+    exact: i32,
+    asr: i32,
+    diar: i32,
+}
+
+impl KeptGpu {
+    fn of(g: &engine::RawGpu) -> KeptGpu {
+        KeptGpu {
+            status: g.status,
+            api: engine::c_text(&g.api),
+            device: engine::c_text(&g.device),
+            driver: engine::c_text(&g.driver),
+            tier: engine::c_text(&g.tier),
+            reason: engine::c_text(&g.reason),
+            gpu_gmac: g.gpu_gmac,
+            cpu_gmac: g.cpu_gmac,
+            exact: g.exact,
+            asr: g.asr,
+            diar: g.diar,
+        }
+    }
+
+    fn raw(&self) -> engine::RawGpu {
+        let mut g: engine::RawGpu = unsafe { std::mem::zeroed() };
+        g.status = self.status;
+        engine::put_c_text(&mut g.api, &self.api);
+        engine::put_c_text(&mut g.device, &self.device);
+        engine::put_c_text(&mut g.driver, &self.driver);
+        engine::put_c_text(&mut g.tier, &self.tier);
+        engine::put_c_text(&mut g.reason, &self.reason);
+        g.gpu_gmac = self.gpu_gmac;
+        g.cpu_gmac = self.cpu_gmac;
+        g.exact = self.exact;
+        g.asr = self.asr;
+        g.diar = self.diar;
+        g
+    }
 }
 
 /// The speeds measured in this run of the app, or read back: empty until then.
@@ -186,10 +269,18 @@ fn key() -> &'static str {
     })
 }
 
-/// The speeds kept in dir, where they hold for this device as it is (key)
-fn kept(dir: &Path) -> Option<Vec<Probed>> {
+/// What is kept in dir, where it holds for this device as it is (key)
+fn kept(dir: &Path) -> Option<Kept> {
     let k: Kept = serde_json::from_slice(&std::fs::read(kept_in(dir)).ok()?).ok()?;
-    (k.key == key() && !k.speeds.is_empty()).then_some(k.speeds)
+    (k.key == key() && !k.speeds.is_empty()).then_some(k)
+}
+
+/// k written to dir's speeds.json
+fn keep(dir: &Path, k: &Kept) {
+    let _ = std::fs::create_dir_all(dir);
+    if let Ok(b) = serde_json::to_vec_pretty(k) {
+        let _ = std::fs::write(kept_in(dir), b);
+    }
 }
 
 /// For each models folder, whether load found its kept answer
@@ -222,8 +313,8 @@ fn load_if(dir: &Path, same: bool) -> bool {
         return found;
     }
     let found = match kept(dir) {
-        Some(speeds) => {
-            publish(speeds);
+        Some(k) => {
+            publish(k.speeds);
             true
         }
         None => false,
@@ -247,11 +338,11 @@ fn speeds_of(r: &RawResult) -> Vec<Probed> {
         .collect()
 }
 
-/// The probe's estimates here, measured: the CPU's, then, where the probe
-/// measures a GPU (engine::probe_gpu), the GPU's over them, as core/probe.h
-/// advises. None where the probe fails, or where this side's RawResult is
-/// not the library's (same_layout).
-fn measured() -> Option<Vec<Probed>> {
+/// The probe's CPU estimates here, measured, with the GPU it measures a
+/// transcriber on (engine::probe_gpu_raw), as fit takes them. None where
+/// the probe fails, or where this side's RawResult is not the library's
+/// (same_layout).
+fn measured() -> Option<Basis> {
     if !same_layout() {
         return None;
     }
@@ -260,25 +351,83 @@ fn measured() -> Option<Vec<Probed>> {
     if unsafe { pk_probe(0, 0, &mut *r, err.as_mut_ptr(), err.len()) } != 0 {
         return None;
     }
-    let cpu = speeds_of(&r);
-    if cpu.is_empty() {
+    let n = (r.n.max(0) as usize).min(MAX);
+    let cpu: Vec<CpuEst> = r.est[..n]
+        .iter()
+        .filter(|e| !e.model.is_null())
+        .map(|e| CpuEst {
+            model: unsafe { CStr::from_ptr(e.model) }
+                .to_string_lossy()
+                .into_owned(),
+            cpu_x: e.cpu_x,
+            decoder: e.decoder,
+        })
+        .collect();
+    if speeds_of(&r).is_empty() {
         return None;
     }
-    if !engine::probe_gpu().0 {
-        return Some(cpu);
+    let (on, g, _) = engine::probe_gpu_raw();
+    Some(Basis {
+        cpu,
+        rates: r.rates,
+        gpu: on.then(|| KeptGpu::of(&g)),
+    })
+}
+
+/// b's speeds where the GPU has free bytes free, and the models that fit
+/// it put on it: b's result rebuilt and fitted by the library's own rule
+/// (pk_probe_apply_gpu, the runtime's: the weights and headroom against
+/// 85% of the free bytes, per API and tier), the CPU's estimates alone
+/// where b has no GPU. None where this side's RawResult is not the
+/// library's (same_layout).
+fn fit(b: &Basis, free: u64) -> Option<(Vec<Probed>, Vec<String>)> {
+    if !same_layout() {
+        return None;
     }
-    unsafe { pk_probe_gpu(&mut *r) };
-    let gpu = speeds_of(&r);
-    Some(if gpu.is_empty() { cpu } else { gpu })
+    let names: Vec<std::ffi::CString> = b
+        .cpu
+        .iter()
+        .take(MAX)
+        .map(|e| std::ffi::CString::new(e.model.as_str()).ok())
+        .collect::<Option<_>>()?;
+    let mut r: Box<RawResult> = Box::new(unsafe { std::mem::zeroed() });
+    for (i, (e, name)) in b.cpu.iter().zip(&names).enumerate() {
+        r.est[i].model = name.as_ptr();
+        r.est[i].cpu_x = e.cpu_x;
+        r.est[i].x = e.cpu_x;
+        r.est[i].decoder = e.decoder;
+    }
+    r.n = names.len() as c_int;
+    r.rates = b.rates;
+    if let Some(g) = &b.gpu {
+        let g = g.raw();
+        unsafe { pk_probe_apply_gpu(&mut *r, &g, free) };
+    }
+    let speeds = speeds_of(&r);
+    let on_gpu = r.est[..names.len()]
+        .iter()
+        .zip(&names)
+        .filter(|(e, _)| e.gpu_x > 0.0)
+        .map(|(_, n)| n.to_string_lossy().into_owned())
+        .collect();
+    // the estimates point into names until here
+    drop(names);
+    Some((speeds, on_gpu))
 }
 
 /// The probe's speeds for dir, the models folder, made speeds()' answer
-/// once a run: its kept answer where one holds (load), else measured
-/// (measured) and kept. On the caller's thread, which is the one that gave
-/// the folder its records (editions::adopt) and so never one that draws a
-/// window: the measurement comes after them and nothing of the app's runs
-/// beside it. Nothing where the probe fails.
+/// once a run: its kept answer where one holds (load), fitted again against
+/// the bytes the GPU has free now, else measured (measured), fitted and
+/// kept. On the caller's thread, which is the one that gave the folder its
+/// records (editions::adopt) and so never one that draws a window: the
+/// measurement comes after them and nothing of the app's runs beside it.
+/// Nothing where the probe fails.
 pub fn measure(dir: &Path) {
+    measure_with(dir, &|| engine::probe_gpu_raw().2)
+}
+
+/// measure, where free reads the bytes the GPU has free now
+fn measure_with(dir: &Path, free: &dyn Fn() -> u64) {
     static DONE: OnceLock<Mutex<Vec<PathBuf>>> = OnceLock::new();
     {
         let Ok(mut done) = DONE.get_or_init(|| Mutex::new(Vec::new())).lock() else {
@@ -290,19 +439,56 @@ pub fn measure(dir: &Path) {
         done.push(dir.to_path_buf());
     }
     if load(dir) {
+        if let Some(k) = kept(dir) {
+            refit(dir, k, free);
+        }
         return;
     }
-    let Some(speeds) = measured() else {
+    let Some(basis) = measured() else {
         return;
     };
-    publish(speeds.clone());
-    let _ = std::fs::create_dir_all(dir);
-    if let Ok(b) = serde_json::to_vec_pretty(&Kept {
-        key: key().to_string(),
-        speeds,
-    }) {
-        let _ = std::fs::write(kept_in(dir), b);
+    let bytes = if basis.gpu.is_some() { free() } else { 0 };
+    let Some((speeds, on_gpu)) = fit(&basis, bytes) else {
+        return;
+    };
+    if speeds.is_empty() {
+        return;
     }
+    publish(speeds.clone());
+    keep(
+        dir,
+        &Kept {
+            key: key().to_string(),
+            speeds,
+            on_gpu,
+            basis,
+        },
+    );
+}
+
+/// k, read back and published as it was last fitted (load), fitted again
+/// against the bytes the GPU has free now, as the runtime decides when it
+/// opens a model: published anew, and kept, only where a model has moved
+/// between GPU and CPU. Without a GPU nothing can move.
+fn refit(dir: &Path, k: Kept, free: &dyn Fn() -> u64) {
+    if k.basis.gpu.is_none() {
+        return;
+    }
+    let Some((speeds, on_gpu)) = fit(&k.basis, free()) else {
+        return;
+    };
+    if on_gpu == k.on_gpu || speeds.is_empty() {
+        return;
+    }
+    publish(speeds.clone());
+    keep(
+        dir,
+        &Kept {
+            speeds,
+            on_gpu,
+            ..k
+        },
+    );
 }
 
 #[cfg(test)]
@@ -324,6 +510,29 @@ mod tests {
     fn serial() -> std::sync::MutexGuard<'static, ()> {
         static ONE: Mutex<()> = Mutex::new(());
         ONE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// A kept answer of one model's speed, x, no measurement gives, with no
+    /// GPU: what load reads back as it is
+    fn marked(x: f64) -> Kept {
+        let speeds = vec![Probed {
+            model: "parakeet-ultra".into(),
+            x,
+        }];
+        Kept {
+            key: key().to_string(),
+            speeds,
+            on_gpu: vec![],
+            basis: Basis {
+                cpu: vec![CpuEst {
+                    model: "parakeet-ultra".into(),
+                    cpu_x: x,
+                    decoder: 0.0,
+                }],
+                rates: unsafe { std::mem::zeroed() },
+                gpu: None,
+            },
+        }
     }
 
     fn folder(name: &str) -> PathBuf {
@@ -375,13 +584,7 @@ mod tests {
     fn an_early_list_reads_the_kept_speeds_without_measuring() {
         let _one = serial();
         let dir = folder("early");
-        let marked = Kept {
-            key: key().to_string(),
-            speeds: vec![Probed {
-                model: "parakeet-ultra".into(),
-                x: 1.5,
-            }],
-        };
+        let marked = marked(1.5);
         std::fs::write(kept_in(&dir), serde_json::to_vec(&marked).unwrap()).unwrap();
         let before = generation();
         assert!(load(&dir));
@@ -420,19 +623,90 @@ mod tests {
     fn a_different_layout_reads_nothing_back() {
         let _one = serial();
         let dir = folder("layout");
-        let marked = Kept {
-            key: key().to_string(),
-            speeds: vec![Probed {
-                model: "parakeet-ultra".into(),
-                x: 0.25, // a mark no other test publishes
-            }],
-        };
+        // a mark no other test publishes
+        let marked = marked(0.25);
         std::fs::write(kept_in(&dir), serde_json::to_vec(&marked).unwrap()).unwrap();
         let before = generation();
         assert!(!load_if(&dir, false));
         assert_eq!(generation(), before);
         assert_ne!(speeds(), marked.speeds);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A kept answer measured on a GPU is fitted again after the records
+    /// against the bytes free then, as the runtime decides when it opens a
+    /// model: with the bytes it was fitted against nothing moves and the
+    /// count stays put; with less, the 2B (2136 MiB on a Tier 2 GPU, past
+    /// 85% of 2 GiB; probecheck's 3c) goes back to its CPU speed, Ultra and
+    /// nano stay on the GPU, the answer is published once more and kept.
+    /// This device's CPU estimates, a made-up Tier 2 Vulkan GPU's rate.
+    #[test]
+    fn a_kept_answer_is_fitted_again_to_the_free_memory() {
+        let _one = serial();
+        let mut basis = measured().expect("the probe measures here");
+        basis.gpu = Some(KeptGpu {
+            status: 3, // PK_GPU_ACTIVE
+            api: "vulkan".into(),
+            device: "a discrete GPU".into(),
+            driver: "Vulkan 1.4 (discrete)".into(),
+            tier: "tier2-q8 (dot4x8, exact)".into(),
+            reason: String::new(),
+            gpu_gmac: 20000.0,
+            cpu_gmac: 0.0,
+            exact: 1,
+            asr: 1,
+            diar: 1,
+        });
+        const MIB: u64 = 1 << 20;
+        let (fitted, on_gpu) = fit(&basis, 3072 * MIB).unwrap();
+        for m in [
+            "parakeet-ultra",
+            "cohere-transcribe-2.0-nano",
+            "cohere-transcribe-2.0",
+        ] {
+            assert!(on_gpu.iter().any(|g| g == m), "{m} fits 3 GiB: {on_gpu:?}");
+        }
+        let k = Kept {
+            key: key().to_string(),
+            speeds: fitted,
+            on_gpu,
+            basis,
+        };
+        let x_of = |v: &[Probed], m: &str| v.iter().find(|p| p.model == m).map(|p| p.x);
+
+        let same = folder("refit-same");
+        keep(&same, &k);
+        assert!(load(&same), "the kept answer reads back");
+        let before = generation();
+        measure_with(&same, &|| 3072 * MIB);
+        assert_eq!(generation(), before, "nothing moved");
+        assert_eq!(speeds(), k.speeds);
+        assert_eq!(kept(&same).unwrap(), k);
+        let _ = std::fs::remove_dir_all(&same);
+
+        let less = folder("refit-less");
+        keep(&less, &k);
+        assert!(load(&less));
+        let before = generation();
+        measure_with(&less, &|| 2048 * MIB);
+        assert_eq!(generation(), before + 1, "the 2B moved");
+        let now = speeds();
+        let b2 = k
+            .basis
+            .cpu
+            .iter()
+            .find(|e| e.model == "cohere-transcribe-2.0")
+            .unwrap();
+        assert_eq!(x_of(&now, "cohere-transcribe-2.0"), Some(b2.cpu_x));
+        for m in ["parakeet-ultra", "cohere-transcribe-2.0-nano"] {
+            assert_eq!(x_of(&now, m), x_of(&k.speeds, m), "{m} stays on the GPU");
+        }
+        let again = kept(&less).unwrap();
+        assert_eq!(again.speeds, now);
+        assert!(!again.on_gpu.iter().any(|g| g == "cohere-transcribe-2.0"));
+        assert!(again.on_gpu.iter().any(|g| g == "parakeet-ultra"));
+        assert_eq!(again.basis, k.basis, "the measurement is kept as it was");
+        let _ = std::fs::remove_dir_all(&less);
     }
 
     /// on_publish's listener hears each answer
