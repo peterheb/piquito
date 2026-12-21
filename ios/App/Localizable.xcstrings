@@ -161,6 +161,53 @@
         }
       }
     },
+    "add_all_here_computer": {
+      "extractionState": "manual",
+      "comment": "the desktop's manage.add_all_here",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this computer."
+          }
+        }
+      }
+    },
+    "add_all_here_ios": {
+      "extractionState": "manual",
+      "comment": "Add a model, in place of its list, where every model Piquito offers is on the device already (Android's add_all_here_phone); %1$s is \"iPhone\" or \"iPad\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this %1$@."
+          }
+        }
+      }
+    },
+    "add_all_here_phone": {
+      "extractionState": "manual",
+      "comment": "Add a model, in place of its list, where every model Piquito offers is on the device already",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this phone."
+          }
+        }
+      }
+    },
+    "add_all_here_tablet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Every model Piquito offers is on this tablet."
+          }
+        }
+      }
+    },
     "add_have_langs_computer": {
       "extractionState": "manual",
       "comment": "the desktop's manage.add_have_langs",
@@ -2004,18 +2051,6 @@
         }
       }
     },
-    "models_here_ios": {
-      "extractionState": "manual",
-      "comment": "in place of a model's size, where it is on the device; %1$s is \"iPhone\" or \"iPad\" (Android's models_kept_phone)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this %1$@"
-          }
-        }
-      }
-    },
     "models_how": {
       "extractionState": "manual",
       "comment": "a link under a list of models, and the title of the sheet it opens; the desktop's models.how",
@@ -2083,42 +2118,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers."
-          }
-        }
-      }
-    },
-    "models_kept_computer": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this computer"
-          }
-        }
-      }
-    },
-    "models_kept_phone": {
-      "extractionState": "manual",
-      "comment": "under a model whose family has another size; %1$s is the other's name, \"Cohere 2B\"; the desktop's models.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this phone"
-          }
-        }
-      }
-    },
-    "models_kept_tablet": {
-      "extractionState": "manual",
-      "comment": "the desktop's models.kept",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this tablet"
           }
         }
       }
