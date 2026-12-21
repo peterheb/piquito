@@ -452,7 +452,9 @@ private struct Header: View {
 
 /// Under a finished transcript's name, its language (the mocks' "English"),
 /// a menu: Transcribe again, the whole recording with another model (Again),
-/// and where it has them, its earlier versions (VersionsSheet). The language
+/// and under it, where Transcribe again replaced the transcript, its versions,
+/// the one shown checked, each its model and a line under it (versionRows;
+/// the desktop's name menu, app.js nameMenu). The language
 /// stays on screen because a wrong one is the likeliest bad transcript and
 /// the menu mends it; the model is in the stats under the transcript, since
 /// most people never change it. A model of one language
@@ -471,7 +473,29 @@ private struct Made: View {
         Menu {
             Button(L("redo_title")) { s.again = Again.Open(mark: nil) }
             if !t.earlier.isEmpty {
-                Button(L("versions_title")) { s.versions = true }
+                Section {
+                    // toggles, as the model menu's (Setup): the check in the
+                    // menu's own column at every text size, and a subtitle
+                    ForEach(versionRows()) { v in
+                        Toggle(
+                            isOn: Binding(
+                                get: { v.now },
+                                set: { _ in
+                                    guard !v.now else { return }
+                                    Task {
+                                        do {
+                                            try await t.useVersion(v.n)
+                                        } catch {
+                                            s.say(error.localizedDescription, err: true)
+                                        }
+                                    }
+                                })
+                        ) {
+                            Text(v.title)
+                            Text(v.line)
+                        }
+                    }
+                }
             }
         } label: {
             HStack(spacing: 4) {

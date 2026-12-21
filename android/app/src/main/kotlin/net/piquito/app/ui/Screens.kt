@@ -911,8 +911,12 @@ class WorkActions(
      * Try another model, its passage first; null where the screen offers none
      */
     val again: ((Mark?) -> Unit)? = null,
-    /** Earlier versions, where Transcribe again has replaced the transcript; null for none */
-    val versions: (() -> Unit)? = null,
+    /**
+     * The transcript's versions, where Transcribe again has replaced it (versionRows), listed in
+     * its menu; none for none. useVersion shows earlier version n in the one shown's place.
+     */
+    val versions: List<VersionRow> = emptyList(),
+    val useVersion: (Int) -> Unit = {},
 )
 
 /** The formats Share offers, the desktop's Save as's, in its order. */
@@ -1447,9 +1451,10 @@ private fun SpeakersLine(
 
 /**
  * Under a finished transcript's name, its language, a menu: Transcribe again with the whole
- * recording, and Earlier versions where it replaced one (iOS: Made; the desktop's Transcribe again…
- * and name menu, app.js versionsMenu). The language stays on screen because a wrong one is the
- * likeliest bad transcript and this menu mends it; the model is in the stats under the transcript.
+ * recording, and under a line the transcript's versions where it replaced one, the one shown
+ * checked, each a choice of two lines (iOS: Made; the desktop's name menu, app.js nameMenu). The
+ * language stays on screen because a wrong one is the likeliest bad transcript and this menu mends
+ * it; the model is in the stats under the transcript.
  */
 @Composable
 private fun Made(words: String, said: String, a: WorkActions) {
@@ -1472,10 +1477,27 @@ private fun Made(words: String, said: String, a: WorkActions) {
                 open = false
                 again(null)
             }
-            a.versions?.let { v ->
-                Item(stringResource(R.string.versions_title), null) {
+            if (a.versions.isNotEmpty()) {
+                MenuLine()
+                for (v in a.versions) Item(
+                    v.title,
+                    null,
+                    hint =
+                        if (v.now) {
+                            {
+                                Icon(
+                                    Icons.check,
+                                    null,
+                                    tint = p.ink,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        } else null,
+                    selected = v.now,
+                    note = AnnotatedString(v.line),
+                ) {
                     open = false
-                    v()
+                    if (!v.now) a.useVersion(v.n)
                 }
             }
         }

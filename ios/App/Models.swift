@@ -183,7 +183,7 @@ final class Models {
     /// own or retired, else its file's without .pkf (app.js, nameOfModel):
     /// a file of the person's own by its name, whatever it holds.
     func labelOf(_ name: String) -> String {
-        if let o = offer(name) ?? retired.first(where: { $0.name == name }) { return label(o.key) }
+        if let o = offer(name) ?? retired.first(where: { $0.name == name }) { return label(o) }
         let file = (name as NSString).lastPathComponent
         return (file as NSString).deletingPathExtension.isEmpty
             ? file : (file as NSString).deletingPathExtension

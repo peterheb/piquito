@@ -4782,7 +4782,7 @@
     },
     "versions_now": {
       "extractionState": "manual",
-      "comment": "the desktop's versions.now",
+      "comment": "the transcript's menu, under Transcribe again: its versions, the one shown first; the desktop's versions.now",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -4792,37 +4792,14 @@
         }
       }
     },
-    "versions_passage": {
+    "versions_partly": {
       "extractionState": "manual",
-      "comment": "a version's line for a passage transcribed again: the model, then 3:24 to 4:36; the desktop's versions.passage",
+      "comment": "a version's line where other models transcribed passages of it again: the models, \"Cohere 2B\" or \"Cohere 2B and GigaAM\"; the desktop's versions.partly",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ for %2$@"
-          }
-        }
-      }
-    },
-    "versions_range": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ to %2$@"
-          }
-        }
-      }
-    },
-    "versions_title": {
-      "extractionState": "manual",
-      "comment": "the transcript's menu item and its sheet: the transcripts a Transcribe again replaced",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Earlier versions"
+            "value": "partly by %1$@"
           }
         }
       }

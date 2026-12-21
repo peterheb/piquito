@@ -2573,14 +2573,15 @@ const madeWhen = (secs) =>
     minute: "2-digit",
   });
 
-/* the passages another model heard again in a version, each said so */
-const heardAgain = (passages) =>
-  (passages || []).map((p) =>
-    t("versions.passage", {
-      model: nameOfModel(p.model),
-      range: `${clock(p.start)}\u2013${clock(p.end)}`,
-    }),
-  );
+/* that another model heard passages of a version again, and which: "partly
+   by Cohere 2B". Each passage with its times, "Cohere 2B for 3:24-4:36", made
+   the line under the version's model several times as long as the model's
+   name once two or three were heard again; where they are is the
+   transcript's to show. */
+const heardAgain = (passages) => {
+  const by = [...new Set((passages || []).map((p) => nameOfModel(p.model)))];
+  return by.length ? [t("versions.partly", { models: listOf(by) })] : [];
+};
 
 /* a version's model, and Clean where it was written so (recent.rs, Shown):
    two versions of one model may differ in that alone */
@@ -2591,10 +2592,10 @@ const madeBy = (model, clean) =>
 
 /* Beside a finished transcript's name, its menu: Transcribe again, and
    under it the versions Transcribe again kept, the one shown checked, to
-   switch between (the phones' Made, whose Earlier versions is a sheet of
-   its own). Transcribe again was a button in the header, the widest there,
-   between Copy and Save as, for something done seldom: at 480 px it put
-   Save as past the window's edge, and it left the name less room. */
+   switch between (the phones' Made has them so too). Transcribe again was
+   a button in the header, the widest there, between Copy and Save as, for
+   something done seldom: at 480 px it put Save as past the window's edge,
+   and it left the name less room. */
 function nameMenu(anchor, keys) {
   const f = current();
   if (!f || !f.recentId) return;

@@ -916,6 +916,16 @@ object Models {
 
     private const val V3 = "parakeet-tdt-0.6b-v3"
 
+    /**
+     * A model's name by its catalog name, as the screen gives it (app.js, nameOfModel; iOS's
+     * labelOf): an offer's, the retired v3's, which offers no longer have, else its file's without
+     * .pkf, a file of the person's own.
+     */
+    fun labelOf(res: Resources, name: String, offers: List<Offer>): String =
+        offers.find { it.name == name }?.let { label(res, it) }
+            ?: if (name == V3) res.getString(R.string.catalog_parakeet_v3)
+            else name.substringAfterLast('/').removeSuffix(".pkf")
+
     /** A catalog model's words, as the desktop's window has them (catalog.KEY). */
     fun label(res: Resources, key: String): String =
         res.getString(

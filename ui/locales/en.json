@@ -451,7 +451,7 @@
   "redo.download_go": "Download and transcribe",
   "versions.tip": "Earlier versions",
   "versions.now": "Shown now",
-  "versions.passage": "{model} for {range}",
+  "versions.partly": "partly by {models}",
   "stats.transcribed": "Transcribed by {model} in {time}, {pace}",
   "stats.took": "Took {time}",
 

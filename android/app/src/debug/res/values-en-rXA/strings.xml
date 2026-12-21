@@ -176,10 +176,8 @@
     <string name="redo_go">[Țřąńșčřįbę ····· ·]</string>
     <string name="redo_download_go">[Ďőwńłőąď ąńď țřąńșčřįbę ····· ·]</string>
     <string name="redo_hearing">[Țřąńșčřįbįńg țhę pąșșągę… ····· ·]</string>
-    <string name="versions_title">[Ęąřłįęř vęřșįőńș ····· ·]</string>
     <string name="versions_now">[Șhőwń ńőw ······]</string>
-    <string name="versions_passage">[%1$s főř %2$s ··]</string>
-    <string name="versions_range">[%1$s țő %2$s ·]</string>
+    <string name="versions_partly">[pąřțłý bý %1$s ····· ·]</string>
     <string name="models_downloaded">[Ďőwńłőąďęď ····· ·]</string>
     <string name="models_open_file">[Őpęń ą mőďęł fįłę… ····· ··]</string>
     <string name="models_using">[Űșįńg țhę %1$s mőďęł ····· ·]</string>

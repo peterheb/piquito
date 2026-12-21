@@ -95,7 +95,6 @@ import net.piquito.app.ui.TellApart
 import net.piquito.app.ui.Timebase
 import net.piquito.app.ui.Toast
 import net.piquito.app.ui.UndoToast
-import net.piquito.app.ui.VersionsSheet
 import net.piquito.app.ui.Work
 import net.piquito.app.ui.WorkActions
 import net.piquito.app.ui.byFinger
@@ -108,6 +107,7 @@ import net.piquito.app.ui.pk
 import net.piquito.app.ui.shownRows
 import net.piquito.app.ui.stepped
 import net.piquito.app.ui.turnsOf
+import net.piquito.app.ui.versionRows
 
 /**
  * The settings' file, shared_prefs/pktito.xml: its name before 1.0, kept, as renaming it would lose
@@ -187,11 +187,10 @@ class MainActivity : ComponentActivity() {
     private var adding by mutableStateOf(false)
     /**
      * Transcribe again's sheet, up (againOpen), from a mark (againMark: its passage first) or from
-     * the transcript's menu (null); and Earlier versions' (Again.kt).
+     * the transcript's menu (null).
      */
     private var againOpen by mutableStateOf(false)
     private var againMark by mutableStateOf<Mark?>(null)
-    private var versionsOpen by mutableStateOf(false)
     /**
      * About's version line: the app's, the engine's code for this processor by its name, and the
      * NPU's Hexagon where QNN found one ("69,79,8,1,0" is a V79: Editions.chip), so that a report
@@ -883,8 +882,21 @@ class MainActivity : ComponentActivity() {
                                 else null,
                             versions =
                                 if (t.step == "done" && t.earlier.isNotEmpty())
-                                    ({ versionsOpen = true })
-                                else null,
+                                    versionRows(
+                                        this@MainActivity,
+                                        t.model,
+                                        t.clean,
+                                        t.passages,
+                                        t.earlier,
+                                        Models.offers,
+                                    )
+                                else emptyList(),
+                            useVersion = { n ->
+                                Player.pause(this@MainActivity)
+                                t.useVersion(this@MainActivity, n) { e ->
+                                    if (e != null) toast = failed(e)
+                                }
+                            },
                         ),
                     spk =
                         SpeakersView(
@@ -1139,21 +1151,6 @@ class MainActivity : ComponentActivity() {
                         close = { againOpen = false },
                     ),
                     rank,
-                )
-            if (versionsOpen && t.step == "done" && t.earlier.isNotEmpty())
-                VersionsSheet(
-                    t.model,
-                    t.clean,
-                    t.passages,
-                    t.earlier,
-                    Models.offers,
-                    compact = maxWidth < 600.dp,
-                    onPick = { n ->
-                        versionsOpen = false
-                        Player.pause(this@MainActivity)
-                        t.useVersion(this@MainActivity, n) { e -> if (e != null) toast = failed(e) }
-                    },
-                    onClose = { versionsOpen = false },
                 )
             // Saved speakers, from the Speakers menu, the names' line and the line under them
             if (Voices.showing)
