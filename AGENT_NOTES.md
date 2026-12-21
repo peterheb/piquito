@@ -151,7 +151,10 @@ engine's `core/editions.c`, held to the same tables by `cargo test`:
   model's speed against the fastest model offered for the person's
   languages (`editions::hybrid_bolts`, libpiquito's pk_probe_bolts and its
   tests/hybrid.tsv); "runs well", which the recommendation asks, stays
-  20x on that speed, and so does a row's "slow".
+  20x on that speed, and so does a row's "slow". Between models as
+  accurate, the recommendation takes the one with more of the bolts the
+  list shows, and its reason's "faster" counts them too, so the reason
+  agrees with the bolts beside it.
 
 A download can be paused. One that stops keeps what it has and asks only
 for the rest (an HTTP range request); after a lost connection it tries again

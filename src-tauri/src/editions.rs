@@ -672,13 +672,32 @@ struct Candidate<'a> {
     entry: &'a Entry,
     bytes: u64,
     x: f64,
+    /// bolts', which "runs well" asks
     bolts: u8,
+    /// the bolts the list shows (list_max): the tie-break's
+    shown: u8,
+}
+
+/// The fastest at speed of the models offered for one of languages, the
+/// rows a list draws bolts on, where the probe has run on d (d.probed):
+/// what the bolts the list shows are counted beside (hybrid_bolts). 0 where
+/// it has not, and hybrid_bolts counts as bolts does. libpiquito's
+/// list_max (core/editions.c).
+fn list_max(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> f64 {
+    if d.probed.is_empty() {
+        return 0.0;
+    }
+    catalog
+        .iter()
+        .filter(|e| covers(e, languages) != 0)
+        .map(|e| speed(e, choose(e, d, r), d))
+        .fold(0.0, f64::max)
 }
 
 /// Whether c comes before b in recommend's order: where both run well
-/// (well), the more accurate, then the more bolts; where neither does, the
-/// faster, then the more accurate; then the smaller download, then, one
-/// size, the later released
+/// (well), the more accurate, then the more bolts the list shows; where
+/// neither does, the faster, then the more accurate; then the smaller
+/// download, then, one size, the later released
 fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u64, well: bool) -> bool {
     if !well && c.x != b.x {
         return c.x > b.x;
@@ -687,8 +706,8 @@ fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u64, well: boo
         std::cmp::Ordering::Equal => {}
         o => return o.is_gt(),
     }
-    if well && c.bolts != b.bolts {
-        return c.bolts > b.bolts;
+    if well && c.shown != b.shown {
+        return c.shown > b.shown;
     }
     if !same_size(c.bytes, b.bytes) {
         return c.bytes < b.bytes;
@@ -701,10 +720,12 @@ fn before(c: &Candidate, b: &Candidate, languages: &[&str], want: u64, well: boo
 /// (core/editions.c, whose editions.h has the numbers behind each clause),
 /// which the tests hold this to by libpiquito's own tables. Of the models
 /// offered for the most of the languages (the first language breaking a
-/// tie), those that run well here (RUNS_WELL bolts or more); of those the
-/// most accurate (accuracy), then the most bolts, then the smaller
-/// download, within SAME_SIZE the later released, then the catalog's
-/// first. Where none runs well, the fastest (speed), then the most
+/// tie), those that run well here (RUNS_WELL bolts or more, absolute); of
+/// those the most accurate (accuracy), then the most bolts the list shows
+/// (hybrid_bolts beside list_max, where the probe has run; bolts' where it
+/// has not), so that the reason agrees with the bolts beside it, then the
+/// smaller download, within SAME_SIZE the later released, then the
+/// catalog's first. Where none runs well, the fastest (speed), then the most
 /// accurate, then the same. None where no model is offered for any of
 /// them.
 pub fn recommend<'a, 'l>(
@@ -731,16 +752,19 @@ pub fn recommend<'a, 'l>(
     if want == 0 {
         return None;
     }
+    let max_x = list_max(catalog, languages, d, r);
     let candidates: Vec<Candidate> = catalog
         .iter()
         .filter(|e| covers(e, languages) == want)
         .map(|e| {
             let ed = choose(e, d, r);
+            let x = speed(e, ed, d);
             Candidate {
                 entry: e,
                 bytes: download(e, d, r),
-                x: speed(e, ed, d),
+                x,
                 bolts: bolts(e, ed, d),
+                shown: hybrid_bolts(x, max_x),
             }
         })
         .collect();
@@ -761,8 +785,9 @@ pub fn recommend<'a, 'l>(
     // closest of the others: one as accurate and as fast and larger, one as
     // accurate and slower (left out as slow, or kept), or none (one alike
     // but for its release, same_size, says nothing: Ultra's CPU download is
-    // 256 bytes larger than v3's). Speed is bolts where some run well, and
-    // the times real time where none does.
+    // 256 bytes larger than v3's). Speed is the bolts the list shows where
+    // some run well, so that the reason agrees with the bolts beside it,
+    // and the times real time where none does.
     let others = candidates
         .iter()
         .filter(|c| !std::ptr::eq(c.entry, best.entry));
@@ -770,7 +795,7 @@ pub fn recommend<'a, 'l>(
     for c in others {
         let a = accuracy(c.entry, best.entry, languages, want);
         let slower = if any_well {
-            c.bolts < best.bolts
+            c.shown < best.shown
         } else {
             c.x < best.x
         };
@@ -846,15 +871,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
     let rec_bolts = rec
         .as_ref()
         .map_or(0, |p| bolts(p.entry, choose(p.entry, d, r), d));
-    let max_x = if d.probed.is_empty() {
-        0.0
-    } else {
-        catalog
-            .iter()
-            .filter(|e| covers(e, languages) != 0)
-            .map(|e| speed(e, choose(e, d, r), d))
-            .fold(0.0, f64::max)
-    };
+    let max_x = list_max(catalog, languages, d, r);
     let mut list: Vec<(&Entry, u64, Ranked)> = catalog
         .iter()
         .map(|e| {
@@ -878,11 +895,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
             let rec = rec.as_ref().filter(|p| std::ptr::eq(p.entry, e));
             let ed = choose(e, d, r);
             let bolts = bolts(e, ed, d);
-            let shown = if d.probed.is_empty() {
-                bolts
-            } else {
-                hybrid_bolts(speed(e, ed, d), max_x)
-            };
+            let shown = hybrid_bolts(speed(e, ed, d), max_x);
             let covers = covers(e, languages);
             let ranked = Ranked {
                 name: e.name,

@@ -82,6 +82,16 @@ extern "C" {
         errlen: usize,
     ) -> c_int;
     fn pk_probe_gpu(r: *mut RawResult) -> c_int;
+    fn pk_probe_result_size() -> usize;
+}
+
+/// Whether RawResult is pk_probe_result's size as the vendored libpiquito
+/// was built (pk_probe_result_size): a field added to one and not the other
+/// would have pk_probe write past this side's struct, so run skips the
+/// probe where they differ, and a test holds them equal.
+fn same_layout() -> bool {
+    let size = unsafe { pk_probe_result_size() };
+    size == std::mem::size_of::<RawResult>()
 }
 
 /// What the probe measured, as kept in speeds.json: under what (key), and
@@ -163,7 +173,8 @@ pub fn start(dir: &Path) {
 /// its kept answer where that holds for this device as it is (key), else
 /// measured, the CPU's first and then, where a transcriber is given the
 /// GPU, the GPU's, as core/probe.h advises, and kept. Nothing where the
-/// probe fails.
+/// probe fails, or where this side's RawResult is not the library's
+/// (same_layout).
 fn run(dir: &Path) {
     let key = key();
     let kept: Option<Kept> = std::fs::read(kept_in(dir))
@@ -171,6 +182,9 @@ fn run(dir: &Path) {
         .and_then(|b| serde_json::from_slice(&b).ok());
     if let Some(k) = kept.filter(|k| k.key == key && !k.speeds.is_empty()) {
         set(k.speeds);
+        return;
+    }
+    if !same_layout() {
         return;
     }
     let mut r: Box<RawResult> = Box::new(unsafe { std::mem::zeroed() });
@@ -204,6 +218,17 @@ fn run(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// RawResult is pk_probe_result field for field: the same size as the
+    /// vendored libpiquito's, or a field was added on one side only.
+    #[test]
+    fn raw_result_is_the_librarys() {
+        assert_eq!(
+            unsafe { pk_probe_result_size() },
+            std::mem::size_of::<RawResult>()
+        );
+        assert!(same_layout());
+    }
 
     /// The probe measures each catalog transcriber here and keeps the answer
     /// under this device's key; the next run reads it back rather than
