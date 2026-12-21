@@ -40,8 +40,12 @@ char *pkapp_copy_of(uint64_t bytes, const char *sha);
  * "license_url", "source", and "changes" and "notice" where it has them}] */
 char *pkapp_credits(void);
 /* Once a launch, off the main thread: records for files from before 0.9.6,
- * swaps cut short finished */
+ * swaps cut short finished, then the speed probe's answer, read back or
+ * measured */
 void pkapp_adopt(const char *dir);
+/* How many answers the speed probe has given in this run, 0 before the
+ * first: a model list ranked under an older count is ranked again */
+uint64_t pkapp_speeds(void);
 /* A file of name's that URLSession brought, at got, checked and put where it
  * lands with its record: {"path"}, or {"error", "key", "detail"} */
 char *pkapp_land(const char *dir, const char *name, const char *file, const char *got);

@@ -2048,7 +2048,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "**Speed:** How fast it runs on this device."
+            "value": "**Speed:** How fast it runs on this device, relative to the other models on the list."
           }
         }
       }

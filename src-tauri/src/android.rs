@@ -1533,8 +1533,12 @@ pub extern "system" fn Java_net_piquito_app_Engine_ranked<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             let dir = PathBuf::from(dir.try_to_string(env)?);
+            // the speeds the probe kept, where they hold here: read, never
+            // measured, since a list may come before Engine.adopt, which
+            // measures after the records (probe::load)
+            crate::probe::load(&dir);
             let d = match self::device(&device.try_to_string(env)?) {
-                Ok(d) => d,
+                Ok(d) => d.probed(),
                 Err(why) => return throw(env, &why).map(|_| JObject::null()),
             };
             let languages: Vec<String> = match serde_json::from_str(&languages.try_to_string(env)?)
@@ -1569,10 +1573,27 @@ pub extern "system" fn Java_net_piquito_app_Engine_adopt<'a>(
 ) {
     unowned
         .with_env(|env| -> jni::errors::Result<()> {
-            editions::adopt(&PathBuf::from(dir.try_to_string(env)?));
+            let dir = PathBuf::from(dir.try_to_string(env)?);
+            editions::adopt(&dir);
+            // then the speed probe, on this thread (Models.start's, never the
+            // main one), after the records so that it times an idle CPU, and
+            // before Models.start's refresh, which ranks with it
+            // (probe::measure)
+            crate::probe::measure(&dir);
             Ok(())
         })
         .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Engine.speeds(): how many answers the speed probe has given in this run
+/// (probe::generation), 0 before the first. A model list ranked under an
+/// older count is ranked again (MainActivity's Speeds).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_speeds<'a>(
+    _unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+) -> jlong {
+    crate::probe::generation() as jlong
 }
 
 /// Engine.pending(dir, name): whether name has a download that checked and

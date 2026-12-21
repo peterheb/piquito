@@ -133,7 +133,7 @@
   "models.how": "How do I select a model?",
   "models.how_ranked": "How models are ranked:",
   "models.how_accuracy_html": "<b>Accuracy:</b> How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same.",
-  "models.how_speed_html": "<b>Speed:</b> How fast it runs on this device.",
+  "models.how_speed_html": "<b>Speed:</b> How fast it runs on this device, relative to the other models on the list.",
   "models.how_recommended": "The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model.",
   "models.details": "Details",
   "models.released": "Released",

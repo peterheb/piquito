@@ -187,7 +187,7 @@ fun Manage(
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val ranked = remember(langs, offers) { rank(langs) }
+    val ranked = remember(langs, offers, rank) { rank(langs) }
     val ownBytes = remember(own) { own?.length() ?: 0L }
     val rows = buildList {
         for (r in ranked) {
@@ -920,7 +920,7 @@ fun AddModel(
     val res = LocalResources.current
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val list = remember(langs, offers) { rank(langs) }
+    val list = remember(langs, offers, rank) { rank(langs) }
     val offer = { r: Ranked -> offers.find { it.name == r.name } }
     val missing = list.filter { offer(it)?.have == false }
     val here = list.filter { offer(it)?.have == true }

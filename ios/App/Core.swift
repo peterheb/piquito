@@ -244,8 +244,13 @@ enum Core {
     }
 
     /// Once a launch, off the main thread: files from before 0.9.6 given
-    /// their records, swaps cut short finished (editions.rs, adopt).
+    /// their records, swaps cut short finished (editions.rs, adopt), then
+    /// the speed probe's answer, read back or measured (probe.rs, measure).
     static func adopt() { pkapp_adopt(Store.models.path) }
+
+    /// How many answers the speed probe has given in this run (probe.rs,
+    /// generation), 0 before the first: any thread.
+    static func speeds() -> UInt64 { pkapp_speeds() }
 
     /// name's file that URLSession brought, at got: checked against the
     /// catalog's SHA-256 and put where it lands, with its record

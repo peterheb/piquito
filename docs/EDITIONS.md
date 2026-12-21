@@ -222,6 +222,31 @@ On Apple's systems Core ML compiles the new encoder on its first load,
 encoder's compiled copy is the system's to evict, about 1.2 GB each
 (our measurement, 2026-10-31).
 
+## Speeds
+
+The speed probe's answer (`src-tauri/src/probe.rs`) is the core's second
+file in the models folder, `models/speeds.json`: the key it was measured
+under (libpiquito's version, its CPU backend, the logical CPUs), the GPU
+the probe measures a transcriber on (from `pk_probe_gpu_info`: its API,
+device, tier and driver) and each transcriber's speed as times real time.
+`editions::speed` takes it over models.json's figure for a model run from
+its CPU edition; an NPU's edition keeps models.json's. A launch where all
+of those match reads it back rather than probing again, so the lists don't
+move with the probe's run-to-run spread; a new app, a new GPU, driver or
+tier, or a new CPU count measures again. A ranking checks the key alone,
+since asking the GPU wakes its driver (0.35 to 0.39 s on a GB10), so what
+it reads back is provisional until the post-adopt call checks the GPU. The GPU's free memory, which decides which models fit it,
+is not in the key, since it moves from launch to launch with what else
+holds the GPU: the file keeps what the fit was made from (each model's CPU
+estimate, the kernel rates, the GPU's measured rate and tier), and after
+adopt a launch fits it again against the bytes free then
+(`pk_probe_apply_gpu`, the rule the runtime's open uses), publishing anew,
+and keeping, only where a model moves between GPU and CPU. A ranking only
+reads it (`probe::load`); the measurement
+runs after the launch's adopt, on adopt's thread (`probe::measure`), so a
+list the phones rank before adopt doesn't start one while adopt loads
+models. Deleting it is harmless: the next launch measures.
+
 ## Refusals
 
 When an NPU won't run its edition, the core records it in one file,
