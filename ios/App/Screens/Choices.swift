@@ -6,13 +6,11 @@ import SwiftUI
 /// id, then one line of what it does for the person (its dots in each of
 /// their languages, or the languages it covers, given by the caller), and
 /// its details where they are open. The chosen one on the ground in an ink
-/// ring, the others on surface; one that is here, in Add a model, on no
-/// ground in a thin ring, its radio faint, not a choice.
+/// ring, the others on surface.
 struct ModelChoice<Line: View>: View {
     let o: Offer
     var on = false
     var radio = true
-    var here = false
     /// what stands where the size does: the size, or that it is here
     var size: String?
     var open = false
@@ -27,7 +25,7 @@ struct ModelChoice<Line: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 14) {
                 if radio {
-                    ChoiceRadio(on: on).opacity(here ? 0.35 : 1)
+                    ChoiceRadio(on: on)
                         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
                 }
                 VStack(alignment: .leading, spacing: 0) {
@@ -87,13 +85,11 @@ struct ModelChoice<Line: View>: View {
         .padding(.bottom, Space.space3 + 2)
         .background {
             RoundedRectangle(cornerRadius: Radius.radiusUi)
-                .fill(here ? Color.clear : on ? Pk.ground : Pk.surface)
+                .fill(on ? Pk.ground : Pk.surface)
         }
         .overlay {
-            if on && !here {
+            if on {
                 RoundedRectangle(cornerRadius: Radius.radiusUi).strokeBorder(Pk.ink, lineWidth: 2)
-            } else if here {
-                RoundedRectangle(cornerRadius: Radius.radiusUi).strokeBorder(Pk.sunk, lineWidth: 1)
             }
         }
         .contentShape(Rectangle())
@@ -102,7 +98,7 @@ struct ModelChoice<Line: View>: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(
-            here ? [] : on && radio ? [.isButton, .isSelected] : tap != nil ? [.isButton] : []
+            on && radio ? [.isButton, .isSelected] : tap != nil ? [.isButton] : []
         )
         .accessibilityAction { if let tap { tap() } }
     }

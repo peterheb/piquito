@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import java.io.File
 import kotlinx.coroutines.awaitCancellation
 import net.piquito.app.ui.About
+import net.piquito.app.ui.AddModel
 import net.piquito.app.ui.AgainActions
 import net.piquito.app.ui.AgainSheet
 import net.piquito.app.ui.Confirm
@@ -139,23 +140,26 @@ class Shots {
         targets: Boolean = false,
         xa: Boolean = false,
         scale: Float = 1f,
+        /** A window of its own, as Robolectric's qualifiers give it, before the named ones. */
+        screen: String? = null,
         act: (() -> SemanticsNodeInteraction)? = null,
         content: @Composable () -> Unit,
     ) {
         RuntimeEnvironment.setQualifiers(
-            when {
-                tab == 1 -> "w1205dp-h753dp-xhdpi"
-                tab == 2 -> "w753dp-h1205dp-xhdpi"
-                // the least window with the side (MainActivity, sided)
-                tab == 3 -> "w840dp-h480dp-xhdpi"
-                land -> "w1100dp-h760dp-xhdpi"
-                // a phone on its side, the emulator's Pixel 5
-                short -> "w851dp-h393dp-xxhdpi"
-                window -> "w680dp-h800dp-hdpi"
-                wide -> "w840dp-h900dp-xhdpi"
-                narrow -> "w360dp-h780dp-xxhdpi"
-                else -> "w411dp-h891dp-xxhdpi"
-            }
+            screen
+                ?: when {
+                    tab == 1 -> "w1205dp-h753dp-xhdpi"
+                    tab == 2 -> "w753dp-h1205dp-xhdpi"
+                    // the least window with the side (MainActivity, sided)
+                    tab == 3 -> "w840dp-h480dp-xhdpi"
+                    land -> "w1100dp-h760dp-xhdpi"
+                    // a phone on its side, the emulator's Pixel 5
+                    short -> "w851dp-h393dp-xxhdpi"
+                    window -> "w680dp-h800dp-hdpi"
+                    wide -> "w840dp-h900dp-xhdpi"
+                    narrow -> "w360dp-h780dp-xxhdpi"
+                    else -> "w411dp-h891dp-xxhdpi"
+                }
         )
         RuntimeEnvironment.setQualifiers(if (dark) "+night" else "+notnight")
         if (xa) RuntimeEnvironment.setQualifiers("+en-rXA")
@@ -846,6 +850,55 @@ class Shots {
         }
 
     @Test fun setupWindow() = shot("setup", false, window = true) { setupScreen(waiting = 1) }
+
+    // Add a model as a first run leaves it, Cohere nano here and the rest of English's list to
+    // add, and with every model here: in the S24's window under its bars, 384 by 749 dp, and the
+    // first again tall enough for the whole page
+    private fun addOffers(all: Boolean) =
+        listOf(
+                Triple("cohere-transcribe-2.0", "cohere", 2_300_000_000L),
+                Triple("cohere-transcribe-2-nano", "cohere-nano", 479_000_000L),
+                Triple("parakeet-tdt-0.6b-v2", "english", 727_000_000L),
+                Triple("parakeet-ultra", "multilingual", 750_000_000L),
+                Triple("gigaam-multilingual-v2", "gigaam", 817_000_000L),
+            )
+            .map { (name, key, bytes) ->
+                val have = all || key == "cohere-nano"
+                offer(name, key, listOf("en"), "", bytes, 0, 0, have, 0, false, false, false)
+            }
+
+    // the S24's own list: nano recommended, the fastest of the accurate ones on it, and so here,
+    // which leaves the 2B chosen with no Recommended on it
+    @Composable
+    private fun addModel(all: Boolean = false) =
+        addOffers(all).let { o ->
+            val rank = { langs: List<String> ->
+                rankOf(o)(langs).map {
+                    val rec = it.name == "cohere-transcribe-2-nano"
+                    Ranked(
+                        it.name,
+                        rec,
+                        if (rec) "fastest" else null,
+                        it.dots,
+                        it.only,
+                        it.bolts,
+                        it.bytes,
+                    )
+                }
+            }
+            AddModel(o, null, {}, {}, {}, rank)
+        }
+
+    @Test
+    fun addModelFirst() = shot("add-model", false, screen = "w384dp-h749dp-xxhdpi") { addModel() }
+
+    @Test
+    fun addModelFirstWhole() =
+        shot("add-model-whole", false, screen = "w384dp-h1500dp-xxhdpi") { addModel() }
+
+    @Test
+    fun addModelAll() =
+        shot("add-model-all", false, screen = "w384dp-h749dp-xxhdpi") { addModel(all = true) }
 
     // the person's languages, which Change beside them opens (1.0's first run
     // has no count link on a card)

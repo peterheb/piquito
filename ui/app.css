@@ -821,15 +821,6 @@ h1[tabindex="-1"]:focus {
   vertical-align: -1px;
   margin-left: 3px;
 }
-/* Add a model's models already here: drawn, not to be chosen */
-.pk-choice.is-here {
-  background: transparent;
-  box-shadow: inset 0 0 0 1px var(--sunk);
-  cursor: auto;
-}
-.pk-choice.is-here input {
-  opacity: 0.35;
-}
 /* cards in a group: 8 px apart (24 between groups, .pk-gl) */
 .pk-cards {
   display: flex;

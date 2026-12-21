@@ -903,10 +903,13 @@ private fun used(res: Resources, total: Long, free: Long): String =
 /**
  * Add a model, from Manage models, a page of its own, from which the system's back returns there
  * (the 1.0 review's; iOS pushes it inside its sheet): setup's list, ranked by the core for the
- * person's languages, the models not on the phone as choices, the recommended one chosen where it
- * isn't here yet, with How do I select a model? under them (RankHelp), those that are under On this
- * phone, not choices; Download, which returns to Manage models, where the new model shows how its
- * download goes and is then the one in use; and a model file of one's own.
+ * person's languages, of the models not on the phone, as choices, the recommended one chosen where
+ * it isn't here yet, with How do I select a model? under them (RankHelp); Download, which returns
+ * to Manage models, where the new model shows how its download goes and is then the one in use; and
+ * a model file of one's own. The models already here are Manage models' list, the page before this:
+ * listed here too, under the choices, they put Download a screen's scroll under the cards on a
+ * first run's phone, nano here and four to add (the S24's 749 dp window, the Robolectric shot
+ * add-model, 2026-12-21). With every model here, one line says so.
  */
 @Composable
 fun AddModel(
@@ -925,7 +928,6 @@ fun AddModel(
     val list = remember(langs, offers, rank) { rank(langs) }
     val offer = { r: Ranked -> offers.find { it.name == r.name } }
     val missing = list.filter { offer(it)?.have == false }
-    val here = list.filter { offer(it)?.have == true }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var helping by rememberSaveable { mutableStateOf(false) }
@@ -958,6 +960,30 @@ fun AddModel(
                 )
                 SheetTitle(title, Modifier.padding(start = 8.dp))
             }
+            // every model this build offers here already: a line says so,
+            // where the languages line has its words, and the way to a file
+            // of one's own 16 under it, ink to ink (the shot add-model-all)
+            if (missing.isEmpty()) {
+                Text(
+                    stringResource(
+                        Editions.kind(
+                            context,
+                            R.string.add_all_here_phone,
+                            R.string.add_all_here_tablet,
+                            R.string.add_all_here_computer,
+                        )
+                    ),
+                    style = Type.small,
+                    color = p.inkMuted,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+                LinkButton(
+                    stringResource(R.string.models_open_file),
+                    onOwnFile,
+                    Modifier.padding(top = 9.dp),
+                )
+                return@Column
+            }
             // 16, and the 2 the line takes back over its letters
             Box(Modifier.padding(top = 18.dp)) {
                 LanguagesLine(stringResource(R.string.add_ranked, listOfLanguages(res, langs))) {
@@ -983,9 +1009,8 @@ fun AddModel(
                 )
             Column(
                 // the languages line a part of its own, 24 over the cards; the
-                // cards 8 apart (space-2), the next heading 24 under them
-                // (space-4), the button 24 under the cards and its link 16
-                // under it
+                // cards 8 apart (space-2), the button 24 under the link under
+                // them and its own link 16 under it
                 Modifier.selectableGroup(),
                 verticalArrangement = Arrangement.spacedBy(Space.space2),
             ) {
@@ -1003,51 +1028,26 @@ fun AddModel(
             }
             // 16 under the cards, less the link's line over its letters
             RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
-            if (here.isNotEmpty()) {
-                GroupLabel(
-                    stringResource(
-                        Editions.kind(
-                            context,
-                            R.string.models_kept_phone,
-                            R.string.models_kept_tablet,
-                            R.string.models_kept_computer,
-                        )
-                    ),
-                    // 24 under the link, ink to ink, less its line under its
-                    // letters and the label's over its own
-                    Modifier.padding(top = 19.dp),
-                )
-                Column(
-                    Modifier.padding(top = Space.space2),
-                    verticalArrangement = Arrangement.spacedBy(Space.space2),
-                ) {
-                    for (r in here) {
-                        val o = offer(r) ?: continue
-                        // not a choice, so no Recommended on it (app.js, add-here)
-                        ModelChoice(o, here = true) { RankLine(r, tag = false) }
-                    }
-                }
-            }
-            // Download, waiting for a choice where none is made (none)
+            // Download, waiting for a choice where none is made (none), 24
+            // under the link's ink, less the link's line under its letters
             val o = pick?.let(offer)
-            if (o != null || missing.isNotEmpty())
-                PkButton(
-                    when {
-                        o == null -> stringResource(R.string.manage_get)
-                        o.partial > 0 ->
-                            stringResource(
-                                R.string.setup_download_rest,
-                                sizeOf(res, o.bytes - o.partial),
-                            )
-                        else -> stringResource(R.string.setup_download, sizeOf(res, o.bytes))
-                    },
-                    { if (o != null) onDownload(o) },
-                    Modifier.fillMaxWidth().padding(top = Space.space4),
-                    kind = Kind.Primary,
-                    large = true,
-                    enabled = o != null && download == null,
-                    leading = Icons.download,
-                )
+            PkButton(
+                when {
+                    o == null -> stringResource(R.string.manage_get)
+                    o.partial > 0 ->
+                        stringResource(
+                            R.string.setup_download_rest,
+                            sizeOf(res, o.bytes - o.partial),
+                        )
+                    else -> stringResource(R.string.setup_download, sizeOf(res, o.bytes))
+                },
+                { if (o != null) onDownload(o) },
+                Modifier.fillMaxWidth().padding(top = 21.dp),
+                kind = Kind.Primary,
+                large = true,
+                enabled = o != null && download == null,
+                leading = Icons.download,
+            )
             LinkButton(
                 stringResource(R.string.models_open_file),
                 onOwnFile,
