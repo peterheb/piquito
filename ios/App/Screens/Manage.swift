@@ -646,12 +646,14 @@ private struct UpdatesBar: View {
 }
 
 /// Add a model, inside Manage models (its back returns there): setup's
-/// list, ranked by the core for the person's languages, the models not on
-/// the device as choices, the recommended one chosen where it isn't here
-/// yet, with How do I select a model? under them (RankHelp), those that
-/// are under On this iPhone, not choices; Download, which returns to Manage
-/// models, where the new model shows how its download goes and is then the
-/// one in use, the one before it staying; and a model file of one's own.
+/// list, ranked by the core for the person's languages, of the models not
+/// on the device, as choices, the recommended one chosen where it isn't
+/// here yet, with How do I select a model? under them (RankHelp); Download,
+/// which returns to Manage models, where the new model shows how its
+/// download goes and is then the one in use, the one before it staying;
+/// and a model file of one's own. The models already here are Manage
+/// models' list, the page before this one, as Android's AddModel says; with
+/// every model here, one line says so.
 private struct AddModel: View {
     let done: () -> Void
     @State private var choice: String?
@@ -664,7 +666,6 @@ private struct AddModel: View {
         let m = Models.shared
         let list = m.ranked()
         let missing = list.filter { m.offer($0.name)?.have == false }
-        let here = list.filter { m.offer($0.name)?.have == true }
         // chosen to begin with: the recommended one, else the first that
         // takes one of the person's languages; none where every model that
         // does is here already, which a line says, Download waiting for a
@@ -676,72 +677,22 @@ private struct AddModel: View {
             ?? missing.first(where: takes)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                // the languages line a part of its own, 24 over the cards;
-                // the cards 8 apart (space-2), the next heading 24 under
-                // them (space-4), the button 24 under the cards and its
-                // link 16 under it (space-3)
-                LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
-                    editing = true
-                }
-                // the cards' own note, 16 over them, the languages' part's
-                // 24 over it
-                if none {
-                    Text(L("add_have_langs_ios", languageList(m.languages), deviceKind))
+                if missing.isEmpty {
+                    // every model this build offers here already: a line
+                    // says so, and the way to a file of one's own under it
+                    Text(L("add_all_here_ios", deviceKind))
                         .pk(PkType.small)
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                        .padding(.bottom, Space.space3)
+                    LinkButton(text: L("models_open_file")) { picking = true }
+                        // its target's 8 over and under its words outside
+                        // the stack, 16 under the line
+                        .padding(.horizontal, -4)
+                        .padding(.vertical, -Space.space2)
+                        .padding(.top, Space.space3)
+                } else {
+                    choices(missing, pick: pick, none: none)
                 }
-                VStack(spacing: Space.space2) {
-                    ForEach(missing) { r in
-                        if let o = m.offer(r.name) {
-                            ModelChoice(
-                                o: o, on: r.name == pick?.name, details: true,
-                                tap: { choice = r.name }
-                            ) { RankLine(r: r) }
-                        }
-                    }
-                }
-                // 16 under the cards, its target's 8 outside the stack
-                RankHelpLink { helping = true }.padding(.top, Space.space3)
-                if !here.isEmpty {
-                    GroupLabel(text: L("models_here_ios", deviceKind)).padding(.top, Space.space4)
-                    VStack(spacing: Space.space2) {
-                        ForEach(here) { r in
-                            if let o = m.offer(r.name) {
-                                // not a choice, so no Recommended on it (app.js, add-here)
-                                ModelChoice(o: o, here: true) { RankLine(r: r, tag: false) }
-                            }
-                        }
-                    }
-                    .padding(.top, Space.space2)
-                }
-                // Download, waiting for a choice where none is made (none)
-                let o = pick.flatMap { m.offer($0.name) }
-                if o != nil || !missing.isEmpty {
-                    PkButton(
-                        text: o.map {
-                            $0.partial > 0
-                                ? L("setup_download_rest", sizeText($0.bytes - $0.partial))
-                                : L("setup_download", sizeText($0.bytes))
-                        } ?? L("manage_get"),
-                        kind: .primary, large: true, stretch: true, leading: .download
-                    ) {
-                        if let o {
-                            Downloads.shared.start(o)
-                            done()
-                        }
-                    }
-                    .disabled(o == nil || Downloads.shared.running)
-                    .padding(.top, Space.space4)
-                }
-                LinkButton(text: L("models_open_file")) { picking = true }
-                    // its target's 8 over and under its words outside the
-                    // stack, as Android's LinkButton: 16 under the button
-                    .padding(.horizontal, -4)
-                    .padding(.vertical, -Space.space2)
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, Space.space3)
             }
             .padding(.horizontal, sheetEdge(size))
             .padding(.vertical, Space.space3)
@@ -764,6 +715,62 @@ private struct AddModel: View {
                 done()
             }
         }
+    }
+
+    /// The models to add, their Download and the way to a file of one's own.
+    @ViewBuilder
+    private func choices(_ missing: [Ranked], pick: Ranked?, none: Bool) -> some View {
+        let m = Models.shared
+        // the languages line a part of its own, 24 over the cards; the cards
+        // 8 apart (space-2), the button 24 under the link and its own link
+        // 16 under it (space-3)
+        LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
+            editing = true
+        }
+        // the cards' own note, 16 over them, the languages' part's 24 over it
+        if none {
+            Text(L("add_have_langs_ios", languageList(m.languages), deviceKind))
+                .pk(PkType.small)
+                .foregroundStyle(Pk.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, Space.space3)
+        }
+        VStack(spacing: Space.space2) {
+            ForEach(missing) { r in
+                if let o = m.offer(r.name) {
+                    ModelChoice(
+                        o: o, on: r.name == pick?.name, details: true,
+                        tap: { choice = r.name }
+                    ) { RankLine(r: r) }
+                }
+            }
+        }
+        // 16 under the cards, its target's 8 outside the stack
+        RankHelpLink { helping = true }.padding(.top, Space.space3)
+        // Download, waiting for a choice where none is made (none)
+        let o = pick.flatMap { m.offer($0.name) }
+        PkButton(
+            text: o.map {
+                $0.partial > 0
+                    ? L("setup_download_rest", sizeText($0.bytes - $0.partial))
+                    : L("setup_download", sizeText($0.bytes))
+            } ?? L("manage_get"),
+            kind: .primary, large: true, stretch: true, leading: .download
+        ) {
+            if let o {
+                Downloads.shared.start(o)
+                done()
+            }
+        }
+        .disabled(o == nil || Downloads.shared.running)
+        .padding(.top, Space.space4)
+        LinkButton(text: L("models_open_file")) { picking = true }
+            // its target's 8 over and under its words outside the stack, as
+            // Android's LinkButton: 16 under the button
+            .padding(.horizontal, -4)
+            .padding(.vertical, -Space.space2)
+            .frame(maxWidth: .infinity)
+            .padding(.top, Space.space3)
     }
 }
 

@@ -119,7 +119,6 @@
   "models.drop_lang": "Remove {language}",
   "models.langs_done": "Done",
   "models.downloading": "Downloading {pct}%",
-  "models.kept": "On this computer",
   "models.size_mb": "{mb}\u00a0MB",
   "models.size_gb": "{gb}\u00a0GB",
   "models.by": "by {by}, {name}",

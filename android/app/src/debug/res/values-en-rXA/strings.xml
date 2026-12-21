@@ -192,9 +192,6 @@
     <string name="models_clean_on">[Ńęw țřąńșčřįpțș łęąvę őűț “űh”, “űm” ąńď řępęąțęď wőřďș ····· ····· ··]</string>
     <string name="manage_title">[Mąńągę mőďęłș ·····]</string>
     <string name="models_langs_title">[Ýőűř łąńgűągęș ······]</string>
-    <string name="models_kept_phone">[Őń țhįș phőńę ·····]</string>
-    <string name="models_kept_tablet">[Őń țhįș țąbłęț ······]</string>
-    <string name="models_kept_computer">[Őń țhįș čőmpűțęř ····· ·]</string>
     <string name="manage_here_phone">[Őń țhįș phőńę&#160;· ńęw țřąńșčřįpțįőńș űșę țhę șęłęčțęď mőďęł ····· ····· ··]</string>
     <string name="manage_here_tablet">[Őń țhįș țąbłęț&#160;· ńęw țřąńșčřįpțįőńș űșę țhę șęłęčțęď mőďęł ····· ····· ···]</string>
     <string name="manage_here_computer">[Őń țhįș čőmpűțęř&#160;· ńęw țřąńșčřįpțįőńș űșę țhę șęłęčțęď mőďęł ····· ····· ···]</string>
@@ -204,6 +201,9 @@
     <string name="add_have_langs_phone">[Ęvęřý mőďęł főř %1$s įș ąłřęąďý őń țhįș phőńę. ····· ····· ··]</string>
     <string name="add_have_langs_tablet">[Ęvęřý mőďęł főř %1$s įș ąłřęąďý őń țhįș țąbłęț. ····· ····· ···]</string>
     <string name="add_have_langs_computer">[Ęvęřý mőďęł főř %1$s įș ąłřęąďý őń țhįș čőmpűțęř. ····· ····· ···]</string>
+    <string name="add_all_here_phone">[Ęvęřý mőďęł Pįqűįțő őffęřș įș őń țhįș phőńę. ····· ····· ···]</string>
+    <string name="add_all_here_tablet">[Ęvęřý mőďęł Pįqűįțő őffęřș įș őń țhįș țąbłęț. ····· ····· ···]</string>
+    <string name="add_all_here_computer">[Ęvęřý mőďęł Pįqűįțő őffęřș įș őń țhįș čőmpűțęř. ····· ····· ····]</string>
     <string name="manage_delete_ask">[Ďęłęțę… ····]</string>
     <string name="manage_row_more">[Mőřę főř %1$s ······]</string>
     <string name="manage_speakers_heading">[Șpęąkęřș ·····]</string>

@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.IntrinsicMeasurable
 import androidx.compose.ui.layout.IntrinsicMeasureScope
@@ -90,15 +89,13 @@ import org.json.JSONObject
  * ModelChoice): its radio where it is one of several, its name and its size (or that it is here),
  * who made it and its id, then one line of what it does for the person (its dots in each of their
  * languages, or the languages it covers, given by the caller), and its details where they are open.
- * The chosen one on the ground in an ink ring, the others on surface; one that is here, in Add a
- * model, on no ground in a thin ring, its radio faint, not a choice.
+ * The chosen one on the ground in an ink ring, the others on surface.
  */
 @Composable
 fun ModelChoice(
     o: Offer,
     on: Boolean = false,
     radio: Boolean = true,
-    here: Boolean = false,
     /** what stands where the size does: the size, or that it is here */
     size: String? = null,
     open: Boolean = false,
@@ -112,23 +109,12 @@ fun ModelChoice(
     val res = LocalResources.current
     var shown by rememberSaveable(o.name) { mutableStateOf(false) }
     val isOpen = open || shown
-    val ground =
-        when {
-            here -> Color.Transparent
-            on -> p.ground
-            else -> p.surface
-        }
+    val ground = if (on) p.ground else p.surface
     Row(
         Modifier.fillMaxWidth()
+            .then(if (on) Modifier.border(2.dp, p.ink, Corner) else Modifier)
             .then(
-                when {
-                    here -> Modifier.border(1.dp, p.sunk, Corner)
-                    on -> Modifier.border(2.dp, p.ink, Corner)
-                    else -> Modifier
-                }
-            )
-            .then(
-                if (onTap != null && !here)
+                if (onTap != null)
                     Modifier.control(
                         Corner,
                         ground,
@@ -138,7 +124,7 @@ fun ModelChoice(
                     )
                 else Modifier.background(ground, Corner)
             )
-            .then(if (radio && !here) Modifier.semantics { selected = on } else Modifier)
+            .then(if (radio) Modifier.semantics { selected = on } else Modifier)
             // 16 round (space-3); under a Details link 8, its target's 8 under
             // its words making the 16, so the foot is as deep as the top
             .padding(
@@ -149,9 +135,7 @@ fun ModelChoice(
             )
     ) {
         if (radio) {
-            Box(Modifier.padding(top = Space.space1).alpha(if (here) 0.35f else 1f)) {
-                ChoiceRadio(on)
-            }
+            Box(Modifier.padding(top = Space.space1)) { ChoiceRadio(on) }
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {

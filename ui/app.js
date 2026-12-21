@@ -1035,8 +1035,8 @@ function detailsHtml(m) {
    its speed here (rankHtml), with Recommended (not where o.noTag) and why
    under them where that says something the line doesn't; then its
    details where open. One of several has a radio (o.group): chosen
-   (o.on), or not to be chosen (o.disabled); one already here in Add a
-   model is drawn as such (o.here). A Details button where o.details. */
+   (o.on), or not to be chosen (o.disabled). A Details button where
+   o.details. */
 function cardHtml(r, o = {}) {
   const m = entryOf(r.name);
   const id = `${o.group || "rec"}-${m.key}`;
@@ -1057,7 +1057,7 @@ function cardHtml(r, o = {}) {
       ? t("models.downloaded")
       : sizeOf(Math.max(0, r.bytes - (m.partial || 0))));
   return (
-    `<${tag} class="pk-choice pk-card${o.group ? "" : " pk-rec"}${o.on ? " is-on" : ""}${o.here ? " is-here" : ""}" data-card="${m.name}">` +
+    `<${tag} class="pk-choice pk-card${o.group ? "" : " pk-rec"}${o.on ? " is-on" : ""}" data-card="${m.name}">` +
     (o.group
       ? `<input type="radio" name="${o.group}" value="${m.name}"${o.on ? " checked" : ""}${o.disabled ? " disabled" : ""} aria-describedby="${id}">`
       : "") +
@@ -1495,15 +1495,14 @@ function renderManage() {
 /* Add a model (the approved review's): setup's list, ranked for the
    person's languages by the same rule, each model not here a card to
    choose, the recommended one chosen where it is not here, and How do I
-   select a model? under them; those already here under On this computer,
-   not to be chosen. Download returns to the
-   list, where the model shows its progress and then becomes the chosen
-   one (addModel); Open a model file… beside it. With nothing left to add
-   it still lists them, every one here. */
+   select a model? under them. The models already here are Manage
+   models' list, the view before this one (Android's AddModel says why).
+   Download returns to the list, where the model shows its progress and
+   then becomes the chosen one (addModel); Open a model file… beside it.
+   With nothing left to add, one line says so. */
 function renderAdd() {
   const ranked = (st.ranked || []).filter((r) => entryOf(r.name));
   const notHere = ranked.filter((r) => !entryOf(r.name).have);
-  const here = ranked.filter((r) => entryOf(r.name).have);
   // chosen to begin with: the recommended one, else the first that takes
   // one of the person's languages; none where every model that does is
   // here already, which a line says, Download waiting for a choice (it
@@ -1520,8 +1519,7 @@ function renderAdd() {
   addLangs = langs;
   const card = (r, o) =>
     cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
-  // every model this build offers already here: one line says so, where
-  // the downloaded ones' cards, unchoosable, repeated Manage models' list
+  // every model this build offers already here: one line says so
   if (!notHere.length) {
     $("manage-body").innerHTML =
       `<p class="pk-small pk-all-here">${esc(t("manage.add_all_here"))}</p>`;
@@ -1535,28 +1533,12 @@ function renderAdd() {
     (none
       ? `<p class="pk-small pk-add-none">${esc(t("manage.add_have_langs", { langs: listOf(myLangs().map(langName)) }))}</p>`
       : "") +
-    (notHere.length
-      ? `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
-        notHere
-          .map((r) => card(r, { group: "add", on: r.name === addPick }))
-          .join("") +
-        `</div>` +
-        rankHelpHtml()
-      : "") +
-    (here.length
-      ? `<h3 class="pk-gl">${esc(t("models.kept"))}</h3><div class="pk-cards">` +
-        here
-          .map((r) =>
-            card(r, {
-              group: "add-here",
-              here: true,
-              disabled: true,
-              noTag: true,
-            }),
-          )
-          .join("") +
-        `</div>`
-      : "");
+    `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
+    notHere
+      .map((r) => card(r, { group: "add", on: r.name === addPick }))
+      .join("") +
+    `</div>` +
+    rankHelpHtml();
   const m = entryOf(addPick);
   const busy = !!pickDl || !!dl;
   const goWords = !m
