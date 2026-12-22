@@ -3708,7 +3708,7 @@
     },
     "setup_why_accurate_many": {
       "extractionState": "manual",
-      "comment": "the reasons above where the person has two or more languages: each holds among the models that cover them all, which the sentence says, rather than in each language; %1$s is a list of their names; the desktop's setup.why_accurate_many",
+      "comment": "the reasons above where the person has two or more languages: each holds among the models that cover them all, which the sentence says, rather than in each language; %1$s is a list of their names; the desktop's setup.why_accurate_several",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3732,7 +3732,7 @@
     },
     "setup_why_faster_many": {
       "extractionState": "manual",
-      "comment": "the desktop's setup.why_faster_many",
+      "comment": "the desktop's setup.why_faster_several",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3768,7 +3768,7 @@
     },
     "setup_why_fastest_many_computer": {
       "extractionState": "manual",
-      "comment": "the desktop's setup.why_fastest_many",
+      "comment": "the desktop's setup.why_fastest_several",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3860,7 +3860,7 @@
     },
     "setup_why_only_many": {
       "extractionState": "manual",
-      "comment": "the desktop's setup.why_only_many",
+      "comment": "the desktop's setup.why_only_several",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3896,7 +3896,7 @@
     },
     "setup_why_runs_well_many_computer": {
       "extractionState": "manual",
-      "comment": "the desktop's setup.why_runs_well_many",
+      "comment": "the desktop's setup.why_runs_well_several",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -3977,7 +3977,7 @@
     },
     "setup_why_smaller_many": {
       "extractionState": "manual",
-      "comment": "the desktop's setup.why_smaller_many",
+      "comment": "the desktop's setup.why_smaller_several",
       "localizations": {
         "en": {
           "stringUnit": {

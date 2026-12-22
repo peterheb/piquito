@@ -67,10 +67,7 @@ def pseudo(s):
 def desktop():
     src = os.path.join(root, "ui", "locales", "en.json")
     words = json.load(open(src, encoding="utf-8"))
-    out = {
-        k: (pseudo(v) if isinstance(v, str) else {q: pseudo(f) for q, f in v.items()})
-        for k, v in words.items()
-    }
+    out = {k: pseudo(v) for k, v in words.items()}
     dst = os.path.join(root, "ui", "locales", "en-XA.json")
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=2)

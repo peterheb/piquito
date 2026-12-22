@@ -268,7 +268,7 @@ fun AgainSheet(
                                     RoundedCornerShape(999.dp),
                                     enabled = !going,
                                     held = open,
-                                    label = "$language, ${Redo.name(lang)}",
+                                    label = "$language, ${Redo.label(lang)}",
                                 ) {
                                     open = true
                                 }
@@ -279,7 +279,7 @@ fun AgainSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                Redo.name(lang),
+                                Redo.label(lang),
                                 style = Type.ui.copy(fontSize = 15.sp),
                                 color = p.ink,
                             )
@@ -287,7 +287,7 @@ fun AgainSheet(
                         }
                         Menu(open, { open = false }) {
                             for (c in Redo.languages(offers)) Item(
-                                Redo.name(c),
+                                Redo.label(c),
                                 null,
                                 selected = c == lang,
                                 hint =

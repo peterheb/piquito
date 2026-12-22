@@ -284,17 +284,52 @@ Windows, opts out of power throttling (`src-tauri/src/awake.rs`).
 ## The words on screen
 
 Every word the desktop window shows is in `ui/locales/en.json`, under a key,
-with `{name}` placeholders and plural forms as objects (`"one"`, `"other"`).
-The Rust side embeds the file and hands it to the page
-(`src-tauri/src/strings.rs`), which words its HTML by `data-t` attributes
-and the rest with `t(key, values)`. Android's words are
-`android/app/src/main/res/values/strings.xml`; iOS's catalog,
+with `{name}` placeholders. A key of plural forms is several, `key_one`,
+`key_other` and whichever others a language has (`key_few`, `key_many`), as
+i18next names them, so that Weblate asks each language for its own forms;
+`t(key, {n})` picks one by `Intl.PluralRules`. The Rust side embeds the file
+and every translation beside it (`ui/locales/<tag>.json`, listed by
+`build.rs`), takes the one for the first of the system's languages that
+has one (NSLocale's list on a Mac, the display languages on Windows,
+LANGUAGE and the locale on Linux; `PIQUITO_LANG` before them, to try one),
+lays it over English, so that a key it lacks stays English, and hands the
+page both the words and the language (`src-tauri/src/strings.rs`). The page
+words its HTML by `data-t` attributes and the rest with `t(key, values)`,
+and names languages in its own language (`langName` in a sentence,
+`langLabel` on its own, capitalized). Android's words are
+`android/app/src/main/res/values/strings.xml`, and a translation is a
+`values-<language>` folder beside it, which the build lists for the
+screen's language (`BuildConfig.LANGUAGES`, `Redo.screen`) and for
+Android 13's per-app language (`generateLocaleConfig`). iOS's catalog,
 `ios/App/Localizable.xcstrings`, is generated from Android's and
-`ios/strings.xml` by `scripts/strings-ios.py`. `scripts/pseudo.py` writes
-the en-XA pseudo-language for debug builds (longer words, accents,
-brackets) to show text that is cut short or hard-coded. `cargo test` holds
-en.json to the code: every key named is in it, and nothing in it is named
-nowhere. piquito-cli and the engine stay English.
+`ios/values/strings.xml`, with each translation of either beside its
+English, by `scripts/strings-ios.py`. A Mac bundle declares the languages
+it has (`Info.plist`, `CFBundleLocalizations`), which a test holds to
+`ui/locales`. `scripts/pseudo.py` writes the en-XA pseudo-language for
+debug builds (longer words, accents, brackets) to show text that is cut
+short or hard-coded. `cargo test` holds en.json to the code: every key
+named is in it, and nothing in it is named nowhere. piquito-cli and the
+engine stay English.
+
+To look at a translation without a change to the system's language, each
+app has Select language, which nothing on screen names: Ctrl+Alt+Shift+L
+(Control-Option-Shift-L on a Mac, an iPad's keyboard or a Simulator), and on
+a phone with no keyboard an L drawn on About's garden, from the top of the
+tree down to the ground and along it to the flowers (`drewL` in both
+Mascots). It lists the languages the build has words in, the pseudo-language
+too in a debug build, and System, and the choice is kept. The desktop keeps
+it in settings.json and loads its page again (`chooseLanguage`,
+`strings::choose`); Android sets its per-app language, or before Android 13
+keeps its own (`Languages.kt`); iOS writes the app's `AppleLanguages`, which
+its Settings page shows too, and looks its words up in that language until
+the next start (`AppLanguage.swift`). Its own few words are English in every
+language, so that whoever is lost in one can find the way back.
+
+Translations come from Weblate, which reads the three English files and
+writes each language's beside them in a pull request: Android's first, whose
+comments tell a translator where each string appears, then iOS's own, then
+the desktop's, most of whose sentences are Android's and are filled from
+them. A new language needs nothing else but its tag in `Info.plist`.
 
 The name is Piquito with a capital P in sentences and in the UI, lowercase
 in identifiers (design/README.md). The store ids (`net.pktito.app`, the

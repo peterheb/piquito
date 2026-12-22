@@ -23,7 +23,7 @@ struct LanguagesSheet: View {
                     }
                 } label: {
                     HStack {
-                        Text(languageName(l)).foregroundStyle(Pk.ink)
+                        Text(languageLabel(l)).foregroundStyle(Pk.ink)
                         Spacer()
                         if on { Image(systemName: "checkmark").foregroundStyle(Pk.ink) }
                     }

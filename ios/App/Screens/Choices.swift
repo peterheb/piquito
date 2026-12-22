@@ -150,13 +150,13 @@ struct RankLine: View {
                     d in
                     HStack(spacing: 6) {
                         if let n = d.n, n > 0 { Meter(n: n) }
-                        Text(languageName(d.language))
+                        Text(languageLabel(d.language))
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
                         (d.n ?? 0) > 0
                             ? L("models_accuracy_in", languageName(d.language), d.n ?? 0)
-                            : languageName(d.language))
+                            : languageLabel(d.language))
                 }
                 if !r.lacks.isEmpty {
                     Text(L("models_lacks", languageList(r.lacks)))

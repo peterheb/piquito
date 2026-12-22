@@ -1,23 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The desktop's words where the screen is the desktop's (ui/locales/en.json,
-     by the key in each comment); Android's own where it differs. -->
+     by the key in a comment of its own just above the string, where Weblate
+     reads a comment as the next string's); Android's own where it differs. -->
 <resources>
     <string name="app_name">Piquito</string>
     <!-- a phone has nothing to drop: ready.drop's place says what the zone is for -->
     <string name="ready_lead">Transcribe audio or video</string>
     <string name="choose">Choose a file…</string>
     <string name="no_model">No speech model yet</string>
-    <string name="back">Back</string><!-- nav.back -->
-    <string name="stop">Stop</string><!-- work.stop -->
-    <string name="copy_text">Copy text</string><!-- copy.text -->
-    <string name="copied">Copied</string><!-- copy.done -->
+    <!-- nav.back -->
+    <string name="back">Back</string>
+    <!-- work.stop -->
+    <string name="stop">Stop</string>
+    <!-- copy.text -->
+    <string name="copy_text">Copy text</string>
+    <!-- copy.done -->
+    <string name="copied">Copied</string>
     <string name="share">Share</string>
     <!-- the share sheet's first choice, under the app's name: the format shared, saved instead; "Save to device" was cut to "Save to devi…" there (Android 13 and 16) -->
     <string name="save_file">Save file</string>
     <string name="share_failed">Couldn\'t share %1$s</string>
-    <string name="save_times">Timestamps in .txt and .md</string><!-- save.times -->
-    <string name="saved">Saved %1$s</string><!-- save.saved -->
-    <string name="save_failed">Couldn\'t save %1$s</string><!-- save.failed -->
+    <!-- save.times -->
+    <string name="save_times">Timestamps in .txt and .md</string>
+    <!-- save.saved -->
+    <string name="saved">Saved %1$s</string>
+    <!-- save.failed -->
+    <string name="save_failed">Couldn\'t save %1$s</string>
     <string name="format_txt">Text</string>
     <string name="format_txt_times">Text with times</string>
     <string name="format_srt">Subtitles</string>
@@ -25,42 +33,66 @@
     <string name="format_md">Markdown</string>
     <string name="format_md_times">Markdown with times</string>
     <string name="format_json">JSON with word timings</string>
-    <string name="find_placeholder">Find</string><!-- find.placeholder -->
-    <string name="find_label">Find in transcript</string><!-- find.label -->
-    <string name="find_previous">Previous match</string><!-- find.previous -->
-    <string name="find_next">Next match</string><!-- find.next -->
+    <!-- find.placeholder -->
+    <string name="find_placeholder">Find</string>
+    <!-- find.label -->
+    <string name="find_label">Find in transcript</string>
+    <!-- find.previous -->
+    <string name="find_previous">Previous match</string>
+    <!-- find.next -->
+    <string name="find_next">Next match</string>
     <string name="find_close">Close find</string>
     <!-- the speaker found, before the words in Find: a tap lets them go and keeps the words -->
-    <string name="find_who_remove">Remove %1$s from the search</string><!-- find.who_remove -->
+    <!-- find.who_remove -->
+    <string name="find_who_remove">Remove %1$s from the search</string>
     <string name="find_who_change">%1$s: find another speaker</string>
     <!-- the switch after Find that shows only what a search found: its sentences, or the speaker found's -->
-    <string name="find_only">Only matches</string><!-- find.only -->
-    <string name="find_only_show">Show only the sentences found</string><!-- find.only_show -->
-    <string name="find_only_all">Show the whole transcript</string><!-- find.only_all -->
-    <string name="find_only_none">No matches</string><!-- find.only_none -->
+    <!-- find.only -->
+    <string name="find_only">Only matches</string>
+    <!-- find.only_show -->
+    <string name="find_only_show">Show only the sentences found</string>
+    <!-- find.only_all -->
+    <string name="find_only_all">Show the whole transcript</string>
+    <!-- find.only_none -->
+    <string name="find_only_none">No matches</string>
     <string name="play">Play</string>
     <string name="pause">Pause</string>
-    <string name="play_from">Play from %1$s</string><!-- seg.play_from -->
-    <string name="speed_label">Playback speed, %1$s times</string><!-- speed.label -->
-    <string name="speed_group">Playback speed</string><!-- speed.group -->
-    <string name="speed_slower">Slower</string><!-- speed.slower -->
-    <string name="speed_faster">Faster</string><!-- speed.faster -->
-    <string name="volume_label">Volume</string><!-- volume.label -->
-    <string name="volume_mute">Mute</string><!-- volume.mute -->
-    <string name="volume_unmute">Unmute</string><!-- volume.unmute -->
-    <string name="times_tip">Seconds or frames</string><!-- times.tip -->
-    <string name="times_seconds">Seconds</string><!-- times.seconds -->
-    <string name="times_frames">Frames</string><!-- times.frames -->
-    <string name="times_frames_at">%1$s at %2$s fps</string><!-- times.frames_at -->
-    <string name="times_frames_at_video">%1$s at %2$s fps, the video\'s</string><!-- times.frames_at_video -->
-    <string name="times_rates">Frames a second</string><!-- times.rates -->
+    <!-- seg.play_from -->
+    <string name="play_from">Play from %1$s</string>
+    <!-- speed.label -->
+    <string name="speed_label">Playback speed, %1$s times</string>
+    <!-- speed.group -->
+    <string name="speed_group">Playback speed</string>
+    <!-- speed.slower -->
+    <string name="speed_slower">Slower</string>
+    <!-- speed.faster -->
+    <string name="speed_faster">Faster</string>
+    <!-- volume.label -->
+    <string name="volume_label">Volume</string>
+    <!-- volume.mute -->
+    <string name="volume_mute">Mute</string>
+    <!-- volume.unmute -->
+    <string name="volume_unmute">Unmute</string>
+    <!-- times.tip -->
+    <string name="times_tip">Seconds or frames</string>
+    <!-- times.seconds -->
+    <string name="times_seconds">Seconds</string>
+    <!-- times.frames -->
+    <string name="times_frames">Frames</string>
+    <!-- times.frames_at -->
+    <string name="times_frames_at">%1$s at %2$s fps</string>
+    <!-- times.frames_at_video -->
+    <string name="times_frames_at_video">%1$s at %2$s fps, the video\'s</string>
+    <!-- times.rates -->
+    <string name="times_rates">Frames a second</string>
     <!-- what a tap on the time does, for TalkBack's "Double-tap to …" after the time (iOS says times_tip there) -->
     <string name="times_action">choose seconds or frames</string>
     <!-- the waveform, to a screen reader: a slider whose value is where the playhead is -->
     <string name="wave_position">Playback position</string>
     <!-- where the playhead is, spoken, its times in words: "1 minute, 23 seconds of 12 minutes, 52 seconds" -->
     <string name="wave_at">%1$s of %2$s</string>
-    <string name="times_video_rate">Video&#160;· %1$s</string><!-- times.video_rate -->
+    <!-- times.video_rate -->
+    <string name="times_video_rate">Video&#160;· %1$s</string>
     <string name="status_loading">Loading the model</string>
     <string name="status_reading">Reading the audio</string>
     <string name="status_reading_at">Reading the audio %1$d%%</string>
@@ -69,13 +101,19 @@
     <string name="follow_back">Back to the playhead, %1$s</string>
     <string name="status_transcribing">Transcribing %1$d%%</string>
     <string name="status_stopped_at">Stopped at %1$d%%</string>
-    <string name="status_done">Done</string><!-- status.done -->
-    <string name="status_failed">Couldn\'t transcribe</string><!-- transcribe.failed -->
+    <!-- status.done -->
+    <string name="status_done">Done</string>
+    <!-- transcribe.failed -->
+    <string name="status_failed">Couldn\'t transcribe</string>
     <!-- said to a screen reader as a transcription goes: its start, each quarter at least 20 seconds after the last thing said, and its end -->
-    <string name="say_transcribing">Transcribing %1$s</string><!-- say.transcribing -->
-    <string name="say_part">%1$d%% transcribed</string><!-- say.part -->
-    <string name="say_done">Finished transcribing %1$s</string><!-- say.done -->
-    <string name="say_failed">Couldn\'t transcribe %1$s</string><!-- say.failed -->
+    <!-- say.transcribing -->
+    <string name="say_transcribing">Transcribing %1$s</string>
+    <!-- say.part -->
+    <string name="say_part">%1$d%% transcribed</string>
+    <!-- say.done -->
+    <string name="say_done">Finished transcribing %1$s</string>
+    <!-- say.failed -->
+    <string name="say_failed">Couldn\'t transcribe %1$s</string>
     <!-- to a screen reader, what the words on the start screen's model button and under a transcript's name are -->
     <string name="model_label">Model: %1$s</string>
     <string name="language_label">Language: %1$s</string>
@@ -84,10 +122,13 @@
     <string name="state_off">Off</string>
     <string name="no_speech">No speech in this file</string>
     <!-- a time under a minute, "3.42s"; %1$s the number, its decimal the locale's -->
-    <string name="time_seconds">%1$ss</string><!-- time.seconds -->
-    <string name="real_time">%1$s× real time</string><!-- time.real_time -->
+    <!-- time.seconds -->
+    <string name="time_seconds">%1$ss</string>
+    <!-- time.real_time -->
+    <string name="real_time">%1$s× real time</string>
     <!-- under a finished transcript: %3$s the model, "Cohere nano"; %1$s the time; %2$s the pace, "85× real time" -->
-    <string name="stats_transcribed">Transcribed by %3$s in %1$s, %2$s</string><!-- stats.transcribed -->
+    <!-- stats.transcribed -->
+    <string name="stats_transcribed">Transcribed by %3$s in %1$s, %2$s</string>
     <!-- The recent list (recent.*, ask.*, date.*) and its audio (play.*) -->
     <string name="recent_title">Recent</string>
     <string name="recent_clear">Clear</string>
@@ -102,7 +143,8 @@
     <!-- the toast whose Undo puts a deleted transcript back, which goes for good when it does -->
     <!-- a recent transcript's row to a screen reader: its name, its length in words, and when it was transcribed -->
     <string name="recent_row">%1$s, %2$s, %3$s</string>
-    <string name="recent_deleted">Deleted the transcript of %1$s</string><!-- recent.deleted -->
+    <!-- recent.deleted -->
+    <string name="recent_deleted">Deleted the transcript of %1$s</string>
     <string name="ask_clear_title">Clear the recent list?</string>
     <string name="ask_clear_text">All recent transcripts will be permanently deleted. Your original audio and video files, and any transcripts you saved, are not affected.</string>
     <string name="ask_clear">Clear</string>
@@ -166,13 +208,15 @@
     <string name="privacy_internet">What reaches the internet</string>
     <string name="privacy_download"><![CDATA[<b>Downloading a model.</b> Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don\'t use them to identify you, combine them with other data, or sell or share them.]]></string>
     <!-- the store Piquito came from, which may report installs, use and crashes to us under its own terms; what those reports leave out is the store's to say, not ours -->
-    <string name="privacy_stores"><![CDATA[<b>App stores.</b> If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string><!-- privacy.stores_html -->
+    <!-- privacy.stores_html -->
+    <string name="privacy_stores"><![CDATA[<b>App stores.</b> If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none.]]></string>
     <string name="privacy_links"><![CDATA[<b>Links.</b> Links in Piquito open in your browser, and each site\'s own privacy policy applies there.]]></string>
     <string name="privacy_files">Your files</string>
     <string name="privacy_files_text">Piquito can\'t look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose.</string>
     <string name="privacy_choices">Your choices</string>
     <string name="privacy_choice_file">To skip the download, use a model file you already have: choose “Open a model file…”.</string>
-    <string name="privacy_choice_speakers">To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers.</string><!-- privacy.choice_speakers -->
+    <!-- privacy.choice_speakers -->
+    <string name="privacy_choice_speakers">To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers.</string>
     <string name="privacy_choice_uninstall">Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device.</string>
     <string name="privacy_questions">Questions</string>
     <string name="privacy_ask"><![CDATA[Ask by email, at <a href="mailto:privacy@piquito.net">privacy@piquito.net</a>, or on <a href="https://github.com/peterheb/piquito/issues">GitHub</a>. The full policy is at <a href="https://piquito.net/privacy">piquito.net/privacy</a>.]]></string>
@@ -186,7 +230,8 @@
     <string name="link_failed">Couldn\'t open %1$s</string>
     <!-- the notification channels' names, in the system's settings -->
     <string name="channel">Transcribing</string>
-    <string name="channel_download">Model download</string><!-- download.bar -->
+    <!-- download.bar -->
+    <string name="channel_download">Model download</string>
     <!-- The models: the catalog's words (catalog.*), the model menu
          (models.*), the setup screen (setup.*), a download (download.*), a
          model file of one's own (model_file.*) -->
@@ -210,22 +255,33 @@
     <string name="catalog_parakeet_v3">Parakeet v3</string>
     <string name="catalog_parakeet_v3_full">Parakeet TDT 0.6B v3</string>
     <!-- Transcribe again (the desktop's redo.*): a passage the model likely failed, as a row in the transcript at its time; the time is a length, 1:12 -->
-    <string name="mark_gap">No words for %1$s of speech</string><!-- mark.gap -->
-    <string name="mark_sparse">Few words for %1$s of speech</string><!-- mark.sparse -->
-    <string name="mark_loop">Repeated words for %1$s</string><!-- mark.loop -->
+    <!-- mark.gap -->
+    <string name="mark_gap">No words for %1$s of speech</string>
+    <!-- mark.sparse -->
+    <string name="mark_sparse">Few words for %1$s of speech</string>
+    <!-- mark.loop -->
+    <string name="mark_loop">Repeated words for %1$s</string>
     <!-- under a mark's line: opens the Transcribe again sheet for that passage; no ellipsis on a phone -->
-    <string name="mark_try">Try another model</string><!-- mark.try -->
+    <!-- mark.try -->
+    <string name="mark_try">Try another model</string>
     <!-- the transcript's menu item, and the sheet's title -->
-    <string name="redo_title">Transcribe again</string><!-- redo.title -->
-    <string name="redo_language">Language</string><!-- redo.language -->
-    <string name="redo_models">Model</string><!-- redo.models -->
-    <string name="redo_scope">What to transcribe</string><!-- redo.scope -->
+    <!-- redo.title -->
+    <string name="redo_title">Transcribe again</string>
+    <!-- redo.language -->
+    <string name="redo_language">Language</string>
+    <!-- redo.models -->
+    <string name="redo_models">Model</string>
+    <!-- redo.scope -->
+    <string name="redo_scope">What to transcribe</string>
     <!-- the sheet's two-way switch, from a mark: the passage alone, or all of it -->
     <string name="redo_passage">This passage</string>
-    <string name="redo_whole">Whole recording</string><!-- redo.whole -->
+    <!-- redo.whole -->
+    <string name="redo_whole">Whole recording</string>
     <!-- a model's second line: the size of a model not downloaded, 647 MB -->
-    <string name="redo_more">Show %1$d more</string><!-- redo.more -->
-    <string name="redo_none">No other model here transcribes %1$s.</string><!-- redo.none -->
+    <!-- redo.more -->
+    <string name="redo_more">Show %1$d more</string>
+    <!-- redo.none -->
+    <string name="redo_none">No other model here transcribes %1$s.</string>
     <!-- the sheet's note: the model that made the transcript, then what happens to it -->
     <!-- Transcribe again, above its button: %1$s is the model that made the transcript shown, which stays as an earlier version -->
     <string name="redo_kept_now">The current version, from %1$s, is kept in Earlier versions.</string>
@@ -233,13 +289,18 @@
     <string name="redo_kept_now_verbatim">The current version, from %1$s, verbatim, is kept in Earlier versions.</string>
     <string name="redo_kept_now_clean">The current version, from %1$s, clean, is kept in Earlier versions.</string>
     <string name="redo_kept_now_passage">Only this passage changes. The current version, from %1$s, is kept in Earlier versions.</string>
-    <string name="redo_go">Transcribe</string><!-- redo.go -->
-    <string name="redo_download_go">Download and transcribe</string><!-- redo.download_go -->
-    <string name="redo_hearing">Transcribing the passage…</string><!-- redo.hearing -->
+    <!-- redo.go -->
+    <string name="redo_go">Transcribe</string>
+    <!-- redo.download_go -->
+    <string name="redo_download_go">Download and transcribe</string>
+    <!-- redo.hearing -->
+    <string name="redo_hearing">Transcribing the passage…</string>
     <!-- the transcript's menu, under Transcribe again: its versions, the one shown first -->
-    <string name="versions_now">Shown now</string><!-- versions.now -->
+    <!-- versions.now -->
+    <string name="versions_now">Shown now</string>
     <!-- a version's line where other models transcribed passages of it again: the models, "Cohere 2B" or "Cohere 2B and GigaAM" -->
-    <string name="versions_partly">partly by %1$s</string><!-- versions.partly -->
+    <!-- versions.partly -->
+    <string name="versions_partly">partly by %1$s</string>
     <string name="models_downloaded">Downloaded</string>
     <string name="models_open_file">Open a model file…</string>
     <string name="models_using">Using the %1$s model</string>
@@ -271,11 +332,13 @@
     <!-- Add a model, over the models not on the device, where every model for the person's languages is on it already, so none is chosen; %1$s is a list of their names -->
     <string name="add_have_langs_phone">Every model for %1$s is already on this phone.</string>
     <string name="add_have_langs_tablet">Every model for %1$s is already on this tablet.</string>
-    <string name="add_have_langs_computer">Every model for %1$s is already on this computer.</string><!-- manage.add_have_langs -->
+    <!-- manage.add_have_langs -->
+    <string name="add_have_langs_computer">Every model for %1$s is already on this computer.</string>
     <!-- Add a model, in place of its list, where every model Piquito offers is on the device already -->
     <string name="add_all_here_phone">Every model Piquito offers is on this phone.</string>
     <string name="add_all_here_tablet">Every model Piquito offers is on this tablet.</string>
-    <string name="add_all_here_computer">Every model Piquito offers is on this computer.</string><!-- manage.add_all_here -->
+    <!-- manage.add_all_here -->
+    <string name="add_all_here_computer">Every model Piquito offers is on this computer.</string>
     <!-- a model row's menu in Manage models: what it is, and its delete, which asks first -->
     <string name="manage_delete_ask">Delete…</string>
     <!-- the spoken name of a model row's menu button; %1$s is the model's name -->
@@ -372,17 +435,23 @@
     <string name="manage_ask_own_title">Delete the copy of %1$s?</string>
     <string name="manage_ask_own_switch">Frees %1$s. Piquito will use the %2$s model. Your original file stays.</string>
     <string name="manage_ask_own_last">Frees %1$s. It\'s your only model. Your original file stays.</string>
-    <string name="setup_title">Set up transcription</string><!-- setup.title -->
+    <!-- setup.title -->
+    <string name="setup_title">Set up transcription</string>
     <string name="setup_legend">Speech model</string>
     <string name="setup_size">%1$s&#160;MB</string>
     <string name="setup_size_gb">%1$s&#160;GB</string>
     <!-- %1$s is a list of language names, "English and Spanish" -->
-    <string name="setup_your_langs">Your languages: %1$s</string><!-- setup.your_langs -->
-    <string name="setup_change">Change</string><!-- setup.change -->
+    <!-- setup.your_langs -->
+    <string name="setup_your_langs">Your languages: %1$s</string>
+    <!-- setup.change -->
+    <string name="setup_change">Change</string>
     <!-- under the recommended model; %1$s is a list of language names -->
-    <string name="setup_covers">Covers %1$s.</string><!-- setup.covers -->
-    <string name="setup_show_recommended">Recommended</string><!-- setup.show_recommended -->
-    <string name="setup_show_all">All models</string><!-- setup.show_all -->
+    <!-- setup.covers -->
+    <string name="setup_covers">Covers %1$s.</string>
+    <!-- setup.show_recommended -->
+    <string name="setup_show_recommended">Recommended</string>
+    <!-- setup.show_all -->
+    <string name="setup_show_all">All models</string>
     <!-- the recommended model's card, where it covers more languages than the person's; %1$s is a list of the person's language names, %2$d how many more it covers -->
     <plurals name="setup_covers_more">
         <item quantity="one">Covers %1$s and %2$d more language.</item>
@@ -393,32 +462,44 @@
     <!-- a model's card, under its name; %1$s is its maker, "Cohere" or "NVIDIA", %2$s its id, "cohere-transcribe-2.0-nano" -->
     <string name="setup_by">by %1$s, %2$s</string>
     <!-- under the recommended model, why: no other is as accurate in the person's languages; %1$s is a list of their names -->
-    <string name="setup_why_accurate">The most accurate model for %1$s.</string><!-- setup.why_accurate -->
+    <!-- setup.why_accurate -->
+    <string name="setup_why_accurate">The most accurate model for %1$s.</string>
     <!-- under the recommended model, why: a more accurate one is slow on this device -->
     <string name="setup_why_runs_well_phone">The most accurate model that runs well on this phone.</string>
     <string name="setup_why_runs_well_tablet">The most accurate model that runs well on this tablet.</string>
-    <string name="setup_why_runs_well_computer">The most accurate model that runs well on this computer.</string><!-- setup.why_runs_well -->
+    <!-- setup.why_runs_well -->
+    <string name="setup_why_runs_well_computer">The most accurate model that runs well on this computer.</string>
     <!-- under the recommended model, why: no model runs well on this device, and this one is the fastest -->
     <string name="setup_why_fastest_phone">The fastest model on this phone, where more accurate models would be slower.</string>
     <string name="setup_why_fastest_tablet">The fastest model on this tablet, where more accurate models would be slower.</string>
-    <string name="setup_why_fastest_computer">The fastest model on this computer, where more accurate models would be slower.</string><!-- setup.why_fastest -->
+    <!-- setup.why_fastest -->
+    <string name="setup_why_fastest_computer">The fastest model on this computer, where more accurate models would be slower.</string>
     <!-- under the recommended model, why: as accurate as others, and faster on this device -->
-    <string name="setup_why_faster">The fastest of the most accurate models.</string><!-- setup.why_faster -->
+    <!-- setup.why_faster -->
+    <string name="setup_why_faster">The fastest of the most accurate models.</string>
     <!-- under the recommended model, why: as accurate and fast as others, and a smaller download -->
-    <string name="setup_why_smaller">The smallest download of the most accurate and fastest models.</string><!-- setup.why_smaller -->
+    <!-- setup.why_smaller -->
+    <string name="setup_why_smaller">The smallest download of the most accurate and fastest models.</string>
     <!-- under the recommended model, why: no other model transcribes the person's languages; %1$s is a list of their names -->
-    <string name="setup_why_only">The only model for %1$s.</string><!-- setup.why_only -->
+    <!-- setup.why_only -->
+    <string name="setup_why_only">The only model for %1$s.</string>
     <!-- the reasons above where the person has two or more languages: each holds among the models that cover them all, which the sentence says, rather than in each language; %1$s is a list of their names -->
-    <string name="setup_why_accurate_many">The most accurate model that covers %1$s.</string><!-- setup.why_accurate_many -->
+    <!-- setup.why_accurate_several -->
+    <string name="setup_why_accurate_many">The most accurate model that covers %1$s.</string>
     <string name="setup_why_runs_well_many_phone">The most accurate model that covers %1$s and runs well on this phone.</string>
     <string name="setup_why_runs_well_many_tablet">The most accurate model that covers %1$s and runs well on this tablet.</string>
-    <string name="setup_why_runs_well_many_computer">The most accurate model that covers %1$s and runs well on this computer.</string><!-- setup.why_runs_well_many -->
+    <!-- setup.why_runs_well_several -->
+    <string name="setup_why_runs_well_many_computer">The most accurate model that covers %1$s and runs well on this computer.</string>
     <string name="setup_why_fastest_many_phone">The fastest model on this phone that covers %1$s, where more accurate models would be slower.</string>
     <string name="setup_why_fastest_many_tablet">The fastest model on this tablet that covers %1$s, where more accurate models would be slower.</string>
-    <string name="setup_why_fastest_many_computer">The fastest model on this computer that covers %1$s, where more accurate models would be slower.</string><!-- setup.why_fastest_many -->
-    <string name="setup_why_faster_many">The fastest of the most accurate models that cover %1$s.</string><!-- setup.why_faster_many -->
-    <string name="setup_why_smaller_many">The smallest download of the most accurate and fastest models that cover %1$s.</string><!-- setup.why_smaller_many -->
-    <string name="setup_why_only_many">The only model that covers %1$s.</string><!-- setup.why_only_many -->
+    <!-- setup.why_fastest_several -->
+    <string name="setup_why_fastest_many_computer">The fastest model on this computer that covers %1$s, where more accurate models would be slower.</string>
+    <!-- setup.why_faster_several -->
+    <string name="setup_why_faster_many">The fastest of the most accurate models that cover %1$s.</string>
+    <!-- setup.why_smaller_several -->
+    <string name="setup_why_smaller_many">The smallest download of the most accurate and fastest models that cover %1$s.</string>
+    <!-- setup.why_only_several -->
+    <string name="setup_why_only_many">The only model that covers %1$s.</string>
     <!-- under the recommended model where no model covers every language of the person's -->
     <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them.</string>
     <!-- a model card's link that opens what it is: its languages, release, license and page -->
@@ -426,25 +507,36 @@
     <!-- the tag on the recommended model in a list of models -->
     <string name="models_recommended">Recommended</string>
     <!-- in a model's row, where it doesn't transcribe some of the person's languages; %1$s is a list of their names -->
-    <string name="models_lacks">Lacks %1$s</string><!-- models.lacks -->
+    <!-- models.lacks -->
+    <string name="models_lacks">Lacks %1$s</string>
     <!-- in a model's row, in place of its accuracy, where no other model transcribes these of the person's languages; %1$s is a list of their names -->
-    <string name="models_only">The only model for %1$s</string><!-- models.only -->
+    <!-- models.only -->
+    <string name="models_only">The only model for %1$s</string>
     <!-- a model's accuracy meter, five units, read aloud: %1$s is a language's name, %2$d how many of five -->
-    <string name="models_accuracy_in">Accuracy in %1$s: %2$d of 5</string><!-- models.accuracy_in -->
+    <!-- models.accuracy_in -->
+    <string name="models_accuracy_in">Accuracy in %1$s: %2$d of 5</string>
     <!-- a model's speed on this device, three bolts, read aloud: three, two or one of them lit -->
-    <string name="models_speed_3">Speed: fast</string><!-- models.speed_3 -->
-    <string name="models_speed_2">Speed: medium</string><!-- models.speed_2 -->
-    <string name="models_speed_1">Speed: slow</string><!-- models.speed_1 -->
+    <!-- models.speed_3 -->
+    <string name="models_speed_3">Speed: fast</string>
+    <!-- models.speed_2 -->
+    <string name="models_speed_2">Speed: medium</string>
+    <!-- models.speed_1 -->
+    <string name="models_speed_1">Speed: slow</string>
     <!-- a link under a list of models, and the title of the sheet it opens -->
-    <string name="models_how">How do I select a model?</string><!-- models.how -->
+    <!-- models.how -->
+    <string name="models_how">How do I select a model?</string>
     <!-- the sheet: the first line, over the two that follow -->
-    <string name="models_how_ranked">How models are ranked:</string><!-- models.how_ranked -->
+    <!-- models.how_ranked -->
+    <string name="models_how_ranked">How models are ranked:</string>
     <!-- the sheet, beside a drawing of the accuracy meter -->
-    <string name="models_how_accuracy"><![CDATA[<b>Accuracy:</b> How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same.]]></string><!-- models.how_accuracy_html -->
+    <!-- models.how_accuracy_html -->
+    <string name="models_how_accuracy"><![CDATA[<b>Accuracy:</b> How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same.]]></string>
     <!-- the sheet, beside a drawing of the speed bolts -->
-    <string name="models_how_speed"><![CDATA[<b>Speed:</b> How fast it runs on this device, relative to the other models on the list.]]></string><!-- models.how_speed_html -->
+    <!-- models.how_speed_html -->
+    <string name="models_how_speed"><![CDATA[<b>Speed:</b> How fast it runs on this device, relative to the other models on the list.]]></string>
     <!-- the sheet's last paragraph -->
-    <string name="models_how_recommended">The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model.</string><!-- models.how_recommended -->
+    <!-- models.how_recommended -->
+    <string name="models_how_recommended">The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model.</string>
     <!-- a model's details, the labels beside each line -->
     <string name="details_languages">Languages</string>
     <string name="details_released">Released</string>
@@ -457,13 +549,16 @@
     </plurals>
     <string name="setup_use">Use %1$s</string>
     <!-- %1$s is a size with its unit, "502 MB" or "2.2 GB" -->
-    <string name="setup_download">Download&#160;· %1$s</string><!-- setup.download -->
-    <string name="setup_download_rest">Resume&#160;· %1$s&#160;left</string><!-- setup.download_rest -->
+    <!-- setup.download -->
+    <string name="setup_download">Download&#160;· %1$s</string>
+    <!-- setup.download_rest -->
+    <string name="setup_download_rest">Resume&#160;· %1$s&#160;left</string>
     <string name="setup_then_speakers">+ speaker models, %1$s&#160;MB</string>
     <string name="download_title">Downloading the %1$s model</string>
     <!-- the speaker models' download notification (Speakers) -->
     <string name="download_title_speakers">Downloading the speaker models</string>
-    <string name="download_from">%1$s from %2$s</string><!-- download.from_html -->
+    <!-- download.from_html -->
+    <string name="download_from">%1$s from %2$s</string>
     <string name="download_bar">Model download</string>
     <string name="download_bar_stopped">Model download, stopped</string>
     <string name="download_pause">Pause</string>

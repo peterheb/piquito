@@ -13,16 +13,29 @@ const listen = T.event.listen;
 
 const $ = (id) => document.getElementById(id);
 
-/* The window's words: ui/locales/en.json, which main.rs hands over as
-   PK_STRINGS before this script runs (src-tauri/src/strings.rs). t fills a
-   key's {name}s from args; a key of plural forms picks one by args.n. The
-   page's own words go in by their data-t attributes (localize). */
-const WORDS = window.PK_STRINGS || {};
-const LANG = document.documentElement.lang || "en";
+/* The window's words: ui/locales/en.json with the system's language's
+   translation over it, which main.rs hands over as PK_STRINGS, and that
+   language as PK_LANG, before this script runs (src-tauri/src/strings.rs).
+   t fills a key's {name}s from args; a key of plural forms is several,
+   key_one, key_other and the language's others (key_few), of which args.n
+   picks one. The page's own words go in by their data-t attributes
+   (localize). Where Select language chose another in this run, the page has
+   loaded itself again, and that language's are in CHOSEN (chooseLanguage). */
+const CHOSEN = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem("pk-language"));
+  } catch {
+    return null;
+  }
+})();
+const WORDS = CHOSEN?.words || window.PK_STRINGS || {};
+const LANG = CHOSEN?.lang || window.PK_LANG || "en";
+document.documentElement.lang = LANG;
 const pluralOf = new Intl.PluralRules(LANG);
 function t(key, args = {}) {
   let w = WORDS[key];
-  if (w && typeof w === "object") w = w[pluralOf.select(args.n)] ?? w.other;
+  if (w === undefined && `${key}_other` in WORDS)
+    w = WORDS[`${key}_${pluralOf.select(args.n)}`] ?? WORDS[`${key}_other`];
   if (typeof w !== "string") return key;
   return w.replace(/\{(\w+)\}/g, (m, k) => (k in args ? args[k] : m));
 }
@@ -750,10 +763,12 @@ async function useOwnFile() {
   }
 }
 
-/* A language's name in English, the window's language */
+/* A language's name in the window's language: langName as a sentence has
+   it (French's "allemand"), langLabel as a menu, a chip or a row has it, on
+   its own, its first letter a capital ("Allemand"). English's are the same. */
 const langNames = (() => {
   try {
-    return new Intl.DisplayNames(["en"], { type: "language" });
+    return new Intl.DisplayNames([LANG, "en"], { type: "language" });
   } catch {
     return null;
   }
@@ -767,11 +782,15 @@ const langName = (c) => {
   if (n && n !== c) return n;
   return typeof WORDS[`lang.${c}`] === "string" ? t(`lang.${c}`) : c;
 };
+const langLabel = (c) => {
+  const n = langName(c);
+  return n.charAt(0).toLocaleUpperCase(LANG) + n.slice(1);
+};
 const ownLang = () => (navigator.language || "en").slice(0, 2).toLowerCase();
 const langsOf = (m) =>
   m.languages
-    .map((c) => ({ c, n: langName(c) }))
-    .sort((a, b) => a.n.localeCompare(b.n));
+    .map((c) => ({ c, n: langLabel(c) }))
+    .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
 /* The model menu: what the model in use is asked, the models here to
    choose from, and Manage models. Each model by its full name, its file's
@@ -978,13 +997,15 @@ function rankHtml(r) {
     );
   for (const [l, n] of r.dots) {
     if (n == null || only.includes(l)) continue;
-    const name = langName(l);
+    const label = langLabel(l);
     out.push(
       `<span class="pk-dlang">` +
         (n
-          ? meterHtml(n, t("models.accuracy_in", { language: name, n })) +
-            `<span aria-hidden="true">${esc(name)}</span>`
-          : `<span>${esc(name)}</span>`) +
+          ? meterHtml(
+              n,
+              t("models.accuracy_in", { language: langName(l), n }),
+            ) + `<span aria-hidden="true">${esc(label)}</span>`
+          : `<span>${esc(label)}</span>`) +
         `</span>`,
     );
   }
@@ -1109,26 +1130,26 @@ function whyLine(r, inList) {
       // all of them; with Kazakh and English it says it covers both
       return inList && r.dots.every(([l]) => r.only.includes(l))
         ? ""
-        : t(many ? "setup.why_only_many" : "setup.why_only", { langs });
+        : t(many ? "setup.why_only_several" : "setup.why_only", { langs });
     case "runs_well":
       return many
-        ? t("setup.why_runs_well_many", { langs })
+        ? t("setup.why_runs_well_several", { langs })
         : t("setup.why_runs_well");
     case "fastest":
       return many
-        ? t("setup.why_fastest_many", { langs })
+        ? t("setup.why_fastest_several", { langs })
         : t("setup.why_fastest");
     case "accurate":
-      return t(many ? "setup.why_accurate_many" : "setup.why_accurate", {
+      return t(many ? "setup.why_accurate_several" : "setup.why_accurate", {
         langs,
       });
     case "faster":
       return many
-        ? t("setup.why_faster_many", { langs })
+        ? t("setup.why_faster_several", { langs })
         : t("setup.why_faster");
     case "smaller":
       return many
-        ? t("setup.why_smaller_many", { langs })
+        ? t("setup.why_smaller_several", { langs })
         : t("setup.why_smaller");
   }
   return inList ? "" : t("setup.why", { langs });
@@ -1156,7 +1177,7 @@ function langsHtml(where, lead) {
     langs
       .map(
         (l) =>
-          `<span class="pk-langchip">${esc(langName(l))}` +
+          `<span class="pk-langchip">${esc(langLabel(l))}` +
           (langs.length > 1
             ? `<button class="pk-langchip-x" type="button" data-drop-lang="${l}" aria-label="${esc(t("models.drop_lang", { language: langName(l) }))}">${ICON.x}</button>`
             : "") +
@@ -2123,8 +2144,8 @@ const cleanOf = (f) => f.made?.asked?.style === "clean";
 
 const redoLangs = () =>
   [...new Set(st.catalog.flatMap((m) => m.languages))]
-    .map((c) => ({ c, n: langName(c) }))
-    .sort((a, b) => a.n.localeCompare(b.n));
+    .map((c) => ({ c, n: langLabel(c) }))
+    .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
 /* the models that transcribe redo's language, in the ranked order */
 const redoTranscribe = () =>
@@ -2334,7 +2355,7 @@ function renderRedo() {
         : t("redo.kept", { model: made });
   $("redo-body").innerHTML =
     `<div class="pk-redo-lang"><span class="pk-small" id="redo-lang-label">${esc(t("redo.language"))}</span>` +
-    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langName(lang))}${ICON.down}</button>${style}</div>` +
+    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langLabel(lang))}${ICON.down}</button>${style}</div>` +
     scope +
     `<h3 class="pk-gl" id="redo-models-label">${esc(t("redo.models"))}</h3>` +
     `<div class="pk-cards" role="radiogroup" aria-labelledby="redo-models-label">` +
@@ -4436,7 +4457,7 @@ function updateHead(f, mode) {
   if (!made.hidden) {
     const one = entryOf(f.model)?.languages;
     const lang = f.language || (one && one.length === 1 ? one[0] : "");
-    const words = lang ? langName(lang) : nameOfModel(f.model);
+    const words = lang ? langLabel(lang) : nameOfModel(f.model);
     made.innerHTML = `${esc(words)}${ICON.down}`;
     made.setAttribute(
       "aria-label",
@@ -8744,7 +8765,7 @@ function creditsHtml(models) {
     tasks
       .map(
         (k) =>
-          `<h3>${esc(t(known.includes(k) ? `credits.task_${k}` : "credits.task_other"))}</h3>` +
+          `<h3>${esc(t(known.includes(k) ? `credits.task.${k}` : "credits.task.other"))}</h3>` +
           all
             .filter((m) => m.task === k)
             .map(one)
@@ -8904,6 +8925,21 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (!st) return;
+  // Select language, by the key's place or its letter: Option types another
+  // (Ò) on a Mac. AltGr is Ctrl+Alt on Windows, and with Shift+L it types a
+  // Polish Ł, so not with it
+  if (
+    e.ctrlKey &&
+    e.altKey &&
+    e.shiftKey &&
+    !e.metaKey &&
+    !e.getModifierState("AltGraph") &&
+    (e.code === "KeyL" || key === "l")
+  ) {
+    e.preventDefault();
+    if (!e.repeat) openLanguages();
+    return;
+  }
   // a toast's Undo, from the keyboard: it is out of the keys' way
   if (
     (e.ctrlKey || e.metaKey) &&
@@ -8924,6 +8960,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (
+      closeLanguages() ||
       closeAsk() ||
       closeMenu() ||
       closeRankHelp() ||
@@ -9032,6 +9069,98 @@ async function installCli() {
   }
 }
 
+/* ------------------------------------------------------- select language -- */
+
+/* The window in another of the languages it has words in, to look at a
+   translation without a change to the system's: Ctrl+Alt+Shift+L
+   (Ctrl+Option+Shift+L on a Mac), and named nowhere, as it is for whoever
+   works on the translations. The phones have the same (Android's
+   Languages.kt, iOS's AppLanguage.swift). Its own few words are English in
+   every language, so that whoever is lost in one they can't read finds the
+   way back. */
+let languagesFrom = null;
+async function openLanguages() {
+  if ($("languages")) return;
+  const l = await invoke("languages").catch(toastErr);
+  if (!l || $("languages")) return;
+  // a file being transcribed is this page's: loaded again, it would lose it
+  const held = running || files.some((f) => busy(f) || f.diarizing);
+  // a language's own name for itself, on its own and so capitalized
+  const own = (tag) => {
+    if (tag === "en-XA") return "Pseudo-language";
+    const n = new Intl.DisplayNames([tag], { type: "language" }).of(tag);
+    return n.charAt(0).toLocaleUpperCase(tag) + n.slice(1);
+  };
+  const choice = (tag, name, small) =>
+    `<button class="pk-mi" type="button" role="radio" aria-checked="${tag === l.chosen}" data-tag="${esc(tag || "")}"${held ? " disabled" : ""}>` +
+    `<span>${esc(name)}</span><span class="pk-small">${esc(small)}</span>${tag === l.chosen ? ICON.check : ""}</button>`;
+  const box = document.createElement("div");
+  box.className = "pk-notices";
+  box.id = "languages";
+  box.lang = "en";
+  box.innerHTML =
+    `<div class="pk-notices-box pk-languages-box" role="dialog" aria-modal="true" aria-labelledby="languages-title">` +
+    `<div class="pk-notices-head"><h2 class="pk-ui" id="languages-title">Select language</h2>` +
+    `<button class="pk-btn pk-btn-ghost pk-btn-ico" type="button" aria-label="Close" data-close="1">${ICON.x}</button></div>` +
+    `<div class="pk-notices-body"><div role="radiogroup" aria-labelledby="languages-title">` +
+    choice(null, "System", own(l.system)) +
+    l.have.map((tag) => choice(tag, own(tag), tag)).join("") +
+    `</div>${held ? `<p class="pk-small">Not while a file is being transcribed.</p>` : ""}</div></div>`;
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-tag]");
+    if (b) chooseLanguage(b.dataset.tag || null);
+    else if (e.target === box || e.target.closest("[data-close]"))
+      closeLanguages();
+  };
+  box.onkeydown = (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key],
+      all = [...box.querySelectorAll("[data-tag]:not(:disabled)")];
+    if (!step || !all.length) return holdTab(box, e);
+    e.preventDefault();
+    e.stopPropagation();
+    const i = all.indexOf(document.activeElement);
+    all[(i + step + all.length) % all.length].focus();
+  };
+  languagesFrom = document.activeElement;
+  document.body.append(box);
+  (
+    box.querySelector('[aria-checked="true"]:not(:disabled)') ||
+    box.querySelector("[data-close]")
+  ).focus();
+}
+
+/* false if it was not open */
+function closeLanguages() {
+  const box = $("languages");
+  if (!box) return false;
+  box.remove();
+  if (languagesFrom?.isConnected) languagesFrom.focus({ preventScroll: true });
+  languagesFrom = null;
+  return true;
+}
+
+/* The page loaded again in the language, on what it showed: a transcript of
+   the recent list's, or About. Everything else it says it reads again. */
+async function chooseLanguage(tag) {
+  try {
+    const [lang, words] = await invoke("choose_language", { tag });
+    const f = home ? null : current();
+    sessionStorage.setItem(
+      "pk-language",
+      JSON.stringify({
+        lang,
+        words: JSON.parse(words),
+        recent: f?.recentId || null,
+        about,
+      }),
+    );
+    location.reload();
+  } catch (e) {
+    closeLanguages();
+    toastErr(e);
+  }
+}
+
 /* --------------------------------------------------------------- start -- */
 
 async function start() {
@@ -9087,8 +9216,12 @@ async function start() {
     recent = [];
   }
   render();
+  if (CHOSEN?.recent) await openRecent(CHOSEN.recent);
+  if (CHOSEN?.about) openAbout();
   upgrade();
-  const given = await invoke("initial_files");
+  // the files the app was started with, once: a page loaded again for its
+  // language (chooseLanguage) had them before
+  const given = CHOSEN ? [] : await invoke("initial_files");
   if (given.length) await openPaths(given);
 }
 

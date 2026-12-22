@@ -1001,6 +1001,9 @@ pub struct Settings {
     /// A retired model's successor the person said Not now to: the window
     /// stops offering it on the start screen, and Manage models still does.
     pub declined: Option<String>,
+    /// The window's language where one was chosen in Select language
+    /// (strings.rs, choose), by its tag; None for the system's.
+    pub language: Option<String>,
     pub prefs: Prefs,
     pub window: Option<[f64; 2]>,
     /// The app version that ran here last (ran_before): what a new model's

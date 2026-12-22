@@ -93,4 +93,52 @@ class GardenTest {
         }
         assertTrue(checked > 400)
     }
+
+    /**
+     * An L from the tree's top down to the ground and along it to the flowers, and nothing else.
+     */
+    @Test
+    fun drawsAnL() {
+        for ((w, h) in listOf(411.0 to 440.0, 360.0 to 300.0, 700.0 to 500.0, 330.0 to 160.0)) {
+            val garden = Garden(7)
+            garden.palette(Light)
+            val bitmap = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+            garden.draw(Canvas(bitmap), w, h, null)
+            fun path(vararg corners: Pair<Double, Double>) =
+                corners
+                    .toList()
+                    .zipWithNext { a, b ->
+                        (0..20).map {
+                            val t = it / 20.0
+                            garden.at(
+                                a.first + (b.first - a.first) * t,
+                                a.second + (b.second - a.second) * t,
+                            )
+                        }
+                    }
+                    .flatten()
+            // the tree's middle, which a narrow stage moves
+            val x = garden.treeX()
+            val top = 70.0
+            val at = "$w x $h"
+            assertTrue("an L, $at", garden.drewL(path(x to top, x to 212.0, 200.0 to 212.0)))
+            assertTrue(
+                "a loose one",
+                garden.drewL(path(x + 25 to 95.0, x - 15 to 222.0, 230.0 to 200.0)),
+            )
+            assertTrue("no scroll", !garden.drewL(path(x to top, x to 212.0)))
+            assertTrue("no diagonal", !garden.drewL(path(x to top, 200.0 to 212.0)))
+            assertTrue("no L backwards", !garden.drewL(path(200.0 to 212.0, x to 212.0, x to top)))
+            assertTrue(
+                "not from the ground",
+                !garden.drewL(path(x to 190.0, x to 212.0, 200.0 to 212.0)),
+            )
+            assertTrue(
+                "not at the house",
+                !garden.drewL(path(320.0 to top, 320.0 to 212.0, 380.0 to 212.0)),
+            )
+            assertTrue("not back up", !garden.drewL(path(x to top, x to 212.0, 200.0 to 100.0)))
+            assertTrue("no tap", !garden.drewL(listOf(garden.at(x, top), garden.at(x, top))))
+        }
+    }
 }
