@@ -1504,9 +1504,11 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    control it has no room for, 16 under the row as Find's rows wrap. At the
    window's least, 480, Save as lay 60 px past its edge once Transcribe
    again… joined the row, and in the pseudo-language Transcribe again…
-   with it (the desktop sweep, 2026-12-18); the name has moved under them
-   by then (app.js, placeFind) */
-#head {
+   with it (the desktop sweep, 2026-12-18). Only once the name has moved
+   under them (app.js, placeFind): in a row that wraps, a long name takes a
+   line of its own before it gives way, and Back was left alone on the
+   first, at its right end (1.1.0, a 100-character name at 609 and 900 px) */
+#head:not(:has(> #title)) {
   flex-wrap: wrap;
   justify-content: flex-end;
   row-gap: var(--space-3);
