@@ -858,6 +858,22 @@ fn credits() -> &'static str {
     model::CREDITS
 }
 
+/// What About's bird sings when it is clicked (chirp.rs): its samples, 16-bit
+/// little-endian at chirp::RATE, one channel, as they are and not as JSON. Off
+/// the window's thread, since the first call makes them.
+#[tauri::command]
+async fn chirp() -> tauri::ipc::Response {
+    let samples = tauri::async_runtime::spawn_blocking(piquito_app::chirp::samples)
+        .await
+        .unwrap_or(&[]);
+    tauri::ipc::Response::new(
+        samples
+            .iter()
+            .flat_map(|x| x.to_le_bytes())
+            .collect::<Vec<u8>>(),
+    )
+}
+
 /// This machine's GPU as the engine found it (engine::gpu), for About, which
 /// asks when it first opens: not part of status, since the first answer in
 /// a run of the app is the engine's probe, which opens CUDA and Vulkan and may time the
@@ -3481,6 +3497,7 @@ fn main() {
             npu_notice,
             gpu,
             credits,
+            chirp,
             choose_model,
             download_model,
             pause_download,

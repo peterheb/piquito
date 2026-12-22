@@ -7,7 +7,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -37,6 +36,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -323,25 +324,19 @@ fun AgainSheet(
                 )
             // the way the whole recording is written, where the desktop has it
             // beside the language: on a phone a row of its own, its name in the
-            // language's column and its switch at the chip's edge. Under the
+            // language's column and its switch at the chip's edge, or under its
+            // name where the two don't fit side by side (Named). Under the
             // passage | whole recording switch where there is one, so that
             // choosing Whole recording adds it below the finger rather than
             // moving that switch down.
             if (styles) {
                 val transcript = stringResource(R.string.models_transcript)
-                Row(
+                Named(
+                    transcript,
                     // 16 under the line or switch over it (space-3, its own
                     // control; their band is 24) and 24 over the models' label
                     Modifier.fillMaxWidth().bleed(top = 8.dp).padding(bottom = Space.space4),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        transcript,
-                        style = Type.small,
-                        color = p.inkMuted,
-                        modifier = Modifier.weight(1f),
-                    )
                     TwoWay(
                         stringResource(R.string.models_verbatim),
                         stringResource(R.string.models_clean),
@@ -355,7 +350,6 @@ fun AgainSheet(
                                 more = false
                             }
                         },
-                        modifier = Modifier.width(IntrinsicSize.Max),
                         enabled = !going,
                         description = transcript,
                     )
@@ -606,4 +600,39 @@ fun PkSheet(compact: Boolean, onClose: () -> Unit, content: @Composable (Dp) -> 
                 content(24.dp)
             }
         }
+}
+
+/**
+ * A switch and its name: the name at the start and the switch, as wide as its words, at the end; or
+ * the switch under its name, the full width, where the two don't fit side by side. Verbatim | Clean
+ * in another language can take the whole line, and beside it the name was a letter wide.
+ */
+@Composable
+private fun Named(name: String, modifier: Modifier, switch: @Composable () -> Unit) {
+    val p = pk
+    Layout(
+        content = {
+            Text(name, style = Type.small, color = p.inkMuted)
+            switch()
+        },
+        modifier,
+    ) { (label, control), constraints ->
+        val w = constraints.maxWidth
+        val own = control.maxIntrinsicWidth(Constraints.Infinity)
+        val beside = label.maxIntrinsicWidth(Constraints.Infinity) + 12.dp.roundToPx() + own <= w
+        val c = control.measure(Constraints.fixedWidth(if (beside) own else w))
+        val n = label.measure(Constraints(maxWidth = w))
+        // the 8 a field's name has over it
+        val over = n.height + 8.dp.roundToPx()
+        layout(w, if (beside) maxOf(n.height, c.height) else over + c.height) {
+            if (beside) {
+                val h = maxOf(n.height, c.height)
+                n.placeRelative(0, Alignment.CenterVertically.align(n.height, h))
+                c.placeRelative(w - own, Alignment.CenterVertically.align(c.height, h))
+            } else {
+                n.placeRelative(0, 0)
+                c.placeRelative(0, over)
+            }
+        }
+    }
 }

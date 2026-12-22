@@ -104,6 +104,12 @@ object Engine {
     @JvmStatic external fun credits(): String
 
     /**
+     * What About's bird sings when it is tapped: samples, 16-bit little-endian, 44,100 a second,
+     * one channel (chirp.rs). The first call makes them.
+     */
+    @JvmStatic external fun chirp(): ByteArray
+
+    /**
      * The recording open at fd, read and transcribed on this thread: the transcript. fd stays the
      * caller's; name is what an error calls it. One that can't be read throws its problem
      * (problem). With diar (loadDiarizer's, or 0 for none), each segment one speaker's and saying

@@ -171,9 +171,20 @@ struct AgainSheet: View {
                         scope.disabled(going)
                             .padding(.bottom, styles ? Space.space3 : Space.space4)
                     }
+                    // or, where the two don't fit side by side, as in a
+                    // language with longer words, the switch under its name,
+                    // the full width: beside it the name was squeezed
                     if styles {
-                        LanguagesLine(text: L("models_transcript"), center: true) {
-                            style(made: made).disabled(going)
+                        ViewThatFits(in: .horizontal) {
+                            LanguagesLine(text: L("models_transcript"), center: true) {
+                                style(made: made).fixedSize().disabled(going)
+                            }
+                            VStack(alignment: .leading, spacing: Space.space2) {
+                                Text(L("models_transcript"))
+                                    .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                                style(made: made).disabled(going)
+                            }
+                            .padding(.bottom, Space.space4)
                         }
                     }
                     GroupLabel(text: L("redo_models"))
@@ -327,7 +338,6 @@ struct AgainSheet: View {
         }
         .pickerStyle(.segmented)
         .labelsHidden()
-        .fixedSize()
     }
 
     /// Where the transcript shown goes: kept, as an earlier version, its

@@ -39,6 +39,10 @@ char *pkapp_copy_of(uint64_t bytes, const char *sha);
 /* The models' credits, for About's Models: [{"name", "task", "by", "license",
  * "license_url", "source", and "changes" and "notice" where it has them}] */
 char *pkapp_credits(void);
+
+/* What About's bird sings when it is tapped, as a WAV file's bytes, *len of
+   them; the core keeps them, so they are not to be freed. */
+const uint8_t *pkapp_chirp(size_t *len);
 /* Once a launch, off the main thread: records for files from before 0.9.6,
  * swaps cut short finished, then the speed probe's answer, read back or
  * measured */
