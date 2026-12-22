@@ -54,6 +54,7 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
+import net.piquito.app.Chirp
 import net.piquito.app.R
 
 /**
@@ -105,7 +106,13 @@ fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false, reach: Windo
     // what the drawing reads, so that each step draws it again
     var frame by remember { mutableLongStateOf(0L) }
     DisposableEffect(Unit) {
-        onDispose { if (activity?.isChangingConfigurations != true) garden.hide() }
+        garden.onChirp = Chirp::sing
+        onDispose {
+            if (activity?.isChangingConfigurations != true) {
+                garden.hide()
+                Chirp.hush()
+            }
+        }
     }
     LaunchedEffect(calm, resting, seen) {
         garden.calm = calm
@@ -755,20 +762,29 @@ internal class Garden(seed: Int = Random.nextInt()) {
         }
     }
 
-    private fun triggerChirp() {
+    /** true if it chirped: in the air, or on its way through the door, it can't */
+    private fun triggerChirp(): Boolean {
         val b = S.bird
-        if (b.state == "fly" || b.state == "peek_enter" || b.state == "peek_exit") return
+        if (b.state == "fly" || b.state == "peek_enter" || b.state == "peek_exit") return false
         if (b.state == "peek_in" || b.state == "peek_out") {
             S.chirpBubble = Bubble(HOUSE.holeX - 30, HOUSE.holeY - 16, -1.0, 0.0, 1.55, rand() * 10)
             b.beakOpen = 1.0
             S.houseVel += 2.2
-            return
+            return true
         }
         b.state = "chirp"
         b.stateAge = 0.0
         b.stateDur = 1.45
         b.lastAction = "chirp"
         S.chirpBubble = Bubble(b.x + b.facing * 31, b.y - 38, b.facing, 0.0, 1.55, rand() * 10)
+        return true
+    }
+
+    /** What gives a chirp someone asked for a voice; the bird's own chirps are silent. */
+    var onChirp: () -> Unit = {}
+
+    private fun chirpAsked() {
+        if (triggerChirp()) onChirp()
     }
 
     private fun triggerHop(
@@ -2712,7 +2728,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
     /** TalkBack's double tap: the desktop's Enter */
     fun chirp() {
         if (calm) return
-        triggerChirp()
+        chirpAsked()
         S.bird.introDone = true
     }
 
@@ -2726,7 +2742,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
 
         val birdDist = hypot(worldX - b.x, worldY - (b.y - 16))
         if (birdDist < 34 && b.state != "peek_in") {
-            triggerChirp()
+            chirpAsked()
             return
         }
 
@@ -2796,7 +2812,7 @@ internal class Garden(seed: Int = Random.nextInt()) {
                     best = k
                 }
             }
-            if (best == b.perch) triggerChirp() else startFlightTo(best, forceLoop = rand() < 0.55)
+            if (best == b.perch) chirpAsked() else startFlightTo(best, forceLoop = rand() < 0.55)
         }
     }
 

@@ -8453,6 +8453,55 @@ function loadScript(src) {
   return scripts[src];
 }
 
+/* What the bird sings when it is clicked: a second and a half of tune, as
+   long as the bubble it draws (chirp.rs, whose samples these are: 16-bit,
+   44,100 a second). Asked for as About opens, so that the first click is
+   answered at once. As loud as the player is set, and not at all where that
+   is muted; another click starts it again, as it does the bubble. */
+const CHIRP_RATE = 44100;
+let chirpBytes = null; // the samples, on their way or here
+let chirpOut = null; // the AudioContext, suspended while nothing sounds
+let chirpNow = null; // what sounds
+const loadChirp = () =>
+  (chirpBytes = chirpBytes || invoke("chirp").catch(() => (chirpBytes = null)));
+
+async function sing() {
+  const loud = muted ? 0 : volume();
+  if (!loud) return;
+  try {
+    // made and resumed in the click itself, before anything is waited for:
+    // WebKit lets a page sound only from there
+    chirpOut = chirpOut || new AudioContext();
+    const ready = chirpOut.resume();
+    const samples = new Int16Array(await loadChirp());
+    await ready;
+    if (!about) return void chirpOut.suspend();
+    const buffer = chirpOut.createBuffer(1, samples.length, CHIRP_RATE);
+    const heard = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) heard[i] = samples[i] / 32768;
+    hush();
+    const source = chirpOut.createBufferSource(),
+      gain = chirpOut.createGain();
+    source.buffer = buffer;
+    gain.gain.value = loud;
+    source.connect(gain).connect(chirpOut.destination);
+    source.onended = () => {
+      if (chirpNow === source) chirpNow = null;
+      if (!chirpNow) chirpOut.suspend();
+    };
+    chirpNow = source;
+    source.start();
+  } catch {
+    // no sound on this computer: the bubble still shows
+  }
+}
+
+function hush() {
+  const source = chirpNow;
+  chirpNow = null;
+  if (source) source.stop();
+}
+
 /* About's scene (mascot.js), the first time About opens: about 20 KB of
    the app's assets, compressed. */
 function loadMascot() {
@@ -8460,7 +8509,7 @@ function loadMascot() {
     mascotFiles ||
     loadScript("mascot.js")
       .then(() => {
-        mascot = drawMascot($("about-stage"), $("mascot"));
+        mascot = drawMascot($("about-stage"), $("mascot"), { onChirp: sing });
       })
       .catch(() => {
         mascot = null;
@@ -8552,6 +8601,7 @@ async function openAbout() {
   document.body.classList.add("is-about");
   $("about").hidden = false;
   $("about-back").focus({ preventScroll: true });
+  loadChirp();
   await loadMascot();
   $("about").classList.toggle("no-stage", !mascot);
   fitStage();
@@ -8563,6 +8613,7 @@ function closeAbout() {
   if (!about) return false;
   about = false;
   closeSheet();
+  hush();
   if (mascot) mascot.hide();
   document.body.classList.remove("is-about");
   $("about").hidden = true;

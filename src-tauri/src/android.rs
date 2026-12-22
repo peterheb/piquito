@@ -1426,6 +1426,24 @@ pub extern "system" fn Java_net_piquito_app_Engine_credits<'a>(
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
+/// Engine.chirp(): what About's bird sings when it is tapped (chirp.rs), its
+/// samples 16-bit little-endian at chirp::RATE, one channel.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_chirp<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+) -> JByteArray<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JByteArray<'a>> {
+            let bytes: Vec<u8> = crate::chirp::samples()
+                .iter()
+                .flat_map(|x| x.to_le_bytes())
+                .collect();
+            env.byte_array_from_slice(&bytes)
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
 /// The phone as Kotlin describes it (Editions.device), in JSON: an
 /// IOException's why for JSON that isn't one.
 fn device(json: &str) -> Result<editions::Device, String> {

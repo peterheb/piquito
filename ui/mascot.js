@@ -3,7 +3,9 @@
    Pure 2D Canvas, zero external dependencies, with the entry point About
    calls, in the app (ui/app.js, loadMascot) and on piquito.net, which
    serves this same file (about.astro): drawMascot(stage, canvas, options)
-   -> { show, hide }. The stage frames the garden; where the page lays the
+   -> { show, hide }. options.onChirp is called for a chirp someone asked
+   for, to give it a voice (the app's does; without one it is silent). The
+   stage frames the garden; where the page lays the
    canvas out larger than its stage (piquito.net's About, across its whole
    head band), the meadow, its hill and its grass run on to the canvas's
    edges, while the sky, the bug and the bird keep to the stage's part.
@@ -530,6 +532,7 @@ function drawMascot(stage, canvas, options = {}) {
     }
   }
 
+  // true if it chirped: in the air, or on its way through the door, it can't
   function triggerChirp() {
     const b = S.bird;
     if (
@@ -537,7 +540,7 @@ function drawMascot(stage, canvas, options = {}) {
       b.state === "peek_enter" ||
       b.state === "peek_exit"
     ) {
-      return;
+      return false;
     }
     if (b.state === "peek_in" || b.state === "peek_out") {
       S.chirpBubble = {
@@ -550,7 +553,7 @@ function drawMascot(stage, canvas, options = {}) {
       };
       b.beakOpen = 1;
       S.houseVel += 2.2;
-      return;
+      return true;
     }
     b.state = "chirp";
     b.stateAge = 0;
@@ -564,6 +567,13 @@ function drawMascot(stage, canvas, options = {}) {
       dur: 1.55,
       seed: rand() * 10,
     };
+    return true;
+  }
+
+  // a chirp someone asked for, by a click or a key: heard, where the page
+  // gives it a voice. The bird's own chirps are silent.
+  function chirpAsked() {
+    if (triggerChirp() && options.onChirp) options.onChirp();
   }
 
   function triggerHop(
@@ -2647,7 +2657,7 @@ function drawMascot(stage, canvas, options = {}) {
 
     const birdDist = Math.hypot(worldX - b.x, worldY - (b.y - 16));
     if (birdDist < 34 && b.state !== "peek_in") {
-      triggerChirp();
+      chirpAsked();
       return;
     }
 
@@ -2726,7 +2736,7 @@ function drawMascot(stage, canvas, options = {}) {
         }
       }
       if (best === b.perch) {
-        triggerChirp();
+        chirpAsked();
       } else {
         startFlightTo(best, { forceLoop: rand() < 0.55 });
       }
@@ -2754,7 +2764,7 @@ function drawMascot(stage, canvas, options = {}) {
     const perches = availablePerches();
     let used = true;
     if (e.key === "Enter" || e.key === " ") {
-      triggerChirp();
+      chirpAsked();
     } else if (e.key === "ArrowLeft" && perches.includes("branch")) {
       startFlightTo("branch");
     } else if (e.key === "ArrowRight") {

@@ -108,6 +108,7 @@ final class GardenStage: UIView {
     private func show() {
         shown = true
         garden.stage = self
+        Chirp.shared.prepare()
         refreshTheme()
         if garden.isCalmNow() { garden.settleRestingScene() }
         setNeedsDisplay()
@@ -117,6 +118,7 @@ final class GardenStage: UIView {
     private func hide() {
         shown = false
         stop()
+        Chirp.shared.hush()
         if garden.stage === self { garden.stage = nil }
         garden.S.pointer.active = false
         garden.settleRestingScene()
@@ -237,7 +239,7 @@ final class GardenStage: UIView {
     /// Enter's chirp on the desktop (mascot.js, onKeyDown)
     func chirp() {
         if garden.isCalmNow() { return }
-        garden.triggerChirp()
+        garden.chirpAsked()
         garden.S.bird.introDone = true
         wake()
     }
@@ -1048,10 +1050,12 @@ final class Garden {
         }
     }
 
-    fileprivate func triggerChirp() {
+    /// true if it chirped: in the air, or on its way through the door, it can't
+    @discardableResult
+    private func triggerChirp() -> Bool {
         let b = S.bird
         if b.state == .fly || b.state == .peekEnter || b.state == .peekExit {
-            return
+            return false
         }
         if b.state == .peekIn || b.state == .peekOut {
             S.chirpBubble = ChirpBubble(
@@ -1059,7 +1063,7 @@ final class Garden {
                 seed: rand() * 10)
             b.beakOpen = 1
             S.houseVel += 2.2
-            return
+            return true
         }
         b.state = .chirp
         b.stateAge = 0
@@ -1068,6 +1072,12 @@ final class Garden {
         S.chirpBubble = ChirpBubble(
             x: b.x + b.facing * 31, y: b.y - 38, dir: b.facing, age: 0, dur: 1.55,
             seed: rand() * 10)
+        return true
+    }
+
+    /// A chirp someone asked for, by a tap: heard. The bird's own are silent.
+    fileprivate func chirpAsked() {
+        if triggerChirp() { Chirp.shared.sing() }
     }
 
     private func triggerHop(
@@ -2988,7 +2998,7 @@ final class Garden {
 
         let birdDist = hypot(worldX - b.x, worldY - (b.y - 16))
         if birdDist < 34 && b.state != .peekIn {
-            triggerChirp()
+            chirpAsked()
             return
         }
 
@@ -3053,7 +3063,7 @@ final class Garden {
                 }
             }
             if best == b.perch {
-                triggerChirp()
+                chirpAsked()
             } else {
                 startFlightTo(best, forceLoop: rand() < 0.55)
             }

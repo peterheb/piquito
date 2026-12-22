@@ -311,6 +311,18 @@ pub extern "C" fn pkapp_credits() -> *mut c_char {
     give(model::CREDITS.to_string())
 }
 
+/// What About's bird sings when it is tapped (chirp.rs), as a WAV file's
+/// bytes, *len of them: the core's own, never freed.
+///
+/// # Safety
+/// len is a valid pointer to write to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pkapp_chirp(len: *mut usize) -> *const u8 {
+    let wav = crate::chirp::wav();
+    unsafe { *len = wav.len() };
+    wav.as_ptr()
+}
+
 /// The files in dir from before 0.9.6 given their records, and swaps cut
 /// short finished (editions::adopt). Once a launch, off the main thread: a
 /// whole .pkf takes about 2 s.
