@@ -86,6 +86,9 @@ final class GardenStage: UIView {
             name: UIAccessibility.reduceMotionStatusDidChangeNotification, object: nil)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
         addGestureRecognizer(UIHoverGestureRecognizer(target: self, action: #selector(hovered)))
+        let stroke = FingerPath(target: self, action: #selector(stroked))
+        stroke.wanted = { [weak self] in self?.garden.drewL($0) ?? false }
+        addGestureRecognizer(stroke)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -223,6 +226,9 @@ final class GardenStage: UIView {
         wake()
     }
 
+    /// The L on the garden (Garden.drewL).
+    @objc private func stroked() { AppLanguage.shared.asking = true }
+
     /// An iPad's pointer, as the desktop's mouse: the bird looks at it.
     @objc private func hovered(_ hover: UIHoverGestureRecognizer) {
         switch hover.state {
@@ -242,6 +248,38 @@ final class GardenStage: UIView {
         garden.chirpAsked()
         garden.S.bird.introDone = true
         wake()
+    }
+}
+
+/// One finger's path, from its touch to its lift, recognized where it is the
+/// one wanted, and then no tap. The screen's scroll goes on beside it, and
+/// doesn't end it: on a phone About scrolls, and an L begins as a scroll does.
+private final class FingerPath: UIGestureRecognizer {
+    var wanted: ([CGPoint]) -> Bool = { _ in false }
+    private var path: [CGPoint] = []
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        // two fingers draw nothing
+        if numberOfTouches > 1 { state = .failed } else { add(touches) }
+    }
+
+    override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) { add(touches) }
+
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) {
+        add(touches)
+        state = wanted(path) ? .recognized : .failed
+    }
+
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) {
+        state = .failed
+    }
+
+    override func reset() { path = [] }
+
+    override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+    private func add(_ touches: Set<UITouch>) {
+        if let t = touches.first { path.append(t.location(in: view)) }
     }
 }
 
@@ -2987,6 +3025,22 @@ final class Garden {
     }
 
     // ----------------------------------------------------------- interaction --
+
+    /// Whether a finger's path, in the stage's points, is an L: from the
+    /// tree's top down to the ground, and along it to the flowers. It opens
+    /// Select language (AppLanguage), which a phone with no keyboard has no
+    /// other way to. A straight line across the garden is none, nor is a
+    /// scroll, which ends where it goes down.
+    fileprivate func drewL(_ path: [CGPoint]) -> Bool {
+        let p = path.map { screenToWorld($0.x, $0.y) }
+        guard let turn = p.firstIndex(where: { $0.y >= TREE.baseY - 30 }), turn > 0 else {
+            return false
+        }
+        return p[0].y <= 130
+            && p[..<turn].allSatisfy { abs($0.x - TREE.x) <= 60 }
+            && p[turn...].allSatisfy { $0.y >= TREE.baseY - 45 }
+            && p[p.count - 1].x >= FLOWERS[0].x - 30
+    }
 
     fileprivate func handleTap(_ worldX: Double, _ worldY: Double) {
         if isCalmNow() { return }

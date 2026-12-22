@@ -12,6 +12,8 @@ import android.graphics.Shader
 import android.os.Build
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -22,13 +24,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onVisibilityChanged
@@ -81,7 +86,12 @@ import net.piquito.app.R
  * to the stage.
  */
 @Composable
-fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false, reach: WindowInsets = NoReach) {
+fun Mascot(
+    modifier: Modifier = Modifier,
+    resting: Boolean = false,
+    reach: WindowInsets = NoReach,
+    onL: () -> Unit = {},
+) {
     val p = pk
     val garden = Garden.here
     val label = stringResource(R.string.about_mascot)
@@ -101,6 +111,7 @@ fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false, reach: Windo
             ValueAnimator.registerDurationScaleChangeListener(l)
             onDispose { ValueAnimator.unregisterDurationScaleChangeListener(l) }
         }
+    val drawn by rememberUpdatedState(onL)
     // on screen: a phone scrolls the stage away under the words
     var seen by remember { mutableStateOf(true) }
     // what the drawing reads, so that each step draws it again
@@ -147,6 +158,30 @@ fun Mascot(modifier: Modifier = Modifier, resting: Boolean = false, reach: Windo
                 }
             }
             .onVisibilityChanged { seen = it }
+            // an L drawn on the garden (Garden.drewL). Read before the
+            // screen's scroll and the tap take a finger's moves, neither of
+            // which it keeps them from, but for the lift that ends the L,
+            // which is no tap
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(false, PointerEventPass.Initial)
+                    val path = mutableListOf(down.position)
+                    while (true) {
+                        // two fingers draw nothing
+                        val finger =
+                            awaitPointerEvent(PointerEventPass.Initial).changes.singleOrNull {
+                                it.id == down.id
+                            } ?: break
+                        path += finger.position
+                        if (finger.pressed) continue
+                        if (garden.drewL(path)) {
+                            finger.consume()
+                            drawn()
+                        }
+                        break
+                    }
+                }
+            }
             .pointerInput(Unit) {
                 detectTapGestures { garden.tap(it.x.toDouble(), it.y.toDouble()) }
             }
@@ -2725,6 +2760,23 @@ internal class Garden(seed: Int = Random.nextInt()) {
         handleTap((x - S.cam.ox) / S.cam.scale, (y - S.cam.oy) / S.cam.scale)
     }
 
+    /**
+     * Whether a finger's path, in the stage's pixels, is an L: from the tree's top down to the
+     * ground, and along it to the flowers. It opens Select language (Languages), which a phone with
+     * no keyboard has no other way to. A straight line across the garden is none, nor is a scroll,
+     * which ends where it goes down.
+     */
+    fun drewL(path: List<Offset>): Boolean {
+        if (path.size < 3) return false
+        val p = path.map { Pt((it.x - S.cam.ox) / S.cam.scale, (it.y - S.cam.oy) / S.cam.scale) }
+        val turn = p.indexOfFirst { it.y >= TREE.baseY - 30 }
+        return turn > 0 &&
+            p[0].y <= 130 &&
+            p.take(turn).all { abs(it.x - TREE.x) <= 60 } &&
+            p.drop(turn).all { it.y >= TREE.baseY - 45 } &&
+            p.last().x >= FLOWERS[0].x - 30
+    }
+
     /** TalkBack's double tap: the desktop's Enter */
     fun chirp() {
         if (calm) return
@@ -2842,6 +2894,12 @@ internal class Garden(seed: Int = Random.nextInt()) {
     )
 
     fun getState() = State(S.bird.state, S.bird.perch, S.t, S.bird.x, S.bird.y, rngState)
+
+    fun treeX() = TREE.x
+
+    /** Where a point of the garden is in the stage's pixels, for a test's finger. */
+    fun at(x: Double, y: Double) =
+        Offset((S.cam.ox + x * S.cam.scale).toFloat(), (S.cam.oy + y * S.cam.scale).toFloat())
 }
 
 /**

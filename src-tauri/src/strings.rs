@@ -17,7 +17,7 @@
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
+use std::sync::{OnceLock, RwLock};
 
 const EN: &str = include_str!("../../ui/locales/en.json");
 
@@ -28,7 +28,7 @@ include!(concat!(env!("OUT_DIR"), "/locales.rs"));
 const FORMS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
 
 /// The words in scripts/pseudo.py's pseudo-language, which a debug build
-/// run with PIQUITO_PSEUDO=1 takes for English: longer, accented and
+/// run with PIQUITO_PSEUDO=1, or with en-XA chosen, takes for English: longer, accented and
 /// bracketed, to show whether the window holds a language less compact
 /// than English, a string cut short, and one hard-coded or put together
 /// from pieces. Not in a release build.
@@ -43,20 +43,25 @@ fn pseudo() -> bool {
     false
 }
 
+/// The languages there are words in: English, the translations, and in a
+/// debug build the pseudo-language.
+pub fn languages() -> Vec<&'static str> {
+    let mut all = vec!["en"];
+    all.extend(LOCALES.iter().map(|(tag, _)| *tag));
+    if cfg!(debug_assertions) {
+        all.push("en-XA");
+    }
+    all
+}
+
 fn parse(json: &str) -> Map<String, Value> {
     serde_json::from_str(json).expect("ui/locales' catalogs are JSON objects")
 }
 
-/// English's words, or the pseudo-language's in its place.
+/// English's words.
 fn english() -> &'static Map<String, Value> {
     static C: OnceLock<Map<String, Value>> = OnceLock::new();
-    C.get_or_init(|| {
-        #[cfg(debug_assertions)]
-        if pseudo() {
-            return parse(PSEUDO);
-        }
-        parse(EN)
-    })
+    C.get_or_init(|| parse(EN))
 }
 
 /// The system's languages, its person's first choice first, as BCP 47 tags
@@ -175,21 +180,61 @@ fn translation_for(tag: &str, have: &[&'static str]) -> Option<&'static str> {
         .copied()
 }
 
-/// The window's language: the translation for the first of the system's
-/// languages that has one, else English. The pseudo-language's window is
-/// English's.
+/// The window's language and its words, as they are now.
+#[derive(Clone, Copy)]
+struct Now {
+    lang: &'static str,
+    words: &'static Map<String, Value>,
+}
+
+static NOW: RwLock<Option<Now>> = RwLock::new(None);
+
+fn now() -> Now {
+    if let Some(n) = *NOW.read().unwrap() {
+        return n;
+    }
+    choose(None);
+    NOW.read().unwrap().expect("choose sets it")
+}
+
+/// The system's: the translation for the first of its languages that has
+/// one, else English.
+pub fn system() -> &'static str {
+    let have: Vec<&'static str> = LOCALES.iter().map(|(tag, _)| *tag).collect();
+    preferred()
+        .iter()
+        .find_map(|t| translation_for(t, &have))
+        .unwrap_or("en")
+}
+
+/// The window's language from now on: tag, one of languages(), or the
+/// system's, for None or for one there are no words in (a translation this
+/// build hasn't). Chosen in the page's Select language (app.js), which looks
+/// at a translation without a change to the system's, and kept in the
+/// settings for the next start. PIQUITO_LANG and PIQUITO_PSEUDO are for one
+/// run, and are over it at the start (main.rs).
+pub fn choose(tag: Option<&str>) {
+    let lang = if pseudo() {
+        "en-XA"
+    } else {
+        languages()
+            .into_iter()
+            .find(|l| Some(*l) == tag)
+            .unwrap_or_else(system)
+    };
+    // each choice's words are kept for the run: a few hundred KB for each
+    // time a tester changes it
+    let words = Box::leak(Box::new(words_in(lang)));
+    *NOW.write().unwrap() = Some(Now { lang, words });
+}
+
+/// The window's language, as the page and its formats take it: the
+/// pseudo-language's window is English's.
 pub fn lang() -> &'static str {
-    static L: OnceLock<&'static str> = OnceLock::new();
-    L.get_or_init(|| {
-        if pseudo() {
-            return "en";
-        }
-        let have: Vec<&'static str> = LOCALES.iter().map(|(tag, _)| *tag).collect();
-        preferred()
-            .iter()
-            .find_map(|t| translation_for(t, &have))
-            .unwrap_or("en")
-    })
+    match now().lang {
+        "en-XA" => "en",
+        l => l,
+    }
 }
 
 /// key, or a plural form of a key English has: what a translation may say.
@@ -200,27 +245,32 @@ fn known(english: &Map<String, Value>, key: &str) -> bool {
         })
 }
 
-/// The window's words: English's, with the translation's over them, each
+/// A language's words: English's, with the translation's over them, each
 /// key it says that English has, or a plural form English's language lacks.
-fn catalog() -> &'static Map<String, Value> {
-    static C: OnceLock<Map<String, Value>> = OnceLock::new();
-    C.get_or_init(|| {
-        let mut words = english().clone();
-        if let Some((_, theirs)) = LOCALES.iter().find(|(tag, _)| *tag == lang()) {
-            for (k, v) in parse(theirs) {
-                if v.as_str().is_some_and(|s| !s.is_empty()) && known(english(), &k) {
-                    words.insert(k, v);
-                }
+fn words_in(lang: &str) -> Map<String, Value> {
+    #[cfg(debug_assertions)]
+    if lang == "en-XA" {
+        return parse(PSEUDO);
+    }
+    let mut words = english().clone();
+    if let Some((_, theirs)) = LOCALES.iter().find(|(tag, _)| *tag == lang) {
+        for (k, v) in parse(theirs) {
+            if v.as_str().is_some_and(|s| !s.is_empty()) && known(english(), &k) {
+                words.insert(k, v);
             }
         }
-        words
-    })
+    }
+    words
+}
+
+/// The window's words.
+fn catalog() -> &'static Map<String, Value> {
+    now().words
 }
 
 /// The catalog, as JSON, for the page.
-pub fn json() -> &'static str {
-    static J: OnceLock<String> = OnceLock::new();
-    J.get_or_init(|| serde_json::to_string(catalog()).expect("the catalog as JSON"))
+pub fn json() -> String {
+    serde_json::to_string(catalog()).expect("the catalog as JSON")
 }
 
 /// key's words in words, {name} filled from args; a key it lacks is
@@ -361,6 +411,19 @@ mod tests {
             }
         }
         out
+    }
+
+    /// Every language Select language offers has words, English's under it.
+    #[test]
+    fn every_language_has_words() {
+        let all = languages();
+        assert_eq!(all[0], "en");
+        for l in &all {
+            let w = words_in(l);
+            assert!(w.len() >= english().len(), "{l}: {} words", w.len());
+            assert_eq!(w == *english(), *l == "en", "{l}");
+        }
+        assert!(all.contains(&system()));
     }
 
     /// The pseudo-language has every key English has, and no other: it is

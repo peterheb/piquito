@@ -85,6 +85,7 @@ import net.piquito.app.ui.ReadyActions
 import net.piquito.app.ui.STEADY
 import net.piquito.app.ui.Said
 import net.piquito.app.ui.SavedSpeakers
+import net.piquito.app.ui.SelectLanguage
 import net.piquito.app.ui.Setup
 import net.piquito.app.ui.SetupActions
 import net.piquito.app.ui.Side
@@ -220,6 +221,9 @@ class MainActivity : ComponentActivity() {
     private var waiting by mutableStateOf<Uri?>(null)
     /** The search of the transcript on the screen. */
     private val finder = Finder()
+
+    /** in the language chosen for the app, before Android 13 (Languages) */
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -1011,7 +1015,13 @@ class MainActivity : ComponentActivity() {
             // slides (ime alone would pad nothing while it is under the
             // navigation bar, the root's bottom then the bar less it)
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                if (about) About(version, onBack = { about = false }, onLink = ::link)
+                if (about)
+                    About(
+                        version,
+                        onBack = { about = false },
+                        onLink = ::link,
+                        onL = { Languages.asking = true },
+                    )
                 else if (adding)
                     AddModel(
                         Models.offers,
@@ -1162,6 +1172,12 @@ class MainActivity : ComponentActivity() {
                     ),
                     rank,
                 )
+            if (Languages.asking)
+                SelectLanguage(
+                    chosen = Languages.chosen(this@MainActivity),
+                    onChoose = { Languages.choose(this@MainActivity, it) },
+                    onClose = { Languages.asking = false },
+                )
             // Saved speakers, from the Speakers menu, the names' line and the line under them
             if (Voices.showing)
                 SavedSpeakers(compact = maxWidth < 600.dp) { Voices.showing = false }
@@ -1282,6 +1298,18 @@ class MainActivity : ComponentActivity() {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         val ctrl = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
         val char = event.unicodeChar.toChar()
+        // Select language, on any screen (Languages); not AltGr, which with
+        // Shift+L types a Polish Ł
+        if (
+            event.keyCode == KeyEvent.KEYCODE_L &&
+                event.isCtrlPressed &&
+                event.isShiftPressed &&
+                event.isAltPressed &&
+                !event.isMetaPressed
+        ) {
+            Languages.asking = true
+            return true
+        }
         if (about || adding) {
             if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
             about = false

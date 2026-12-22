@@ -2484,6 +2484,29 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   margin: 0 0 12px;
   max-width: 560px;
 }
+/* Select language: a list as wide as a menu's, over whatever is open */
+#languages {
+  z-index: 60;
+}
+.pk-languages-box {
+  height: auto;
+  max-height: min(560px, 100%);
+  width: min(360px, 100%);
+}
+/* 4 over the first, for the focus ring's 2 and its 2 off the row */
+.pk-languages-box .pk-notices-body {
+  padding: 4px 14px 14px;
+}
+/* its tag at the end of its name's line, the check after it where it is on */
+.pk-languages-box .pk-mi {
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+}
+.pk-languages-box .pk-mi > .pk-ico {
+  grid-column: 3;
+}
+.pk-languages-box p {
+  margin: 8px 10px 0;
+}
 .pk-privacy ul {
   margin: 0 0 12px;
   padding-left: 22px;

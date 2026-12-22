@@ -61,6 +61,7 @@ import net.piquito.app.ui.AgainSheet
 import net.piquito.app.ui.Confirm
 import net.piquito.app.ui.Finder
 import net.piquito.app.ui.Follow
+import net.piquito.app.ui.Garden
 import net.piquito.app.ui.Hit
 import net.piquito.app.ui.Manage
 import net.piquito.app.ui.ManageActions
@@ -70,6 +71,7 @@ import net.piquito.app.ui.PiquitoTheme
 import net.piquito.app.ui.Ready
 import net.piquito.app.ui.ReadyActions
 import net.piquito.app.ui.SavedSpeakers
+import net.piquito.app.ui.SelectLanguage
 import net.piquito.app.ui.Setup
 import net.piquito.app.ui.SetupActions
 import net.piquito.app.ui.Side
@@ -1019,6 +1021,50 @@ class Shots {
     @Test fun about() = shot("about", false, content = about)
 
     @Test fun aboutDark() = shot("about", true, content = about)
+
+    // an L drawn on the garden, from the tree's top down and along the ground to the flowers,
+    // opens Select language; it is no tap, and a tap on the tree opens nothing
+    @Test
+    fun selectLanguage() {
+        var asked by mutableStateOf(0)
+        val garden = Garden.here
+        fun finger(vararg at: Pair<Double, Double>) =
+            compose
+                .onNodeWithContentDescription("Piquito's mascot", substring = true)
+                .performTouchInput {
+                    down(garden.at(at[0].first, at[0].second))
+                    at.toList().zipWithNext { a, b ->
+                        for (i in 1..12) {
+                            val t = i / 12.0
+                            moveTo(
+                                garden.at(
+                                    a.first + (b.first - a.first) * t,
+                                    a.second + (b.second - a.second) * t,
+                                )
+                            )
+                        }
+                    }
+                    up()
+                }
+        shot(
+            "select-language",
+            false,
+            act = {
+                val x = garden.treeX()
+                finger(x to 80.0)
+                finger(x to 80.0, x to 212.0)
+                compose.waitForIdle()
+                assertEquals("a tap and a scroll", 0, asked)
+                finger(x to 80.0, x to 212.0, 200.0 to 212.0)
+                compose.waitForIdle()
+                assertEquals("the L", 1, asked)
+                compose.onNode(isDialog())
+            },
+        ) {
+            About("Version 0.9.2 · neon-dp", {}, {}, { asked++ })
+            if (asked > 0) SelectLanguage(null, {}, {})
+        }
+    }
 
     @Test fun aboutNarrow() = shot("about-360", false, narrow = true, content = about)
 

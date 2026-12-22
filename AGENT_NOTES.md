@@ -311,6 +311,20 @@ short or hard-coded. `cargo test` holds en.json to the code: every key
 named is in it, and nothing in it is named nowhere. piquito-cli and the
 engine stay English.
 
+To look at a translation without a change to the system's language, each
+app has Select language, which nothing on screen names: Ctrl+Alt+Shift+L
+(Control-Option-Shift-L on a Mac, an iPad's keyboard or a Simulator), and on
+a phone with no keyboard an L drawn on About's garden, from the top of the
+tree down to the ground and along it to the flowers (`drewL` in both
+Mascots). It lists the languages the build has words in, the pseudo-language
+too in a debug build, and System, and the choice is kept. The desktop keeps
+it in settings.json and loads its page again (`chooseLanguage`,
+`strings::choose`); Android sets its per-app language, or before Android 13
+keeps its own (`Languages.kt`); iOS writes the app's `AppleLanguages`, which
+its Settings page shows too, and looks its words up in that language until
+the next start (`AppLanguage.swift`). Its own few words are English in every
+language, so that whoever is lost in one can find the way back.
+
 Translations come from Weblate, which reads the three English files and
 writes each language's beside them in a pull request: Android's first, whose
 comments tell a translator where each string appears, then iOS's own, then

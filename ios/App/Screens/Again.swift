@@ -67,7 +67,12 @@ enum Again {
 /// The screen's language: the app's translation the system chose for its
 /// person's languages (or the one they chose for the app in Settings),
 /// English where it has none of theirs.
-var screenLocale: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+/// Or the one Select language chose (AppLanguage), whose pseudo-language
+/// names them in English.
+var screenLocale: Locale {
+    let tag = AppLanguage.shared.tag
+    return Locale(identifier: tag == AppLanguage.pseudo ? "en" : tag)
+}
 
 /// A language's name in the screen's language: languageName as a sentence
 /// has it (French's "allemand"), languageLabel as a menu, a chip or a row has

@@ -480,7 +480,7 @@ private struct Downloading: View {
         let total = mb(d.total)
         return L(
             "download_progress_speed", total, total,
-            String(format: "%.1f", locale: Locale.current, 888.8), timeLeft(999 * 60))
+            String(format: "%.1f", locale: AppLanguage.shared.locale, 888.8), timeLeft(999 * 60))
     }
 
     /// How far a download has got, in the desktop's words (app.js,
@@ -498,7 +498,7 @@ private struct Downloading: View {
             if d.speed > 0 {
                 return L(
                     "download_progress_speed", got, total,
-                    String(format: "%.1f", locale: Locale.current, d.speed / 1e6),
+                    String(format: "%.1f", locale: AppLanguage.shared.locale, d.speed / 1e6),
                     timeLeft(Double(d.total - d.got) / d.speed))
             }
             return L("download_progress", got, total)

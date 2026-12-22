@@ -86,7 +86,12 @@ import org.json.JSONObject
  * them.
  */
 @Composable
-fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
+fun About(
+    version: String,
+    onBack: () -> Unit,
+    onLink: (String) -> Unit,
+    onL: () -> Unit = {},
+) {
     val p = pk
     var sheet by rememberSaveable { mutableStateOf("") }
     val title = stringResource(R.string.about_open)
@@ -101,7 +106,7 @@ fun About(version: String, onBack: () -> Unit, onLink: (String) -> Unit) {
             }
         val stage =
             @Composable { mod: Modifier, reach: WindowInsets ->
-                Mascot(mod, resting = sheet.isNotEmpty(), reach = reach)
+                Mascot(mod, resting = sheet.isNotEmpty(), reach = reach, onL = onL)
             }
         if (stacked) {
             // the mascot what the words leave, and 160 dp at the least: a

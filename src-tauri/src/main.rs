@@ -850,6 +850,41 @@ fn set_prefs(prefs: model::Prefs) -> Result<(), Problem> {
     Ok(model::save_settings(&data, &s)?)
 }
 
+/// What Select language offers (app.js, selectLanguage): the languages there
+/// are words in, the one chosen, None for the system's, and which that is.
+#[derive(Serialize)]
+struct Languages {
+    have: Vec<&'static str>,
+    chosen: Option<String>,
+    system: &'static str,
+}
+
+#[tauri::command]
+fn languages() -> Result<Languages, Problem> {
+    Ok(Languages {
+        have: strings::languages(),
+        chosen: model::load_settings(&data_dir()?).language,
+        system: strings::system(),
+    })
+}
+
+/// The window in tag's language from now on, None for the system's: kept in
+/// the settings, the Mac's menu bar worded again, and the language and its
+/// words for the page, which loads itself again with them.
+#[tauri::command]
+fn choose_language(app: AppHandle, tag: Option<String>) -> Result<(String, String), Problem> {
+    let data = data_dir()?;
+    let mut s = model::load_settings(&data);
+    s.language = tag;
+    model::save_settings(&data, &s)?;
+    strings::choose(s.language.as_deref());
+    #[cfg(target_os = "macos")]
+    menu_bar(&app).map_err(|e| e.to_string())?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+    Ok((strings::lang().to_string(), strings::json()))
+}
+
 /// The credit of each model the app can use, for About's Models (build.rs,
 /// credits): JSON, [{name, task, by, license, license_url, source, and
 /// changes and notice where it has them}].
@@ -3285,7 +3320,7 @@ fn tab_to_everything(window: &tauri::WebviewWindow) {
 /// which the page takes itself, and stayed light in dark mode (the Windows
 /// test, 2026-10-21).
 #[cfg(target_os = "macos")]
-fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
+fn menu_bar(app: &AppHandle) -> tauri::Result<()> {
     use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
     let item = |id: &str, text: &str, key: Option<&str>| {
         let b = MenuItemBuilder::with_id(id, text);
@@ -3346,9 +3381,6 @@ fn menu_bar(app: &tauri::App) -> tauri::Result<()> {
             .item(&edit)
             .build()?,
     )?;
-    app.on_menu_event(|app, event| {
-        let _ = app.emit("menu", event.id().0.as_str());
-    });
     Ok(())
 }
 
@@ -3391,6 +3423,12 @@ fn main() {
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1");
+    }
+    // the language chosen in Select language, where one was, and where this
+    // run names none of its own
+    if std::env::var_os("PIQUITO_LANG").is_none() {
+        let chosen = model::data_dir().and_then(|d| model::load_settings(&d).language);
+        strings::choose(chosen.as_deref());
     }
     // the catalog and its language, before the page's scripts run: its
     // words are the page's from the first frame (strings.rs)
@@ -3473,7 +3511,12 @@ fn main() {
                 }
             }
             #[cfg(target_os = "macos")]
-            menu_bar(app)?;
+            {
+                menu_bar(app.handle())?;
+                app.on_menu_event(|app, event| {
+                    let _ = app.emit("menu", event.id().0.as_str());
+                });
+            }
             let w = main_window(app)?;
             #[cfg(target_os = "windows")]
             {
@@ -3492,6 +3535,8 @@ fn main() {
             status,
             ranked,
             set_prefs,
+            languages,
+            choose_language,
             seen_replaced,
             decline_upgrade,
             npu_notice,
