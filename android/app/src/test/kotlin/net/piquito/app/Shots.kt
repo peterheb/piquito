@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
@@ -2467,6 +2468,30 @@ class Shots {
     fun againFromParakeet() =
         shot("again-from-parakeet", false, act = sheetUp) {
             againSheet(null, made = "parakeet-tdt-0.6b-v2")
+        }
+
+    // Verbatim | Clean in longer words than the line holds: under its name, which stays on one line
+    // (beside the switch it had been a letter wide)
+    @Test fun againWholeXa() = againWholeXa("again-whole", false)
+
+    @Test fun againWholeXa360() = againWholeXa("again-whole-360", true)
+
+    private fun againWholeXa(name: String, narrow: Boolean) =
+        shot(
+            name,
+            false,
+            narrow = narrow,
+            xa = true,
+            act = {
+                val box =
+                    compose
+                        .onNodeWithText("Țřąńșčřįpț", substring = true)
+                        .getUnclippedBoundsInRoot()
+                assertTrue("its name on one line: $box", box.bottom - box.top < 28.dp)
+                sheetUp()
+            },
+        ) {
+            againSheet(null)
         }
 
     // from a mark, Whole recording chosen: the switch comes under the passage | whole switch

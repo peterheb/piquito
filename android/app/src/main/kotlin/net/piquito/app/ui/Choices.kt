@@ -708,15 +708,17 @@ fun TwoWay(
     val density = LocalDensity.current
     // the least a half takes with its longest word whole: the word, Material's 12 of padding each
     // side, and the check (18) and its 8 that the chosen half shows
-    val need =
+    val (need, whole) =
         remember(first, second, density) {
-            listOf(first, second)
-                .flatMap { it.split(' ', '\u00A0') }
-                .maxOf { measurer.measure(it, Type.ui, softWrap = false).size.width } +
-                with(density) { (2 * 12 + 18 + 8 + 2).dp.roundToPx() }
+            fun half(words: List<String>) =
+                words.maxOf { measurer.measure(it, Type.ui, softWrap = false).size.width } +
+                    with(density) { (2 * 12 + 18 + 8 + 2).dp.roundToPx() }
+            val both = listOf(first, second)
+            half(both.flatMap { it.split(' ', '\u00A0') }) to half(both)
         }
     // stacked by the width it is given, measured once laid out (Transcribe again sizes its
-    // Verbatim | Clean to its words, IntrinsicSize.Max, which a BoxWithConstraints can't answer)
+    // Verbatim | Clean to its words, by its intrinsic width, which a BoxWithConstraints can't
+    // answer)
     var stacked by remember { mutableStateOf(false) }
     Layout(
         content = {
@@ -772,15 +774,15 @@ fun TwoWay(
             }
         },
         modifier.fillMaxWidth().onSizeChanged { stacked = it.width / 2 < need },
-        remember(need) { WideEnough(2 * need) },
+        remember(whole) { WideEnough(2 * whole) },
     )
 }
 
 /**
  * TwoWay's one child, laid out as given, which says it is at least least wide: Transcribe again
- * sizes its Verbatim | Clean to its words (IntrinsicSize.Max), and Material's answer, the check
- * beside the chosen half's words alone, left the other half too narrow for its own and the switch
- * stacked at the default text size.
+ * sizes its Verbatim | Clean to its words, each on one line (Named), and Material's answer, the
+ * check beside the chosen half's words alone, left the other half too narrow for its own and the
+ * switch stacked at the default text size.
  */
 private class WideEnough(val least: Int) : MeasurePolicy {
     override fun MeasureScope.measure(

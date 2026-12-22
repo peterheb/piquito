@@ -33,7 +33,9 @@ final class Chirp {
         }
         player.currentTime = 0
         let played = player.play()
-        trace("about: the bird sings: \(played), \(AVAudioSession.sharedInstance().category.rawValue)")
+        trace(
+            "about: the bird sings: \(played), \(AVAudioSession.sharedInstance().category.rawValue)"
+        )
     }
 
     /// About has closed.
