@@ -97,6 +97,9 @@
   "catalog.gigaam": "GigaAM",
   "catalog.gigaam.about": "20 languages, including Russian and Kazakh",
   "catalog.gigaam.full": "GigaAM Multilingual v2",
+  "catalog.haas": "Haas",
+  "catalog.haas.about": "Japanese only",
+  "catalog.haas.full": "Haas-ja-v1.5",
   "catalog.parakeet-tdt-0.6b-v3": "Parakeet v3",
   "models.replaced": "{label} replaces Parakeet v3",
 

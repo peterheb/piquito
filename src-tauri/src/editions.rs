@@ -1927,7 +1927,7 @@ mod tests {
     /// nano at 4 dots above three 5-dot models before units), then by units,
     /// bolts and download the others offered for German, all at 3 bolts
     /// (the 2B at the 16e's 82.6x): Ultra's 580 MB before GigaAM's 718 MB
-    /// and the 2B's 2,014 MB, then v2, which is not;
+    /// and the 2B's 2,014 MB, then v2 and Haas, which are not;
     /// on a four-core laptop, a small computer, nano for Chinese, which runs
     /// well there (21.7x on a Pi 5), and the 2B, more accurate at 5.3x, slow;
     /// and on the 7c, eight Arm cores and no NPU QNN runs on, also a small
@@ -1951,14 +1951,15 @@ mod tests {
                 "gigaam-multilingual-v2",
                 "cohere-transcribe-2.0",
                 "parakeet-tdt-0.6b-v2",
+                "haas-ja-v1.5",
             ]
         );
         assert_eq!(list[0].why, Some(Why::Smaller));
         assert!(list[1..].iter().all(|r| r.why.is_none()));
         let units: Vec<Option<u8>> = list.iter().map(|r| r.dots[0].1).collect();
-        assert_eq!(units, [Some(5), Some(5), Some(5), Some(5), None]);
+        assert_eq!(units, [Some(5), Some(5), Some(5), Some(5), None, None]);
         let bolts: Vec<u8> = list.iter().map(|r| r.bolts).collect();
-        assert_eq!(bolts, [3, 3, 3, 3, 3]);
+        assert_eq!(bolts, [3; 6]);
         assert!(list.iter().all(|r| !r.slow));
         let laptop = Device {
             cores: 4,

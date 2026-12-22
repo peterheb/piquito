@@ -114,9 +114,15 @@ fn hushed<T>(f: impl FnOnce() -> T) -> T {
 /// (pk_model_caps' styles, which the Engine asks of a loaded file):
 /// models.json names each model's family "so an app knows what a model can
 /// be asked without loading it" (libpiquito, tools/catalog.py). Cohere's
-/// do; Parakeet's write verbatim alone (core/model.c, pk_model_caps_get).
+/// and Haas's do; Parakeet's and GigaAM's write verbatim alone
+/// (core/model.c, pk_model_caps_get).
 pub const fn writes_clean(family: &str) -> bool {
-    let (a, b) = (family.as_bytes(), b"cohere-asr");
+    is(family, "cohere-asr") || is(family, "haas-tdt")
+}
+
+/// a == b, in a const
+const fn is(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
     if a.len() != b.len() {
         return false;
     }
@@ -351,7 +357,8 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// better in 23 of them), and on long recordings 18% below v3's with the
 /// retry on (libpiquito's PKT-47, Studio, 2026-11-17).
 ///
-/// Cohere Transcribe 2 from 1.0, GigaAM Multilingual v2 from 1.1. Which one
+/// Cohere Transcribe 2 from 1.0, GigaAM Multilingual v2 from 1.1,
+/// Haas-ja-v1.5 from 1.2. Which one
 /// a person starts on is editions::recommend's, libpiquito's ed_best: of
 /// those offered for their languages, the ones that run well here (2 bolts
 /// or more), then the most accurate by units, then the fastest, then the
@@ -359,6 +366,7 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// and most of the fourteen; the 2B for Chinese, Greek, Polish, Portuguese
 /// and Arabic where it runs well; GigaAM for Russian and Romanian where it
 /// runs well (Ultra elsewhere) and for the CIS languages only it lists;
+/// Haas for Japanese alone where it runs well (nano elsewhere);
 /// Ultra for the European languages only Parakeet lists. The table is
 /// libpiquito's tests/best.tsv.
 ///
@@ -443,6 +451,25 @@ pub const CATALOG: &[Entry] = &[
         announce_since: GIGAAM_MULTILINGUAL_V2_ANNOUNCE_SINCE,
         announce: GIGAAM_MULTILINGUAL_V2_ANNOUNCE,
         editions: GIGAAM_MULTILINGUAL_V2,
+    },
+    Entry {
+        name: "haas-ja-v1.5",
+        key: "haas",
+        label: "Haas",
+        about: "Japanese only",
+        languages: HAAS_JA_V1_5_LANGUAGES,
+        accuracy: "",
+        measured: HAAS_JA_V1_5_MEASURED,
+        released: HAAS_JA_V1_5_RELEASED,
+        family: HAAS_JA_V1_5_FAMILY,
+        by: HAAS_JA_V1_5_BY,
+        clean: writes_clean(HAAS_JA_V1_5_FAMILY),
+        everyday: HAAS_JA_V1_5_EVERYDAY,
+        units: HAAS_JA_V1_5_UNITS,
+        speed: HAAS_JA_V1_5_SPEED,
+        announce_since: HAAS_JA_V1_5_ANNOUNCE_SINCE,
+        announce: HAAS_JA_V1_5_ANNOUNCE,
+        editions: HAAS_JA_V1_5,
     },
     Entry {
         name: "parakeet-tdt-0.6b-v2",

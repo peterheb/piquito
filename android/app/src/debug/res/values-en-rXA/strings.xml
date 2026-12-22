@@ -150,11 +150,14 @@
     <string name="catalog_cohere_about">[14 łąńgűągęș, mőřę ąččűřąțę țhąń ńąńő ····· ······]</string>
     <string name="catalog_gigaam">[GįgąĄM ···]</string>
     <string name="catalog_gigaam_about">[20 łąńgűągęș, įńčłűďįńg Řűșșįąń ąńď Kążąkh ····· ····· ··]</string>
+    <string name="catalog_haas">[Hąąș ·]</string>
+    <string name="catalog_haas_about">[Jąpąńęșę őńłý ·····]</string>
     <string name="catalog_english_full">[Pąřąkęęț ȚĎȚ 0.6B v2 ····· ···]</string>
     <string name="catalog_multilingual_full">[Pąřąkęęț Űłțřą ······]</string>
     <string name="catalog_cohere_nano_full">[Čőhęřę Țřąńșčřįbę 2 Ńąńő ····· ·]</string>
     <string name="catalog_cohere_full">[Čőhęřę Țřąńșčřįbę 2 (2B) ····· ·]</string>
     <string name="catalog_gigaam_full">[GįgąĄM Műłțįłįńgűął v2 ······]</string>
+    <string name="catalog_haas_full">[Hąąș-ją-v1.5 ·····]</string>
     <string name="catalog_parakeet_v3">[Pąřąkęęț v3 ····]</string>
     <string name="catalog_parakeet_v3_full">[Pąřąkęęț ȚĎȚ 0.6B v3 ····· ···]</string>
     <string name="mark_gap">[Ńő wőřďș főř %1$s őf șpęęčh ····· ·]</string>

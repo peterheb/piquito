@@ -479,6 +479,39 @@
         }
       }
     },
+    "catalog_haas": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haas"
+          }
+        }
+      }
+    },
+    "catalog_haas_about": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Japanese only"
+          }
+        }
+      }
+    },
+    "catalog_haas_full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haas-ja-v1.5"
+          }
+        }
+      }
+    },
     "catalog_multilingual": {
       "extractionState": "manual",
       "localizations": {

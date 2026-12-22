@@ -935,6 +935,7 @@ object Models {
                 "cohere-nano" -> R.string.catalog_cohere_nano
                 "cohere" -> R.string.catalog_cohere
                 "gigaam" -> R.string.catalog_gigaam
+                "haas" -> R.string.catalog_haas
                 else -> return key
             }
         )
@@ -952,6 +953,7 @@ object Models {
                 "cohere-nano" -> R.string.catalog_cohere_nano_full
                 "cohere" -> R.string.catalog_cohere_full
                 "gigaam" -> R.string.catalog_gigaam_full
+                "haas" -> R.string.catalog_haas_full
                 else -> return key
             }
         )
@@ -964,6 +966,7 @@ object Models {
                 "cohere-nano" -> R.string.catalog_cohere_nano_about
                 "cohere" -> R.string.catalog_cohere_about
                 "gigaam" -> R.string.catalog_gigaam_about
+                "haas" -> R.string.catalog_haas_about
                 else -> return ""
             }
         )

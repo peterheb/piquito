@@ -245,12 +245,15 @@
     <string name="catalog_cohere_about">14 languages, more accurate than nano</string>
     <string name="catalog_gigaam">GigaAM</string>
     <string name="catalog_gigaam_about">20 languages, including Russian and Kazakh</string>
+    <string name="catalog_haas">Haas</string>
+    <string name="catalog_haas_about">Japanese only</string>
     <!-- each model's full name, a list's: the model menu's rows, Manage models' and the cards' (catalog.KEY.full); the short names above are the button's and a sentence's -->
     <string name="catalog_english_full">Parakeet TDT 0.6B v2</string>
     <string name="catalog_multilingual_full">Parakeet Ultra</string>
     <string name="catalog_cohere_nano_full">Cohere Transcribe 2 Nano</string>
     <string name="catalog_cohere_full">Cohere Transcribe 2 (2B)</string>
     <string name="catalog_gigaam_full">GigaAM Multilingual v2</string>
+    <string name="catalog_haas_full">Haas-ja-v1.5</string>
     <!-- the retired v3's names, by its name: its key is Parakeet Ultra's (catalog.parakeet-tdt-0.6b-v3) -->
     <string name="catalog_parakeet_v3">Parakeet v3</string>
     <string name="catalog_parakeet_v3_full">Parakeet TDT 0.6B v3</string>
