@@ -1796,7 +1796,8 @@ function jobLine(who, going) {
    approved PKT-69 review: the rows below the list repeated each model's
    name under a title and a button that both said Update): its newer files
    (editions::offer), the NPU's edition where the CPU's runs (Faster: on a
-   Mac its Neural Engine's, on Windows on Arm the PC's NPU's), or, for a
+   Mac its Neural Engine's, on Windows on Arm the PC's NPU's; on a Mac whose
+   GPU outruns its Neural Engine, the whole model for the GPU), or, for a
    retired model in use, its successor; and how the one asked for goes.
    Each only when asked for. */
 function offerLine(m) {
@@ -8698,8 +8699,8 @@ let gpu;
 
 // About's version line: the engine's code for this processor by its name, all of
 // "neon-dp (ARMv8.2: SDOT)" in the tooltip; ", ANE" on a Mac whose Neural Engine runs the encoder,
-// as Android adds its NPU (PKT-39); ", CUDA" or ", Vulkan", the API the engine runs it through, where a
-// GPU runs the transcription's encoder, with the GPU by its name, its driver and its arithmetic in
+// as Android adds its NPU (PKT-39); ", CUDA", ", Metal" or ", Vulkan", the API the engine runs it through, where a
+// GPU runs the transcription's encoder (not on a Mac whose Neural Engine does: its GPU has the speakers' model), with the GPU by its name, its driver and its arithmetic in
 // the tooltip. A GPU that runs the speakers' model alone (one sharing the CPU's memory may) is in
 // the tooltip and not on the line. The arithmetic in words, not the engine's tier: "tier1-w8a16
 // (coop_matrix)" told nobody outside gpu/CLIMB.md what the GPU does, and its Vulkan version doesn't
@@ -8707,7 +8708,7 @@ let gpu;
 // tier, "tier1-q8-tc (mma.sync)": int8 weights and activations on the tensor cores, which Vulkan's
 // tier 1 (16-bit) is not, so it has words of its own
 const GPU_TIER = /^tier([123])-/;
-const GPU_API = { cuda: "CUDA", vulkan: "Vulkan" };
+const GPU_API = { cuda: "CUDA", metal: "Metal", vulkan: "Vulkan" };
 function aboutVersion() {
   const on = gpu?.status === "active";
   $("about-version").textContent = t(
@@ -8721,7 +8722,7 @@ function aboutVersion() {
       backend:
         st.backend.split(" (")[0] +
         (st.neural ? ", ANE" : "") +
-        (on && gpu.asr ? `, ${GPU_API[gpu.api] ?? gpu.api}` : ""),
+        (on && gpu.asr && !st.neural ? `, ${GPU_API[gpu.api] ?? gpu.api}` : ""),
     },
   );
   const tier = on && GPU_TIER.exec(gpu.tier);
@@ -8745,8 +8746,8 @@ async function openAbout() {
   aboutVersion();
   // the engine's probe of this machine's GPU, asked the first time About opens: its first answer in a
   // run of the app can take a moment (it opens Vulkan, and times a GPU it has no record of), so
-  // the line is drawn without it and again when it comes. The Mac's build has no GPU path
-  if (gpu === undefined && st.platform !== "macos") {
+  // the line is drawn without it and again when it comes
+  if (gpu === undefined) {
     gpu = null;
     invoke("gpu")
       .then((g) => {

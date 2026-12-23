@@ -90,6 +90,12 @@ pub struct Device {
     /// computer's CPU editions are of the GPU's class (class).
     #[serde(default)]
     pub gpu: bool,
+    /// It outruns this machine's NPU too (pk_gpu_info.asr 2, a Mac's with a
+    /// large GPU): the whole model, on the GPU, is then the edition to have
+    /// (fit), and the Neural Engine's runs only where it is what's here
+    /// (runs).
+    #[serde(default)]
+    pub gpu_first: bool,
     /// The memory the device reports, in GiB rounded down, 0 for not known:
     /// an edition's fast_memory is held to it. An 8 GB iPhone or iPad
     /// reports a little under 8.
@@ -125,6 +131,7 @@ impl Device {
         THIS.get_or_init(|| {
             let system = std::env::consts::OS.to_string();
             let os = os_version();
+            let gpu = crate::engine::gpu();
             let cores = std::thread::available_parallelism().map_or(0, |n| n.get() as u32);
             // the system's version where it is read (macOS), not a 0.0 that
             // reads as one: "windows 1.0.0-rc.1 build 28000.3784 npu ..."
@@ -150,7 +157,8 @@ impl Device {
                 // measured and 18.5x on the slowest CPU. main.rs asks for this
                 // device off the window's thread at start, so the probe is
                 // done before a list needs it
-                gpu: crate::engine::gpu().asr,
+                gpu: gpu.asr,
+                gpu_first: gpu.outruns_npu,
                 // not read: only a Core ML edition asks for memory
                 // (fast_memory), and every Mac with a Neural Engine has 8 GB
                 // or more; 0, not known, the rule takes as enough
@@ -356,9 +364,11 @@ mod reg {
 /// How well edition fits device: 3 for one built for it (Core ML on a
 /// system at least its floor, QNN for its exact chip), 2 for QNN built for
 /// another SoC of its Hexagon with no more VTCM than it has, which QNN may
-/// run or refuse, 1 for the CPU's, 0 for none.
+/// run or refuse, 1 for the CPU's, or 4 where a GPU that outruns the NPU runs
+/// it (Device::gpu_first), 0 for none.
 pub fn fit(edition: &Edition, d: &Device) -> u8 {
     match edition.runtime {
+        Runtime::Cpu if d.gpu_first => 4,
         Runtime::Cpu => 1,
         Runtime::CoreMl { macos, ios } => match d.system.as_str() {
             "macos" if d.os >= macos => 3,
@@ -1393,9 +1403,19 @@ pub fn here_of(dir: &Path, e: &Entry, ed: &'static Edition) -> Option<Runs> {
 }
 
 /// What e runs on here: the chosen edition where it is here, else the
-/// CPU's where its file is; None for nothing to run.
+/// CPU's where its file is, else, where the CPU's is the one chosen for its
+/// GPU, the NPU's that is here: what a version before 1.2.0 downloaded on an
+/// M5 Ultra still runs on its Neural Engine. None for nothing to run.
 pub fn runs(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Runs> {
-    here_of(dir, e, choose(e, d, r)).or_else(|| here_of(dir, e, e.cpu()))
+    here_of(dir, e, choose(e, d, r))
+        .or_else(|| here_of(dir, e, e.cpu()))
+        .or_else(|| {
+            e.editions
+                .iter()
+                .filter(|ed| d.gpu_first && ed.npu() && fit(ed, d) > 0)
+                .filter(|ed| r.holds(e, ed, d).is_none())
+                .find_map(|ed| here_of(dir, e, ed))
+        })
 }
 
 /// What Manage models offers for a model.
@@ -1404,7 +1424,8 @@ pub fn runs(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Runs> {
 pub enum Kind {
     /// Nothing runs: the chosen edition's files.
     Download,
-    /// The CPU's runs and an NPU's is chosen: its slim file and encoder.
+    /// The CPU's runs and an NPU's is chosen: its slim file and encoder. Or
+    /// the NPU's runs and the whole model is chosen for the GPU: its file.
     Faster,
     /// The chosen one runs and a file of it is Older: the catalog's.
     Update,
@@ -1491,6 +1512,28 @@ pub fn ran(dir: &Path, e: &Entry, ed: &Edition, model: &Path) -> bool {
     }
     remove_part(dir, whole);
     true
+}
+
+/// A transcription ran on the GPU with e's whole .pkf at model, where the GPU
+/// outruns the NPU (Device::gpu_first): the NPU's edition that ran before it,
+/// its slim file and its encoder, goes, as the whole file goes once an NPU's
+/// has run (ran). Whether anything went.
+pub fn ran_on_gpu(dir: &Path, e: &Entry, d: &Device, model: &Path) -> bool {
+    let whole = e.whole();
+    if !d.gpu_first
+        || !model::same_file(model, &dir.join(whole.file))
+        || have(dir, whole) != Have::Current
+    {
+        return false;
+    }
+    let mut went = false;
+    for ed in e.editions.iter().filter(|ed| ed.npu()) {
+        for p in [Some(&ed.model), ed.encoder.as_ref()].into_iter().flatten() {
+            went |= have(dir, p).here();
+            remove_part(dir, p);
+        }
+    }
+    went
 }
 
 /// Every trace of p in dir: in place (file or folder), its record, its
@@ -1661,6 +1704,7 @@ mod tests {
             cores: 0,
             arm: false,
             gpu: false,
+            gpu_first: false,
             memory: 0,
             probed: Vec::new(),
         }
@@ -1720,12 +1764,20 @@ mod tests {
                 .expect("editions.tsv: an os, major.minor");
             let os = (major.parse().unwrap(), minor.parse().unwrap());
             let qnn = (f[3] != "-").then_some(f[3]);
-            let want = head[4..]
+            // editions.tsv's gpu column, which editions-rules.tsv has not
+            let first = 4 + usize::from(head[4] == "gpu");
+            let gpu = if first > 4 { f[4] } else { "-" };
+            let want = head[first..]
                 .iter()
-                .zip(&f[4..])
+                .zip(&f[first..])
                 .map(|(m, id)| (m.to_string(), id.to_string()))
                 .collect();
-            (f[0].to_string(), device(f[1], os, qnn), want)
+            let d = Device {
+                gpu: gpu != "-",
+                gpu_first: gpu == "gpu+",
+                ..device(f[1], os, qnn)
+            };
+            (f[0].to_string(), d, want)
         })
         .collect()
     }
@@ -1846,14 +1898,15 @@ mod tests {
     }
 
     /// A device as libpiquito's best and bolts tables write one: system, os,
-    /// qnn, cores ("-" not known), arm ("arm" or "-"), gpu ("gpu" or "-"),
-    /// memory in GiB ("-" not known)
+    /// qnn, cores ("-" not known), arm ("arm" or "-"), gpu ("gpu", "gpu+" where
+    /// it outruns the NPU too, or "-"), memory in GiB ("-" not known)
     fn device_of(f: &[&str]) -> Device {
         let (major, minor) = f[1].split_once('.').expect("an os, major.minor");
         Device {
             cores: f[3].parse().unwrap_or(0),
             arm: f[4] == "arm",
-            gpu: f[5] == "gpu",
+            gpu: f[5].starts_with("gpu"),
+            gpu_first: f[5] == "gpu+",
             memory: f[6].parse().unwrap_or(0),
             ..device(
                 f[0],
@@ -2534,6 +2587,65 @@ mod tests {
         );
         assert!(!ran(&dir, v2, coreml, &dir.join(v2.whole().file)));
         assert!(dir.join(v2.whole().file).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// An M5 Ultra, whose GPU outruns its Neural Engine: what an earlier
+    /// version downloaded still runs there, the whole model is offered as
+    /// faster, and once that has run on the GPU the Neural Engine's goes. A
+    /// base M6, whose GPU doesn't, is any other Mac.
+    #[test]
+    fn a_mac_whose_gpu_comes_first() {
+        let dir = scratch("gpu-first");
+        let e = crate::model::entry("parakeet-ultra").unwrap();
+        let r = Refusals::default();
+        let m6 = Device {
+            gpu: true,
+            ..device("macos", (27, 2), None)
+        };
+        let ultra = Device {
+            gpu_first: true,
+            ..m6.clone()
+        };
+        let ne = choose(e, &m6, &r);
+        let enc = ne.encoder.as_ref().unwrap();
+        assert_eq!((ne.id, choose(e, &ultra, &r).id), ("coreml", "cpu"));
+        // a new download there: the whole model alone
+        let o = offer(&dir, e, &ultra, &r).unwrap();
+        assert_eq!((o.kind, o.bytes), (Kind::Download, e.whole().bytes));
+        // the Neural Engine's, from before
+        put(&dir, &ne.model, Some(ne.model.sha256));
+        put_encoder(&dir, enc, Some(enc.sha256));
+        let now = runs(&dir, e, &ultra, &r).unwrap();
+        assert_eq!(
+            (now.edition.id, now.model_part.file),
+            ("coreml", ne.model.file)
+        );
+        assert!(now.encoder.is_some());
+        let o = offer(&dir, e, &ultra, &r).unwrap();
+        assert_eq!(
+            (o.kind, o.files.len(), o.files[0].file),
+            (Kind::Faster, 1, e.whole().file)
+        );
+        assert!(offer(&dir, e, &m6, &r).is_none());
+        // the whole model here: it runs, with no encoder of the Neural
+        // Engine's, and nothing is offered
+        put(&dir, e.whole(), Some(e.whole().sha256));
+        let whole = dir.join(e.whole().file);
+        let now = runs(&dir, e, &ultra, &r).unwrap();
+        assert_eq!((now.edition.id, &now.model), ("cpu", &whole));
+        assert!(now.encoder.is_none());
+        assert!(offer(&dir, e, &ultra, &r).is_none());
+        // it ran on the GPU: a base M6 keeps both, an M5 Ultra the whole
+        assert!(!ran_on_gpu(&dir, e, &m6, &whole));
+        assert_eq!(have(&dir, enc), Have::Current);
+        assert!(ran_on_gpu(&dir, e, &ultra, &whole));
+        assert_eq!(
+            (have(&dir, &ne.model), have(&dir, enc)),
+            (Have::Absent, Have::Absent)
+        );
+        assert_eq!(have(&dir, e.whole()), Have::Current);
+        assert!(!ran_on_gpu(&dir, e, &ultra, &whole));
         let _ = fs::remove_dir_all(&dir);
     }
 

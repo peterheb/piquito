@@ -257,6 +257,7 @@ mod tests {
                         cores: 0,
                         arm: true,
                         gpu: false,
+                        gpu_first: false,
                         memory: 0,
                         probed: Vec::new(),
                     };

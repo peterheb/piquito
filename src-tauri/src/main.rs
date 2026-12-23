@@ -279,7 +279,8 @@ struct Offer {
     /// Bytes kept from a download of it that stopped.
     partial: u64,
     /// The bytes of the NPU's edition, which Manage models offers where the
-    /// CPU's runs here: Faster (editions::Kind).
+    /// CPU's runs here, or of the whole model where the NPU's runs and the
+    /// GPU would outrun it: Faster (editions::Kind).
     faster: Option<u64>,
     /// The bytes of the catalog's newer files for the edition that runs
     /// here, which Manage models offers: Update.
@@ -792,7 +793,7 @@ async fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
         prefs: s.prefs,
         version: env!("CARGO_PKG_VERSION"),
         backend: engine::backend(),
-        neural: model::neural(),
+        neural: model::neural() && !editions::Device::this().gpu_first,
         platform: std::env::consts::OS,
         store: store_edition(),
         data_in_package: in_package,
@@ -1852,6 +1853,9 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 made.diarizer = None;
             }
             let stretches = speakers.map(|s| s.stretches).unwrap_or_default();
+            if !*neural && matches!(r, Ok((_, _, true))) && asr.gpu().0 {
+                model::ran_on_gpu(&data, &model_path);
+            }
             (
                 r,
                 d,

@@ -651,8 +651,8 @@ pub fn version() -> String {
         .into_owned()
 }
 
-// libpiquito's gpu/: the encoders on a GPU (CUDA and Vulkan, where build.rs builds them:
-// Linux and Windows), and what every build answers about one. pk_gpu_info,
+// libpiquito's gpu/: the encoders on a GPU (CUDA and Vulkan on Linux and Windows, Metal on the
+// Mac, where build.rs builds them), and what every build answers about one. pk_gpu_info,
 // field for field. probe.rs keeps one and gives it back to pk_probe_apply_gpu.
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -720,9 +720,9 @@ pub enum GpuMode {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum GpuStatus {
-    /// a build without a GPU path (the Mac's, a phone's), or one told the CPU
+    /// a build without a GPU path (a phone's), or one told the CPU
     Off,
-    /// no GPU, or no CUDA or Vulkan driver, here
+    /// no GPU, or no CUDA, Metal 4 or Vulkan driver, here
     None,
     /// a GPU the CPU is kept over: no faster, or without the memory
     Rejected,
@@ -735,7 +735,7 @@ pub enum GpuStatus {
 #[derive(Clone, Debug, serde::Serialize)]
 pub struct Gpu {
     pub status: GpuStatus,
-    /// "cuda", "vulkan", or nothing
+    /// "cuda", "metal", "vulkan", or nothing
     pub api: String,
     /// e.g. "NVIDIA GeForce RTX 5090"
     pub device: String,
@@ -750,6 +750,10 @@ pub struct Gpu {
     /// diarizer alone (libpiquito's gpu/CLIMB.md)
     pub asr: bool,
     pub diar: bool,
+    /// asr, and faster than this machine's NPU runs the same model
+    /// (pk_gpu_info.asr 2): a Mac's with a large GPU, an M5 Ultra's
+    /// (libpiquito's gpu/CLIMB.md, 2026-12-23)
+    pub outruns_npu: bool,
 }
 
 impl Gpu {
@@ -769,15 +773,16 @@ impl Gpu {
             reason: text(&g.reason),
             asr: g.asr != 0,
             diar: g.diar != 0,
+            outruns_npu: g.asr > 1,
         }
     }
 }
 
 /// This machine's GPU (pk_gpu_describe), with no model loaded. The first
 /// call in a process runs the engine's probe, which the first model would have
-/// run: it opens CUDA and Vulkan and, for a GPU it has no record of, times it against
+/// run: it opens CUDA, Metal and Vulkan and, for a GPU it has no record of, times it against
 /// the CPU (0.35 to 0.39 s on a GB10 for the whole of `piquito-c info`,
-/// 2026-12-02), so not on a thread that draws a window.
+/// 2026-12-02; 0.39 s on an M6), so not on a thread that draws a window.
 pub fn gpu() -> Gpu {
     let mut g: RawGpu = unsafe { std::mem::zeroed() };
     unsafe { pk_gpu_describe(&mut g) };

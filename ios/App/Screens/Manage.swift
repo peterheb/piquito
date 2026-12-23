@@ -539,7 +539,8 @@ struct Manage: View {
                 button: (L("manage_update_get"), get))
         }
         return Line(
-            text: L("manage_faster_row_ios", sizeText(bytes)), button: (L("manage_get"), get))
+            text: L("manage_faster_row_ios", deviceKind, sizeText(bytes)),
+            button: (L("manage_get"), get))
     }
 
     /// How a download Manage models asked for goes, on its row (app.js,

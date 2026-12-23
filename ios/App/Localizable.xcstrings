@@ -1545,19 +1545,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this computer's NPU · %1$@"
+            "value": "Faster on this computer · %1$@"
           }
         }
       }
     },
     "manage_faster_row_ios": {
       "extractionState": "manual",
-      "comment": "Manage models, on the row of a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_row_phone offers the NPU's; %1$s is its download's size, which takes the whole file's place once the Neural Engine runs it; its button is manage_get",
+      "comment": "Manage models, on the row of a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_row_phone offers the NPU's; %1$s is \"iPhone\" or \"iPad\", %2$s its download's size, which takes the whole file's place once the Neural Engine runs it; its button is manage_get",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on the Neural Engine · %1$@"
+            "value": "Faster on this %1$@ · %2$@"
           }
         }
       }
@@ -1569,7 +1569,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this phone's NPU · %1$@"
+            "value": "Faster on this phone · %1$@"
           }
         }
       }
@@ -1580,7 +1580,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Faster on this tablet's NPU · %1$@"
+            "value": "Faster on this tablet · %1$@"
           }
         }
       }

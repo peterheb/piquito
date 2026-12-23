@@ -379,9 +379,9 @@
     <!-- Manage models (PKT-69): what is offered for a model here, on that model's own row as a line with a small button, not in rows of their own below the list. Its newer files (manage.update_row); %1$s is its download's size with its unit -->
     <string name="manage_update_row">A newer version is available&#160;· %1$s</string>
     <!-- the NPU's edition where the processor's runs (manage.faster_pc_row), the device by its kind: a computer where Android says it is one, a tablet from 600 dp, else a phone; %1$s is its download's size, which takes the processor's file's place once the NPU runs it -->
-    <string name="manage_faster_row_phone">Faster on this phone\'s NPU&#160;· %1$s</string>
-    <string name="manage_faster_row_tablet">Faster on this tablet\'s NPU&#160;· %1$s</string>
-    <string name="manage_faster_row_computer">Faster on this computer\'s NPU&#160;· %1$s</string>
+    <string name="manage_faster_row_phone">Faster on this phone&#160;· %1$s</string>
+    <string name="manage_faster_row_tablet">Faster on this tablet&#160;· %1$s</string>
+    <string name="manage_faster_row_computer">Faster on this computer&#160;· %1$s</string>
     <!-- a retired model in use, the model that took its place (manage.better_row); %1$s is that model's name in the menu, "Parakeet Ultra", %2$s its size; its button is manage_get -->
     <string name="manage_better_row">%1$s is more accurate&#160;· %2$s</string>
     <!-- the one downloading (manage.updating_row); %1$s and %2$s are sizes, "382" and "479 MB", as manage_downloading has them -->

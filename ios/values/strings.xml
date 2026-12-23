@@ -10,8 +10,8 @@
     <string name="prepare_cpu_get">This %1$s\'s Neural Engine can\'t run this model. The processor version is a %2$s&#160;MB download.</string>
     <!-- a toast, where Core ML ran the model on the processor without saying so (its run took over twice the least it has taken on this device), as an M1 iPad's did until it restarted; the model still works, more slowly; %1$s is the device's kind, "iPhone" or "iPad" -->
     <string name="prepare_slow">Transcribing on the processor, which is slower. Restarting the %1$s usually fixes it.</string>
-    <!-- Manage models, on the row of a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_row_phone offers the NPU's; %1$s is its download's size, which takes the whole file's place once the Neural Engine runs it; its button is manage_get -->
-    <string name="manage_faster_row_ios">Faster on the Neural Engine&#160;· %1$s</string>
+    <!-- Manage models, on the row of a model that runs on the processor (the Neural Engine refused it on an earlier system or build, or the person's own copy of its whole file): the Neural Engine's edition offered, as Android's manage_faster_row_phone offers the NPU's; %1$s is "iPhone" or "iPad", %2$s its download's size, which takes the whole file's place once the Neural Engine runs it; its button is manage_get -->
+    <string name="manage_faster_row_ios">Faster on this %1$s&#160;· %2$s</string>
     <!-- the start screen's line where the Neural Engine's edition of a model is offered, as Android's offers_faster_phone; %1$s is "iPhone" or "iPad", %2$s the model's name in the menu -->
     <string name="offers_faster_ios">The %2$s model can run faster on this %1$s.</string>
     <!-- the strip, where the recording found doesn't play (Android's play_cant names Android) -->

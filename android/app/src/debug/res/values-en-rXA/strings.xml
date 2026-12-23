@@ -233,9 +233,9 @@
     <string name="manage_speakers_more">[Űpďąțę řęqűįřęď&#160;· %1$s ····· ··]</string>
     <string name="manage_speakers_busy">[Țhę șpęąkęř mőďęłș ąřę įń űșę. ····· ···]</string>
     <string name="manage_update_row">[Ą ńęwęř vęřșįőń įș ąvąįłąbłę&#160;· %1$s ····· ···]</string>
-    <string name="manage_faster_row_phone">[Fąșțęř őń țhįș phőńę\'ș ŃPŰ&#160;· %1$s ····· ··]</string>
-    <string name="manage_faster_row_tablet">[Fąșțęř őń țhįș țąbłęț\'ș ŃPŰ&#160;· %1$s ····· ···]</string>
-    <string name="manage_faster_row_computer">[Fąșțęř őń țhįș čőmpűțęř\'ș ŃPŰ&#160;· %1$s ····· ···]</string>
+    <string name="manage_faster_row_phone">[Fąșțęř őń țhįș phőńę&#160;· %1$s ······]</string>
+    <string name="manage_faster_row_tablet">[Fąșțęř őń țhįș țąbłęț&#160;· %1$s ····· ·]</string>
+    <string name="manage_faster_row_computer">[Fąșțęř őń țhįș čőmpűțęř&#160;· %1$s ····· ·]</string>
     <string name="manage_better_row">[%1$s įș mőřę ąččűřąțę&#160;· %2$s ····· ···]</string>
     <string name="manage_updating_row">[Űpďąțįńg&#160;· %1$s őf %2$s ······]</string>
     <string name="manage_waiting_row">[Wąįțįńg&#160;· %1$s ······]</string>

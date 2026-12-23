@@ -726,7 +726,9 @@ pub fn encoder_of(data: &Path, path: &Path) -> Option<PathBuf> {
     }
     let s = load_settings(data);
     let own = s.model_file.as_deref().is_some_and(|f| same_file(f, path));
-    let e = any_entry(s.model_file_is.as_deref().filter(|_| neural() && own)?)?;
+    // a copy of the user's own, whole, runs on a GPU that outruns the NPU
+    let npu = neural() && !Device::this().gpu_first;
+    let e = any_entry(s.model_file_is.as_deref().filter(|_| npu && own)?)?;
     have_encoder(&dir, e).then(|| encoder_in(&dir, e))
 }
 
@@ -738,6 +740,16 @@ pub fn ran_on_npu(data: &Path, path: &Path) {
         if let Some(r) = runs(&dir, e).filter(|r| same_file(&r.model, path)) {
             editions::ran(&dir, e, r.edition, path);
         }
+    }
+}
+
+/// A transcription ran with the model file at path on the GPU: where that
+/// outruns the NPU and the file is a catalog model's whole .pkf, the NPU's
+/// edition of it goes (editions::ran_on_gpu).
+pub fn ran_on_gpu(data: &Path, path: &Path) {
+    let dir = data.join("models");
+    for e in CATALOG {
+        editions::ran_on_gpu(&dir, e, Device::this(), path);
     }
 }
 

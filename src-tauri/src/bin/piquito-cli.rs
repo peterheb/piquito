@@ -38,7 +38,7 @@ PATH is a file or a folder of them. Past --, every argument is a FILE.
                       chooses, as the app does
                         --cpu  the CPU: the same transcript on every computer
                                (with download, the model for any CPU)
-                        --gpu  a GPU, through CUDA or Vulkan (Linux and Windows)
+                        --gpu  a GPU, through CUDA, Metal or Vulkan
                         --npu  a Mac's Neural Engine, or on Windows on Arm
                                a Snapdragon's NPU
       --to DIR        with download, into DIR, apart from the app's models
@@ -718,13 +718,14 @@ fn wer(errors: usize, words: usize) -> f64 {
 
 /// The encoder a transcription runs: on a Mac, the Neural Engine's where the
 /// model is a catalog one whose Core ML encoder is beside it (libpiquito's
-/// npu/ane.m) and --cpu doesn't say otherwise, else the CPU's, libpiquito's
-/// own. Core ML compiles the encoder for this Mac the first time this
+/// npu/ane.m) and --cpu doesn't say otherwise, unless the file is whole and
+/// the GPU outruns it (Device::gpu_first); else the GPU's through Metal where
+/// the engine takes it (an M5's or later), else the CPU's, libpiquito's own. Core ML compiles the encoder for this Mac the first time this
 /// program loads it, which takes a while, once (about 10 s for v2 on the
 /// M4 Pro). Where the Neural Engine can't run it, Core ML's reason is said
 /// and the CPU's runs, if the model file has one: the slim file, the
 /// Neural Engine edition's, has none, and says what to download. "Neural
-/// Engine" or "CPU", for bench to say.
+/// Engine", "GPU (Metal)" or "CPU", for bench to say.
 #[cfg(target_os = "macos")]
 fn encoder(
     asr: &mut engine::Asr,
@@ -732,21 +733,34 @@ fn encoder(
     path: &Path,
     o: &Opts,
 ) -> Result<&'static str, String> {
+    let whole = model.has_encoder();
     if o.gpu {
+        if !whole {
+            return Err(format!(
+                "--gpu: {} is the Neural Engine's edition, with no encoder of its own: piquito-cli download --cpu downloads the whole model",
+                path.display()
+            ));
+        }
         return on_gpu(asr);
     }
-    let whole = model.has_encoder();
-    // the CPU where the model has its encoder, unless --npu said the
-    // Neural Engine or nothing
-    let cpu_or = |why: String| {
+    if o.cpu {
+        asr.set_gpu(engine::GpuMode::Cpu);
+    }
+    // the GPU or the CPU where the model has its encoder, unless --npu said
+    // the Neural Engine or nothing
+    let cpu_or = |asr: &mut engine::Asr, why: String| {
         if o.npu {
             Err(format!("--npu: {why}"))
         } else if whole {
-            Ok("CPU")
+            let (on, g) = asr.gpu_open();
+            Ok(if on { gpu_named(&g) } else { "CPU" })
         } else {
             Err(why)
         }
     };
+    if whole && !o.cpu && !o.npu && piquito_app::editions::Device::this().gpu_first {
+        return cpu_or(asr, String::new());
+    }
     // the catalog model's file, whole or slim, in the app's models or any
     // other folder (download --to): its encoder is the one beside it
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
@@ -755,31 +769,41 @@ fn encoder(
             || model::same_file(&model::slim_in(&dir, e), path)
     });
     let Some(e) = e else {
-        return cpu_or(format!(
-            "{} has no encoder of its own and isn't a catalog model's",
-            path.display()
-        ));
+        return cpu_or(
+            asr,
+            format!(
+                "{} has no encoder of its own and isn't a catalog model's",
+                path.display()
+            ),
+        );
     };
     let again = format!(
         "piquito-cli download {} --cpu downloads the one for the CPU",
         e.name
     );
     if o.cpu {
-        return cpu_or(format!(
-            "{} here is the Neural Engine's edition, with no encoder for the CPU: {again}",
-            e.name
-        ));
+        return cpu_or(
+            asr,
+            format!(
+                "{} here is the Neural Engine's edition, with no encoder for the CPU: {again}",
+                e.name
+            ),
+        );
     }
     if !model::neural() {
-        return cpu_or(format!(
-            "the Neural Engine's edition needs macOS 15 or later: {again}"
-        ));
+        return cpu_or(
+            asr,
+            format!("the Neural Engine's edition needs macOS 15 or later: {again}"),
+        );
     }
     if !model::have_encoder(&dir, e) {
-        return cpu_or(format!(
-            "{}'s Core ML encoder isn't here: piquito-cli download {}",
-            e.name, e.name
-        ));
+        return cpu_or(
+            asr,
+            format!(
+                "{}'s Core ML encoder isn't here: piquito-cli download {}",
+                e.name, e.name
+            ),
+        );
     }
     let show = !o.quiet && std::io::stderr().is_terminal();
     if show {
@@ -795,11 +819,12 @@ fn encoder(
             // the model's own encoder again
             let _ = asr.use_ane(None);
             if whole && !o.npu {
-                eprintln!("piquito-cli: the Neural Engine can't run the encoder here ({why}); using the CPU");
+                eprintln!("piquito-cli: the Neural Engine can't run the encoder here ({why}); not using it");
             }
-            cpu_or(format!(
-                "the Neural Engine can't run the encoder here ({why}): {again}"
-            ))
+            cpu_or(
+                asr,
+                format!("the Neural Engine can't run the encoder here ({why}): {again}"),
+            )
         }
     }
 }
@@ -954,6 +979,7 @@ fn on_gpu(asr: &mut engine::Asr) -> Result<&'static str, String> {
 fn gpu_named(g: &engine::Gpu) -> &'static str {
     match g.api.as_str() {
         "cuda" => "GPU (CUDA)",
+        "metal" => "GPU (Metal)",
         "vulkan" => "GPU (Vulkan)",
         _ => "GPU",
     }
@@ -1069,15 +1095,12 @@ fn whole_beside(path: PathBuf) -> PathBuf {
         .unwrap_or(path)
 }
 
-/// Whether e's NPU edition is in dir and runs here: the Neural Engine's on
-/// a Mac that runs it (model::neural); this PC's Snapdragon graph on
-/// Windows on Arm, where it is not refused (model::runs).
+/// Whether e's NPU edition is in dir and is what runs here: the Neural
+/// Engine's on a Mac, unless its GPU outruns that and the whole model is
+/// here; this PC's Snapdragon graph on Windows on Arm, where it is not
+/// refused (model::runs).
 fn neural(dir: &Path, e: &model::Entry) -> bool {
-    if cfg!(target_os = "macos") {
-        model::neural() && model::have_neural(dir, e)
-    } else {
-        model::runs(dir, e).is_some_and(|r| r.encoder.is_some())
-    }
+    model::runs(dir, e).is_some_and(|r| r.encoder.is_some())
 }
 
 /// What models calls the NPU: Apple's name for it on a Mac.
@@ -1299,8 +1322,9 @@ fn fetch(m: &str, cpu: bool, to: Option<PathBuf>) -> Result<i32, String> {
         return Ok(0);
     }
     // the Neural Engine's edition only on a Mac whose chip runs one
-    // (model::neural); anywhere else, the whole model
-    let cpu = cpu || !model::neural();
+    // (model::neural) and whose GPU doesn't outrun it; anywhere else, the
+    // whole model
+    let cpu = cpu || !model::neural() || editions::Device::this().gpu_first;
     let ne = e.coreml();
     let here = if cpu {
         current(e.whole())
