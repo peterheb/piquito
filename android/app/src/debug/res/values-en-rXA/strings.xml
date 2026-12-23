@@ -185,7 +185,11 @@
     <string name="models_open_file">[Őpęń ą mőďęł fįłę… ····· ··]</string>
     <string name="models_using">[Űșįńg țhę %1$s mőďęł ····· ·]</string>
     <string name="models_pair">[%1$s + %2$s·]</string>
-    <string name="models_for_lang">[Főř řęčőřďįńgș įń %1$s ····· ··]</string>
+    <string name="models_auto">[Ąűțőmąțįč ······]</string>
+    <string name="models_auto_lang">[%1$s: %2$s]</string>
+    <string name="models_auto_rest">[Őțhęř łąńgűągęș: %1$s ····· ··]</string>
+    <string name="models_auto_on">[Pįqűįțő pįčkș țhę mőďęł főř ęąčh řęčőřďįńg ····· ····· ··]</string>
+    <string name="models_for_all">[Főř ęvęřý řęčőřďįńg ····· ···]</string>
     <string name="models_using_file">[Űșįńg %1$s ···]</string>
     <string name="models_ready">[%1$s mőďęł řęąďý ·····]</string>
     <string name="models_ready_pair">[%1$s ąńď %2$s mőďęłș řęąďý ····· ··]</string>

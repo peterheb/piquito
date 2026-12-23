@@ -67,6 +67,7 @@ import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Redo
 import net.piquito.app.Speakers
+import net.piquito.app.automatic
 import net.piquito.app.mbIn
 import net.piquito.app.percent
 import net.piquito.app.progress
@@ -794,12 +795,14 @@ private fun Bar(done: Double, stopped: Boolean, label: String) {
  * (app.js, modelMenu), with the models here that take a language's recordings from it, "Cohere nano
  * + Haas" (Models.inUse): what the model in use is asked, the models here to choose from, and
  *   Manage models. First the Transcript choice, Verbatim or Clean, where the model in use writes
- *   both (Offer.clean), one choice for every such model (Models.clean). Then each model here, and
- *   the one in use, by its full name, the one in use checked, and what one takes from it under its
- *   name; a model file of one's own while it is in use. Then Manage models, where what each is for,
- *   the others to download and Open a model file are (Manage, AddModel), with room to say so, and
- *   where what they take is deleted, as the desktop's Store edition has it in place of Show in File
- *   Explorer: the app's storage is no folder the person can open.
+ *   both (Offer.clean), one choice for every such model (Models.clean). Then Automatic, where
+ *   models here divide the languages between them, and which it uses for which (automatic); and
+ *   each model here, and the one in use, by its full name, the one in use checked, under it that it
+ *   is for every recording, or its one language, where Automatic is offered; a model file of one's
+ *   own while it is in use. Then Manage models, where what each is for, the others to download and
+ *   Open a model file are (Manage, AddModel), with room to say so, and where what they take is
+ *   deleted, as the desktop's Store edition has it in place of Show in File Explorer: the app's
+ *   storage is no folder the person can open.
  */
 @Composable
 fun ModelButton(
@@ -808,15 +811,19 @@ fun ModelButton(
     own: String?,
     /** the Transcript choice (Models.clean) */
     clean: Boolean,
-    onPick: (Offer) -> Unit,
+    /** a model chosen, or null, Automatic (Models.choose) */
+    onPick: (Offer?) -> Unit,
     onClean: (Boolean) -> Unit,
     onManage: () -> Unit,
+    /** the one in use is for every recording (Models.alone) */
+    alone: Boolean = false,
 ) {
     val p = pk
     val res = LocalResources.current
     var open by remember { mutableStateOf(false) }
-    val label = own ?: Models.inUse(res, offers, model)
-    val besides = Models.besides(offers, model, own != null)
+    val label = own ?: Models.inUse(res, offers, model, alone)
+    val auto = automatic(offers, model)
+    val onAuto = own == null && !alone && auto?.general?.name == model
     val check =
         @Composable { Icon(Icons.check, null, tint = p.ink, modifier = Modifier.size(16.dp)) }
     // what the model in use writes: a file of one's own is never a known
@@ -859,16 +866,34 @@ fun ModelButton(
             }
             // the models here: a menu of what can be chosen now. A retired
             // model in use is its successor's row (Models.model), and is here.
+            if (auto != null) {
+                val langs = Models.languages.ifEmpty { listOf("en") }
+                Item(
+                    stringResource(R.string.models_auto),
+                    null,
+                    hint = if (onAuto) check else null,
+                    selected = onAuto,
+                    note = AnnotatedString(Models.automaticLine(res, auto, langs, offers)),
+                ) {
+                    open = false
+                    if (!onAuto) onPick(null)
+                }
+            }
             for (o in offers) {
-                val on = own == null && o.name == model
+                val on = own == null && !onAuto && o.name == model
                 if (!o.have && !on) continue
-                val its = Models.besideLine(res, besides, o.name)
+                val its =
+                    when {
+                        auto == null -> null
+                        o.languages.size == 1 -> Models.about(res, o.key)
+                        else -> stringResource(R.string.models_for_all)
+                    }
                 Item(
                     Models.full(res, o.key),
                     null,
                     hint = if (on) check else null,
                     selected = on,
-                    note = if (its.isEmpty()) null else AnnotatedString(its),
+                    note = its?.let(::AnnotatedString),
                 ) {
                     open = false
                     if (!on) onPick(o)

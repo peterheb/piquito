@@ -238,6 +238,33 @@ class ModelsTest {
         assertEquals("", said(null, null, ""))
         // Haas not here takes nothing yet
         assertEquals("", said(use(pairOffers(NANO), NANO), null, ""))
+        // nor where nano is for every recording
+        val alone = use(offers, NANO).let { Models.Use(it.file, null, it.offer, alone = true) }
+        assertEquals("", said(alone, null, ""))
+        // which a download of Haas ends, being for Automatic
+        assertEquals(listOf("ja"), languagesFrom(alone, HAAS))
+    }
+
+    /**
+     * Automatic is offered where models here divide the languages, whichever is in use, with the
+     * general one in use, or the catalog's first where that in use is none of them.
+     */
+    @Test
+    fun automaticIsWhereModelsHereDivideTheLanguages() {
+        val of = { model: String?, here: List<String> ->
+            automatic(pairOffers(*here.toTypedArray()), model)?.let { a ->
+                a.general.name to a.its.map { it.name }
+            }
+        }
+        val all = listOf(NANO, TWO_B, ULTRA, HAAS)
+        assertEquals(NANO to listOf(HAAS), of(NANO, all))
+        assertEquals(TWO_B to listOf(HAAS), of(TWO_B, all))
+        assertEquals(NANO to listOf(HAAS), of(HAAS, all))
+        assertEquals(NANO to listOf(HAAS), of(ULTRA, all))
+        assertEquals(NANO to listOf(HAAS), of(null, all))
+        assertNull(of(NANO, listOf(NANO, TWO_B)))
+        assertNull(of(HAAS, listOf(ULTRA, HAAS)))
+        assertNull(of(NANO, listOf(HAAS)))
     }
 
     @Test

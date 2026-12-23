@@ -1,8 +1,10 @@
 package net.piquito.app
 
+import android.app.Application
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
 import net.piquito.app.ui.AddModel
 import net.piquito.app.ui.ModelButton
 import net.piquito.app.ui.PiquitoTheme
@@ -160,22 +163,88 @@ class PairTest {
         compose.onNodeWithText("553 of 1,105", substring = true).assertExists()
     }
 
-    private fun button(offers: List<Offer>, own: String? = null) {
+    private val picked = mutableListOf<String?>()
+
+    private fun button(
+        offers: List<Offer>,
+        own: String? = null,
+        model: String = NANO,
+        alone: Boolean = false,
+    ) {
         compose.setContent {
-            PiquitoTheme { ModelButton(offers, NANO, own, false, {}, {}, {}) }
+            PiquitoTheme {
+                ModelButton(offers, model, own, false, { picked += it?.name }, {}, {}, alone)
+            }
         }
         compose.waitForIdle()
     }
 
+    private fun row(title: String, line: String) = compose.onNode(hasText(title) and hasText(line))
+
+    /** Automatic is the choice, says what it uses for what, and each model is one under it. */
     @Test
-    fun theModelButtonNamesBothAndTheMenuWhatHaasIsFor() {
+    fun theModelButtonNamesBothAndTheMenuHasAutomaticChosen() {
+        Models.languages = listOf("en", "ja")
         button(pairOffers(NANO, HAAS))
         compose.onNodeWithContentDescription("Model: Cohere nano + Haas").performClick()
         compose.waitForIdle()
-        compose.onAllNodesWithText("For recordings in Japanese").assertCountEquals(1)
-        compose
-            .onNode(hasText("Haas-ja-v1.5") and hasText("For recordings in Japanese"))
-            .assertExists()
+        row("Automatic", "English: Cohere nano\u00a0· Japanese: Haas").assertIsSelected()
+        row("Haas-ja-v1.5", "Japanese only").assertIsNotSelected()
+        row("Cohere Transcribe 2 Nano", "For every recording").assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>(NANO), picked)
+    }
+
+    /** One chosen by itself is named alone, and Automatic is there to go back to. */
+    @Test
+    fun oneModelForEveryRecordingLeavesAutomaticToGoBackTo() {
+        Models.languages = listOf("en", "ja")
+        button(pairOffers(NANO, HAAS), alone = true)
+        compose.onNodeWithContentDescription("Model: Cohere nano").performClick()
+        compose.waitForIdle()
+        row("Cohere Transcribe 2 Nano", "For every recording").assertIsSelected()
+        compose.onNode(hasText("Automatic")).assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>(null), picked)
+    }
+
+    /** Haas in use from before Automatic (1.2.0 rc4), every recording's. */
+    @Test
+    fun haasInUseIsNotAutomatic() {
+        button(pairOffers(NANO, HAAS), model = HAAS)
+        compose.onNodeWithContentDescription("Model: Haas").performClick()
+        compose.waitForIdle()
+        row("Haas-ja-v1.5", "Japanese only").assertIsSelected()
+        compose.onNode(hasText("Automatic")).assertIsNotSelected()
+    }
+
+    /** More than three languages are the others; Japanese alone has none for the general model. */
+    @Test
+    fun automaticSaysTheOtherLanguagesWhereTheyAreMany() {
+        val res = ApplicationProvider.getApplicationContext<Application>().resources
+        val offers = pairOffers(NANO, HAAS)
+        val line = { langs: List<String> ->
+            Models.automaticLine(res, automatic(offers, NANO)!!, langs, offers)
+                .replace('\u00a0', ' ')
+        }
+        assertEquals(
+            "English and Korean: Cohere nano · Japanese: Haas",
+            line(listOf("en", "ja", "ko")),
+        )
+        val rest = "Japanese: Haas · Other languages: Cohere nano"
+        assertEquals(rest, line(listOf("en", "fr", "de", "es", "ja")))
+        assertEquals(rest, line(listOf("ja")))
+        // Russian is neither's
+        assertEquals("English: Cohere nano · Japanese: Haas", line(listOf("ru", "en")))
+    }
+
+    @Test
+    fun withNothingToDivideThereIsNoAutomatic() {
+        button(pairOffers(NANO, TWO_B))
+        compose.onNodeWithContentDescription("Model: Cohere nano").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Automatic")).assertDoesNotExist()
+        compose.onAllNodesWithText("For every recording").assertCountEquals(0)
     }
 
     @Test
@@ -189,8 +258,8 @@ class PairTest {
         button(pairOffers(NANO, HAAS), own = "my-parakeet")
         compose.onNodeWithContentDescription("Model: my-parakeet").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Haas-ja-v1.5").assertExists()
-        compose.onAllNodesWithText("For recordings", substring = true).assertCountEquals(0)
+        compose.onNode(hasText("Automatic")).assertIsNotSelected()
+        compose.onNode(hasText("my-parakeet") and isSelectable()).assertIsSelected()
     }
 
     private fun add(offers: List<Offer>, model: String, vararg languages: String) {

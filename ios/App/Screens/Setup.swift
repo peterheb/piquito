@@ -306,7 +306,8 @@ private struct Choose: View {
                         leading: get.isEmpty ? .check : .download
                     ) {
                         if get.isEmpty {
-                            Models.shared.use(chosen.name)
+                            // of setup's two, for Automatic
+                            Models.shared.use(chosen.name, alone: false)
                             Transcriber.shared.prepare()
                         } else {
                             Downloads.shared.start(chosen, with: others)
@@ -687,8 +688,9 @@ private struct Preparing: View {
 /// asked, the models here to choose from, and Manage models. First,
 /// Transcript, Verbatim or Clean, where the model in use writes both ways
 /// (the catalog's clean, model.rs): one choice for every such model,
-/// verbatim to begin with (AppState.clean). Then each model here by its
-/// full name, the one in use checked, and a model file of one's own while
+/// verbatim to begin with (AppState.clean). Then Automatic, where models
+/// here divide the languages between them (Models.automatic), and each model
+/// here by its full name, the one in use checked, and a model file of one's own while
 /// it is in use. What each model is for, the others to download and Open a
 /// model file are Manage models' (Add a model), where there is room to say
 /// so.
@@ -698,9 +700,8 @@ struct ModelMenu: View {
         let s = AppState.shared
         let title =
             m.own.map { m.labelOf($0.path) } ?? m.offers.first { $0.name == m.model }.map {
-                // both where one takes a language's recordings from it:
-                // "Cohere nano + Haas"
-                m.besides.filter(\.here).reduce(label($0.key)) {
+                // both on Automatic: "Cohere nano + Haas"
+                m.takers.reduce(label($0.key)) {
                     L("models_pair", $0, m.labelOf($1.name))
                 }
             } ?? ""
@@ -708,6 +709,8 @@ struct ModelMenu: View {
         // one that is a catalog model's .pkf byte for byte is taken in as
         // that model (Models.open), so its Transcript choice isn't offered
         let using = m.own == nil ? m.model.flatMap { m.offer($0) } : nil
+        let auto = m.automatic
+        let onAuto = !m.takers.isEmpty
         Menu {
             if using?.entry.clean == true {
                 Section(L("models_transcript")) {
@@ -716,10 +719,20 @@ struct ModelMenu: View {
                 }
             }
             Section {
+                // Automatic, where models here divide the languages, and
+                // which it uses for which
+                if let auto {
+                    Toggle(
+                        isOn: Binding(get: { onAuto }, set: { _ in if !onAuto { m.choose(nil) } })
+                    ) {
+                        Text(L("models_auto"))
+                        Text(m.automaticLine(auto))
+                    }
+                }
                 // the models here, and the one in use even where it isn't:
                 // a retired model in use shows as its successor's row
                 ForEach(m.offers.filter { $0.have || (m.own == nil && $0.name == m.model) }) { o in
-                    let on = m.own == nil && o.name == m.model
+                    let on = m.own == nil && !onAuto && o.name == m.model
                     // a toggle, as the speakers' menu has (Who, WhoItems): the
                     // chosen one's check in the menu's own column, at every
                     // text size; a checkmark label indented it 36 pt, and at
@@ -730,14 +743,16 @@ struct ModelMenu: View {
                             get: { on },
                             set: { _ in
                                 guard !on, o.have else { return }
-                                Models.shared.use(o.name)
-                                Transcriber.shared.prepare()
-                                AppState.shared.say(L("models_using", label(o.key)))
+                                m.choose(o)
                             })
                     ) {
                         Text(full(o.key))
-                        // a menu's own second line, small under the first
-                        if let line = m.takesLine(o.name) { Text(line) }
+                        // a menu's own second line, small under the first:
+                        // one's only language, or that it is for them all
+                        if auto != nil {
+                            Text(
+                                o.entry.languages.count == 1 ? about(o.key) : L("models_for_all"))
+                        }
                     }
                 }
                 if let own = m.own {

@@ -1038,8 +1038,9 @@ object Downloads {
             else languagesFrom(Models.usable(app), name)
         if (path.isNotEmpty()) {
             // in use once it checks, as the desktop's (main.rs, download_model)
-            if (whole) Models.use(app, set.names.first())
-            else if (!faster && !speakers && set == null && its.isEmpty()) Models.use(app, name)
+            if (whole) Models.use(app, set.names.first(), alone = false)
+            else if (its.isNotEmpty()) Models.together(app)
+            else if (!faster && !speakers && set == null) Models.use(app, name)
             Log.i(TAG, "downloaded $name: $files")
             // an update of a model no engine holds, in place now (Transcriber.settleIdle)
             if (!speakers) Transcriber.settleIdle(app, name)

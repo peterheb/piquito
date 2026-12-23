@@ -57,6 +57,7 @@ import net.piquito.app.Queue
 import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Speakers
+import net.piquito.app.automatic
 import net.piquito.app.jobLine
 import net.piquito.app.jobStopped
 import net.piquito.app.mbIn
@@ -79,8 +80,8 @@ class ManageActions(
      * faster, its NPU's edition, an update, or a retired model's successor.
      */
     val faster: (Offer) -> Unit,
-    /** A model here chosen, the one new transcriptions use. */
-    val use: (Offer) -> Unit,
+    /** A model here chosen, or null, Automatic: what new transcriptions use (Models.choose). */
+    val use: (Offer?) -> Unit,
     /** Add a model, its own page (AddModel). */
     val add: () -> Unit,
     val close: () -> Unit,
@@ -107,17 +108,16 @@ private class Offering(
 /**
  * One thing the app keeps as a row of Manage models: its key (its kind and its name, "have:",
  * "part:", "own:", "retired:", "refused:" or "more:"), its name, its size, the line under it (its
- * accuracy and speed in the person's languages, or words), what it takes from the model in use
- * (Models.besideLine), whether it is a choice (a model here, the one in use chosen), the button a
- * download has in place of the menu, its Delete and the question before it, what it takes, for the
- * total, and the line of what is offered for it (Offering).
+ * accuracy and speed in the person's languages, or words), whether it is a choice (Automatic,
+ * "auto:", or a model here, the one in use chosen), the button a download has in place of the menu,
+ * its Delete and the question before it, what it takes, for the total, and the line of what is
+ * offered for it (Offering).
  */
 private class Row(
     val key: String,
     val title: String,
     val size: String = "",
     val ranked: Ranked? = null,
-    val its: String = "",
     val note: String = "",
     val offer: Offer? = null,
     val on: Boolean = false,
@@ -134,21 +134,21 @@ private class Row(
 /**
  * Manage models, from the model menu (ModelButton; the 1.0 review's design, iOS's the same inside,
  * each platform's own frame): the person's languages, with Change; the models on this phone as
- * choices, the one chosen the one new transcriptions use, each with its accuracy in those languages
- * and its speed here, and a menu of its details and its Delete; on a model's row, what the core
- * offers for it (the NPU's edition, a newer build) and how it goes once asked for, and over the
- * list Update all where two or more have newer files, or the figure of the job of them (PKT-69); a
- * download under way with Stop, or one that stopped with Delete; a model file of the person's own;
- * Add a model…, setup's ranked list on a page of its own (AddModel); the speaker models; and what
- * they all take, with the room left. Android shows what the app keeps no one but as one number in
- * its settings, and only clearing all the app's storage would free it, the recent list with it. In
- * a window of Material's compact width (compact: under 600 dp, a phone's as the screen's root
- * measures it, MainActivity), Android's sheet from the screen's foot, where the thumb is, closed by
- * back, a swipe or a tap outside; in a wider one, a dialog in its middle, 440 dp wide grown with
- * the text (withText). While a transcription runs, the model in use and the one it loaded, if
- * another was chosen since, keep their Delete dimmed: the second is mapped under the transcription
- * (Models.delete), the first will be the next one's. The toast is shown here while this is up, over
- * the screen's.
+ * choices, Automatic first where they divide the languages between them (automatic), the one chosen
+ * what new transcriptions use, each with its accuracy in those languages and its speed here, and a
+ * menu of its details and its Delete; on a model's row, what the core offers for it (the NPU's
+ * edition, a newer build) and how it goes once asked for, and over the list Update all where two or
+ * more have newer files, or the figure of the job of them (PKT-69); a download under way with Stop,
+ * or one that stopped with Delete; a model file of the person's own; Add a model…, setup's ranked
+ * list on a page of its own (AddModel); the speaker models; and what they all take, with the room
+ * left. Android shows what the app keeps no one but as one number in its settings, and only
+ * clearing all the app's storage would free it, the recent list with it. In a window of Material's
+ * compact width (compact: under 600 dp, a phone's as the screen's root measures it, MainActivity),
+ * Android's sheet from the screen's foot, where the thumb is, closed by back, a swipe or a tap
+ * outside; in a wider one, a dialog in its middle, 440 dp wide grown with the text (withText).
+ * While a transcription runs, the model in use and the one it loaded, if another was chosen since,
+ * keep their Delete dimmed: the second is mapped under the transcription (Models.delete), the first
+ * will be the next one's. The toast is shown here while this is up, over the screen's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -175,6 +175,8 @@ fun Manage(
     rank: (List<String>) -> List<Ranked> = { emptyList() },
     /** What Manage models was asked to download, in order (Downloads.job). */
     job: Queue = Queue(),
+    /** The model in use is for every recording (Models.alone). */
+    alone: Boolean = false,
 ) {
     val p = pk
     val res = LocalResources.current
@@ -191,9 +193,20 @@ fun Manage(
     var editing by rememberSaveable { mutableStateOf(false) }
     val langs = Models.languages.ifEmpty { listOf("en") }
     val ranked = remember(langs, offers, rank) { rank(langs) }
-    val besides = Models.besides(offers, model, own != null)
+    val auto = automatic(offers, model)
+    val onAuto = own == null && !alone && auto?.general?.name == model
     val ownBytes = remember(own) { own?.length() ?: 0L }
     val rows = buildList {
+        if (auto != null)
+            add(
+                Row(
+                    "auto:",
+                    res.getString(R.string.models_auto),
+                    note = Models.automaticLine(res, auto, langs, offers),
+                    on = onAuto,
+                    choose = { a.use(null) },
+                )
+            )
         for (r in ranked) {
             val o = offers.find { it.name == r.name } ?: continue
             // the row's name is the full one, the model menu's; a sentence's the short
@@ -253,9 +266,8 @@ fun Manage(
                             title,
                             sizeOf(res, o.taken),
                             ranked = r,
-                            its = Models.besideLine(res, besides, o.name),
                             offer = o,
-                            on = inUse,
+                            on = inUse && !onAuto,
                             choose = { a.use(o) },
                             ask = ask(res, offers, model, o, inUse, o.name),
                             delete = { a.delete(o) },
@@ -601,7 +613,6 @@ private fun Line(
                     style = Type.small.copy(fontFeatureSettings = "tnum"),
                     color = p.inkMuted,
                 )
-            if (r.its.isNotEmpty()) Text(r.its, style = Type.small, color = p.inkMuted)
             // under the menu's corner too, its button's end 14 from the row's edge, as a
             // download's button's (app.css, .pk-mrow-line: the name's column to the row's end)
             r.line?.let {

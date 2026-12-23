@@ -622,9 +622,9 @@ final class Transcriber {
         // speaker model here, who said what, heard in the same pass (Speakers)
         let diarizer = (again != nil ? spoken : Speakers.shared.on) ? Speakers.shared.file : nil
         // the models here that take a language's recordings from the one in
-        // use (Models.besides), by how the recording begins; none where the
+        // use (Models.takers), by how the recording begins; none where the
         // person chose this run's model or said its language
-        let besides = again == nil && told.isEmpty ? Models.shared.besides.filter(\.here) : []
+        let besides = again == nil && told.isEmpty ? Models.shared.takers : []
         UIApplication.shared.isIdleTimerDisabled = true
         Continued.begin(id: id)
         trace("transcribe: \(name)")

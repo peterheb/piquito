@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One thing the app keeps as a row of Manage models: its id (its kind and
-/// its name, "have:", "part:", "own:", "retired:" or "more:"), its name, its
+/// its name, "auto:", "have:", "part:", "own:", "retired:" or "more:"), its name, its
 /// size, the line under it (its dots in the person's languages, or words),
 /// what is offered for it on a line of its own under that, whether it is a
 /// choice (a model here, the one in use chosen), the button a download has
@@ -12,8 +12,6 @@ private struct Row: Identifiable {
     let title: String
     var size = ""
     var ranked: Ranked?
-    /// under the ranked line, what it takes from the model in use
-    var takes: String?
     var note = ""
     var line: Line?
     var offer: Offer?
@@ -39,8 +37,9 @@ private struct Line {
 /// desktop's and Android's the same inside, each platform's own frame):
 /// the person's languages, with Change; Update all, where two or more
 /// models have newer files, and the one figure of the downloads asked for
-/// while two or more go; the models on this device as choices, the one
-/// chosen the one new transcriptions use, each with its dots in those
+/// while two or more go; the models on this device as choices, Automatic
+/// first where they divide the languages between them, the one
+/// chosen what new transcriptions use, each with its dots in those
 /// languages, a menu of its details and its Delete, and on its row what
 /// the core offers for it (a newer build, the Neural Engine's edition, a
 /// retired model's successor) and how that download goes; a download under
@@ -248,12 +247,9 @@ struct Manage: View {
                     }
                 }
                 if let ranked = r.ranked {
-                    VStack(alignment: .leading, spacing: Space.space1) {
-                        RankLine(r: ranked, tag: false)
-                        if let takes = r.takes { Text(takes) }
-                    }
-                    .font(PkType.small.font(14))
-                    .foregroundStyle(Pk.inkMuted)
+                    RankLine(r: ranked, tag: false)
+                        .font(PkType.small.font(14))
+                        .foregroundStyle(Pk.inkMuted)
                 } else if !r.note.isEmpty {
                     // in figures of one width, as Again's: a download's sizes, proportional,
                     // moved the line's end at each update (the Android sweep, 2026-12-07)
@@ -334,6 +330,15 @@ struct Manage: View {
         let single = Downloads.shared.job.count < 2
         let ranked = m.ranked()
         var out: [Row] = []
+        // Automatic, where models here divide the languages, and which it
+        // uses for which
+        let onAuto = !m.takers.isEmpty
+        if let auto = m.automatic {
+            out.append(
+                Row(
+                    id: "auto:", title: L("models_auto"), note: m.automaticLine(auto), on: onAuto,
+                    choose: { m.choose(nil) }))
+        }
         for r in ranked {
             guard let o = m.offer(r.name) else { continue }
             // the row's name is the full one, the model menu's; a sentence's the short
@@ -375,12 +380,8 @@ struct Manage: View {
                 out.append(
                     Row(
                         id: "have:" + o.name, title: title, size: sizeText(bytes), ranked: r,
-                        takes: m.takesLine(o.name), line: more(o, dl), offer: o, on: inUse,
-                        choose: {
-                            Models.shared.use(o.name)
-                            Transcriber.shared.prepare()
-                            s.say(L("models_using", name))
-                        },
+                        line: more(o, dl), offer: o, on: inUse && !onAuto,
+                        choose: { m.choose(o) },
                         delete: (q.0, q.1, { s.deleted(m.delete(o)) }),
                         deletable: !(t.running && (inUse || t.loadedName == o.name)),
                         bytes: bytes))

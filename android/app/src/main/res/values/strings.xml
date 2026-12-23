@@ -309,8 +309,16 @@
     <string name="models_using">Using the %1$s model</string>
     <!-- the model button at the top where a second model transcribes one language's recordings (models.pair); %1$s is the model in use, "Cohere nano", %2$s the second one, "Haas" -->
     <string name="models_pair">%1$s + %2$s</string>
-    <!-- under that second model in the model menu and in Manage models (models.for_lang); %1$s is a language's name, "Japanese" -->
-    <string name="models_for_lang">For recordings in %1$s</string>
+    <!-- the first choice in the model menu and in Manage models where two models here divide the languages: Piquito picks one by each recording's language, instead of one model for every recording (models.auto) -->
+    <string name="models_auto">Automatic</string>
+    <!-- under it, each model it uses, "English and Korean: Cohere nano · Japanese: Haas" (models.auto_lang); %1$s is one language or a list of them, %2$s the model's name -->
+    <string name="models_auto_lang">%1$s: %2$s</string>
+    <!-- in that line, the model for all the person's languages but those named before it (models.auto_rest); %1$s is its name, "Cohere nano" -->
+    <string name="models_auto_rest">Other languages: %1$s</string>
+    <!-- once Automatic is chosen (models.auto_on) -->
+    <string name="models_auto_on">Piquito picks the model for each recording</string>
+    <!-- under each other model of several languages in the model menu, where Automatic is offered: chosen, it transcribes them all (models.for_all) -->
+    <string name="models_for_all">For every recording</string>
     <string name="models_using_file">Using %1$s</string>
     <string name="models_ready">%1$s model ready</string>
     <!-- setup's two models downloaded (models.ready_pair); %1$s and %2$s are models' names in the menu, "Cohere nano" and "Haas" -->

@@ -813,10 +813,11 @@ pub fn usable(data: &Path, s: &Settings) -> Option<PathBuf> {
 }
 
 /// The models here that take a language's recordings from the one at path
-/// (editions::beside_here), where that is the catalog model in use: a
-/// file of the person's own is theirs to try, on whatever they give it.
+/// (editions::beside_here), where that is the catalog model in use and not
+/// chosen for every recording (Settings::alone): a file of the person's own
+/// is theirs to try, on whatever they give it.
 pub fn others(data: &Path, s: &Settings, path: &Path) -> Vec<(&'static str, PathBuf)> {
-    if s.model_file.is_some() {
+    if s.model_file.is_some() || s.alone {
         return Vec::new();
     }
     let dir = data.join("models");
@@ -1047,6 +1048,11 @@ mod apple_archive {
 #[serde(default)]
 pub struct Settings {
     pub model: Option<String>,
+    /// The model in use is for every recording, chosen by itself where
+    /// Automatic was offered in its place. False is Automatic: a recording
+    /// that begins in a language another model here takes from the one in
+    /// use (editions::beside_here) is that one's (others).
+    pub alone: bool,
     pub model_file: Option<PathBuf>,
     /// The catalog model model_file is a copy of, where it is one (copy_of).
     pub model_file_is: Option<String>,
@@ -1275,6 +1281,8 @@ pub fn delete(data: &Path, e: &Entry) -> Result<Option<&'static Entry>, String> 
         .iter()
         .find(|x| x.name != e.name && have_any(&dir, x));
     s.model = next.map(|x| x.name.to_string());
+    // chosen for every recording, it was; the next one was not
+    s.alone = false;
     save_settings(data, &s)?;
     Ok(next.filter(|_| s.model_file.is_none()))
 }
@@ -1968,6 +1976,52 @@ mod tests {
         );
         delete(&data, entry("parakeet-tdt-0.6b-v2").unwrap()).unwrap();
         assert!(!w.dst.exists() && !marker_of(&w.dst).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// Automatic: nano's Japanese recordings are Haas's where both are here,
+    /// from settings written before alone too; none are where nano is for
+    /// every recording, or a file of the person's own is in use; and Haas
+    /// alone hands on none. Deleting the one chosen alone leaves the next as
+    /// Automatic has it.
+    #[test]
+    fn a_model_chosen_alone_hands_no_recording_on() {
+        let data = scratch("alone");
+        let dir = data.join("models");
+        fs::create_dir_all(&dir).unwrap();
+        let (nano, haas) = (
+            entry("cohere-transcribe-2.0-nano").unwrap(),
+            entry("haas-ja-v1.5").unwrap(),
+        );
+        for e in [nano, haas] {
+            fs::write(file_in(&dir, e), b"its bytes").unwrap();
+        }
+        let set = |json: &str| {
+            fs::write(settings_path(&data), json).unwrap();
+            load_settings(&data)
+        };
+        let to = |s: &Settings, e: &Entry| -> Vec<&str> {
+            others(&data, s, &file_in(&dir, e))
+                .iter()
+                .map(|(l, _)| *l)
+                .collect()
+        };
+        let s = set(r#"{"model": "cohere-transcribe-2.0-nano"}"#);
+        assert!(!s.alone);
+        assert_eq!(to(&s, nano), ["ja"]);
+        let mut s = set(r#"{"model": "cohere-transcribe-2.0-nano", "alone": true}"#);
+        assert_eq!(to(&s, nano), [""; 0]);
+        s.alone = false;
+        s.model_file = Some(dir.join("own.pkf"));
+        assert_eq!(to(&s, nano), [""; 0]);
+        let s = set(r#"{"model": "haas-ja-v1.5", "alone": true}"#);
+        assert_eq!(to(&s, haas), [""; 0]);
+        assert_eq!(
+            delete(&data, haas).unwrap().map(|e| e.name),
+            Some(nano.name)
+        );
+        let s = load_settings(&data);
+        assert_eq!((s.model.as_deref(), s.alone), (Some(nano.name), false));
         let _ = fs::remove_dir_all(&data);
     }
 

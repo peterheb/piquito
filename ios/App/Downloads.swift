@@ -969,9 +969,11 @@ final class Downloads {
         // that in use (Models.besides)
         let its = Models.shared.besides.filter { $0.name == name }.map(\.language)
         if let set {
-            Models.shared.use(set.general)
+            Models.shared.use(set.general, alone: false)
         } else if first && !upgrade && its.isEmpty {
             Models.shared.use(name)
+        } else if first && !its.isEmpty {
+            Models.shared.together()
         } else {
             Models.shared.refresh()
         }

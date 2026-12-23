@@ -79,6 +79,11 @@ final class Models {
     private(set) var offers: [Offer] = []
     /// the catalog model in use, by name
     private(set) var model: String?
+    /// that model is for every recording, chosen by itself where Automatic
+    /// was offered in its place (the desktop's Settings::alone); false is
+    /// Automatic, a recording that begins in a language another model here
+    /// takes from it being that one's (takers): the defaults' alone
+    private(set) var alone = false
     /// the person's own model file, in use instead when there is one
     private(set) var own: URL?
     /// whether there is a model to transcribe with (usable)
@@ -241,6 +246,7 @@ final class Models {
         named = d.string(forKey: "model")
         // a retired model in use as its successor, whose place the screen names
         model = named.map { n in retired.first { $0.name == n }?.entry.retired_by ?? n }
+        alone = d.bool(forKey: "alone")
         own = d.string(forKey: "model_file").map { URL(fileURLWithPath: $0) }
             .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
         ready = usable() != nil
@@ -349,17 +355,77 @@ final class Models {
         own == nil ? model.flatMap { offer($0) }?.entry.beside ?? [] : []
     }
 
-    /// What name, a model here, takes from the one in use ("For recordings
-    /// in Japanese"); nil for nothing.
-    func takesLine(_ name: String) -> String? {
-        let langs = besides.filter { $0.here && $0.name == name }.map(\.language)
-        return langs.isEmpty ? nil : L("models_for_lang", languageList(langs))
+    /// Those of them here, a run's: none where the one in use is for every
+    /// recording (alone). With any, the choice is Automatic.
+    var takers: [Beside] { alone ? [] : besides.filter(\.here) }
+
+    /// Automatic, the first choice in the model menu and in Manage models
+    /// where models here divide the languages between them (app.js,
+    /// automatic): the general one, that in use, else the catalog's first
+    /// here, and those here that take a language's recordings from it; nil
+    /// where none do. Each model is a choice of its own under it, for every
+    /// recording.
+    var automatic: (general: Offer, its: [Beside])? {
+        for o in offers.filter({ $0.name == model }) + offers where o.have {
+            let its = o.entry.beside.filter(\.here)
+            if !its.isEmpty { return (o, its) }
+        }
+        return nil
     }
 
-    /// The catalog model of that name in use, which is here. The own file is
-    /// let go and deleted, as the desktop's menu lets it go (choose_model):
-    /// it was a copy, and it took as much room as a model.
-    func use(_ name: String) {
+    /// Which model Automatic uses for which of the person's languages, a
+    /// line under it (app.js, automaticLine): "English: Cohere nano ·
+    /// Japanese: Haas". The general one's are the other languages where they
+    /// are more than three, or none of theirs.
+    func automaticLine(_ a: (general: Offer, its: [Beside])) -> String {
+        func line(_ codes: [String], _ label: String) -> String {
+            let said = languageList(codes)
+            return L(
+                "models_auto_lang",
+                said.prefix(1).uppercased(with: screenLocale) + said.dropFirst(),
+                label)
+        }
+        let general = label(a.general.key)
+        let own = a.its.map { line([$0.language], labelOf($0.name)) }
+        let rest = languages.filter { l in
+            a.general.entry.languages.contains(l) && !a.its.contains { $0.language == l }
+        }
+        return
+            ((1...3).contains(rest.count)
+            ? [line(rest, general)] + own : own + [L("models_auto_rest", general)])
+            .joined(separator: dot)
+    }
+
+    /// A model chosen in the model menu or in Manage models, or, with nil,
+    /// Automatic, loaded ahead of its first recording and said in the toast
+    /// (app.js, useModel): one chosen where Automatic is offered is for every
+    /// recording.
+    func choose(_ o: Offer?) {
+        let auto = automatic
+        if let o {
+            use(o.name, alone: auto == nil ? nil : true)
+        } else if let auto {
+            use(auto.general.name, alone: false)
+        }
+        Transcriber.shared.prepare()
+        AppState.shared.say(o.map { L("models_using", label($0.key)) } ?? L("models_auto_on"))
+    }
+
+    /// A model that takes a language's recordings from the one in use is
+    /// here, downloaded for that: Automatic, where that one was for every
+    /// recording.
+    func together() {
+        UserDefaults.standard.removeObject(forKey: "alone")
+        refresh()
+    }
+
+    /// The catalog model of that name in use, which is here: with alone, for
+    /// every recording, or with it false, as Automatic (Models.alone);
+    /// without it, whichever of the two it was. The own file is let go and
+    /// deleted, as the desktop's menu lets it go (choose_model): it was a
+    /// copy, and it took as much room as a model.
+    func use(_ name: String, alone: Bool? = nil) {
+        if let alone { UserDefaults.standard.set(alone, forKey: "alone") }
         UserDefaults.standard.set(name, forKey: "model")
         UserDefaults.standard.removeObject(forKey: "model_file")
         for f
@@ -525,7 +591,8 @@ final class Models {
     }
 
     private func taken(_ then: Offer?) -> String? {
-        if let then { use(then.name) } else { refresh() }
+        // the model that was for every recording, if it was, is gone
+        if let then { use(then.name, alone: false) } else { refresh() }
         return then.map { L("models_using", label($0.key)) }
     }
 

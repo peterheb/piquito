@@ -304,6 +304,8 @@ struct Status {
     replaced: Option<String>,
     /// A model file of the user's own, used instead when set.
     model_file: Option<PathBuf>,
+    /// The model in use is for every recording (model::Settings::alone)
+    alone: bool,
     /// The catalog or retired model that file is a copy of, by its name,
     /// for the window to name it as that model; else the window gives the
     /// file's name (model::choose_file). Its name, not its key: Parakeet
@@ -765,6 +767,7 @@ async fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
             .and_then(model::any_entry)
             .map(|e| e.name),
         model_file: s.model_file,
+        alone: s.alone,
         catalog: model::CATALOG
             .iter()
             .map(|e| {
@@ -935,11 +938,14 @@ fn npu_notice(app: AppHandle) -> Option<(String, Vec<(String, String)>)> {
     Some((version.trim().to_string(), texts))
 }
 
-/// Use a catalog model that is on this computer.
+/// Use a catalog model that is on this computer: with alone, for every
+/// recording, or with it false, as Automatic, a language's recordings going
+/// to the model here that takes them from it (model::Settings::alone);
+/// without it, whichever of the two it was.
 // async, off the window's thread, as status is (model::have_any reaches
 // Device::this())
 #[tauri::command]
-async fn choose_model(name: String) -> Result<(), Problem> {
+async fn choose_model(name: String, alone: Option<bool>) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
     let data = data_dir()?;
     if !model::have_any(&data.join("models"), e) {
@@ -947,6 +953,7 @@ async fn choose_model(name: String) -> Result<(), Problem> {
     }
     let mut s = model::load_settings(&data);
     s.model = Some(name);
+    s.alone = alone.unwrap_or(s.alone);
     (s.model_file, s.model_file_is) = (None, None);
     Ok(model::save_settings(&data, &s)?)
 }
@@ -1011,6 +1018,8 @@ async fn download_model(
                 if let Ok(data) = data_dir() {
                     let mut s = model::load_settings(&data);
                     s.model = Some(e.name.into());
+                    // setup's two are for Automatic
+                    s.alone &= with.is_empty();
                     (s.model_file, s.model_file_is) = (None, None);
                     let _ = model::save_settings(&data, &s);
                 }

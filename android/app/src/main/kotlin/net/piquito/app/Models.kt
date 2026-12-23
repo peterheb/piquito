@@ -330,12 +330,13 @@ fun offeredFor(
 
 /**
  * The models a run with use hands a recording to, by the language it begins in (Engine.transcribe's
- * others): those beside the model in use that are here. None where the person chose the model of
- * this run (chosen, Transcribe again) or told its language (told), nor for a file of their own (an
- * offer null), which is theirs to try on whatever they give it (model.rs, others).
+ * others): those beside the model in use that are here. None where that is in use for every
+ * recording (Use.alone), where the person chose the model of this run (chosen, Transcribe again) or
+ * told its language (told), nor for a file of their own (an offer null), which is theirs to try on
+ * whatever they give it (model.rs, others).
  */
 fun others(use: Models.Use?, chosen: String?, told: String): List<Beside> =
-    if (chosen != null || told.isNotEmpty()) emptyList()
+    if (chosen != null || told.isNotEmpty() || use?.alone == true) emptyList()
     else use?.offer?.beside.orEmpty().filter { it.here }
 
 /**
@@ -347,6 +348,20 @@ fun languagesFrom(use: Models.Use?, name: String): List<String> =
     use?.offer?.beside.orEmpty().filter { it.name == name }.map { it.language }
 
 /**
+ * Automatic, the first choice in the model menu and in Manage models where models here divide the
+ * languages between them (app.js, automatic): the general one, that in use, else the catalog's
+ * first here, and those here that take a language's recordings from it; null where none do. Each
+ * model is a choice of its own under it, for every recording.
+ */
+class Automatic(val general: Offer, val its: List<Beside>)
+
+fun automatic(offers: List<Offer>, model: String?): Automatic? =
+    (offers.filter { it.name == model } + offers)
+        .filter { it.have }
+        .map { o -> Automatic(o, o.beside.filter { it.here }) }
+        .firstOrNull { it.its.isNotEmpty() }
+
+/**
  * The models (the desktop's model.rs): the catalog's, downloaded into no_backup/models, which a
  * backup leaves out (Downloads); a model file of the person's own, copied into no_backup/own; and
  * which one is in use, as the desktop's settings keep it, a catalog model by name, or the own file
@@ -356,6 +371,12 @@ object Models {
     var offers by mutableStateOf<List<Offer>>(emptyList())
     /** The catalog model in use, by name. */
     var model by mutableStateOf<String?>(null)
+    /**
+     * That model is for every recording, chosen by itself where Automatic was offered in its place
+     * (the desktop's Settings::alone). False is Automatic: a recording that begins in a language
+     * another model here takes from it is that one's (others).
+     */
+    var alone by mutableStateOf(false)
     /**
      * The app version that ran here before this run (launched): null on a first run, whose setup
      * chooses its model; "0.0.0" where a model was chosen before 1.1.0, which recorded none. What a
@@ -545,7 +566,13 @@ object Models {
      * What to transcribe with: the person's own file, else the catalog model in use where something
      * of it runs here (Offer.runs): its file, its graph for the NPU where that is the edition.
      */
-    class Use(val file: File, val graph: File?, val offer: Offer?) {
+    class Use(
+        val file: File,
+        val graph: File?,
+        val offer: Offer?,
+        /** for every recording (Models.alone) */
+        val alone: Boolean = false,
+    ) {
         val edition: String?
             get() = offer?.runs?.edition
     }
@@ -562,7 +589,7 @@ object Models {
         val name = p.getString("model", null) ?: return null
         val o = catalog(context).find { it.name == name } ?: return null
         val r = o.runs ?: return null
-        return Use(r.model, r.graph, o)
+        return Use(r.model, r.graph, o, p.getBoolean(ALONE, false))
     }
 
     /**
@@ -613,6 +640,7 @@ object Models {
             }
         // a retired model in use as its successor, whose place the screen names
         model = p.getString("model", null)?.let { n -> all.find { it.name == n }?.retiredBy ?: n }
+        alone = p.getBoolean(ALONE, false)
         own = p.getString("model_file", null)?.let(::File)?.takeIf { it.isFile }
         ready = usable(context)?.file
         languages = languagesOf(p.getString("languages", null), offers)
@@ -866,13 +894,38 @@ object Models {
     }
 
     /**
-     * The catalog model of that name in use, which is here. The own file is let go and deleted, as
-     * the desktop's menu lets it go (choose_model): it was a copy, and it took as much room as a
-     * model.
+     * The catalog model of that name in use, which is here: with alone, for every recording, or
+     * with it false, as Automatic (Models.alone); without it, whichever of the two it was. The own
+     * file is let go and deleted, as the desktop's menu lets it go (choose_model): it was a copy,
+     * and it took as much room as a model.
      */
-    fun use(context: Context, name: String) {
-        prefs(context).edit().putString("model", name).remove("model_file").apply()
+    fun use(context: Context, name: String, alone: Boolean? = null) {
+        val p = prefs(context).edit().putString("model", name).remove("model_file")
+        if (alone != null) p.putBoolean(ALONE, alone)
+        p.apply()
         ownDir(context).listFiles()?.forEach { it.delete() }
+    }
+
+    /**
+     * A model chosen in the model menu or in Manage models, or, with null, Automatic, and what the
+     * toast says of it (app.js, useModel): one chosen where Automatic is offered is for every
+     * recording.
+     */
+    fun choose(context: Context, o: Offer?): String {
+        val auto = automatic(offers, model)
+        if (o != null) use(context, o.name, if (auto != null) true else null)
+        else auto?.let { use(context, it.general.name, alone = false) }
+        refresh(context)
+        return if (o == null) context.getString(R.string.models_auto_on)
+        else context.getString(R.string.models_using, label(context.resources, o.key))
+    }
+
+    /**
+     * A model that takes a language's recordings from the one in use is here, downloaded for that:
+     * Automatic, where that one was for every recording.
+     */
+    fun together(context: Context) {
+        prefs(context).edit().remove(ALONE).apply()
     }
 
     /**
@@ -985,7 +1038,8 @@ object Models {
      * screen's state anew.
      */
     private fun taken(context: Context, then: Offer?): String? {
-        if (then != null) use(context, then.name)
+        // the model that was for every recording, if it was, is gone
+        if (then != null) use(context, then.name, alone = false)
         refresh(context)
         return then?.let {
             context.getString(R.string.models_using, label(context.resources, it.key))
@@ -1032,26 +1086,44 @@ object Models {
         if (own) emptyList() else offers.find { it.name == model }?.beside.orEmpty()
 
     /**
-     * The model in use on the start screen's button, and with it those here that take a language's
-     * recordings from it (app.js, modelLabel): "Cohere nano + Haas". "" for none in use.
+     * The model in use on the start screen's button, and with it, on Automatic, those here that
+     * take a language's recordings from it (app.js, modelLabel): "Cohere nano + Haas". "" for none
+     * in use.
      */
-    fun inUse(res: Resources, offers: List<Offer>, model: String?): String {
+    fun inUse(res: Resources, offers: List<Offer>, model: String?, alone: Boolean): String {
         val o = offers.find { it.name == model } ?: return ""
         return o.beside
-            .filter { it.here }
+            .filter { it.here && !alone }
             .fold(label(res, o.key)) { said, b ->
                 res.getString(R.string.models_pair, said, labelOf(res, b.name, offers))
             }
     }
 
     /**
-     * What a model here takes from the one in use, a line under its name in the model menu and in
-     * Manage models (app.js, besideLine): "For recordings in Japanese". "" for nothing.
+     * Which model Automatic uses for which of the person's languages (langs), a line under it in
+     * the model menu and in Manage models (app.js, automaticLine): "English: Cohere nano ·
+     * Japanese: Haas". The general one's are the other languages where they are more than three, or
+     * none of theirs.
      */
-    fun besideLine(res: Resources, besides: List<Beside>, name: String): String {
-        val langs = besides.filter { it.here && it.name == name }.map { it.language }
-        return if (langs.isEmpty()) ""
-        else res.getString(R.string.models_for_lang, listOfLanguages(res, langs))
+    fun automaticLine(
+        res: Resources,
+        auto: Automatic,
+        langs: List<String>,
+        offers: List<Offer>,
+    ): String {
+        val line = { of: List<String>, label: String ->
+            val said = listOfLanguages(res, of).replaceFirstChar { it.titlecase(Redo.screen()) }
+            res.getString(R.string.models_auto_lang, said, label)
+        }
+        val label = label(res, auto.general.key)
+        val own = auto.its.map { line(listOf(it.language), labelOf(res, it.name, offers)) }
+        val rest = langs.filter { l ->
+            l in auto.general.languages && auto.its.none { it.language == l }
+        }
+        val all =
+            if (rest.size in 1..3) listOf(line(rest, label)) + own
+            else own + res.getString(R.string.models_auto_rest, label)
+        return all.joinToString("\u00a0· ")
     }
 
     /** A catalog model's words, as the desktop's window has them (catalog.KEY). */
@@ -1259,6 +1331,7 @@ object Models {
     private const val TAG = "piquito"
     /** The preference clean is kept as. */
     private const val CLEAN = "clean"
+    private const val ALONE = "alone"
     /** The preference the kept offer (kept) is kept as. */
     private const val PENDING_OFFER = "pending_offer"
 }

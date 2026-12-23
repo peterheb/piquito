@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -385,7 +386,14 @@ class ManageTest {
         compose.onNodeWithText("Waiting\u00a0· 624\u00a0MB").assertExists()
     }
 
-    private fun manage(offers: List<Offer>, model: String, own: File? = null) {
+    private val used = mutableListOf<String?>()
+
+    private fun manage(
+        offers: List<Offer>,
+        model: String,
+        own: File? = null,
+        alone: Boolean = false,
+    ) {
         compose.setContent {
             PiquitoTheme {
                 Manage(
@@ -400,30 +408,42 @@ class ManageTest {
                     0,
                     null,
                     compact = false,
-                    ManageActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+                    ManageActions({}, {}, {}, {}, {}, {}, { used += it?.name }, {}, {}),
                     rank = { pairRank(offers, it) },
+                    alone = alone,
                 )
             }
         }
         compose.waitForIdle()
     }
 
+    private fun choice(title: String) = compose.onNode(hasText(title) and isSelectable())
+
     @Test
-    fun aModelBesideTheOneInUseSaysWhatItIsFor() {
+    fun automaticIsTheFirstChoiceWhereModelsDivideTheLanguages() {
         manage(pairOffers(NANO, HAAS), NANO)
         // English alone is the person's here, and Haas, downloaded, is in the list all the same
-        compose
-            .onNode(
-                hasText("Haas-ja-v1.5") and hasText("For recordings in Japanese") and isSelectable()
-            )
-            .assertExists()
-        compose.onAllNodesWithText("For recordings in Japanese").assertCountEquals(1)
+        choice("Automatic").assertIsSelected()
+        compose.onNode(hasText("English: Cohere nano\u00a0· Japanese: Haas")).assertExists()
+        choice("Haas-ja-v1.5").assertIsNotSelected()
+        choice("Cohere Transcribe 2 Nano").assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>(NANO), used)
     }
 
     @Test
-    fun besideAnotherModelItSaysNothing() {
+    fun oneModelForEveryRecordingIsChosenAlone() {
+        manage(pairOffers(NANO, HAAS), NANO, alone = true)
+        choice("Cohere Transcribe 2 Nano").assertIsSelected()
+        choice("Automatic").assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>(null), used)
+    }
+
+    @Test
+    fun besideAnotherModelThereIsNoAutomatic() {
         manage(pairOffers(ULTRA, HAAS), ULTRA)
-        compose.onNode(hasText("Haas-ja-v1.5") and isSelectable()).assertExists()
-        compose.onAllNodesWithText("For recordings", substring = true).assertCountEquals(0)
+        choice("Haas-ja-v1.5").assertExists()
+        choice("Automatic").assertDoesNotExist()
     }
 }

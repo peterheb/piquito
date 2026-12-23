@@ -51,7 +51,8 @@ fun Footed(
             if (foot != null && keep)
                 Column(
                     measured.fillMaxWidth().drawBehind {
-                        if (s.canScrollForward) drawRect(line, size = size.copy(height = 1.dp.toPx()))
+                        if (s.canScrollForward)
+                            drawRect(line, size = size.copy(height = 1.dp.toPx()))
                     },
                     content = foot,
                 )

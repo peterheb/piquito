@@ -713,11 +713,7 @@ class MainActivity : ComponentActivity() {
                     Models.own?.let(Models::labelOf),
                     Models.clean,
                     // a model here: the menu lists no other, a download being Manage models'
-                    onPick = { o ->
-                        Models.use(this@MainActivity, o.name)
-                        Models.refresh(this@MainActivity)
-                        toast = getString(R.string.models_using, Models.label(resources, o.key))
-                    },
+                    onPick = { toast = Models.choose(this@MainActivity, it) },
                     // what the choice does, since its two words alone do not say it
                     onClean = { c ->
                         Models.setClean(this@MainActivity, c)
@@ -727,6 +723,7 @@ class MainActivity : ComponentActivity() {
                             )
                     },
                     onManage = { managing = true },
+                    alone = Models.alone,
                 )
             }
         // the speakers whose names were recognized from other recordings (Voices), marked
@@ -1048,7 +1045,8 @@ class MainActivity : ComponentActivity() {
                         SetupActions(
                             download = { o, with -> download(o, with) },
                             use = {
-                                Models.use(this@MainActivity, it.name)
+                                // of setup's two, for Automatic
+                                Models.use(this@MainActivity, it.name, alone = false)
                                 Models.refresh(this@MainActivity)
                             },
                             pause = { Downloads.pause(this@MainActivity) },
@@ -1230,17 +1228,14 @@ class MainActivity : ComponentActivity() {
                             Downloads.ask(this@MainActivity, it)
                             askToNotify()
                         },
-                        use = { o ->
-                            Models.use(this@MainActivity, o.name)
-                            Models.refresh(this@MainActivity)
-                            toast = getString(R.string.models_using, Models.label(resources, o.key))
-                        },
+                        use = { toast = Models.choose(this@MainActivity, it) },
                         add = { adding = true },
                         close = { managing = false },
                     ),
                     retired = Models.retired,
                     rank = rank,
                     job = Downloads.job,
+                    alone = Models.alone,
                 )
             }
         }

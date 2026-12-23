@@ -1519,6 +1519,7 @@ fn use_if_none(data: &Path, e: &model::Entry) -> Result<(), String> {
     let mut s = model::load_settings(data);
     if s.model_file.is_none() && takes_over(s.model.as_deref(), e) {
         s.model = Some(e.name.to_string());
+        s.alone = false;
         model::save_settings(data, &s)?;
     }
     Ok(())

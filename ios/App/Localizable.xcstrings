@@ -2039,6 +2039,54 @@
         }
       }
     },
+    "models_auto": {
+      "extractionState": "manual",
+      "comment": "the first choice in the model menu and in Manage models where two models here divide the languages: Piquito picks one by each recording's language, instead of one model for every recording (models.auto)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic"
+          }
+        }
+      }
+    },
+    "models_auto_lang": {
+      "extractionState": "manual",
+      "comment": "under it, each model it uses, \"English and Korean: Cohere nano · Japanese: Haas\" (models.auto_lang); %1$s is one language or a list of them, %2$s the model's name",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "models_auto_on": {
+      "extractionState": "manual",
+      "comment": "once Automatic is chosen (models.auto_on)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquito picks the model for each recording"
+          }
+        }
+      }
+    },
+    "models_auto_rest": {
+      "extractionState": "manual",
+      "comment": "in that line, the model for all the person's languages but those named before it (models.auto_rest); %1$s is its name, \"Cohere nano\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other languages: %1$@"
+          }
+        }
+      }
+    },
     "models_by": {
       "extractionState": "manual",
       "comment": "who a model is by (NVIDIA) and its license's short name (CC-BY-4.0), which is a link",
@@ -2096,14 +2144,14 @@
         }
       }
     },
-    "models_for_lang": {
+    "models_for_all": {
       "extractionState": "manual",
-      "comment": "under that second model in the model menu and in Manage models (models.for_lang); %1$s is a language's name, \"Japanese\"",
+      "comment": "under each other model of several languages in the model menu, where Automatic is offered: chosen, it transcribes them all (models.for_all)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For recordings in %1$@"
+            "value": "For every recording"
           }
         }
       }

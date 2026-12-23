@@ -716,8 +716,11 @@ const inUse = () => st.catalog.find((m) => m.name === st.model);
    here }: a recording that begins in that language is transcribed by its
    own model once that is here. None beside a file of the person's own. */
 const besides = () => (st.model_file ? [] : inUse()?.beside || []);
-const besideHere = () => besides().filter((b) => b.here);
-/* the header's, both where one is beside it: "Cohere nano + Haas" */
+/* those that do, on this computer: none where the one in use is chosen for
+   every recording (st.alone). With any, the choice is Automatic. */
+const besideHere = () => (st.alone ? [] : besides().filter((b) => b.here));
+const isAutomatic = () => besideHere().length > 0;
+/* The header's, both on Automatic: "Cohere nano + Haas" */
 function modelLabel() {
   if (st.model_file) return ownLabel();
   const m = inUse();
@@ -831,17 +834,60 @@ const langsOf = (m) =>
     .map((c) => ({ c, n: langLabel(c) }))
     .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
-/* What a model here takes from the one in use ("For recordings in
-   Japanese"), "" for none */
-function besideLine(m) {
-  const langs = besideHere()
-    .filter((b) => b.name === m.name)
-    .map((b) => langName(b.language));
-  return langs.length ? t("models.for_lang", { lang: listOf(langs) }) : "";
+/* Automatic, the first choice in the model menu and in Manage models where
+   models here divide the languages between them: the general one, m, that
+   in use, else the catalog's first here, and those that take a
+   language's recordings from it, its; null where none do. Each model is a
+   choice of its own under it, for every recording. Before, the menu had
+   Haas unticked under the general model's tick, "For recordings in
+   Japanese": choosing it looked like turning it on, and sent English
+   recordings to it too (2026-12-23). */
+function automatic() {
+  for (const m of [inUse(), ...st.catalog]) {
+    const its = m && m.have ? (m.beside || []).filter((b) => b.here) : [];
+    if (its.length) return { m, its };
+  }
+  return null;
+}
+/* Which model Automatic uses for which of the person's languages, "English:
+   Cohere nano · Japanese: Haas"; the general one's as the other languages
+   where they are more than three, or none of theirs */
+function automaticLine({ m, its }) {
+  const line = (langs, label) => {
+    const said = listOf(langs.map(langName));
+    return t("models.auto_lang", {
+      langs: said.charAt(0).toLocaleUpperCase(LANG) + said.slice(1),
+      label,
+    });
+  };
+  const label = labelOf(m),
+    own = its.map((b) => line([b.language], labelOf(entryOf(b.name)))),
+    rest = myLangs().filter(
+      (l) => m.languages.includes(l) && !its.some((b) => b.language === l),
+    );
+  return (
+    rest.length && rest.length <= 3
+      ? [line(rest, label), ...own]
+      : [...own, t("models.auto_rest", { label })]
+  ).join(DOT);
+}
+/* The model of that name in use, for every recording where Automatic is
+   offered in its place; or, "" for the name, Automatic. Says which. */
+async function useModel(name) {
+  const auto = automatic();
+  if (name) await invoke("choose_model", { name, alone: auto ? true : null });
+  else await invoke("choose_model", { name: auto.m.name, alone: false });
+  await refresh();
+  toast(
+    name
+      ? t("models.using", { label: labelOf(entryOf(name)) })
+      : t("models.auto_on"),
+  );
 }
 
 /* The model menu: what the model in use is asked, the models here to
-   choose from, and Manage models. Each model by its full name, its file's
+   choose from, Automatic first where models here divide the languages
+   (automatic), and Manage models. Each model by its full name, its file's
    name its tooltip; the check is the model in use. A retired model in use
    is its successor's row (main.rs, status), and is here. A file of the
    person's own in use is a row of its own, named as the header names it,
@@ -866,15 +912,29 @@ function modelMenu(anchor, keys) {
   // the models here: a menu of what can be chosen now. What each is for,
   // the others to download and a model file of the person's own are
   // Manage models' (openManage), where there is room to say so.
+  const auto = automatic();
+  if (auto)
+    items.push(
+      row(
+        'data-auto="1"',
+        t("models.auto"),
+        isAutomatic(),
+        automaticLine(auto),
+      ),
+    );
+  const isOn = (m) => !st.model_file && !isAutomatic() && st.model === m.name;
   for (const m of st.catalog) {
-    const on = !st.model_file && st.model === m.name;
-    if (m.have || on)
+    if (m.have || isOn(m))
       items.push(
         row(
           `data-model="${m.name}" title="${esc(m.name)}"`,
           fullOf(m),
-          on,
-          besideLine(m),
+          isOn(m),
+          !auto
+            ? ""
+            : m.languages.length === 1
+              ? aboutOf(m)
+              : t("models.for_all"),
         ),
       );
   }
@@ -912,16 +972,15 @@ function modelMenu(anchor, keys) {
         return openManage(anchor);
       }
       const entry = st.catalog.find((x) => x.name === b.dataset.model);
-      if (!entry || (!st.model_file && st.model === entry.name)) return;
-      if (!entry.have) {
+      if (b.getAttribute("aria-checked") === "true") return;
+      if (!entry && !b.dataset.auto) return;
+      if (entry && !entry.have) {
         closeMenu();
         return startDownload(entry);
       }
       try {
-        await invoke("choose_model", { name: entry.name });
-        await refresh();
+        await useModel(entry ? entry.name : "");
         again();
-        toast(t("models.using", { label: labelOf(entry) }));
       } catch (err) {
         toastErr(err);
       }
@@ -1360,6 +1419,9 @@ async function pickDownload(s) {
     const its = besides().filter((b) => b.name === name);
     try {
       if (!its.length) await invoke("choose_model", { name });
+      // and is for Automatic, where that one was for every recording
+      else if (st.alone)
+        await invoke("choose_model", { name: st.model, alone: false });
     } catch (e) {
       toastErr(e);
     }
@@ -1385,7 +1447,8 @@ async function pickDownload(s) {
 
 /* Manage models, in every edition's model menu (the approved review's):
    the person's languages; the models on this computer as one list of
-   choices, the chosen one the model new transcriptions use, each with its
+   choices, Automatic first where they divide the languages (automatic),
+   the chosen one what new transcriptions use, each model with its
    size, its meter in their languages and its speed here (rankHtml) and a
    ⋯ menu of Details and Delete…,
    and a file of the person's own in use; under them what this build
@@ -1464,14 +1527,15 @@ function renderManage() {
   if (add) return renderAdd();
   const ranked = st.ranked || [];
   let used = 0;
-  // the models here, in the ranked order, the one Add a model is
-  // downloading among them
+  // Automatic, where models here divide the languages, and the models here,
+  // in the ranked order, the one Add a model is downloading among them
+  const auto = automatic();
   const rows = ranked
     .map((r) => ({ r, m: entryOf(r.name) }))
     .filter(({ m }) => m && (m.have || (pickDl && pickDl.name === m.name)))
     .map(({ r, m }) => {
       const d = pickDl && pickDl.name === m.name ? pickDl : null;
-      const on = !d && !st.model_file && st.model === m.name;
+      const on = !d && !st.model_file && !isAutomatic() && st.model === m.name;
       const id = `here-${m.key}`;
       if (!d) used += m.bytes;
       const pct = d ? Math.floor((100 * d.got) / (d.total || 1)) : 0;
@@ -1489,10 +1553,7 @@ function renderManage() {
           (d.step !== "failed"
             ? `<span class="pk-bar pk-bar-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`
             : "")
-        : rankHtml(r) +
-          (besideLine(m)
-            ? `<span class="pk-mrow-for">${esc(besideLine(m))}</span>`
-            : "");
+        : rankHtml(r);
       const acts = d
         ? (d.step === "failed"
             ? `<button class="pk-btn" type="button" data-pick-retry="1" ${btnWords(t("download.try_again"))}`
@@ -1511,6 +1572,13 @@ function renderManage() {
         `</label></li>`
       );
     });
+  if (auto)
+    rows.unshift(
+      `<li><label class="pk-mrow${isAutomatic() ? " is-on" : ""}">` +
+        `<input type="radio" name="here" value="auto"${isAutomatic() ? " checked" : ""} aria-describedby="here-auto">` +
+        `<span class="pk-name">${esc(t("models.auto"))}</span><span class="pk-stamp"></span><span class="pk-mrow-acts"></span>` +
+        `<span class="pk-mrow-sub pk-small" id="here-auto">${esc(automaticLine(auto))}</span></label></li>`,
+    );
   // a file of the person's own, in use: named as the header names it, its
   // path under that; another chosen lets it go (main.rs, choose_model)
   if (st.model_file)
@@ -2020,19 +2088,16 @@ async function deleteSpeakerModel(part, from) {
   }
 }
 
-/* A model here chosen: the one new transcriptions use (main.rs,
+/* A model here chosen, or Automatic: what new transcriptions use (main.rs,
    choose_model), a file of the person's own let go */
 async function useHere(name) {
-  const m = entryOf(name);
-  if (!m) return;
+  if (name !== "auto" && !entryOf(name)) return;
   try {
-    await invoke("choose_model", { name });
-    await refresh();
+    await useModel(name === "auto" ? "" : name);
     renderManage();
     $("manage-body")
       .querySelector("input:checked")
       ?.focus({ preventScroll: true });
-    toast(t("models.using", { label: labelOf(m) }));
   } catch (e) {
     toastErr(e);
   }
@@ -3055,7 +3120,9 @@ async function go() {
     );
   }
   try {
-    await invoke("choose_model", { name: m.name });
+    // two are for Automatic
+    const alone = set.length > 1 ? false : null;
+    await invoke("choose_model", { name: m.name, alone });
     await refresh();
   } catch (e) {
     toastErr(e);
