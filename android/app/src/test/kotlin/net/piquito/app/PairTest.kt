@@ -1,6 +1,7 @@
 package net.piquito.app
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
@@ -10,7 +11,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import net.piquito.app.ui.AddModel
 import net.piquito.app.ui.ModelButton
 import net.piquito.app.ui.PiquitoTheme
@@ -126,7 +126,7 @@ class PairTest {
         compose.onAllNodesWithText("most accurate", substring = true).assertCountEquals(0)
         compose.onNodeWithText("Download\u00a0· 479\u00a0MB").assertExists()
         compose.onNode(hasText("Haas-ja-v1.5") and isSelectable()).performClick()
-        compose.onNodeWithText("Download\u00a0· 626\u00a0MB").performScrollTo().performClick()
+        compose.onNodeWithText("Download\u00a0· 626\u00a0MB").assertIsDisplayed().performClick()
         assertEquals(listOf("download $HAAS"), asked)
     }
 
@@ -219,7 +219,8 @@ class PairTest {
         add(pairOffers(TWO_B), TWO_B, "en", "ja")
         // before nano, the recommended one, not here either
         chosen("Haas-ja-v1.5")
-        compose.onNodeWithText("Download\u00a0· 626\u00a0MB").performClick()
+        // in sight with no scroll, however many models are over it (Footed)
+        compose.onNodeWithText("Download\u00a0· 626\u00a0MB").assertIsDisplayed().performClick()
         assertEquals(listOf("download $HAAS"), asked)
     }
 

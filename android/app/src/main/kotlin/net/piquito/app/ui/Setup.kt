@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -131,7 +130,7 @@ private val Text15 = Type.body.copy(fontSize = 15.sp)
  * 2026-11-01), and 40 from a wider one's, at least 520 tall where the window has that, in the
  * middle of the window; what it says at its top, 24 apart, and its foot at its bottom, 24 under
  * them at the least: the scale's step, as the start screen's (it was 20; the layout audit,
- * 2026-11-01). Taller than the window, it scrolls.
+ * 2026-11-01). Taller than the window, it scrolls, a phone's foot staying in sight (Footed).
  */
 @Composable
 private fun Screen(
@@ -139,10 +138,31 @@ private fun Screen(
     foot: @Composable ColumnScope.() -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val side = if (maxWidth < 600.dp) 16.dp else 40.dp
         // a phone's box the window's height, its foot where a thumb is, as
         // iOS's: 520 in the middle left a 200 dp band over the wordmark
-        val least = if (maxWidth < 600.dp) maxHeight else minOf(maxHeight, 520.dp)
+        if (maxWidth < 600.dp) {
+            Footed(
+                fill = true,
+                foot = {
+                    Column(
+                        Modifier.padding(horizontal = 16.dp)
+                            .padding(top = Space.space3, bottom = Space.space4),
+                        content = foot,
+                    )
+                },
+            ) {
+                Column(
+                    // the wordmark on the start screen's line (SetupWordmark),
+                    // the parts 24 apart, the foot at least that under them, 16
+                    // of them its own
+                    Modifier.padding(horizontal = 16.dp).padding(top = 11.dp, bottom = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(Space.space4),
+                    content = top,
+                )
+            }
+            return@BoxWithConstraints
+        }
+        val least = minOf(maxHeight, 520.dp)
         Box(
             Modifier.fillMaxSize().scrolls(),
             contentAlignment = Alignment.Center,
@@ -154,7 +174,7 @@ private fun Screen(
                     // the wordmark on the start screen's line (SetupWordmark),
                     // the parts 24 apart, the foot at least that under them
                     // and 24 from the bottom (space-4)
-                    .padding(start = side, end = side, top = 11.dp, bottom = Space.space4),
+                    .padding(start = 40.dp, end = 40.dp, top = 11.dp, bottom = Space.space4),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(Space.space4), content = top)
@@ -349,6 +369,13 @@ private fun Choose(
                     }
                     // 16 under the cards, less the link's line over its letters
                     RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
+                    // a model file of one's own under every model's list, as
+                    // the desktop's, 16 under the words over it, ink to ink
+                    LinkButton(
+                        stringResource(R.string.models_open_file),
+                        a.ownFile,
+                        Modifier.padding(top = 10.dp),
+                    )
                 }
             }
         },
@@ -363,10 +390,8 @@ private fun Choose(
                         stringResource(R.string.setup_download_rest, sizeOf(res, bytes - kept))
                     else -> stringResource(R.string.setup_download, sizeOf(res, bytes))
                 }
-            // the button and the way to a file of one's own 16 apart, the
-            // scale's (.pk-foot-col; it was 14, the layout audit, 2026-11-01)
-            // the note and the link 16 under the button and each other, ink to
-            // ink: 16 less the line each has over its letters
+            // the note and what waits 16 under the button and each other, ink
+            // to ink: 16 less the line each has over its letters
             val note = get.isNotEmpty() && speakers > 0
             Column {
                 PkButton(
@@ -386,19 +411,14 @@ private fun Choose(
                         color = pk.inkMuted,
                         modifier = Modifier.padding(top = 12.dp),
                     )
-                // a model file of one's own under every model's list, as the
-                // desktop's; under the recommendation, no line where nothing waits
-                if (all || waiting > 0)
-                    Spread(modifier = Modifier.padding(top = if (note) 9.dp else 13.dp)) {
-                        if (all) LinkButton(stringResource(R.string.models_open_file), a.ownFile)
-                        else Spacer(Modifier)
-                        if (waiting > 0)
-                            Text(
-                                pluralStringResource(R.plurals.setup_waiting, waiting, waiting),
-                                style = Type.small,
-                                color = pk.inkMuted,
-                            )
-                    }
+                if (waiting > 0)
+                    Text(
+                        pluralStringResource(R.plurals.setup_waiting, waiting, waiting),
+                        style = Type.small,
+                        color = pk.inkMuted,
+                        modifier =
+                            Modifier.align(Alignment.End).padding(top = if (note) 9.dp else 13.dp),
+                    )
             }
         },
     )

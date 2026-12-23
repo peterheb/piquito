@@ -37,7 +37,7 @@ struct Setup: View {
 /// The screen's frame (app.css, .pk-center > .pk-screen): a column 640 wide
 /// at most, 20 in from a narrow window's sides and 40 from a wider one's,
 /// what it says at its top and its foot at its bottom; taller than the
-/// window, it scrolls.
+/// window, it scrolls, a phone's foot staying in sight (Footed).
 private struct Screen<Top: View, Foot: View>: View {
     @ViewBuilder let top: Top
     @ViewBuilder let foot: Foot
@@ -46,32 +46,54 @@ private struct Screen<Top: View, Foot: View>: View {
 
     var body: some View {
         GeometryReader { g in
-            let narrow = g.size.width < 600
-            ScrollView {
-                // its foot at the bottom of a box at least 520 tall, the box in
-                // the window's middle while it fits and from its top where it
-                // doesn't (app.css, .pk-screen): on the iPad Pro 13 the foot sat
-                // at the window's bottom, 450 under the words. A phone's box is
-                // the window's height, its foot where a thumb is.
-                AtLeast(height: narrow ? g.size.height : min(g.size.height, 520)) {
-                    // the screen's parts 24 apart (space-4), its foot at
-                    // least that under them and 24 from the bottom
-                    VStack(alignment: .leading, spacing: 0) {
-                        VStack(alignment: .leading, spacing: Space.space4) { top }
-                        Spacer(minLength: Space.space4)
-                        VStack(alignment: .leading, spacing: 0) { foot }
-                    }
-                    .frame(maxWidth: 640, alignment: .leading)
-                    .padding(.top, clear.top)
-                    .windowControls($clear)
-                    // a phone's 16, as every screen's (the layout audit, 2026-11-01);
-                    // the wordmark on the start screen's line (SetupWordmark)
-                    .padding(.horizontal, narrow ? 16 : 40)
-                    .padding(.top, 11)
-                    .padding(.bottom, Space.space4)
+            if g.size.width < 600 { phone } else { wide(g) }
+        }
+    }
+
+    /// The whole window, its foot where a thumb is: the wordmark on the start
+    /// screen's line (SetupWordmark), 16 in from the sides as every screen's
+    /// (the layout audit, 2026-11-01), the foot at least 24 under the rest, 16
+    /// of them its own.
+    private var phone: some View {
+        Footed {
+            VStack(alignment: .leading, spacing: Space.space4) { top }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, clear.top)
+                .windowControls($clear)
+                .padding(.horizontal, 16)
+                .padding(.top, 11)
+                .padding(.bottom, Space.space2)
+        } foot: {
+            VStack(alignment: .leading, spacing: 0) { foot }
+                .padding(.horizontal, 16)
+                .padding(.top, Space.space3)
+                .padding(.bottom, Space.space4)
+        }
+    }
+
+    private func wide(_ g: GeometryProxy) -> some View {
+        ScrollView {
+            // its foot at the bottom of a box at least 520 tall, the box in
+            // the window's middle while it fits and from its top where it
+            // doesn't (app.css, .pk-screen): on the iPad Pro 13 the foot sat
+            // at the window's bottom, 450 under the words.
+            AtLeast(height: min(g.size.height, 520)) {
+                // the screen's parts 24 apart (space-4), its foot at
+                // least that under them and 24 from the bottom
+                VStack(alignment: .leading, spacing: 0) {
+                    VStack(alignment: .leading, spacing: Space.space4) { top }
+                    Spacer(minLength: Space.space4)
+                    VStack(alignment: .leading, spacing: 0) { foot }
                 }
-                .frame(maxWidth: .infinity, minHeight: g.size.height)
+                .frame(maxWidth: 640, alignment: .leading)
+                .padding(.top, clear.top)
+                .windowControls($clear)
+                // the wordmark on the start screen's line (SetupWordmark)
+                .padding(.horizontal, 40)
+                .padding(.top, 11)
+                .padding(.bottom, Space.space4)
             }
+            .frame(maxWidth: .infinity, minHeight: g.size.height)
         }
     }
 }
@@ -255,6 +277,12 @@ private struct Choose: View {
                     .accessibilityLabel(L("setup_legend"))
                     // 16 under the cards, its target's 8 outside the stack
                     RankHelpLink { helping = true }.padding(.top, Space.space3)
+                    // a model file of one's own under every model's list, as
+                    // the desktop's, 16 under the link over it
+                    LinkButton(text: L("models_open_file")) { AppState.shared.pick = .model }
+                        .padding(.horizontal, -4)
+                        .padding(.vertical, -Space.space2)
+                        .padding(.top, Space.space3)
                 }
             }
         } foot: {
@@ -269,7 +297,7 @@ private struct Choose: View {
                     : kept > 0
                         ? L("setup_download_rest", sizeText(bytes - kept))
                         : L("setup_download", sizeText(bytes))
-                // the note and the link 16 under the button and each other,
+                // the note and what waits 16 under the button and each other,
                 // ink to ink: 16 less the line each has over its letters
                 let note = !get.isEmpty && Speakers.shared.offer.map { !$0.have } == true
                 VStack(alignment: .leading, spacing: 0) {
@@ -291,19 +319,11 @@ private struct Choose: View {
                             .pk(PkType.small).foregroundStyle(Pk.inkMuted)
                             .padding(.top, 12)
                     }
-                    if all || waiting > 0 {
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                other
-                                Spacer(minLength: 16)
-                                waitingLine
-                            }
-                            VStack(alignment: .leading, spacing: Space.space3) {
-                                other
-                                waitingLine
-                            }
-                        }
-                        .padding(.top, note ? 11 : 13)
+                    if waiting > 0 {
+                        Text(L("setup_waiting", count: waiting))
+                            .pk(PkType.small).foregroundStyle(Pk.inkMuted)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .padding(.top, note ? 11 : 13)
                     }
                 }
             }
@@ -339,23 +359,6 @@ private struct Choose: View {
             : L("setup_covers", languageList(covered))
         return r.lacks.isEmpty || !lacks
             ? line : line + " " + L("setup_lacks", languageList(r.lacks))
-    }
-
-    /// Under every model's list, a model file of one's own: its target's 8
-    /// over and under its words outside the foot, as Android's LinkButton,
-    /// 16 under the button.
-    @ViewBuilder private var other: some View {
-        if all {
-            LinkButton(text: L("models_open_file")) { AppState.shared.pick = .model }
-                .padding(.horizontal, -4)
-                .padding(.vertical, -Space.space2)
-        }
-    }
-
-    @ViewBuilder private var waitingLine: some View {
-        if waiting > 0 {
-            Text(L("setup_waiting", count: waiting)).pk(PkType.small).foregroundStyle(Pk.inkMuted)
-        }
     }
 }
 

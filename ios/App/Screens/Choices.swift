@@ -408,14 +408,16 @@ struct ModelDetails: View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Pk.sunk).frame(height: 1).padding(.bottom, Space.space2)
             if beside {
-                Grid(
-                    alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
-                    verticalSpacing: Space.space1
-                ) {
+                // not a Grid: iOS 27's gave the values half the width, where the
+                // languages wrapped early, and came out a row shorter than it
+                // drew, the last row over the card's edge (the iPhone 16e)
+                VStack(alignment: .leading, spacing: Space.space1) {
                     ForEach(rows, id: \.0) { k, v in
-                        GridRow {
+                        HStack(alignment: .firstTextBaseline, spacing: Space.space2) {
                             label(k).fixedSize()
-                            value(v)
+                                .frame(
+                                    width: labelWidth == 0 ? nil : labelWidth, alignment: .leading)
+                            value(v).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }

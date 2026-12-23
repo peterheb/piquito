@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -911,13 +912,11 @@ private fun used(res: Resources, total: Long, free: Long): String =
  * person's languages, of the models not on the phone that take one of them (Ranked.takes), as
  * choices, the one chosen to begin with one that would take a language's recordings from the model
  * in use (besides), else the recommended one, else the first, with How do I select a model? under
- * them (RankHelp); Download, which returns to Manage models, where the new model shows how its
- * download goes and is then the one in use, or takes its language's recordings from the one that
- * stays (Downloads); and a model file of one's own. The models already here are Manage models'
- * list, the page before this: listed here too, under the choices, they put Download a screen's
- * scroll under the cards on a first run's phone, nano here and four to add (the S24's 749 dp
- * window, the Robolectric shot add-model, 2026-12-21). With every model here, one line says so, and
- * with every model for their languages here, another.
+ * them (RankHelp) and a model file of one's own; and Download, in sight whatever the list's length
+ * (Footed), which returns to Manage models, where the new model shows how its download goes and is
+ * then the one in use, or takes its language's recordings from the one that stays (Downloads). The
+ * models already here are Manage models' list, the page before this. With every model here, one
+ * line says so, and with every model for their languages here, another.
  */
 @Composable
 fun AddModel(
@@ -952,93 +951,10 @@ fun AddModel(
     val pair = list.any { it.beside != null }
     val title = stringResource(R.string.add_title)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title }) {
-        val edge = if (maxWidth < 600.dp) 16.dp else 40.dp
-        Column(
-            Modifier.fillMaxSize()
-                .scrolls()
-                .padding(start = edge, end = edge, top = Space.space2, bottom = Space.space4)
-                .widthIn(max = 640.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(
-                    Icons.back,
-                    stringResource(R.string.back),
-                    onBack,
-                    Modifier.hang(start = inkInset(4f)),
-                    kind = Kind.Ghost,
-                )
-                SheetTitle(title, Modifier.padding(start = 8.dp))
-            }
-            // every model this build offers here already: a line says so,
-            // where the languages line has its words, and the way to a file
-            // of one's own 16 under it, ink to ink (the shot add-model-all)
-            if (absent.isEmpty()) {
-                Text(
-                    stringResource(
-                        Editions.kind(
-                            context,
-                            R.string.add_all_here_phone,
-                            R.string.add_all_here_tablet,
-                            R.string.add_all_here_computer,
-                        )
-                    ),
-                    style = Type.small,
-                    color = p.inkMuted,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                LinkButton(
-                    stringResource(R.string.models_open_file),
-                    onOwnFile,
-                    Modifier.padding(top = 9.dp),
-                )
-                return@Column
-            }
-            // 16, and the 2 the line takes back over its letters
-            Box(Modifier.padding(top = 18.dp)) {
-                LanguagesLine(stringResource(R.string.add_ranked, listOfLanguages(res, langs))) {
-                    editing = true
-                }
-            }
-            // in the cards' place, the languages' part's 24 over it
-            if (missing.isEmpty())
-                Text(
-                    stringResource(
-                        Editions.kind(
-                            context,
-                            R.string.add_have_langs_phone,
-                            R.string.add_have_langs_tablet,
-                            R.string.add_have_langs_computer,
-                        ),
-                        listOfLanguages(res, langs),
-                    ),
-                    style = Type.small,
-                    color = p.inkMuted,
-                )
-            else {
-                Column(
-                    // the languages line a part of its own, 24 over the cards; the
-                    // cards 8 apart (space-2), the button 24 under the link under
-                    // them and its own link 16 under it
-                    Modifier.selectableGroup(),
-                    verticalArrangement = Arrangement.spacedBy(Space.space2),
-                ) {
-                    for (r in missing) {
-                        val o = offer(r) ?: continue
-                        ModelChoice(
-                            o,
-                            on = r.name == pick?.name,
-                            details = true,
-                            onTap = { choice = r.name },
-                        ) {
-                            RankLine(r, pair = pair)
-                        }
-                    }
-                }
-                // 16 under the cards, less the link's line over its letters
-                RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
-            }
-            // Download, waiting where there is none to choose, 24 under the
-            // link's ink, less the link's line under its letters
+        val narrow = maxWidth < 600.dp
+        val edge = if (narrow) 16.dp else 40.dp
+        val foot: @Composable ColumnScope.() -> Unit = {
+            // Download, waiting where there is none to choose
             val o = pick?.let(offer)
             PkButton(
                 when {
@@ -1051,18 +967,109 @@ fun AddModel(
                     else -> stringResource(R.string.setup_download, sizeOf(res, o.bytes))
                 },
                 { if (o != null) onDownload(o) },
-                Modifier.fillMaxWidth().padding(top = 21.dp),
+                Modifier.padding(horizontal = edge)
+                    .padding(top = Space.space3, bottom = Space.space4)
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth(),
                 kind = Kind.Primary,
                 large = true,
                 enabled = o != null && download == null,
                 leading = Icons.download,
             )
-            LinkButton(
-                stringResource(R.string.models_open_file),
-                onOwnFile,
-                // 16 less the link's line over its letters: 17.5 under the button
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp),
-            )
+        }
+        Footed(fill = narrow, foot = if (absent.isEmpty()) null else foot) {
+            Column(
+                // the last link 24 over the button, 16 of them the foot's
+                Modifier.padding(horizontal = edge)
+                    .padding(top = Space.space2, bottom = Space.space2)
+                    .widthIn(max = 640.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBtn(
+                        Icons.back,
+                        stringResource(R.string.back),
+                        onBack,
+                        Modifier.hang(start = inkInset(4f)),
+                        kind = Kind.Ghost,
+                    )
+                    SheetTitle(title, Modifier.padding(start = 8.dp))
+                }
+                // every model this build offers here already: a line says so,
+                // where the languages line has its words, and the way to a file
+                // of one's own 16 under it, ink to ink (the shot add-model-all)
+                if (absent.isEmpty()) {
+                    Text(
+                        stringResource(
+                            Editions.kind(
+                                context,
+                                R.string.add_all_here_phone,
+                                R.string.add_all_here_tablet,
+                                R.string.add_all_here_computer,
+                            )
+                        ),
+                        style = Type.small,
+                        color = p.inkMuted,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    LinkButton(
+                        stringResource(R.string.models_open_file),
+                        onOwnFile,
+                        Modifier.padding(top = 9.dp),
+                    )
+                    return@Column
+                }
+                // 16, and the 2 the line takes back over its letters
+                Box(Modifier.padding(top = 18.dp)) {
+                    LanguagesLine(
+                        stringResource(R.string.add_ranked, listOfLanguages(res, langs))
+                    ) {
+                        editing = true
+                    }
+                }
+                // in the cards' place, the languages' part's 24 over it
+                if (missing.isEmpty())
+                    Text(
+                        stringResource(
+                            Editions.kind(
+                                context,
+                                R.string.add_have_langs_phone,
+                                R.string.add_have_langs_tablet,
+                                R.string.add_have_langs_computer,
+                            ),
+                            listOfLanguages(res, langs),
+                        ),
+                        style = Type.small,
+                        color = p.inkMuted,
+                    )
+                else {
+                    Column(
+                        // the languages line a part of its own, 24 over the
+                        // cards; the cards 8 apart (space-2)
+                        Modifier.selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(Space.space2),
+                    ) {
+                        for (r in missing) {
+                            val o = offer(r) ?: continue
+                            ModelChoice(
+                                o,
+                                on = r.name == pick?.name,
+                                details = true,
+                                onTap = { choice = r.name },
+                            ) {
+                                RankLine(r, pair = pair)
+                            }
+                        }
+                    }
+                    // 16 under the cards, less the link's line over its letters
+                    RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
+                }
+                // 16 under the words over it, ink to ink, as setup's
+                LinkButton(
+                    stringResource(R.string.models_open_file),
+                    onOwnFile,
+                    Modifier.padding(top = 10.dp),
+                )
+            }
         }
     }
     if (editing)

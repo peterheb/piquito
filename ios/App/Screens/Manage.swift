@@ -654,12 +654,12 @@ private struct UpdatesBar: View {
 /// Add a model, inside Manage models (its back returns there): setup's
 /// list, ranked by the core for the person's languages, of the models not
 /// on the device, as choices, the recommended one chosen where it isn't
-/// here yet, with How do I select a model? under them (RankHelp); Download,
-/// which returns to Manage models, where the new model shows how its
-/// download goes and is then the one in use, the one before it staying;
-/// and a model file of one's own. The models already here are Manage
-/// models' list, the page before this one, as Android's AddModel says; with
-/// every model here, one line says so.
+/// here yet, with How do I select a model? under them (RankHelp) and a model
+/// file of one's own; and Download, in sight whatever the list's length
+/// (Footed), which returns to Manage models, where the new model shows how
+/// its download goes and is then the one in use, the one before it staying.
+/// The models already here are Manage models' list, the page before this
+/// one, as Android's AddModel says; with every model here, one line says so.
 private struct AddModel: View {
     let done: () -> Void
     @State private var choice: String?
@@ -683,30 +683,34 @@ private struct AddModel: View {
             ?? missing.first { r in
                 r.beside != nil && m.besides.contains { $0.name == r.name }
             } ?? missing.first { $0.recommended } ?? missing.first
-        ScrollView {
+        Footed {
             VStack(alignment: .leading, spacing: 0) {
                 if away.isEmpty {
                     // every model this build offers here already: a line
-                    // says so, and the way to a file of one's own under it
+                    // says so
                     Text(L("add_all_here_ios", deviceKind))
                         .pk(PkType.small)
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                    LinkButton(text: L("models_open_file")) { picking = true }
-                        // its target's 8 over and under its words outside
-                        // the stack, 16 under the line
-                        .padding(.horizontal, -4)
-                        .padding(.vertical, -Space.space2)
-                        .padding(.top, Space.space3)
                 } else {
                     choices(
                         missing, pick: pick, paired: list.contains { $0.beside != nil })
                 }
+                // a file of one's own under either: its target's 8 over and
+                // under its words outside the stack, 16 under what is over it
+                LinkButton(text: L("models_open_file")) { picking = true }
+                    .padding(.horizontal, -4)
+                    .padding(.vertical, -Space.space2)
+                    .padding(.top, Space.space3)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, sheetEdge(size))
-            .padding(.vertical, Space.space3)
+            .padding(.top, Space.space3)
+            // the last link 24 over the button, 16 of them the foot's
+            .padding(.bottom, Space.space2)
+        } foot: {
+            if !away.isEmpty { download(pick) }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(Pk.ground)
         .navigationTitle(L("add_title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -726,13 +730,33 @@ private struct AddModel: View {
         }
     }
 
-    /// The models to add, their Download and the way to a file of one's own.
+    /// The model chosen, downloaded; waiting where there is none to choose.
+    private func download(_ pick: Ranked?) -> some View {
+        let o = pick.flatMap { Models.shared.offer($0.name) }
+        return PkButton(
+            text: o.map {
+                $0.partial > 0
+                    ? L("setup_download_rest", sizeText($0.bytes - $0.partial))
+                    : L("setup_download", sizeText($0.bytes))
+            } ?? L("manage_get"),
+            kind: .primary, large: true, stretch: true, leading: .download
+        ) {
+            if let o {
+                Downloads.shared.start(o)
+                done()
+            }
+        }
+        .disabled(o == nil || Downloads.shared.running)
+        .padding(.horizontal, sheetEdge(size))
+        .padding(.vertical, Space.space3)
+    }
+
+    /// The models to add, and how they are ranked.
     @ViewBuilder
     private func choices(_ missing: [Ranked], pick: Ranked?, paired: Bool) -> some View {
         let m = Models.shared
         // the languages line a part of its own, 24 over the cards; the cards
-        // 8 apart (space-2), the button 24 under the link and its own link
-        // 16 under it (space-3)
+        // 8 apart (space-2), the link 16 under them (space-3)
         LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
             editing = true
         }
@@ -756,30 +780,6 @@ private struct AddModel: View {
         }
         // 16 under the cards, its target's 8 outside the stack
         RankHelpLink { helping = true }.padding(.top, Space.space3)
-        // Download, waiting for a choice where none is made (none)
-        let o = pick.flatMap { m.offer($0.name) }
-        PkButton(
-            text: o.map {
-                $0.partial > 0
-                    ? L("setup_download_rest", sizeText($0.bytes - $0.partial))
-                    : L("setup_download", sizeText($0.bytes))
-            } ?? L("manage_get"),
-            kind: .primary, large: true, stretch: true, leading: .download
-        ) {
-            if let o {
-                Downloads.shared.start(o)
-                done()
-            }
-        }
-        .disabled(o == nil || Downloads.shared.running)
-        .padding(.top, Space.space4)
-        LinkButton(text: L("models_open_file")) { picking = true }
-            // its target's 8 over and under its words outside the stack, as
-            // Android's LinkButton: 16 under the button
-            .padding(.horizontal, -4)
-            .padding(.vertical, -Space.space2)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Space.space3)
     }
 }
 
