@@ -737,6 +737,21 @@ h1[tabindex="-1"]:focus {
   color: var(--ink);
   --unlit: color-mix(in srgb, var(--ink-muted) 50%, var(--ground));
 }
+/* a web view without color-mix (macOS 12's) leaves out a colour that comes of
+   it through a property of ours, whose plain one before it doesn't hold: the
+   units not lit, and Find's matches (.pk-hit). The same mixes, worked out */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .pk-meter,
+  .pk-bolts {
+    --unlit: #9fa6b4;
+  }
+  @media (prefers-color-scheme: dark) {
+    .pk-meter,
+    .pk-bolts {
+      --unlit: #525c70;
+    }
+  }
+}
 .pk-meter {
   gap: 3px;
 }
@@ -2056,7 +2071,10 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* each bar its share (--v, app.js's drawWave) of the waveform's height less
    7 px, over 3, in whole pixels where round() is had: the tallest 4 under
    the top, which the playhead alone reaches. So the bars follow the
-   waveform's height as it changes, drawn once. */
+   waveform's height as it changes, drawn once. The test is of a round()
+   with a percentage in it: macOS 12's and 13's web view has round() for
+   lengths alone, and there every bar was 0 high (macOS 13.7.4 in a
+   virtual machine, 2026-12-23). */
 .pk-wave i {
   display: block;
   flex: none;
@@ -2064,7 +2082,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   height: calc(3px + var(--v, 0) * (100% - 7px));
   background: var(--wave);
 }
-@supports (height: round(1.5px, 1px)) {
+@supports (height: round(calc(3px + 0.5 * (100% - 7px)), 1px)) {
   .pk-wave i {
     height: round(calc(3px + var(--v, 0) * (100% - 7px)), 1px);
   }
@@ -3432,6 +3450,16 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   box-shadow: var(--ring);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .pk-hit {
+    --hl: #b7e0f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    .pk-hit {
+      --hl: #376280;
+    }
+  }
 }
 /* A match across words is a mark a piece (a word, the space after it). A
    piece after the first draws its ring above, below and to the right only,
