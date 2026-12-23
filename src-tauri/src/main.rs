@@ -990,7 +990,8 @@ async fn download_model(
     }
     // what Manage models offers: a download, Faster or an update
     let fresh = only != Some(true) && (model::runs(&dir, e).is_none() || !with.is_empty());
-    let Some(job) = download::Job::new(e, &with, &dir, slot.as_deref()) else {
+    let first = model::load_settings(&data_dir()?).model.is_none();
+    let Some(job) = download::Job::new(e, &with, &dir, first) else {
         return Ok(());
     };
     let job = Arc::new(job);
@@ -3086,7 +3087,7 @@ fn download_alone(args: &[String]) -> Result<PathBuf, String> {
         .collect::<Result<_, _>>()?;
     let dir = PathBuf::from(args.get(2).ok_or("--download NAME DIR")?);
     let job =
-        Arc::new(download::Job::new(set[0], &set[1..], &dir, None).ok_or("nothing to download")?);
+        Arc::new(download::Job::new(set[0], &set[1..], &dir, true).ok_or("nothing to download")?);
     let (tx, rx) = std::sync::mpsc::channel();
     job.start(
         dir,

@@ -641,8 +641,11 @@ object Downloads {
         }
     }
 
-    /** Try again, after a failure: now, if it is waiting to by itself. */
-    fun retry(context: Context) {
+    /**
+     * Try again, after a failure: now, if it is waiting to by itself. With only, Transcribe
+     * again's, whose sheet asks: for its run alone still, where it would have come into use.
+     */
+    fun retry(context: Context, only: Boolean = false) {
         val name = state?.name ?: return
         if (running) return Engine.retryDownload()
         if (speakers) return startSpeakers(context)
@@ -651,7 +654,7 @@ object Downloads {
             (together?.names?.takeIf { name in it } ?: listOf(name)).map { n ->
                 Models.offers.find { it.name == n } ?: return
             }
-        start(context, set.first(), with = set.drop(1))
+        start(context, set.first(), only = only, with = set.drop(1))
     }
 
     fun pause(context: Context) {

@@ -46,6 +46,9 @@ pub struct Job {
     /// the models of it that were not here when it began, which Cancel
     /// deletes whole, one already in too
     fresh: Vec<&'static Entry>,
+    /// the bytes of those of its models all here before it began, that the
+    /// download it goes on with brought: counted as come
+    came: u64,
     state: Mutex<State>,
 }
 
@@ -53,29 +56,32 @@ impl Job {
     /// A job for what Manage models offers for e on this computer
     /// (model::wanted, editions::offer): a download, Faster's or an
     /// update's, its files counted as one, and with it each of with, setup's
-    /// second model, in the same count. None where nothing is offered. One
-    /// that goes on with another of the same models (before, paused or
-    /// failed) keeps what that began without.
-    pub fn new(
-        e: &'static Entry,
-        with: &[&'static Entry],
-        dir: &Path,
-        before: Option<&Job>,
-    ) -> Option<Job> {
+    /// second model, in the same count. None where nothing is offered. With
+    /// first, no model is in use yet: those of a set already here are what
+    /// it brought before it was paused or the app closed, so they count in
+    /// its figure and are Cancel's to delete.
+    pub fn new(e: &'static Entry, with: &[&'static Entry], dir: &Path, first: bool) -> Option<Job> {
         let set = || std::iter::once(e).chain(with.iter().copied());
         let files: Vec<Wanted> = set().flat_map(|e| model::wanted(dir, e)).collect();
         if files.is_empty() {
             return None;
         }
         let mut job = Job::files(&files);
-        let names: Vec<&str> = with.iter().map(|e| e.name).collect();
-        job.fresh = match before.filter(|b| b.name() == e.name && b.state().with == names) {
-            Some(b) => b.fresh.clone(),
-            None => set().filter(|e| model::runs(dir, e).is_none()).collect(),
-        };
-        // named for e, whose files may all be here already, and counting
-        // what of the set is
-        job.set(|s| (s.name, s.with) = (e.name.into(), names));
+        let ours = first && !with.is_empty();
+        job.fresh = set()
+            .filter(|e| ours || model::runs(dir, e).is_none())
+            .collect();
+        job.came = set()
+            .filter(|_| ours)
+            .filter(|e| model::wanted(dir, e).is_empty())
+            .map(|e| editions::view(dir, e, editions::Device::this()).bytes)
+            .sum();
+        // named for e, whose files may all be here already
+        let came = job.came;
+        job.set(|s| {
+            (s.name, s.with) = (e.name.into(), with.iter().map(|e| e.name).collect());
+            (s.got, s.total) = (s.got + came, s.total + came);
+        });
         Some(job)
     }
 
@@ -122,6 +128,7 @@ impl Job {
             alive: AtomicBool::new(false),
             before: AtomicU64::new(0),
             fresh: Vec::new(),
+            came: 0,
             state: Mutex::new(State {
                 name: w.name.clone(),
                 with: Vec::new(),
@@ -254,7 +261,7 @@ impl Job {
             .collect();
         let files: Vec<(&Entry, Vec<Wanted>)> =
             set.iter().map(|e| (*e, model::wanted(dir, e))).collect();
-        let mut before = 0;
+        let mut before = self.came;
         for (e, files) in &files {
             for w in files {
                 if !w.here() {
@@ -419,5 +426,56 @@ impl Job {
 
     fn set(&self, f: impl FnOnce(&mut State)) {
         f(&mut self.state.lock().unwrap());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editions::{Device, Refusals};
+    use std::fs;
+
+    /// Setup's two models as one download, gone on with after the first of
+    /// them came: with no model in use yet, the first counts in the figure
+    /// and Cancel deletes it; with one in use, it was here before, and it
+    /// stays.
+    #[test]
+    fn a_set_gone_on_with_counts_and_undoes_what_it_brought() {
+        let nano = model::entry("cohere-transcribe-2.0-nano").unwrap();
+        let haas = model::entry("haas-ja-v1.5").unwrap();
+        let ed = |e| editions::choose(e, Device::this(), &Refusals::default());
+        let parts = |e| {
+            [Some(&ed(e).model), ed(e).encoder.as_ref()]
+                .into_iter()
+                .flatten()
+        };
+        let bytes = |e| parts(e).map(|p| p.bytes).sum::<u64>();
+        for first in [true, false] {
+            let dir = std::env::temp_dir().join(format!(
+                "piquito-download-set-{first}-{}",
+                std::process::id()
+            ));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            let files: Vec<PathBuf> = parts(nano).map(|p| editions::installed(&dir, p)).collect();
+            for (f, p) in files.iter().zip(parts(nano)) {
+                if f.extension().is_some_and(|x| x == "mlmodelc") {
+                    fs::create_dir(f).unwrap();
+                    fs::write(f.join("model.mil"), b"here").unwrap();
+                } else {
+                    fs::write(f, b"here").unwrap();
+                }
+                fs::write(format!("{}.sha256", f.display()), p.sha256).unwrap();
+            }
+            assert!(model::wanted(&dir, nano).is_empty());
+            let job = Job::new(nano, &[haas], &dir, first).unwrap();
+            let st = job.state();
+            assert_eq!((st.name.as_str(), st.with), (nano.name, vec![haas.name]));
+            let came = if first { bytes(nano) } else { 0 };
+            assert_eq!((st.got, st.total), (came, came + bytes(haas)));
+            job.undo(&dir);
+            assert!(files.iter().all(|f| f.exists() != first), "first {first}");
+            fs::remove_dir_all(&dir).unwrap();
+        }
     }
 }

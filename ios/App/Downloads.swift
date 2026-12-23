@@ -539,16 +539,31 @@ final class Downloads {
     /// Setup's models, general and those with a language of their own, as one
     /// download (together), and the speaker models after them.
     func start(_ general: Offer, with others: [Offer]) {
-        let parts = (others + [general]).filter { !$0.have }
-        guard !others.isEmpty, let first = parts.first, !running else {
+        let away = (others + [general]).filter { !$0.have }
+        guard !others.isEmpty, let first = away.first, !running else {
             return start(general, speakers: true)
         }
+        let names = others.map(\.name)
+        // the same models' download, closed partway: what it brought is
+        // counted still, and Cancel's to delete
+        let before = kept().flatMap {
+            $0.general == general.name && $0.others == names ? $0.parts.filter(\.done) : nil
+        }
+        let here = (before ?? []).filter { p in !away.contains { $0.name == p.name } }
         setTogether(
             Together(
-                general: general.name, others: others.map(\.name),
-                parts: parts.map { Asked(name: $0.name, bytes: $0.bytes, kind: .download) }))
-        for o in parts { Models.shared.downloadBegun(o.name) }
+                general: general.name, others: names,
+                parts: here
+                    + away.map { Asked(name: $0.name, bytes: $0.bytes, kind: .download) }))
+        for o in away { Models.shared.downloadBegun(o.name) }
         start(first, speakers: true)
+    }
+
+    /// The defaults' downloadSet, a run before's.
+    private func kept() -> Together? {
+        UserDefaults.standard.data(forKey: "downloadSet").flatMap {
+            try? JSONDecoder().decode(Together.self, from: $0)
+        }
     }
 
     private func setTogether(_ t: Together?) {
@@ -715,10 +730,7 @@ final class Downloads {
         if name == Speakers.shared.offer?.name { return startSpeakers() }
         guard let o = Models.shared.offer(name) else { return }
         // setup's several models, the rest of them after this one
-        if let data = d.data(forKey: "downloadSet"),
-            let t = try? JSONDecoder().decode(Together.self, from: data),
-            t.parts.contains(where: { $0.name == name && !$0.done })
-        {
+        if let t = kept(), t.parts.contains(where: { $0.name == name && !$0.done }) {
             together = t
         }
         if o.entry.offer == nil {
@@ -737,7 +749,8 @@ final class Downloads {
         if speakers {
             startSpeakers()
         } else if let name = state?.name, let o = Models.shared.offer(name) {
-            start(o)
+            // Transcribe again's for its run alone still
+            start(o, only: only == name)
         }
     }
 

@@ -219,7 +219,7 @@ private struct Choose: View {
                         ForEach([rec] + beside) { r in
                             if let o = m.offer(r.name) {
                                 ModelChoice(o: o, on: true, radio: false, details: true) {
-                                    Text(covers(o, r, langs, lacks: beside.isEmpty))
+                                    Text(covers(o, r, langs, lacks: r.beside == nil))
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
@@ -325,9 +325,9 @@ private struct Choose: View {
             languageList(beside.compactMap(\.beside)), m.labelOf(rec.name))
     }
 
-    /// The languages of the person's it covers, then how many more, and,
-    /// where it is the only one offered, those it lacks: "Covers English,
-    /// Chinese and 12 more languages."
+    /// The languages of the person's it covers, then how many more, and
+    /// those it lacks, but for one beside the recommended one, which is for
+    /// its own language: "Covers English, Chinese and 12 more languages."
     private func covers(_ o: Offer, _ r: Ranked, _ langs: [String], lacks: Bool) -> String {
         let covered = langs.filter { o.entry.languages.contains($0) }
         let more = o.entry.languages.count - covered.count

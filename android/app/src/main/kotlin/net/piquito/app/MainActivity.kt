@@ -1168,7 +1168,7 @@ class MainActivity : ComponentActivity() {
                             askToNotify()
                         },
                         cancelDownload = { Downloads.cancel(this@MainActivity) },
-                        retryDownload = { Downloads.retry(this@MainActivity) },
+                        retryDownload = { Downloads.retry(this@MainActivity, only = true) },
                         close = { againOpen = false },
                     ),
                     rank,

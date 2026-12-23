@@ -222,6 +222,7 @@
   "setup.covers": "Covers {langs}.",
   "setup.covers_more_one": "Covers {langs} and {n} more language.",
   "setup.covers_more_other": "Covers {langs} and {n} more languages.",
+  "setup.lacks": "Lacks {langs}.",
   "setup.why": "Recommended for its balance of speed and accuracy in {langs}.",
   "setup.why_accurate": "The most accurate model for {langs}.",
   "setup.why_runs_well": "The most accurate model that runs well on this computer.",

@@ -766,12 +766,14 @@ const sizeOf = (bytes) =>
 async function startDownload(m, withThem = []) {
   const set = [m, ...withThem];
   const sum = (f) => set.reduce((n, x) => n + f(x), 0);
+  // of several, one here is what the same download brought before it was
+  // paused or the window closed (download.rs, Job::new)
   dl = {
     name: m.name,
     with: withThem.map((x) => x.name),
     step: "downloading",
-    got: sum((x) => (x.have ? 0 : x.partial)),
-    total: sum((x) => (x.have ? 0 : x.bytes)),
+    got: sum((x) => (x.have ? x.bytes : x.partial)),
+    total: sum((x) => x.bytes),
     speed: 0,
     host: "",
     problem: null,
@@ -1161,6 +1163,15 @@ function coversLine(m, langs) {
   return more
     ? t("setup.covers_more", { langs: listShort(mine), n: more })
     : t("setup.covers", { langs: listOf(mine) });
+}
+
+/* and, of two recommended together, the languages neither transcribes,
+   which the general one's card says ("Lacks Russian."): the sentence under
+   the cards has which transcribes what (pairLine), where alone it says this
+   (whyLine) */
+function lacksLine(r) {
+  const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
+  return lacks.length ? ` ${t("setup.lacks", { langs: listOf(lacks) })}` : "";
 }
 
 /* Why the recommended model is the one, in a sentence: the languages it
@@ -2933,7 +2944,9 @@ function chooseHtml() {
       [rec, ...withThem]
         .map((r) =>
           cardHtml(r, {
-            line: coversLine(entryOf(r.name), langs),
+            line:
+              coversLine(entryOf(r.name), langs) +
+              (withThem.length && r === rec ? lacksLine(r) : ""),
             details: true,
             open: setupOpen === r.name,
             noTag: true,
