@@ -432,12 +432,16 @@ fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 pub fn add(data: &Path, t: &Transcript) -> Result<Vec<String>, String> {
     let d = dir(data);
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    // the list as it was, read before t is on disk: a first transcript would
+    // else be a list to make again (read), and its log say one was missing.
+    // t is written whatever that gives
+    let was = read(data);
     write_whole(
         &d.join(format!("{}.json", t.item.id)),
         &serde_json::to_vec(t).unwrap(),
     )
     .map_err(|e| e.to_string())?;
-    let mut items = read(data)?;
+    let mut items = was?;
     let mut gone: Vec<String> = Vec::new();
     items.retain(|i| {
         let keep = i.path != t.item.path && i.id != t.item.id;
