@@ -1196,7 +1196,8 @@ fn models() -> Result<i32, String> {
                     all(windows, target_arch = "aarch64")
                 )) =>
             {
-                " (CPU)".to_string()
+                // a Mac's whole model runs on its GPU where that is an M5's or later
+                format!(" ({})", if here.gpu { "GPU" } else { "CPU" })
             }
             _ => String::new(),
         };
