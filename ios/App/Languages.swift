@@ -76,3 +76,8 @@ func sizeNumber(_ bytes: Int64, unitOf total: Int64) -> String {
 func languageList(_ codes: [String]) -> String {
     ListFormatter.localizedString(byJoining: codes.map(languageName))
 }
+
+/// Names as a list in the screen's words, models' as languageList's are.
+func listed(_ names: [String]) -> String {
+    ListFormatter.localizedString(byJoining: names)
+}

@@ -132,13 +132,18 @@ func byLine(_ v: ModelView) -> AttributedString {
 /// for one of them, since a model that transcribes none of them is no
 /// choice for them however fast; and the Recommended tag at the end, with
 /// why it is the one under the line where the line does not say it already.
+///
+/// Recommended too on a model of one language beside the recommended one
+/// (Ranked.beside); of two together (paired) the line says no why, which
+/// holds of one alone.
 struct RankLine: View {
     let r: Ranked
     var tag = true
+    var paired = false
 
     var body: some View {
-        let tagged = tag && r.recommended
-        let why = tagged ? whyLine(r, inList: true) : ""
+        let tagged = tag && (r.recommended || r.beside != nil)
+        let why = tagged && r.recommended && !paired ? whyLine(r, inList: true) : ""
         VStack(alignment: .leading, spacing: Space.space1) {
             RowFlow(spacing: 12, lines: 4) {
                 if !r.only.isEmpty {

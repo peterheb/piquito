@@ -12,6 +12,8 @@ private struct Row: Identifiable {
     let title: String
     var size = ""
     var ranked: Ranked?
+    /// under the ranked line, what it takes from the model in use
+    var takes: String?
     var note = ""
     var line: Line?
     var offer: Offer?
@@ -246,9 +248,12 @@ struct Manage: View {
                     }
                 }
                 if let ranked = r.ranked {
-                    RankLine(r: ranked, tag: false)
-                        .font(PkType.small.font(14))
-                        .foregroundStyle(Pk.inkMuted)
+                    VStack(alignment: .leading, spacing: Space.space1) {
+                        RankLine(r: ranked, tag: false)
+                        if let takes = r.takes { Text(takes) }
+                    }
+                    .font(PkType.small.font(14))
+                    .foregroundStyle(Pk.inkMuted)
                 } else if !r.note.isEmpty {
                     // in figures of one width, as Again's: a download's sizes, proportional,
                     // moved the line's end at each update (the Android sweep, 2026-12-07)
@@ -370,7 +375,7 @@ struct Manage: View {
                 out.append(
                     Row(
                         id: "have:" + o.name, title: title, size: sizeText(bytes), ranked: r,
-                        line: more(o, dl), offer: o, on: inUse,
+                        takes: m.takesLine(o.name), line: more(o, dl), offer: o, on: inUse,
                         choose: {
                             Models.shared.use(o.name)
                             Transcriber.shared.prepare()
@@ -665,19 +670,21 @@ private struct AddModel: View {
     var body: some View {
         let m = Models.shared
         let list = m.ranked()
-        let missing = list.filter { m.offer($0.name)?.have == false }
-        // chosen to begin with: the recommended one, else the first that
-        // takes one of the person's languages; none where every model that
-        // does is here already, which a line says, Download waiting for a
-        // choice (it had chosen Parakeet v2 for Russian, which it lacks)
-        let takes = { (r: Ranked) in r.dots.contains { $0.n != nil } }
-        let none = !missing.contains(where: takes)
+        let away = list.filter { m.offer($0.name)?.have == false }
+        // those that take one of the person's languages: none where every
+        // model that does is here already, which a line says, Download
+        // waiting for a change of languages
+        let missing = away.filter(\.takes)
+        // chosen to begin with: one that would take a language's recordings
+        // from the model in use, else the recommended one, else the first
         let pick =
-            missing.first { $0.name == choice } ?? missing.first { $0.recommended }
-            ?? missing.first(where: takes)
+            missing.first { $0.name == choice }
+            ?? missing.first { r in
+                r.beside != nil && m.besides.contains { $0.name == r.name }
+            } ?? missing.first { $0.recommended } ?? missing.first
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                if missing.isEmpty {
+                if away.isEmpty {
                     // every model this build offers here already: a line
                     // says so, and the way to a file of one's own under it
                     Text(L("add_all_here_ios", deviceKind))
@@ -691,7 +698,8 @@ private struct AddModel: View {
                         .padding(.vertical, -Space.space2)
                         .padding(.top, Space.space3)
                 } else {
-                    choices(missing, pick: pick, none: none)
+                    choices(
+                        missing, pick: pick, paired: list.contains { $0.beside != nil })
                 }
             }
             .padding(.horizontal, sheetEdge(size))
@@ -719,7 +727,7 @@ private struct AddModel: View {
 
     /// The models to add, their Download and the way to a file of one's own.
     @ViewBuilder
-    private func choices(_ missing: [Ranked], pick: Ranked?, none: Bool) -> some View {
+    private func choices(_ missing: [Ranked], pick: Ranked?, paired: Bool) -> some View {
         let m = Models.shared
         // the languages line a part of its own, 24 over the cards; the cards
         // 8 apart (space-2), the button 24 under the link and its own link
@@ -728,7 +736,7 @@ private struct AddModel: View {
             editing = true
         }
         // the cards' own note, 16 over them, the languages' part's 24 over it
-        if none {
+        if missing.isEmpty {
             Text(L("add_have_langs_ios", languageList(m.languages), deviceKind))
                 .pk(PkType.small)
                 .foregroundStyle(Pk.inkMuted)
@@ -741,7 +749,7 @@ private struct AddModel: View {
                     ModelChoice(
                         o: o, on: r.name == pick?.name, details: true,
                         tap: { choice = r.name }
-                    ) { RankLine(r: r) }
+                    ) { RankLine(r: r, paired: paired) }
                 }
             }
         }

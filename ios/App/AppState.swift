@@ -109,6 +109,7 @@ final class AppState {
                 && !Downloads.shared.faster
                 && Downloads.shared.only == nil)
             || Models.shared.copying != nil || Transcriber.shared.preparing
+            || Transcriber.shared.preparingMore
     }
 
     #if DEBUG

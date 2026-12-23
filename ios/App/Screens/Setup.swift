@@ -186,10 +186,14 @@ private struct Choose: View {
     var body: some View {
         let m = Models.shared
         let langs = m.languages
-        let list = m.ranked(langs)
+        let list = m.ranked(langs).filter(\.takes)
         let rec = list.first { $0.recommended } ?? list.first
         let pick = all ? (list.first { $0.name == choice } ?? rec) : rec
         let chosen = pick.flatMap { m.offer($0.name) }
+        // beside the recommended one, a model for a language of its own
+        // (editions.rs, recommend_set), downloaded with it
+        let beside = list.filter { $0.beside != nil }
+        let others = all ? [] : beside.compactMap { m.offer($0.name) }
         Screen {
             SetupWordmark()
             Intro(title: L("setup_title"))
@@ -210,11 +214,18 @@ private struct Choose: View {
                 // 16 to the card's edge (space-3), past the 1 its border
                 // stands outside it: 15 at 16
                 .padding(.bottom, Space.space3 + 1)
-                if !all, let rec, let o = m.offer(rec.name) {
-                    ModelChoice(o: o, on: true, radio: false, details: true) {
-                        Text(covers(o, rec, langs)).fixedSize(horizontal: false, vertical: true)
+                if !all, let rec, m.offer(rec.name) != nil {
+                    VStack(spacing: Space.space2) {
+                        ForEach([rec] + beside) { r in
+                            if let o = m.offer(r.name) {
+                                ModelChoice(o: o, on: true, radio: false, details: true) {
+                                    Text(covers(o, r, langs, lacks: beside.isEmpty))
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
                     }
-                    let why = whyLine(rec, inList: false)
+                    let why = beside.isEmpty ? whyLine(rec, inList: false) : pairLine(rec, beside)
                     if !why.isEmpty {
                         Text(why)
                             .pk(PkType.small)
@@ -235,7 +246,7 @@ private struct Choose: View {
                             if let o = m.offer(r.name) {
                                 let on = r.name == pick?.name
                                 ModelChoice(o: o, on: on, open: on, tap: { choice = r.name }) {
-                                    RankLine(r: r)
+                                    RankLine(r: r, paired: !beside.isEmpty)
                                 }
                             }
                         }
@@ -249,25 +260,28 @@ private struct Choose: View {
         } foot: {
             if let chosen {
                 let name = label(chosen.key)
+                let get = ([chosen] + others).filter { !$0.have }
+                let bytes = get.reduce(Int64(0)) { $0 + $1.bytes }
+                let kept = get.reduce(Int64(0)) { $0 + $1.partial }
                 let go =
-                    chosen.have
+                    get.isEmpty
                     ? L("setup_use", name)
-                    : chosen.partial > 0
-                        ? L("setup_download_rest", sizeText(chosen.bytes - chosen.partial))
-                        : L("setup_download", sizeText(chosen.bytes))
+                    : kept > 0
+                        ? L("setup_download_rest", sizeText(bytes - kept))
+                        : L("setup_download", sizeText(bytes))
                 // the note and the link 16 under the button and each other,
                 // ink to ink: 16 less the line each has over its letters
-                let note = !chosen.have && Speakers.shared.offer.map { !$0.have } == true
+                let note = !get.isEmpty && Speakers.shared.offer.map { !$0.have } == true
                 VStack(alignment: .leading, spacing: 0) {
                     PkButton(
                         text: go, kind: .primary, large: true, stretch: true,
-                        leading: chosen.have ? .check : .download
+                        leading: get.isEmpty ? .check : .download
                     ) {
-                        if chosen.have {
+                        if get.isEmpty {
                             Models.shared.use(chosen.name)
                             Transcriber.shared.prepare()
                         } else {
-                            Downloads.shared.start(chosen, speakers: true)
+                            Downloads.shared.start(chosen, with: others)
                         }
                     }
                     // what else the button downloads, said where it does (the
@@ -303,9 +317,18 @@ private struct Choose: View {
         .onChange(of: all) { choice = nil }
     }
 
-    /// The languages of the person's it covers, then how many more, and
-    /// those it lacks: "Covers English, Chinese and 12 more languages."
-    private func covers(_ o: Offer, _ r: Ranked, _ langs: [String]) -> String {
+    /// Which of the two transcribes what (app.js, pairLine)
+    private func pairLine(_ rec: Ranked, _ beside: [Ranked]) -> String {
+        let m = Models.shared
+        return L(
+            "setup_why_pair", listed(beside.map { m.labelOf($0.name) }),
+            languageList(beside.compactMap(\.beside)), m.labelOf(rec.name))
+    }
+
+    /// The languages of the person's it covers, then how many more, and,
+    /// where it is the only one offered, those it lacks: "Covers English,
+    /// Chinese and 12 more languages."
+    private func covers(_ o: Offer, _ r: Ranked, _ langs: [String], lacks: Bool) -> String {
         let covered = langs.filter { o.entry.languages.contains($0) }
         let more = o.entry.languages.count - covered.count
         // "English, Chinese and 12 more": the person's languages listed with
@@ -314,7 +337,8 @@ private struct Choose: View {
             more > 0
             ? L("setup_covers_more", count: more, covered.map(languageName).joined(separator: ", "))
             : L("setup_covers", languageList(covered))
-        return r.lacks.isEmpty ? line : line + " " + L("setup_lacks", languageList(r.lacks))
+        return r.lacks.isEmpty || !lacks
+            ? line : line + " " + L("setup_lacks", languageList(r.lacks))
     }
 
     /// Under every model's list, a model file of one's own: its target's 8
@@ -424,14 +448,21 @@ private struct Downloading: View {
         // the speaker models after setup's model, under its title
         let of = Downloads.shared.speakers ? Downloads.shared.setupModel?.name : nil
         let model = of ?? d.name
-        let name = Models.shared.offers.first { $0.name == model }.map { label($0.key) } ?? model
+        // setup's several models as one: the general one, then the others
+        let set = Downloads.shared.together
+        let name = Models.shared.labelOf(of ?? set?.general ?? model)
+        let others = (set?.others ?? (of == nil ? [] : Downloads.shared.setupOthers))
+            .map(Models.shared.labelOf)
         let done = d.total > 0 ? Double(d.got) / Double(d.total) : 0
         let paused = d.step == .paused
         Screen {
             SetupWordmark()
             Intro(
                 title: Downloads.shared.speakers && of == nil
-                    ? L("download_title_speakers") : L("download_title", name),
+                    ? L("download_title_speakers")
+                    : others.isEmpty
+                        ? L("download_title", name)
+                        : L("download_title_pair", name, listed(others)),
                 text: L("download_from", d.name, "models.piquito.net"))
             VStack(spacing: 12) {
                 Spread(widest: widestLine(d)) {
@@ -664,7 +695,11 @@ struct ModelMenu: View {
         let s = AppState.shared
         let title =
             m.own.map { m.labelOf($0.path) } ?? m.offers.first { $0.name == m.model }.map {
-                label($0.key)
+                // both where one takes a language's recordings from it:
+                // "Cohere nano + Haas"
+                m.besides.filter(\.here).reduce(label($0.key)) {
+                    L("models_pair", $0, m.labelOf($1.name))
+                }
             } ?? ""
         // the catalog model in use; a file of one's own is none's here, since
         // one that is a catalog model's .pkf byte for byte is taken in as
@@ -688,7 +723,6 @@ struct ModelMenu: View {
                     // AX sizes iOS drops a label's icon, which left none
                     // chosen (the iOS sweep, 2026-12-07)
                     Toggle(
-                        full(o.key),
                         isOn: Binding(
                             get: { on },
                             set: { _ in
@@ -696,7 +730,12 @@ struct ModelMenu: View {
                                 Models.shared.use(o.name)
                                 Transcriber.shared.prepare()
                                 AppState.shared.say(L("models_using", label(o.key)))
-                            }))
+                            })
+                    ) {
+                        Text(full(o.key))
+                        // a menu's own second line, small under the first
+                        if let line = m.takesLine(o.name) { Text(line) }
+                    }
                 }
                 if let own = m.own {
                     Toggle(m.labelOf(own.path), isOn: .constant(true))

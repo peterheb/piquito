@@ -87,7 +87,8 @@ char *pkapp_use_ane(uint64_t handle, const char *path, const char *device);
  * model that takes one (Transcribe again); clean asks a model that writes
  * both ways for a clean transcript. */
 char *pkapp_transcribe(uint64_t handle, uint64_t diar, const char *path, const char *name,
-                       const char *voices, const char *language, bool clean, void *ctx,
+                       const char *voices, const char *language, const char *others, bool clean,
+                       void *ctx,
                        void (*audio)(void *ctx, double seconds, double fps, const uint8_t *peaks, size_t n),
                        void (*update)(void *ctx, double done, const char *segments));
 void pkapp_stop(void);

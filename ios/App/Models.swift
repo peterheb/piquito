@@ -340,6 +340,22 @@ final class Models {
         return nil
     }
 
+    /// The models that take a language's recordings from the catalog model
+    /// in use (editions.rs, beside: Haas, Japanese from nano), here or to
+    /// download: a recording that begins in that language is transcribed by
+    /// its own model once that is here. None beside a file of the person's
+    /// own.
+    var besides: [Beside] {
+        own == nil ? model.flatMap { offer($0) }?.entry.beside ?? [] : []
+    }
+
+    /// What name, a model here, takes from the one in use ("For recordings
+    /// in Japanese"); nil for nothing.
+    func takesLine(_ name: String) -> String? {
+        let langs = besides.filter { $0.here && $0.name == name }.map(\.language)
+        return langs.isEmpty ? nil : L("models_for_lang", languageList(langs))
+    }
+
     /// The catalog model of that name in use, which is here. The own file is
     /// let go and deleted, as the desktop's menu lets it go (choose_model):
     /// it was a copy, and it took as much room as a model.
@@ -400,8 +416,8 @@ final class Models {
     func notices(ranking: [Ranked]? = nil) -> [(key: String, text: String, add: Bool)] {
         var out: [(key: String, text: String, add: Bool)] = []
         if own == nil,
-            let r = moreAccurate(ranking ?? ranked(), used: model, first: languages.first),
-            let o = offer(r.name), let first = languages.first
+            let (r, first) = moreAccurate(ranking ?? ranked(), used: model),
+            let o = offer(r.name)
         {
             let also = r.dots.filter { $0.language != first && $0.n != nil }.map(\.language)
             let text =
@@ -439,22 +455,37 @@ final class Models {
     /// the core recommends for their languages (ranked), not here, and has
     /// more accuracy units than the model in use in that one, the one they
     /// speak most: GigaAM for Russian where Ultra is in use (5 units to 4),
-    /// as the desktop's (app.js, moreAccurate) and Android's. A copy of a
-    /// catalog model is that model here already (open); none in use (the
-    /// setup screen's to choose) is offered nothing, and neither is a
-    /// retired model, whose successor is offered as such (the ranking has
-    /// no retired model to compare). A language the model in use does not
-    /// take counts as no units there.
-    func moreAccurate(_ ranked: [Ranked], used: String?, first: String?) -> Ranked? {
-        guard let used, let first, let rec = ranked.first(where: \.recommended),
-            let now = ranked.first(where: { $0.name == used }),
-            rec.name != used, rec.name != successor, !begun.contains(rec.name),
-            let o = offer(rec.name), !o.have, o.partial == 0,
-            announced(o.entry).contains(first)
-                || (keptName == rec.name && (o.entry.announce ?? []).contains(first))
+    /// as the desktop's (app.js, moreAccurate) and Android's; or a model of
+    /// one of their languages alone, Haas for Japanese, wherever that is
+    /// among them, where it takes that language's recordings from the one in
+    /// use or it is their only language: in use in place of one that lacks
+    /// it, it would leave the others to no model. With it the language it is
+    /// for. A copy of a catalog model is that model here already (open);
+    /// none in use (the setup screen's to choose) is offered nothing, and
+    /// neither is a retired model, whose successor is offered as such (the
+    /// ranking has no retired model to compare). A language the model in use
+    /// does not take counts as no units there.
+    func moreAccurate(_ ranked: [Ranked], used: String?) -> (Ranked, String)? {
+        guard let used, let now = ranked.first(where: { $0.name == used }),
+            let first = languages.first
         else { return nil }
+        func fits(_ r: Ranked, _ language: String) -> Bool {
+            guard let o = offer(r.name) else { return false }
+            return r.name != used && r.name != successor && !begun.contains(r.name)
+                && !o.have && o.partial == 0
+                && (announced(o.entry).contains(language)
+                    || (keptName == r.name && (o.entry.announce ?? []).contains(language)))
+        }
+        for r in ranked where r.takes {
+            guard let only = offer(r.name)?.entry.languages, only.count == 1,
+                languages.count == 1 || besides.contains(where: { $0.name == r.name }),
+                fits(r, only[0])
+            else { continue }
+            return (r, only[0])
+        }
+        guard let rec = ranked.first(where: \.recommended), fits(rec, first) else { return nil }
         func units(_ r: Ranked) -> Int { r.dots.first { $0.language == first }?.n ?? 0 }
-        return units(rec) > units(now) ? rec : nil
+        return units(rec) > units(now) ? (rec, first) : nil
     }
 
     /// Manage models from the start screen's line: on Add a model, its
