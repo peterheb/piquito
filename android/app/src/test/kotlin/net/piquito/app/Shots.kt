@@ -758,7 +758,7 @@ class Shots {
 
     // the setup screen in each of its modes, a download a third of the way, as the desktop's
     // stand-in has it
-    private val setupActions = SetupActions({}, {}, {}, {}, {}, {}, {}, {})
+    private val setupActions = SetupActions({ _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
     private fun download(
         step: String,
@@ -1015,6 +1015,162 @@ class Shots {
         shot("copying", false) {
             setupScreen(copying = Copy("parakeet-tdt-0.6b-v3.pkf", 302_000_000, 647_552_644))
         }
+
+    // English and Japanese: Cohere nano and Haas beside it (Pair.kt)
+    @After
+    fun forgetLanguages() {
+        Models.languages = emptyList()
+        Downloads.preview(null)
+    }
+
+    @Composable
+    private fun pairSetup(vararg here: String, kept: Long = 0, d: Download? = null) {
+        val o = pairOffers(*here, kept = kept)
+        Setup(o, d, null, 0, SPEAKER_SET, setupActions, { pairRank(o, it) })
+    }
+
+    private fun english(vararg more: String) {
+        Models.languages = listOf("en") + more
+    }
+
+    @Test
+    fun setupPair() {
+        english("ja")
+        shot("setup-pair", false) { pairSetup() }
+    }
+
+    @Test
+    fun setupPairDark() {
+        english("ja")
+        shot("setup-pair", true) { pairSetup() }
+    }
+
+    @Test
+    fun setupPairNarrow() {
+        english("ja")
+        shot("setup-pair-360", false, narrow = true) { pairSetup(NANO, kept = 312_000_000) }
+    }
+
+    @Test
+    fun setupPairXa() {
+        english("ja")
+        shot("setup-pair-360", false, narrow = true, xa = true, scale = 1.15f) { pairSetup() }
+    }
+
+    @Test
+    fun setupPairHere() {
+        english("ja")
+        shot("setup-pair-here", false) { pairSetup(NANO, HAAS) }
+    }
+
+    @Test
+    fun setupPairAll() {
+        english("ja")
+        shot("setup-pair-all", false, act = allModels) { pairSetup() }
+    }
+
+    /** The two as one download, nano's 479 MB here and Haas's under way, 262 MB in. */
+    private fun pairDownload(step: String, speed: Double = 0.0): Download {
+        english("ja")
+        val o = pairOffers()
+        Downloads.preview(Together.of(listOf(o[0], o[4]), null).done(o[0].name))
+        return Download(
+            o[4].name,
+            step,
+            262_144_000,
+            o[4].bytes,
+            speed,
+            "models.piquito.net",
+            null,
+            retry = false,
+            trying = false,
+        )
+    }
+
+    @Test
+    fun downloadingPair() {
+        val d = pairDownload("downloading", 11.8e6)
+        shot("downloading-pair", false) { pairSetup(d = d) }
+    }
+
+    @Test
+    fun downloadPausedPairNarrow() {
+        val d = pairDownload("paused")
+        shot("download-paused-pair-360", false, narrow = true) { pairSetup(d = d) }
+    }
+
+    private val pairModels =
+        @Composable {
+            ModelButton(
+                pairOffers(NANO, HAAS),
+                "cohere-transcribe-2.0-nano",
+                null,
+                false,
+                {},
+                {},
+                {},
+            )
+        }
+
+    private val pairMenu = {
+        compose.onNodeWithText("Cohere nano + Haas").performClick()
+        compose.onNode(isPopup())
+    }
+
+    @Test fun readyPair() = shot("ready-pair", false) { Ready(recent, readyActions, pairModels) }
+
+    @Test
+    fun readyPairLarge() =
+        shot("ready-pair-large", false, narrow = true, scale = 2f) {
+            Ready(recent, readyActions, pairModels)
+        }
+
+    @Test
+    fun modelMenuPair() =
+        shot("models-pair", false, act = pairMenu) { Ready(emptyList(), readyActions, pairModels) }
+
+    @Test
+    fun managePair() {
+        english("ja")
+        shot("manage-pair", false, act = manageUp) {
+            val o = pairOffers(NANO, HAAS)
+            Manage(
+                o,
+                "cohere-transcribe-2.0-nano",
+                null,
+                null,
+                false,
+                null,
+                null,
+                false,
+                18_400_000_000,
+                null,
+                true,
+                ManageActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+                rank = { pairRank(o, it) },
+            )
+        }
+    }
+
+    /** Haas chosen to begin with, beside nano, which is in use. */
+    @Test
+    fun addModelPair() {
+        english("ja")
+        shot("add-model-pair", false, screen = "w384dp-h1100dp-xxhdpi") {
+            val o = pairOffers(NANO)
+            AddModel(o, null, {}, {}, {}, { pairRank(o, it) }, o[0].beside)
+        }
+    }
+
+    /** Every model for Japanese here, others of the catalog's not. */
+    @Test
+    fun addModelNone() {
+        Models.languages = listOf("ja")
+        shot("add-model-none", false, screen = "w384dp-h749dp-xxhdpi") {
+            val o = pairOffers(NANO, TWO_B, HAAS)
+            AddModel(o, null, {}, {}, {}, { pairRank(o, it) }, o[0].beside)
+        }
+    }
 
     private val about = @Composable { About("Version 0.9.2 · neon-dp", {}, {}) }
 

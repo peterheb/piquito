@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -75,8 +76,8 @@ import net.piquito.app.words
 
 /** What the setup screen does with what it is asked. */
 class SetupActions(
-    /** Download a model, or go on with its download. */
-    val download: (Offer) -> Unit,
+    /** Download a model and those that come with it, or go on with their download. */
+    val download: (Offer, List<Offer>) -> Unit,
     /** Use a model that is here. */
     val use: (Offer) -> Unit,
     val pause: () -> Unit,
@@ -113,9 +114,11 @@ fun Setup(
         download.step == "failed" -> Failed(download, a)
         // a page of its own for each download, the speaker models' after the
         // model's: its bar starts empty, not drawn back from full
-        // setup's model and the speaker models after it one view (Downloads.shown)
+        // setup's models and the speaker models after them one view (Downloads.shown)
         else ->
-            key(Downloads.setupName ?: download.name) { Downloading(offers, download, waiting, a) }
+            key(Downloads.titled(LocalContext.current, download.name)) {
+                Downloading(offers, download, waiting, a)
+            }
     }
 }
 
@@ -236,12 +239,14 @@ private fun Spread(
 /**
  * The choice (the 1.0 review's setup): the person's languages, with Change, and one card, the model
  * the core recommends on this phone for them (Models.ranked), with the languages of theirs it
- * covers and its details, then why it is the one; its button says what choosing it does. The switch
- * over it, Recommended or All models, lists every model, ranked for the person's languages, as a
- * radio card with its accuracy in each of them and its speed here (RankLine), the recommended one
- * chosen and open, with the way to a model file of one's own. Under either, How do I select a
- * model? opens the sheet that says how the list is ranked (RankHelp). A change of languages takes
- * the choice back to the recommendation for them.
+ * covers and its details, then why it is the one; its button says what choosing it does. Where the
+ * core recommends a model of one of their languages beside it (Ranked.beside), a card for each, a
+ * sentence that says which transcribes what, and one button for them all. The switch over it,
+ * Recommended or All models, lists every model, ranked for the person's languages, as a radio card
+ * with its accuracy in each of them and its speed here (RankLine), the recommended one chosen and
+ * open, with the way to a model file of one's own. Under either, How do I select a model? opens the
+ * sheet that says how the list is ranked (RankHelp). A change of languages takes the choice back to
+ * the recommendation for them.
  */
 @Composable
 private fun Choose(
@@ -254,14 +259,26 @@ private fun Choose(
     val res = LocalResources.current
     val context = LocalContext.current
     val langs = Models.languages.ifEmpty { listOf("en") }
-    val list = remember(langs, offers, rank) { rank(langs) }
+    // less the models that take none of their languages (Ranked.takes)
+    val list =
+        remember(langs, offers, rank) {
+            rank(langs).let { ranked -> ranked.filter { it.takes }.ifEmpty { ranked } }
+        }
     val rec = list.firstOrNull { it.recommended } ?: list.firstOrNull() ?: return
+    val beside =
+        list
+            .filter { it.beside != null }
+            .mapNotNull { r -> offers.find { it.name == r.name }?.let { r to it } }
     var all by rememberSaveable { mutableStateOf(false) }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var picking by rememberSaveable { mutableStateOf(false) }
     var helping by rememberSaveable { mutableStateOf(false) }
     val pick = if (all) list.find { it.name == choice } ?: rec else rec
     val chosen = offers.find { it.name == pick.name } ?: return
+    // what the button downloads: the one chosen in the list, or the recommended one and those
+    // beside it
+    val with = if (all) emptyList() else beside.map { it.second }
+    val get = (listOf(chosen) + with).filter { !it.have }
     val legend = stringResource(R.string.setup_legend)
     Screen(
         top = {
@@ -286,10 +303,16 @@ private fun Choose(
                     Modifier.padding(bottom = Space.space3),
                 )
                 if (!all) {
-                    ModelChoice(chosen, on = true, radio = false, details = true) {
-                        Text(covers(res, chosen, rec, langs), style = Text14, color = pk.inkMuted)
+                    Column(verticalArrangement = Arrangement.spacedBy(Space.space2)) {
+                        for ((r, o) in listOf(rec to chosen) + beside) key(o.name) {
+                            ModelChoice(o, on = true, radio = false, details = true) {
+                                Text(covers(res, o, r, langs), style = Text14, color = pk.inkMuted)
+                            }
+                        }
                     }
-                    val why = whyLine(context, rec, inList = false)
+                    val why =
+                        if (beside.isEmpty()) whyLine(context, rec, inList = false)
+                        else pairLine(res, chosen, beside)
                     if (why.isNotEmpty())
                         Text(
                             why,
@@ -320,7 +343,7 @@ private fun Choose(
                             val o = offers.find { it.name == r.name } ?: continue
                             val on = r.name == pick.name
                             ModelChoice(o, on = on, open = on, onTap = { choice = r.name }) {
-                                RankLine(r)
+                                RankLine(r, pair = beside.isNotEmpty())
                             }
                         }
                     }
@@ -330,30 +353,29 @@ private fun Choose(
             }
         },
         foot = {
-            val label = Models.label(res, chosen.key)
+            val bytes = get.sumOf { it.bytes }
+            val kept = get.sumOf { it.partial }
             val go =
                 when {
-                    chosen.have -> stringResource(R.string.setup_use, label)
-                    chosen.partial > 0 ->
-                        stringResource(
-                            R.string.setup_download_rest,
-                            sizeOf(res, chosen.bytes - chosen.partial),
-                        )
-                    else -> stringResource(R.string.setup_download, sizeOf(res, chosen.bytes))
+                    get.isEmpty() ->
+                        stringResource(R.string.setup_use, Models.label(res, chosen.key))
+                    kept > 0 ->
+                        stringResource(R.string.setup_download_rest, sizeOf(res, bytes - kept))
+                    else -> stringResource(R.string.setup_download, sizeOf(res, bytes))
                 }
             // the button and the way to a file of one's own 16 apart, the
             // scale's (.pk-foot-col; it was 14, the layout audit, 2026-11-01)
             // the note and the link 16 under the button and each other, ink to
             // ink: 16 less the line each has over its letters
-            val note = !chosen.have && speakers > 0
+            val note = get.isNotEmpty() && speakers > 0
             Column {
                 PkButton(
                     go,
-                    { if (chosen.have) a.use(chosen) else a.download(chosen) },
+                    { if (get.isEmpty()) a.use(chosen) else a.download(chosen, with) },
                     Modifier.fillMaxWidth(),
                     kind = Kind.Primary,
                     large = true,
-                    leading = if (chosen.have) Icons.check else Icons.download,
+                    leading = if (get.isEmpty()) Icons.check else Icons.download,
                 )
                 // what else the button downloads, said where it does (the desktop's
                 // go-note): a line of its own, as a file waiting has the row below
@@ -403,9 +425,22 @@ private fun Show(all: Boolean, onShow: (Boolean) -> Unit, modifier: Modifier = M
 private val Text14 = Type.body.copy(fontSize = 14.sp)
 
 /**
+ * The recommended model and those beside it in a sentence, which transcribes what (app.js,
+ * pairLine): "Piquito uses Haas for recordings in Japanese, and Cohere nano for the rest."
+ */
+private fun pairLine(res: Resources, general: Offer, beside: List<Pair<Ranked, Offer>>): String =
+    res.getString(
+        R.string.setup_why_pair,
+        listOfNames(beside.map { Models.label(res, it.second.key) }),
+        listOfLanguages(res, beside.mapNotNull { it.first.beside }),
+        Models.label(res, general.key),
+    )
+
+/**
  * The languages of the person's a model covers, then how many more, and those it lacks: "Covers
  * English, Chinese and 12 more languages." The person's languages are listed with commas, the
- * sentence's own "and" before the count.
+ * sentence's own "and" before the count. A model beside the recommended one is for its own language
+ * (pairLine), and the others are no lack of it.
  */
 private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): String {
     val covered = langs.filter { it in o.languages }
@@ -423,7 +458,7 @@ private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): St
                 R.string.setup_covers,
                 listOfLanguages(res, covered.ifEmpty { o.languages }),
             )
-    return if (r.lacks.isEmpty()) line
+    return if (r.lacks.isEmpty() || r.beside != null) line
     else line + " " + res.getString(R.string.setup_lacks, listOfLanguages(res, r.lacks))
 }
 
@@ -436,25 +471,21 @@ private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): St
 private fun Downloading(offers: List<Offer>, d: Download, waiting: Int, a: SetupActions) {
     val p = pk
     val res = LocalResources.current
-    // setup's model and the speaker models after it as one download, under its title
-    val shown = Downloads.shown(LocalContext.current, d)
-    val of = Downloads.setupName?.takeIf { d.name == Speakers.offer?.name }
-    val model = of ?: d.name
-    val label = offers.find { it.name == model }?.let { Models.label(res, it.key) } ?: model
+    // setup's models and the speaker models after them as one download, under their title
+    val context = LocalContext.current
+    val shown = Downloads.shown(context, d)
+    // the files it brings: setup's several together, the speaker models after them on their own
+    val files = Downloads.titled(context, d.name).takeIf { d.name in it } ?: listOf(d.name)
     val done = if (shown.total > 0) shown.got.toDouble() / shown.total else 0.0
     val paused = d.step == "paused"
     Screen(
         top = {
             SetupWordmark(a.about)
             Intro(
-                if (of == null && d.name == Speakers.offer?.name) {
-                    stringResource(R.string.download_title_speakers)
-                } else {
-                    stringResource(R.string.download_title, label)
-                },
+                Downloads.title(context, d.name, offers),
                 stringResource(
                     R.string.download_from,
-                    d.name,
+                    listOfNames(files),
                     d.host.ifEmpty { "models.piquito.net" },
                 ),
             )
@@ -740,14 +771,15 @@ private fun Bar(done: Double, stopped: Boolean, label: String) {
 
 /**
  * The model in use on the start screen's top edge, a ghost button whose menu is the desktop's
- * (app.js, modelMenu): what the model in use is asked, the models here to choose from, and Manage
- * models. First the Transcript choice, Verbatim or Clean, where the model in use writes both
- * (Offer.clean), one choice for every such model (Models.clean). Then each model here, and the one
- * in use, by its full name, the one in use checked; a model file of one's own while it is in use.
- * Then Manage models, where what each is for, the others to download and Open a model file are
- * (Manage, AddModel), with room to say so, and where what they take is deleted, as the desktop's
- * Store edition has it in place of Show in File Explorer: the app's storage is no folder the person
- * can open.
+ * (app.js, modelMenu), with the models here that take a language's recordings from it, "Cohere nano
+ * + Haas" (Models.inUse): what the model in use is asked, the models here to choose from, and
+ *   Manage models. First the Transcript choice, Verbatim or Clean, where the model in use writes
+ *   both (Offer.clean), one choice for every such model (Models.clean). Then each model here, and
+ *   the one in use, by its full name, the one in use checked, and what one takes from it under its
+ *   name; a model file of one's own while it is in use. Then Manage models, where what each is for,
+ *   the others to download and Open a model file are (Manage, AddModel), with room to say so, and
+ *   where what they take is deleted, as the desktop's Store edition has it in place of Show in File
+ *   Explorer: the app's storage is no folder the person can open.
  */
 @Composable
 fun ModelButton(
@@ -763,7 +795,8 @@ fun ModelButton(
     val p = pk
     val res = LocalResources.current
     var open by remember { mutableStateOf(false) }
-    val label = own ?: offers.find { it.name == model }?.let { Models.label(res, it.key) } ?: ""
+    val label = own ?: Models.inUse(res, offers, model)
+    val besides = Models.besides(offers, model, own != null)
     val check =
         @Composable { Icon(Icons.check, null, tint = p.ink, modifier = Modifier.size(16.dp)) }
     // what the model in use writes: a file of one's own is never a known
@@ -809,11 +842,13 @@ fun ModelButton(
             for (o in offers) {
                 val on = own == null && o.name == model
                 if (!o.have && !on) continue
+                val its = Models.besideLine(res, besides, o.name)
                 Item(
                     Models.full(res, o.key),
                     null,
                     hint = if (on) check else null,
                     selected = on,
+                    note = if (its.isEmpty()) null else AnnotatedString(its),
                 ) {
                     open = false
                     if (!on) onPick(o)

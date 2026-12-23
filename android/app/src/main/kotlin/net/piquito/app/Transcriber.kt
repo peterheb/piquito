@@ -217,6 +217,8 @@ object Transcriber {
     private var loadedFrom: String? = null
     /** That file and its graph for the NPU, if it was given one: what loaded compares. */
     private var loadedAs: String? = null
+    /** What it was loaded for: the model in use, or a run's own, whose NPU's failure is its own. */
+    private var loadedUse: Models.Use? = null
     /**
      * The model loaded in an NPU's edition, for the core to hear that a transcription ran on it
      * (ran), which deletes its whole file once the slim one has run.
@@ -259,6 +261,23 @@ object Transcriber {
         earlier = emptyList()
         passages = emptyList()
         Voices.reset()
+    }
+
+    /**
+     * The run handed on to the model of that name, whose language the recording begins in
+     * (TranscribeService): the screen as begin left it, with that model at work. Whether it finds
+     * the speakers stays as it is, since they may have been turned off since.
+     */
+    fun handOn(name: String) {
+        model = name
+        done = 0.0
+        read = -1.0
+        duration = 0.0
+        peaks = null
+        segments.clear()
+        transcribed = 0.0
+        pace = 0.0
+        lately.clear()
     }
 
     /** Back to the start screen, the transcript let go. */
@@ -453,6 +472,7 @@ object Transcriber {
         handle = 0L
         loadedFrom = null
         loadedAs = null
+        loadedUse = null
         onNpu = null
     }
 
@@ -520,6 +540,7 @@ object Transcriber {
             )
             loadedFrom = use.file.path
             loadedAs = key(use)
+            loadedUse = use
             val graph = use.graph
             val o = use.offer
             if (graph != null && o != null)
@@ -658,11 +679,12 @@ object Transcriber {
     /**
      * A transcription's failure on the NPU with the slim model, which has no encoder of its own to
      * go on with (Engine.transcribe's npu.failed), for why: the model let go, its failure the NPU's
-     * (refuse). Its words, for again. On the transcription's thread.
+     * (refuse), the model in use or one the run had in its place (Transcribe again's, or a
+     * language's own). Its words, for again. On the transcription's thread.
      */
     @Synchronized
     fun npuFailed(context: Context, why: String): String {
-        val u = Models.usable(context)
+        val u = loadedUse ?: Models.usable(context)
         if (handle != 0L) free()
         return failed(context, u?.graph != null && refuse(context, u, why), u?.offer?.name)
     }

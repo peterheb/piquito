@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import net.piquito.app.Beside
 import net.piquito.app.Download
 import net.piquito.app.Editions
 import net.piquito.app.Models
@@ -105,16 +106,17 @@ private class Offering(
 /**
  * One thing the app keeps as a row of Manage models: its key (its kind and its name, "have:",
  * "part:", "own:", "retired:", "refused:" or "more:"), its name, its size, the line under it (its
- * accuracy and speed in the person's languages, or words), whether it is a choice (a model here,
- * the one in use chosen), the button a download has in place of the menu, its Delete and the
- * question before it, what it takes, for the total, and the line of what is offered for it
- * (Offering).
+ * accuracy and speed in the person's languages, or words), what it takes from the model in use
+ * (Models.besideLine), whether it is a choice (a model here, the one in use chosen), the button a
+ * download has in place of the menu, its Delete and the question before it, what it takes, for the
+ * total, and the line of what is offered for it (Offering).
  */
 private class Row(
     val key: String,
     val title: String,
     val size: String = "",
     val ranked: Ranked? = null,
+    val its: String = "",
     val note: String = "",
     val offer: Offer? = null,
     val on: Boolean = false,
@@ -188,6 +190,7 @@ fun Manage(
     var editing by rememberSaveable { mutableStateOf(false) }
     val langs = Models.languages.ifEmpty { listOf("en") }
     val ranked = remember(langs, offers, rank) { rank(langs) }
+    val besides = Models.besides(offers, model, own != null)
     val ownBytes = remember(own) { own?.length() ?: 0L }
     val rows = buildList {
         for (r in ranked) {
@@ -249,6 +252,7 @@ fun Manage(
                             title,
                             sizeOf(res, o.taken),
                             ranked = r,
+                            its = Models.besideLine(res, besides, o.name),
                             offer = o,
                             on = inUse,
                             choose = { a.use(o) },
@@ -596,6 +600,7 @@ private fun Line(
                     style = Type.small.copy(fontFeatureSettings = "tnum"),
                     color = p.inkMuted,
                 )
+            if (r.its.isNotEmpty()) Text(r.its, style = Type.small, color = p.inkMuted)
             // under the menu's corner too, its button's end 14 from the row's edge, as a
             // download's button's (app.css, .pk-mrow-line: the name's column to the row's end)
             r.line?.let {
@@ -903,13 +908,16 @@ private fun used(res: Resources, total: Long, free: Long): String =
 /**
  * Add a model, from Manage models, a page of its own, from which the system's back returns there
  * (the 1.0 review's; iOS pushes it inside its sheet): setup's list, ranked by the core for the
- * person's languages, of the models not on the phone, as choices, the recommended one chosen where
- * it isn't here yet, with How do I select a model? under them (RankHelp); Download, which returns
- * to Manage models, where the new model shows how its download goes and is then the one in use; and
- * a model file of one's own. The models already here are Manage models' list, the page before this:
- * listed here too, under the choices, they put Download a screen's scroll under the cards on a
- * first run's phone, nano here and four to add (the S24's 749 dp window, the Robolectric shot
- * add-model, 2026-12-21). With every model here, one line says so.
+ * person's languages, of the models not on the phone that take one of them (Ranked.takes), as
+ * choices, the one chosen to begin with one that would take a language's recordings from the model
+ * in use (besides), else the recommended one, else the first, with How do I select a model? under
+ * them (RankHelp); Download, which returns to Manage models, where the new model shows how its
+ * download goes and is then the one in use, or takes its language's recordings from the one that
+ * stays (Downloads); and a model file of one's own. The models already here are Manage models'
+ * list, the page before this: listed here too, under the choices, they put Download a screen's
+ * scroll under the cards on a first run's phone, nano here and four to add (the S24's 749 dp
+ * window, the Robolectric shot add-model, 2026-12-21). With every model here, one line says so, and
+ * with every model for their languages here, another.
  */
 @Composable
 fun AddModel(
@@ -920,6 +928,8 @@ fun AddModel(
     onOwnFile: () -> Unit,
     /** The catalog ranked for languages (Models.ranked). */
     rank: (List<String>) -> List<Ranked>,
+    /** The models that take a language's recordings from the one in use (Models.besides). */
+    besides: List<Beside> = emptyList(),
 ) {
     val p = pk
     val res = LocalResources.current
@@ -927,20 +937,19 @@ fun AddModel(
     val langs = Models.languages.ifEmpty { listOf("en") }
     val list = remember(langs, offers, rank) { rank(langs) }
     val offer = { r: Ranked -> offers.find { it.name == r.name } }
-    val missing = list.filter { offer(it)?.have == false }
+    val absent = list.filter { offer(it)?.have == false }
+    val missing = absent.filter { it.takes }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var helping by rememberSaveable { mutableStateOf(false) }
-    // chosen to begin with: the recommended one, else the first that takes
-    // one of the person's languages; none where every model that does is
-    // here already, which a line says, Download waiting for a choice (it
-    // had chosen Parakeet v2 for Russian, which it lacks)
-    val takes = { r: Ranked -> r.dots.any { it.second != null } }
-    val none = missing.none(takes)
+    // none where every model for their languages is here already, which a line
+    // says, Download waiting for a change of languages
     val pick =
         missing.find { it.name == choice }
+            ?: missing.find { r -> r.beside != null && besides.any { it.name == r.name } }
             ?: missing.find { it.recommended }
-            ?: missing.firstOrNull(takes)
+            ?: missing.firstOrNull()
+    val pair = list.any { it.beside != null }
     val title = stringResource(R.string.add_title)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title }) {
         val edge = if (maxWidth < 600.dp) 16.dp else 40.dp
@@ -963,7 +972,7 @@ fun AddModel(
             // every model this build offers here already: a line says so,
             // where the languages line has its words, and the way to a file
             // of one's own 16 under it, ink to ink (the shot add-model-all)
-            if (missing.isEmpty()) {
+            if (absent.isEmpty()) {
                 Text(
                     stringResource(
                         Editions.kind(
@@ -990,9 +999,8 @@ fun AddModel(
                     editing = true
                 }
             }
-            // the cards' own note, 16 over them from its letters, the
-            // languages' part's 24 over it
-            if (none)
+            // in the cards' place, the languages' part's 24 over it
+            if (missing.isEmpty())
                 Text(
                     stringResource(
                         Editions.kind(
@@ -1005,31 +1013,32 @@ fun AddModel(
                     ),
                     style = Type.small,
                     color = p.inkMuted,
-                    modifier = Modifier.padding(bottom = 13.dp),
                 )
-            Column(
-                // the languages line a part of its own, 24 over the cards; the
-                // cards 8 apart (space-2), the button 24 under the link under
-                // them and its own link 16 under it
-                Modifier.selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(Space.space2),
-            ) {
-                for (r in missing) {
-                    val o = offer(r) ?: continue
-                    ModelChoice(
-                        o,
-                        on = r.name == pick?.name,
-                        details = true,
-                        onTap = { choice = r.name },
-                    ) {
-                        RankLine(r)
+            else {
+                Column(
+                    // the languages line a part of its own, 24 over the cards; the
+                    // cards 8 apart (space-2), the button 24 under the link under
+                    // them and its own link 16 under it
+                    Modifier.selectableGroup(),
+                    verticalArrangement = Arrangement.spacedBy(Space.space2),
+                ) {
+                    for (r in missing) {
+                        val o = offer(r) ?: continue
+                        ModelChoice(
+                            o,
+                            on = r.name == pick?.name,
+                            details = true,
+                            onTap = { choice = r.name },
+                        ) {
+                            RankLine(r, pair = pair)
+                        }
                     }
                 }
+                // 16 under the cards, less the link's line over its letters
+                RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
             }
-            // 16 under the cards, less the link's line over its letters
-            RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
-            // Download, waiting for a choice where none is made (none), 24
-            // under the link's ink, less the link's line under its letters
+            // Download, waiting where there is none to choose, 24 under the
+            // link's ink, less the link's line under its letters
             val o = pick?.let(offer)
             PkButton(
                 when {

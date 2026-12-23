@@ -30,17 +30,24 @@ import net.piquito.app.Redo
 import net.piquito.app.mbIn
 
 /**
- * Language names as one list in the screen's language, "English and Spanish" (ICU's ListFormatter,
- * which Android has had since 8.0), each name as Redo.name gives it.
+ * Language names as one list in the screen's language, "English and Spanish", each name as
+ * Redo.name gives it.
+ */
+fun listOfLanguages(res: Resources, langs: List<String>): String =
+    listOfNames(langs.map { Redo.name(it) })
+
+/**
+ * Names, of languages or of models, as one list in the screen's language (ICU's ListFormatter,
+ * which Android has had since 8.0).
  *
  * The pseudo-locales (en-XA, ar-XB) take English's patterns: ICU's own wrap each step of the list
  * in brackets and words, so that a model's 25 languages came out as "[[[[…[Bulgarian, Croatian one
  * two]…" in the details; the strings around the list are pseudo-localised still.
  */
-fun listOfLanguages(res: Resources, langs: List<String>): String {
+fun listOfNames(names: List<String>): String {
     val here = Redo.screen()
     val locale = if (here.country == "XA" || here.country == "XB") Locale.ENGLISH else here
-    return ListFormatter.getInstance(locale).format(langs.map { Redo.name(it) })
+    return ListFormatter.getInstance(locale).format(names)
 }
 
 /**

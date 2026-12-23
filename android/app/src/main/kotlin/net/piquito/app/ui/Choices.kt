@@ -253,17 +253,19 @@ fun byLine(o: Offer): AnnotatedString {
  * it has no rate there); those it lacks together ("Lacks Chinese"); its speed here in bolts, where
  * it is offered for one of them, since a model that transcribes none of them is no choice for them
  * however fast; and the Recommended tag at the end, with why it is the one under the line where the
- * line does not say it already.
+ * line does not say it already. A model recommended beside that one has the tag too
+ * (Ranked.beside), and in a list with one (pair) neither says why: no reason is the general model's
+ * alone.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RankLine(r: Ranked, tag: Boolean = true) {
+fun RankLine(r: Ranked, tag: Boolean = true, pair: Boolean = false) {
     val p = pk
     val context = LocalContext.current
     val res = LocalResources.current
     val words = Type.small.copy(fontSize = 14.sp)
-    val tagged = tag && r.recommended
-    val why = if (tagged) whyLine(context, r, inList = true) else ""
+    val tagged = tag && (r.recommended || r.beside != null)
+    val why = if (tagged && !pair) whyLine(context, r, inList = true) else ""
     Column {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),

@@ -384,4 +384,46 @@ class ManageTest {
         )
         compose.onNodeWithText("Waiting\u00a0· 624\u00a0MB").assertExists()
     }
+
+    private fun manage(offers: List<Offer>, model: String, own: File? = null) {
+        compose.setContent {
+            PiquitoTheme {
+                Manage(
+                    offers,
+                    model,
+                    own,
+                    null,
+                    false,
+                    null,
+                    null,
+                    false,
+                    0,
+                    null,
+                    compact = false,
+                    ManageActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+                    rank = { pairRank(offers, it) },
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun aModelBesideTheOneInUseSaysWhatItIsFor() {
+        manage(pairOffers(NANO, HAAS), NANO)
+        // English alone is the person's here, and Haas, downloaded, is in the list all the same
+        compose
+            .onNode(
+                hasText("Haas-ja-v1.5") and hasText("For recordings in Japanese") and isSelectable()
+            )
+            .assertExists()
+        compose.onAllNodesWithText("For recordings in Japanese").assertCountEquals(1)
+    }
+
+    @Test
+    fun besideAnotherModelItSaysNothing() {
+        manage(pairOffers(ULTRA, HAAS), ULTRA)
+        compose.onNode(hasText("Haas-ja-v1.5") and isSelectable()).assertExists()
+        compose.onAllNodesWithText("For recordings", substring = true).assertCountEquals(0)
+    }
 }

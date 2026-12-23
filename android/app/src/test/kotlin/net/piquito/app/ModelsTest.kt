@@ -175,4 +175,91 @@ class ModelsTest {
         assertEquals(File(dir, "v2.pkf"), o.whole.file)
         assertEquals("8bfa", o.whole.sha256)
     }
+
+    @Test
+    fun theModelsBesideOneAndAModelRecommendedBesideAreRead() {
+        val none = view(null, null, null)
+        assertEquals(emptyList<Beside>(), none.beside)
+        val o =
+            Models.offer(
+                dir,
+                JSONObject(
+                    """
+                    {"name": "$NANO", "key": "cohere-nano", "languages": ["en", "ja"],
+                     "accuracy": "", "chosen": "cpu", "runs": null, "refused": null, "offer": null,
+                     "bytes": 479008068,
+                     "editions": [
+                       {"id": "cpu", "runtime": {"kind": "cpu"},
+                        "model": {"file": "nano.pkf", "bytes": 479008068, "sha256": "a"},
+                        "encoder": null}],
+                     "beside": [{"language": "ja", "name": "$HAAS", "here": true}]}
+                    """
+                ),
+            )
+        assertEquals(listOf("ja" to HAAS), o.beside.map { it.language to it.name })
+        assertTrue(o.beside[0].here)
+        val row = { beside: String, dots: String ->
+            Ranked.of(
+                JSONObject(
+                    """{"name": "$HAAS", "recommended": false, "why": null, "beside": $beside,
+                        "dots": $dots, "only": [], "bolts": 3, "bytes": 626432004}"""
+                )
+            )
+        }
+        assertEquals("ja", row("\"ja\"", """[["en", null], ["ja", 5]]""").beside)
+        assertNull(row("null", """[["ja", 5]]""").beside)
+        // one that takes none of the languages is left out of the lists
+        assertTrue(row("null", """[["en", null], ["ja", 5]]""").takes)
+        assertFalse(row("null", """[["en", null]]""").takes)
+    }
+
+    private fun use(offers: List<Offer>, name: String) =
+        offers.first { it.name == name }.let { Models.Use(it.whole.file, null, it) }
+
+    /**
+     * Which languages a run hands on (Engine.transcribe's others): those of the models beside the
+     * one in use that are here, and none where the person chose this run's model or said its
+     * language, or uses a file of their own.
+     */
+    @Test
+    fun aRunHandsOnTheLanguagesOfTheModelsBesideTheOneInUse() {
+        val offers = pairOffers(NANO, TWO_B, ULTRA, HAAS)
+        val said = { u: Models.Use?, chosen: String?, told: String ->
+            others(u, chosen, told).joinToString(",") { it.language }
+        }
+        assertEquals("ja", said(use(offers, NANO), null, ""))
+        assertEquals("ja", said(use(offers, TWO_B), null, ""))
+        assertEquals(HAAS, others(use(offers, NANO), null, "").single().name)
+        assertEquals("", said(use(offers, NANO), NANO, ""))
+        assertEquals("", said(use(offers, NANO), null, "en"))
+        assertEquals("", said(use(offers, ULTRA), null, ""))
+        assertEquals("", said(use(offers, HAAS), null, ""))
+        assertEquals("", said(Models.Use(File("my.pkf"), null, null), null, ""))
+        assertEquals("", said(null, null, ""))
+        // Haas not here takes nothing yet
+        assertEquals("", said(use(pairOffers(NANO), NANO), null, ""))
+    }
+
+    @Test
+    fun anAnswerThatHandsTheRecordingOnIsToldFromATranscript() {
+        assertEquals("ja", otherIn("""{"other":"ja"}"""))
+        assertNull(otherIn("""{"duration":1.0,"complete":true,"model":"other","segments":[]}"""))
+    }
+
+    /**
+     * Haas added while nano or the 2B is in use leaves it in use; any other model takes its place.
+     */
+    @Test
+    fun aModelBesideTheOneInUseLeavesItInUse() {
+        val offers = pairOffers(NANO, TWO_B, ULTRA)
+        assertEquals(listOf("ja"), languagesFrom(use(offers, NANO), HAAS))
+        assertEquals(listOf("ja"), languagesFrom(use(offers, TWO_B), HAAS))
+        assertEquals(emptyList<String>(), languagesFrom(use(offers, NANO), GIGAAM))
+        assertEquals(emptyList<String>(), languagesFrom(use(offers, ULTRA), HAAS))
+        assertEquals(
+            emptyList<String>(),
+            languagesFrom(Models.Use(File("my.pkf"), null, null), HAAS),
+        )
+        assertEquals(emptyList<String>(), languagesFrom(null, HAAS))
+    }
 }

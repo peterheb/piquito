@@ -49,6 +49,12 @@ class Get(val kind: String, val bytes: Long, val kept: Long, val files: List<Str
 }
 
 /**
+ * A model that takes a language's recordings from the one it is beside, while that one is in use
+ * (editions.rs, Beside): Haas, Japanese from Cohere nano. here where it runs here, and so does.
+ */
+class Beside(val language: String, val name: String, val here: Boolean)
+
+/**
  * A model the catalog lists, as the core sees it here (editions.rs, View; docs/EDITIONS.md), which
  * decides for every platform: the edition chosen for this phone, what runs, why the NPU refused the
  * edition that fits best, and the offer. The core reads the folder; this keeps its answer and the
@@ -108,6 +114,11 @@ class Offer(
      */
     val announceSince: String = "",
     val announce: List<String> = emptyList(),
+    /**
+     * The models that take a language's recordings from this one where it is in use, here or to
+     * download (editions.rs, beside); none for most.
+     */
+    val beside: List<Beside> = emptyList(),
 ) {
     val have: Boolean
         get() = runs != null
@@ -147,8 +158,9 @@ class Copy(val name: String, val got: Long, val total: Long, val checking: Boole
  * the one recommended and why ("only", "runs_well", "fastest", "accurate", "faster", "smaller";
  * null for the others); its accuracy units in each language, 0 to 5, 0 where it takes the language
  * but has no rate there, null where it does not take it; the languages of theirs it alone is
- * offered for, which show no meter; its speed on this phone in bolts, 1 to 3; and its download's
- * bytes.
+ * offered for, which show no meter; its speed on this phone in bolts, 1 to 3; its download's bytes;
+ * and for a model recommended together with the recommended one, for a language of its own, that
+ * language (beside; editions.rs, recommend_set), null for the others.
  */
 class Ranked(
     val name: String,
@@ -158,10 +170,18 @@ class Ranked(
     val only: List<String>,
     val bolts: Int,
     val bytes: Long,
+    val beside: String? = null,
 ) {
     /** The person's languages it does not transcribe. */
     val lacks: List<String>
         get() = dots.filter { it.second == null }.map { it.first }
+
+    /**
+     * Whether it transcribes any of them: setup's list and Add a model's leave out one that does
+     * not (Haas for an English speaker), which would only be passed over (app.js, takes).
+     */
+    val takes: Boolean
+        get() = dots.any { it.second != null }
 
     companion object {
         fun of(o: JSONObject): Ranked {
@@ -178,6 +198,7 @@ class Ranked(
                 only?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList(),
                 o.optInt("bolts"),
                 o.getLong("bytes"),
+                o.optString("beside").takeUnless { o.isNull("beside") || it.isEmpty() },
             )
         }
     }
@@ -278,6 +299,52 @@ fun moreAccurate(
     fun units(r: Ranked) = r.dots.firstOrNull { it.first == first }?.second ?: 0
     return rec.takeIf { units(it) > units(now) }
 }
+
+/**
+ * The model the start screen offers for one of the person's languages, and that language, as the
+ * desktop's (app.js, moreAccurate): a model of one language alone, Haas for Japanese, wherever its
+ * language is among theirs; else moreAccurate's, for the first. One of one language is offered
+ * where it takes that language's recordings from the model in use (besides), or where it is their
+ * only one: in use in place of a model that lacks it, it would leave the others to no model. only
+ * gives a model's language where it has one alone, null for one of several; skip passes over a
+ * model for a language, as moreAccurate's does.
+ */
+fun offeredFor(
+    ranked: List<Ranked>,
+    used: String?,
+    languages: List<String>,
+    besides: List<Beside>,
+    only: (String) -> String?,
+    skip: (String, String) -> Boolean,
+): Pair<Ranked, String>? {
+    val first = languages.firstOrNull() ?: return null
+    if (ranked.none { it.name == used }) return null
+    for (r in ranked) {
+        val language = only(r.name) ?: continue
+        if (r.name == used || !r.takes) continue
+        if (languages.size > 1 && besides.none { it.name == r.name }) continue
+        if (!skip(r.name, language)) return r to language
+    }
+    return moreAccurate(ranked, used, first) { skip(it, first) }?.let { it to first }
+}
+
+/**
+ * The models a run with use hands a recording to, by the language it begins in (Engine.transcribe's
+ * others): those beside the model in use that are here. None where the person chose the model of
+ * this run (chosen, Transcribe again) or told its language (told), nor for a file of their own (an
+ * offer null), which is theirs to try on whatever they give it (model.rs, others).
+ */
+fun others(use: Models.Use?, chosen: String?, told: String): List<Beside> =
+    if (chosen != null || told.isNotEmpty()) emptyList()
+    else use?.offer?.beside.orEmpty().filter { it.here }
+
+/**
+ * The languages whose recordings the model of that name takes from the one in use (use): with any,
+ * its download leaves that one in use, as the desktop's (app.js, pickDownload); with none, it is
+ * the model in use once it is here.
+ */
+fun languagesFrom(use: Models.Use?, name: String): List<String> =
+    use?.offer?.beside.orEmpty().filter { it.name == name }.map { it.language }
 
 /**
  * The models (the desktop's model.rs): the catalog's, downloaded into no_backup/models, which a
@@ -430,6 +497,18 @@ object Models {
             announce =
                 o.optJSONArray("announce")?.let { a ->
                     (0 until a.length()).map { a.getString(it) }
+                } ?: emptyList(),
+            beside =
+                o.optJSONArray("beside")?.let { a ->
+                    (0 until a.length())
+                        .map { a.getJSONObject(it) }
+                        .map {
+                            Beside(
+                                it.getString("language"),
+                                it.getString("name"),
+                                it.getBoolean("here"),
+                            )
+                        }
                 } ?: emptyList(),
         )
     }
@@ -659,32 +738,38 @@ object Models {
      * told the same way (one policy where each had its own), as the desktop's (app.js, offers): a
      * retired model's successor, an NPU's edition of a model that runs here, the catalog's newer
      * files for one, the model recommended for the person's languages where it is more accurate
-     * than the one in use (moreAccurate), and what an update of the app added to the speaker models
-     * where some of them are here. The build's catalog against the models folder: nothing is asked
-     * of the network to know. One said Not now to stays unsaid until it is another (its key).
+     * than the one in use, or one of a language of theirs alone (offeredFor), and what an update of
+     * the app added to the speaker models where some of them are here. The build's catalog against
+     * the models folder: nothing is asked of the network to know. One said Not now to stays unsaid
+     * until it is another (its key).
      */
     fun notices(context: Context, ranking: List<Ranked>? = rankedOrNull(context)): List<Notice> {
         val res = context.resources
         val out = ArrayList<Notice>()
-        val first = languages.firstOrNull()
-        if (own == null && first != null)
-            moreAccurate(ranking.orEmpty(), model, first) { name ->
+        if (own == null)
+            offeredFor(
+                    ranking.orEmpty(),
+                    model,
+                    languages,
+                    besides(offers, model, false),
+                    { name -> offers.find { it.name == name }?.languages?.singleOrNull() },
+                ) { name, language ->
                     name == successor ||
                         name in begun ||
                         offers.none {
                             it.name == name &&
                                 !it.have &&
                                 it.partial == 0L &&
-                                (first in
+                                (language in
                                     announced(
                                         it.announceSince,
                                         it.announce,
                                         ranBefore,
                                         build(context),
-                                    ) || (keptName(kept) == name && first in it.announce))
+                                    ) || (keptName(kept) == name && language in it.announce))
                         }
                 }
-                ?.let { r ->
+                ?.let { (r, first) ->
                     val label = label(res, offers.first { it.name == r.name }.key)
                     val also =
                         r.dots.filter { it.first != first && it.second != null }.map { it.first }
@@ -872,6 +957,19 @@ object Models {
         return null
     }
 
+    /**
+     * Every file of o's here, whole or in part, with their records, deleted: a model that setup's
+     * download of several brought before it was cancelled (Downloads.cancel). Its refusals stand,
+     * which Engine.delete would forget: the NPU's edition refused here is not to come back for it.
+     */
+    fun drop(o: Offer) =
+        o.files
+            .flatMap { f -> listOf(f.path, f.path + ".part", f.path + ".next") }
+            .forEach { path ->
+                gone(File(path))
+                gone(File("$path.sha256"))
+            }
+
     /** f deleted, or already not there; why not, in the log. */
     private fun gone(f: File): Boolean =
         try {
@@ -925,6 +1023,36 @@ object Models {
         offers.find { it.name == name }?.let { label(res, it) }
             ?: if (name == V3) res.getString(R.string.catalog_parakeet_v3)
             else name.substringAfterLast('/').removeSuffix(".pkf")
+
+    /**
+     * The models that take a language's recordings from the one in use, here or to download
+     * (Offer.beside; app.js, besides): none beside a file of the person's own.
+     */
+    fun besides(offers: List<Offer>, model: String?, own: Boolean): List<Beside> =
+        if (own) emptyList() else offers.find { it.name == model }?.beside.orEmpty()
+
+    /**
+     * The model in use on the start screen's button, and with it those here that take a language's
+     * recordings from it (app.js, modelLabel): "Cohere nano + Haas". "" for none in use.
+     */
+    fun inUse(res: Resources, offers: List<Offer>, model: String?): String {
+        val o = offers.find { it.name == model } ?: return ""
+        return o.beside
+            .filter { it.here }
+            .fold(label(res, o.key)) { said, b ->
+                res.getString(R.string.models_pair, said, labelOf(res, b.name, offers))
+            }
+    }
+
+    /**
+     * What a model here takes from the one in use, a line under its name in the model menu and in
+     * Manage models (app.js, besideLine): "For recordings in Japanese". "" for nothing.
+     */
+    fun besideLine(res: Resources, besides: List<Beside>, name: String): String {
+        val langs = besides.filter { it.here && it.name == name }.map { it.language }
+        return if (langs.isEmpty()) ""
+        else res.getString(R.string.models_for_lang, listOfLanguages(res, langs))
+    }
 
     /** A catalog model's words, as the desktop's window has them (catalog.KEY). */
     fun label(res: Resources, key: String): String =

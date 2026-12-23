@@ -1036,6 +1036,7 @@ class MainActivity : ComponentActivity() {
                             pickModel.launch(arrayOf("*/*"))
                         },
                         rank,
+                        Models.besides(Models.offers, Models.model, Models.own != null),
                     )
                 else if (t.step.isEmpty() && setup)
                     Setup(
@@ -1045,7 +1046,7 @@ class MainActivity : ComponentActivity() {
                         if (waiting != null) 1 else 0,
                         Speakers.offer?.takeUnless { it.have }?.bytes ?: 0,
                         SetupActions(
-                            download = ::download,
+                            download = { o, with -> download(o, with) },
                             use = {
                                 Models.use(this@MainActivity, it.name)
                                 Models.refresh(this@MainActivity)
@@ -1415,11 +1416,14 @@ class MainActivity : ComponentActivity() {
     private fun failed(e: Throwable): String =
         Engine.problem(e)?.let { words(resources, it) } ?: (e.message ?: e.toString())
 
-    /** A catalog model's download, its progress in a notification as a transcription's is. */
-    private fun download(o: Offer) {
+    /**
+     * A catalog model's download, with those that come with it in setup, its progress in a
+     * notification as a transcription's is.
+     */
+    private fun download(o: Offer, with: List<Offer> = emptyList()) {
         // the first model brings the speaker models after it (Downloads.start),
         // as the setup screen says under its button
-        Downloads.start(this, o, speakers = Models.ready == null)
+        Downloads.start(this, o, speakers = Models.ready == null, with = with)
         askToNotify()
     }
 

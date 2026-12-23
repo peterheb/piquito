@@ -31,6 +31,8 @@ import androidx.compose.runtime.setValue
 import java.util.Locale
 import kotlin.concurrent.thread
 import kotlin.math.roundToLong
+import net.piquito.app.ui.listOfLanguages
+import net.piquito.app.ui.listOfNames
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -68,6 +70,10 @@ class Download(
     fun rateFrom(before: Download?): Download =
         if (speed > 0 || step != "downloading" || before?.step != "downloading") this
         else Download(name, step, got, total, before.speed, host, problem, retry, trying)
+
+    /** This with its bytes counted in a larger download's, the one the screen shows (shown). */
+    fun counted(got: Long, total: Long): Download =
+        Download(name, step, got, total, speed, host, problem, retry, trying)
 
     companion object {
         fun parse(json: String): Download {
@@ -155,6 +161,82 @@ class Queue(val items: List<Item> = emptyList()) {
             (d?.let { x ->
                 items.find { it.name == x.name && !it.done }?.let { minOf(x.got, it.bytes) }
             } ?: 0L)
+}
+
+/**
+ * Models downloaded as one, setup's: the general one first, which is in use once all of them are
+ * here, then those recommended beside it, each for a language of its own (Ranked.beside), as the
+ * desktop's download.rs has them (State's with). items are in the order they come, each with the
+ * bytes it was begun at, which the figure goes on counting once it is here; one that was here
+ * before counts none. fresh are those not here when it began, which Cancel deletes whole, one
+ * already in too. Kept in the preferences (json) until it is done or cancelled, so that one paused
+ * goes on with the same figure and the same Cancel after the app was closed. Immutable, as Queue.
+ */
+class Together(val items: List<Queue.Item>, val fresh: Set<String>) {
+    val names: List<String>
+        get() = items.map { it.name }
+
+    /** The first not here: the one under way, or the next to start. */
+    fun next(): Queue.Item? = Queue(items).next()
+
+    fun done(name: String) = Together(Queue(items).done(name).items, fresh)
+
+    val total: Long
+        get() = items.sumOf { it.bytes }
+
+    /**
+     * The bytes here: those of the ones done, of d, the one under way, and what a download that
+     * stopped kept of the ones to come.
+     */
+    fun got(d: Download?): Long = items.sumOf {
+        when {
+            it.done -> it.bytes
+            it.name == d?.name -> minOf(d.got, it.bytes)
+            else -> it.kept
+        }
+    }
+
+    fun json(): String =
+        JSONObject()
+            .put(
+                "models",
+                JSONArray(items.map { JSONObject().put("name", it.name).put("bytes", it.bytes) }),
+            )
+            .put("fresh", JSONArray(fresh.toList()))
+            .toString()
+
+    companion object {
+        /** The names of a kept one's models (json), in their order. */
+        fun names(json: String): List<String> =
+            JSONObject(json).getJSONArray("models").let { a ->
+                (0 until a.length()).map { a.getJSONObject(it).getString("name") }
+            }
+
+        /**
+         * The download of set, as the catalog has each now. kept, the json of the one before: where
+         * that was of the same models it is gone on with, what it had brought still counted and
+         * still Cancel's to delete.
+         */
+        fun of(set: List<Offer>, kept: String?): Together {
+            val before =
+                kept?.takeIf { k -> names(k) == set.map { it.name } }?.let { JSONObject(it) }
+            val bytes = before?.getJSONArray("models")
+            val fresh = before?.getJSONArray("fresh")
+            return Together(
+                set.mapIndexed { i, o ->
+                    Queue.Item(
+                        o.name,
+                        JSONArray(o.get?.files.orEmpty()).toString(),
+                        if (o.have) bytes?.getJSONObject(i)?.getLong("bytes") ?: 0 else o.bytes,
+                        o.partial,
+                        done = o.have,
+                    )
+                },
+                if (fresh != null) (0 until fresh.length()).map { fresh.getString(it) }.toSet()
+                else set.filter { !it.have }.map { it.name }.toSet(),
+            )
+        }
+    }
 }
 
 /**
@@ -278,38 +360,79 @@ object Downloads {
         private set
 
     /**
-     * Setup's model, its name and its bytes, while the speaker models that follow it download
-     * (withSetup): what the screen and the notification show of their download counts it (shown).
+     * Setup's model, or its several (Together), by name, and their bytes, while the speaker models
+     * that follow download (withSetup): what the screen and the notification show of their download
+     * counts them (shown), under their title (titled).
      */
-    private var setupModel by mutableStateOf<Pair<String, Long>?>(null)
-
-    /** The name of setup's model, while the speaker models that follow it download. */
-    val setupName: String?
-        get() = setupModel?.first
+    private var setupModels by mutableStateOf<Pair<List<String>, Long>?>(null)
 
     /**
-     * d as the setup screen and the notification show it: setup's model and the speaker models
-     * after it (THEN) as one download, from their bytes together, the speaker models' counted on
-     * from the model's whole, so that the figure goes on where the model's ended rather than
-     * starting again under another title (PKT-67); and Manage models' job of two or more as one
-     * download, its bytes done and in all (PKT-69), as its bar over the list says it (jobLine).
+     * Setup's models downloading as one (Together), kept in the preferences under TOGETHER for as
+     * long; null for a download of one. Changed under this object's lock, on the main thread when
+     * begun and cancelled and on the download's as each is done; read anywhere.
+     */
+    @Volatile private var together: Together? = null
+    private const val TOGETHER = "downloadTogether"
+
+    /**
+     * together, read back from the preferences where a new process has a download of them still to
+     * go on with: the job Android started again. Null for none.
+     */
+    private fun together(context: Context): Together? {
+        together?.let {
+            return it
+        }
+        val kept = prefs(context).getString(TOGETHER, null) ?: return null
+        val all = Models.catalog(context)
+        val set = Together.names(kept).map { n -> all.find { it.name == n } ?: return null }
+        return Together.of(set, kept).also { together = it }
+    }
+
+    /** together as the pictures of the screens have it (Shots), which begin no download. */
+    internal fun preview(set: Together?) {
+        together = set
+    }
+
+    /**
+     * The models whose title the download of the model of that name goes under: setup's, for one of
+     * its several and for the speaker models that follow them; else its own.
+     */
+    fun titled(context: Context, name: String): List<String> =
+        setupModels?.first?.takeIf { name == Speakers.offer?.name }
+            ?: together(context)?.names?.takeIf { name in it }
+            ?: listOf(name)
+
+    /** That title, the setup screen's and the notification's (app.js, downloadHtml). */
+    fun title(context: Context, name: String, offers: List<Offer>): String {
+        val res = context.resources
+        val names = titled(context, name)
+        if (names == listOf(Speakers.offer?.name))
+            return res.getString(R.string.download_title_speakers)
+        val labels = names.map { Models.labelOf(res, it, offers) }
+        return if (labels.size == 1) res.getString(R.string.download_title, labels[0])
+        else
+            res.getString(
+                R.string.download_title_pair,
+                labels[0],
+                listOfNames(labels.drop(1)),
+            )
+    }
+
+    /**
+     * d as the setup screen and the notification show it: setup's several models as one download
+     * (Together), and its model or models and the speaker models after them (THEN) as one, from
+     * their bytes together, the speaker models' counted on from the models' whole, so that the
+     * figure goes on where the models' ended rather than starting again under another title
+     * (PKT-67); and Manage models' job of two or more as one download, its bytes done and in all
+     * (PKT-69), as its bar over the list says it (jobLine).
      */
     fun shown(context: Context, d: Download): Download {
         val q = queue
-        if (q.several && q.waiting(d.name))
-            return Download(
-                d.name,
-                d.step,
-                q.got(d),
-                q.total,
-                d.speed,
-                d.host,
-                d.problem,
-                d.retry,
-                d.trying,
-            )
+        if (q.several && q.waiting(d.name)) return d.counted(q.got(d), q.total)
+        val set = together(context)?.takeIf { d.name in it.names }
+        val own = if (set != null) d.counted(set.got(d), set.total) else d
         val spk = Speakers.offer
-        val first = setupModel
+        val first = setupModels
         val (more, extra) =
             when {
                 first != null && d.name == spk?.name -> first.second to first.second
@@ -317,19 +440,9 @@ object Downloads {
                     !spk.have &&
                     d.name != spk.name &&
                     prefs(context).getBoolean(THEN, false) -> spk.kept to spk.bytes
-                else -> return d
+                else -> return own
             }
-        return Download(
-            d.name,
-            d.step,
-            d.got + more,
-            d.total + extra,
-            d.speed,
-            d.host,
-            d.problem,
-            d.retry,
-            d.trying,
-        )
+        return own.counted(own.got + more, own.total + extra)
     }
 
     /**
@@ -348,19 +461,42 @@ object Downloads {
      * from what it kept: the screen says so at once, from what is here, as app.js's startDownload;
      * a download that is waiting to try again tries now. With speakers, the speaker models follow
      * it (THEN); without it, as Try again and Resume start it, it keeps what it had, so that a
-     * first download paused and resumed still brings them.
+     * first download paused and resumed still brings them. With with, those models come in the same
+     * download, setup's for a language of its own (Together), from the first of them not here.
      */
-    fun start(context: Context, o: Offer, speakers: Boolean? = null, only: Boolean = false) {
+    fun start(
+        context: Context,
+        o: Offer,
+        speakers: Boolean? = null,
+        only: Boolean = false,
+        with: List<Offer> = emptyList(),
+    ) {
         if (running) return Engine.retryDownload()
-        val get = o.get ?: return
-        prefs(context)
-            .edit()
+        val p = prefs(context)
+        val set =
+            if (with.isEmpty()) null else Together.of(listOf(o) + with, p.getString(TOGETHER, null))
+        val item =
+            if (set != null) set.next() ?: return
+            else
+                o.get?.let {
+                    Queue.Item(o.name, JSONArray(it.files).toString(), it.bytes, it.kept)
+                } ?: return
+        p.edit()
             .apply { if (speakers != null) putBoolean(THEN, speakers) }
             .apply { if (only) putString(ONLY, o.name) else remove(ONLY) }
+            .apply { if (set != null) putString(TOGETHER, set.json()) else remove(TOGETHER) }
             .apply()
         this.only = o.name.takeIf { only }
-        Models.downloadBegun(context, o.name)
-        begin(context, o.name, JSONArray(get.files).toString(), get.kept, get.bytes)
+        together = set
+        for (name in set?.names ?: listOf(o.name)) Models.downloadBegun(context, name)
+        begin(
+            context,
+            item.name,
+            item.files,
+            item.kept,
+            item.bytes,
+            rest = if (set != null) set.total - set.got(null) else item.bytes - item.kept,
+        )
     }
 
     /**
@@ -431,8 +567,9 @@ object Downloads {
                 if (idle) queue.next() else null
             } ?: return
         // Manage models' downloads leave the model in use as it is, and bring nothing after them
-        prefs(context).edit().remove(THEN).remove(ONLY).apply()
+        prefs(context).edit().remove(THEN).remove(ONLY).remove(TOGETHER).apply()
         only = null
+        together = null
         begin(context, first.name, first.files, first.kept, first.bytes)
     }
 
@@ -459,7 +596,15 @@ object Downloads {
         return n
     }
 
-    private fun begin(context: Context, name: String, files: String, got: Long, total: Long) {
+    /** rest is what is to come in all, name's and what follows it in the same download. */
+    private fun begin(
+        context: Context,
+        name: String,
+        files: String,
+        got: Long,
+        total: Long,
+        rest: Long = total - got,
+    ) {
         this.files = files
         state =
             Download(
@@ -479,7 +624,7 @@ object Downloads {
                     .putExtra(NAME, name)
                     .putExtra(FILES, files)
             )
-        else if (!DownloadJob.schedule(context, name, files, total - got)) {
+        else if (!DownloadJob.schedule(context, name, files, rest)) {
             Log.w(TAG, "$name: JobScheduler refused the download's job")
             state =
                 Download(
@@ -501,7 +646,12 @@ object Downloads {
         val name = state?.name ?: return
         if (running) return Engine.retryDownload()
         if (speakers) return startSpeakers(context)
-        Models.offers.find { it.name == name }?.let { start(context, it) }
+        // one of setup's several goes on as all of them
+        val set =
+            (together?.names?.takeIf { name in it } ?: listOf(name)).map { n ->
+                Models.offers.find { it.name == n } ?: return
+            }
+        start(context, set.first(), with = set.drop(1))
     }
 
     fun pause(context: Context) {
@@ -525,6 +675,7 @@ object Downloads {
 
     /**
      * Stop it and delete what it had: its thread does, and says so, if it is running; else here.
+     * With setup's several, each that was not here before it goes, one already in too (Together).
      */
     fun cancel(context: Context) {
         // Stop ends Manage models' whole job, as app.js's: what is done stays
@@ -536,12 +687,26 @@ object Downloads {
             prefs(context).edit().remove(ONLY).apply()
         }
         withSetup = false
-        setupModel = null
+        setupModels = null
+        // setup's several: the thread, while there is one, finds them gone from here at its end
+        // and deletes theirs (download)
+        val (set, ended) =
+            synchronized(this) {
+                val set = together
+                together = null
+                if (set != null) prefs(context).edit().remove(TOGETHER).apply()
+                set to (worker?.isAlive != true)
+            }
         if (Engine.cancelDownload(Models.dir(context).path, name, files)) return
+        if (set != null && ended) drop(context, set)
         cancelJob(context)
         state = null
         Models.refresh(context)
     }
+
+    /** The files of a cancelled set's models that were not here when it began (Together.fresh). */
+    private fun drop(context: Context, set: Together) =
+        Models.catalog(context).filter { it.name in set.fresh }.forEach(Models::drop)
 
     private fun cancelJob(context: Context) {
         if (Build.VERSION.SDK_INT >= 34)
@@ -565,6 +730,29 @@ object Downloads {
             Engine.retryDownload()
             return true
         }
+        // setup's several, from the first not here: the one the job was started with may have come
+        // before Android stopped it
+        together(app)
+            ?.takeIf { name in it.names }
+            ?.let { set ->
+                val item = set.next() ?: return false
+                this.files = item.files
+                this.over = over
+                val need = item.bytes - item.kept
+                worker =
+                    thread(name = "download") {
+                        download(
+                            app,
+                            item.name,
+                            item.files,
+                            need,
+                            faster = false,
+                            speakers = false,
+                            set,
+                        )
+                    }
+                return true
+            }
         // the speaker model, the switch's and not the catalog's (Speakers)
         val spk = Speakers.offer?.takeIf { it.name == name }
         val o =
@@ -621,6 +809,8 @@ object Downloads {
         need: Long,
         faster: Boolean,
         speakers: Boolean,
+        /** setup's several, where it is one of them */
+        set: Together? = null,
     ) {
         // the setup's: the speaker models next, their download shown from the
         // model's end, with no moment of none between (after)
@@ -641,7 +831,9 @@ object Downloads {
                         trying = false,
                     )
                 }
-        val here = fetch(app, name, files, need, faster, speakers, after)
+        val here =
+            if (set != null) fetchAll(app, after)
+            else fetch(app, name, files, need, faster, speakers, after)
         // Transcribe again's download ended, here or not: its sheet goes on from there
         if (prefs(app).getString(ONLY, null) == name) {
             prefs(app).edit().remove(ONLY).apply()
@@ -653,18 +845,18 @@ object Downloads {
         var ok = here
         if (here && then != null && after != null) {
             val d = then
-            val set = JSONArray(listOf(d.file)).toString()
+            val theirs = JSONArray(listOf(d.file)).toString()
             // what Cancel deletes the parts of
-            synchronized(this) { this.files = set }
+            synchronized(this) { this.files = theirs }
             ok =
                 fetch(
                     app,
                     d.name,
-                    set,
+                    theirs,
                     d.bytes - d.kept,
                     faster = false,
                     speakers = true,
-                    model = name,
+                    models = set?.names ?: listOf(name),
                 )
         }
         // Manage models' job (Queue): the next asked for, in this thread and the job or service
@@ -677,6 +869,15 @@ object Downloads {
                     val next = if (ok) queue.next() else null
                     if (next != null) this.files = next.files
                     else {
+                        // setup's several cancelled: what they had brought goes with them, before
+                        // another download can begin (cancel)
+                        if (set != null && !here && together == null) {
+                            drop(app, set)
+                            main.post {
+                                state = null
+                                Models.refresh(app)
+                            }
+                        }
                         worker = null
                         over?.invoke()
                         over = null
@@ -702,9 +903,38 @@ object Downloads {
     }
 
     /**
+     * Setup's several (together), each not here yet in its turn; whether they all came. after is
+     * fetch's, for the last.
+     */
+    private fun fetchAll(app: Context, after: Download?): Boolean {
+        while (true) {
+            // none once cancelled, between two of them too
+            val set = together ?: return false
+            val item = set.next() ?: return true
+            // what Cancel deletes the parts of
+            synchronized(this) { this.files = item.files }
+            val next = set.done(item.name).next()
+            val came =
+                fetch(
+                    app,
+                    item.name,
+                    item.files,
+                    item.bytes - item.kept,
+                    faster = false,
+                    speakers = false,
+                    after = if (next != null) starting(next) else after,
+                    set = set,
+                )
+            if (!came || next == null) return came
+        }
+    }
+
+    /**
      * One model's files downloaded and put in use; whether they all came. after is what the screen
      * shows once they are here, where another download follows them in this thread: null for none.
-     * model is the speaker models' setup's model, whose line the app opens with once both are here.
+     * set is setup's several where it is one of them (Together): the first of them is in use once
+     * the last is here, and nothing before. models are setup's models that the speaker models
+     * follow, whose line the app opens with once all are here.
      */
     private fun fetch(
         app: Context,
@@ -714,8 +944,10 @@ object Downloads {
         faster: Boolean,
         speakers: Boolean,
         after: Download? = null,
-        model: String? = null,
+        set: Together? = null,
+        models: List<String> = emptyList(),
     ): Boolean {
+        val last = set?.done(name)?.next() == null
         // room for the rest made where Android can make it (Models.room); where
         // it cannot, the download stops when the storage is full, as the
         // desktop's does, keeping what it has to go on from
@@ -734,6 +966,9 @@ object Downloads {
                             // what follows in this thread, shown from this one's end:
                             // the speaker models after setup's model, or the job's next
                             val then = if (d.step == "done") after ?: nextShown(name) else null
+                            // its bytes counted whole before the next is shown (shown)
+                            if (d.step == "done")
+                                synchronized(this@Downloads) { together = together?.done(name) }
                             main.post {
                                 state =
                                     when (d.step) {
@@ -744,9 +979,12 @@ object Downloads {
                                 // setup's page holds from the model's end until the
                                 // speaker models are here, their download counted on
                                 // from the model's (shown)
-                                if (d.step == "done") {
+                                if (d.step == "done" && last) {
                                     withSetup = after != null
-                                    setupModel = if (after != null) name to d.total else null
+                                    setupModels =
+                                        if (after == null) null
+                                        else if (set != null) set.names to set.total
+                                        else listOf(name) to d.total
                                 }
                             }
                             // Android drops a notification's updates past a few a
@@ -779,9 +1017,26 @@ object Downloads {
                 }
                 ""
             }
+        // setup's several, all here now and no more to come; not where they were cancelled as the
+        // last of them came, which then goes with the rest (download)
+        val whole =
+            set != null &&
+                last &&
+                path.isNotEmpty() &&
+                synchronized(this) {
+                    (together != null).also {
+                        together = null
+                        prefs(app).edit().remove(TOGETHER).apply()
+                    }
+                }
+        // the languages whose recordings it takes from the model in use, which stays in use
+        val its =
+            if (faster || speakers || set != null) emptyList()
+            else languagesFrom(Models.usable(app), name)
         if (path.isNotEmpty()) {
             // in use once it checks, as the desktop's (main.rs, download_model)
-            if (!faster && !speakers) Models.use(app, name)
+            if (whole) Models.use(app, set.names.first())
+            else if (!faster && !speakers && set == null && its.isEmpty()) Models.use(app, name)
             Log.i(TAG, "downloaded $name: $files")
             // an update of a model no engine holds, in place now (Transcriber.settleIdle)
             if (!speakers) Transcriber.settleIdle(app, name)
@@ -791,37 +1046,25 @@ object Downloads {
         main.post {
             Models.refresh(app)
             if (speakers) Speakers.refresh(app)
-            // with setup's model, the app opens with both here and says the
-            // model is ready, once: the speaker models came on setup's page
-            val ready = model?.let { m -> Models.offers.find { it.name == m } }
             when {
                 // the job's are said once, at its end, as app.js's
-                path.isEmpty() || job == 0 -> {}
+                path.isEmpty() || job == 0 || (set != null && !whole) -> {}
                 job != null && job > 1 ->
                     Models.news =
                         app.resources.getQuantityString(R.plurals.manage_updated_all, job, job)
+                // with setup's models, the app opens with all of it here and says the
+                // models are ready, once: the speaker models came on setup's page
                 speakers ->
                     Models.news =
-                        if (ready != null)
-                            app.getString(
-                                R.string.models_ready,
-                                Models.label(app.resources, ready.key),
-                            )
+                        if (models.isNotEmpty()) ready(app.resources, models, Models.offers)
                         else app.getString(R.string.speakers_ready)
+                // a retired model's successor's line is refresh's (Models.retire)
                 Models.news == null && after == null ->
-                    // a retired model's successor's line is refresh's (Models.retire)
-                    Models.offers
-                        .find { it.name == name }
-                        ?.let {
-                            Models.news =
-                                app.getString(
-                                    R.string.models_ready,
-                                    Models.label(app.resources, it.key),
-                                )
-                        }
+                    Models.news =
+                        ready(app.resources, set?.names ?: listOf(name), Models.offers, its)
             }
         }
-        return path.isNotEmpty()
+        return path.isNotEmpty() && (set == null || !last || whole)
     }
 
     /**
@@ -829,21 +1072,21 @@ object Downloads {
      * started it: null where nothing follows.
      */
     private fun nextShown(name: String): Download? =
-        queue.items
-            .firstOrNull { !it.done && it.name != name }
-            ?.let {
-                Download(
-                    it.name,
-                    "downloading",
-                    it.kept,
-                    it.bytes,
-                    0.0,
-                    "",
-                    null,
-                    retry = false,
-                    trying = false,
-                )
-            }
+        queue.items.firstOrNull { !it.done && it.name != name }?.let(::starting)
+
+    /** An item's download as the screen shows it before its thread has said anything of it. */
+    private fun starting(i: Queue.Item) =
+        Download(
+            i.name,
+            "downloading",
+            i.kept,
+            i.bytes,
+            0.0,
+            "",
+            null,
+            retry = false,
+            trying = false,
+        )
 
     /**
      * The download's notification: the model's, how far it has got, and the way back to the app,
@@ -852,8 +1095,6 @@ object Downloads {
     fun note(context: Context, name: String, download: Download?): Notification {
         val res = context.resources
         val d = download?.let { shown(context, it) }
-        // the speaker models after setup's model, under its title (shown)
-        val of = setupName?.takeIf { name == Speakers.offer?.name }
         context
             .getSystemService(NotificationManager::class.java)
             .createNotificationChannel(
@@ -870,19 +1111,11 @@ object Downloads {
                 Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
-        val model = of ?: name
-        val key =
-            Models.offers.find { it.name == model }?.key
-                ?: Models.catalog(context).find { it.name == model }?.key
-                ?: ""
-        val title =
-            if (of == null && name == Speakers.offer?.name)
-                res.getString(R.string.download_title_speakers)
-            else res.getString(R.string.download_title, Models.label(res, key))
+        val offers = Models.offers.ifEmpty { Models.catalog(context) }
         val b =
             Notification.Builder(context, CHANNEL)
                 .setSmallIcon(R.drawable.ic_note)
-                .setContentTitle(title)
+                .setContentTitle(title(context, name, offers))
                 .setContentIntent(open)
                 .setOngoing(true)
         when {
@@ -903,6 +1136,31 @@ object Downloads {
             }
         }
         return b.build()
+    }
+}
+
+/**
+ * What is said once models are here (app.js, models.ready): the one, or setup's several; and of one
+ * that takes the recordings in its languages from the model in use (languages), which stays in use,
+ * what it is ready for.
+ */
+fun ready(
+    res: Resources,
+    names: List<String>,
+    offers: List<Offer>,
+    languages: List<String> = emptyList(),
+): String {
+    val labels = names.map { Models.labelOf(res, it, offers) }
+    return when {
+        labels.size > 1 ->
+            res.getString(R.string.models_ready_pair, labels[0], listOfNames(labels.drop(1)))
+        languages.isNotEmpty() ->
+            res.getString(
+                R.string.models_ready_for,
+                labels[0],
+                listOfLanguages(res, languages),
+            )
+        else -> res.getString(R.string.models_ready, labels[0])
     }
 }
 
