@@ -1017,6 +1017,18 @@
         }
       }
     },
+    "download_title_pair": {
+      "extractionState": "manual",
+      "comment": "setup's two models as one download (download.title_pair); %1$s and %2$s are models' names in the menu",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading the %1$@ and %2$@ models"
+          }
+        }
+      }
+    },
     "download_title_speakers": {
       "extractionState": "manual",
       "comment": "the speaker models' download notification (Speakers)",
@@ -2084,6 +2096,18 @@
         }
       }
     },
+    "models_for_lang": {
+      "extractionState": "manual",
+      "comment": "under that second model in the model menu and in Manage models (models.for_lang); %1$s is a language's name, \"Japanese\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For recordings in %1$@"
+          }
+        }
+      }
+    },
     "models_how": {
       "extractionState": "manual",
       "comment": "a link under a list of models, and the title of the sheet it opens; the desktop's models.how",
@@ -2213,6 +2237,18 @@
         }
       }
     },
+    "models_pair": {
+      "extractionState": "manual",
+      "comment": "the model button at the top where a second model transcribes one language's recordings (models.pair); %1$s is the model in use, \"Cohere nano\", %2$s the second one, \"Haas\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ + %2$@"
+          }
+        }
+      }
+    },
     "models_ready": {
       "extractionState": "manual",
       "localizations": {
@@ -2220,6 +2256,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ model ready"
+          }
+        }
+      }
+    },
+    "models_ready_for": {
+      "extractionState": "manual",
+      "comment": "a model for one language's recordings downloaded, the model in use kept (models.ready_for); %1$s is its name in the menu, \"Haas\", %2$s the language's, \"Japanese\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ ready for recordings in %2$@"
+          }
+        }
+      }
+    },
+    "models_ready_pair": {
+      "extractionState": "manual",
+      "comment": "setup's two models downloaded (models.ready_pair); %1$s and %2$s are models' names in the menu, \"Cohere nano\" and \"Haas\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %2$@ models ready"
           }
         }
       }
@@ -3899,6 +3959,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "The only model that covers %1$@."
+          }
+        }
+      }
+    },
+    "setup_why_pair": {
+      "extractionState": "manual",
+      "comment": "under setup's two recommended models (setup.why_pair); %1$s is the second one's name, \"Haas\", %2$s its language's, \"Japanese\", %3$s the first one's, \"Cohere nano\"",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquito uses %1$@ for recordings in %2$@, and %3$@ for the rest."
           }
         }
       }

@@ -307,8 +307,16 @@
     <string name="models_downloaded">Downloaded</string>
     <string name="models_open_file">Open a model file…</string>
     <string name="models_using">Using the %1$s model</string>
+    <!-- the model button at the top where a second model transcribes one language's recordings (models.pair); %1$s is the model in use, "Cohere nano", %2$s the second one, "Haas" -->
+    <string name="models_pair">%1$s + %2$s</string>
+    <!-- under that second model in the model menu and in Manage models (models.for_lang); %1$s is a language's name, "Japanese" -->
+    <string name="models_for_lang">For recordings in %1$s</string>
     <string name="models_using_file">Using %1$s</string>
     <string name="models_ready">%1$s model ready</string>
+    <!-- setup's two models downloaded (models.ready_pair); %1$s and %2$s are models' names in the menu, "Cohere nano" and "Haas" -->
+    <string name="models_ready_pair">%1$s and %2$s models ready</string>
+    <!-- a model for one language's recordings downloaded, the model in use kept (models.ready_for); %1$s is its name in the menu, "Haas", %2$s the language's, "Japanese" -->
+    <string name="models_ready_for">%1$s ready for recordings in %2$s</string>
     <!-- once Parakeet Ultra has taken v3's place; %1$s is its name in the menu, "Parakeet Ultra" (models.replaced) -->
     <string name="models_replaced">%1$s replaces Parakeet v3</string>
     <string name="models_manage">Manage models…</string>
@@ -505,6 +513,8 @@
     <string name="setup_why_only_many">The only model that covers %1$s.</string>
     <!-- under the recommended model where no model covers every language of the person's -->
     <string name="setup_why_most">No model covers all of your languages, and this one covers the most of them.</string>
+    <!-- under setup's two recommended models (setup.why_pair); %1$s is the second one's name, "Haas", %2$s its language's, "Japanese", %3$s the first one's, "Cohere nano" -->
+    <string name="setup_why_pair">Piquito uses %1$s for recordings in %2$s, and %3$s for the rest.</string>
     <!-- a model card's link that opens what it is: its languages, release, license and page -->
     <string name="setup_details">Details</string>
     <!-- the tag on the recommended model in a list of models -->
@@ -558,6 +568,8 @@
     <string name="setup_download_rest">Resume&#160;· %1$s&#160;left</string>
     <string name="setup_then_speakers">+ speaker models, %1$s&#160;MB</string>
     <string name="download_title">Downloading the %1$s model</string>
+    <!-- setup's two models as one download (download.title_pair); %1$s and %2$s are models' names in the menu -->
+    <string name="download_title_pair">Downloading the %1$s and %2$s models</string>
     <!-- the speaker models' download notification (Speakers) -->
     <string name="download_title_speakers">Downloading the speaker models</string>
     <!-- download.from_html -->
