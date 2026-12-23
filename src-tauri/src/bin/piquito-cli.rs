@@ -23,7 +23,8 @@ FILE is audio or video; one goes to stdout, several each beside its file.
 PATH is a file or a folder of them. Past --, every argument is a FILE.
 
   -m, --model MODEL   a model's name, as piquito-cli models lists it, or a
-                      .pkf file (default: the app's model)
+                      .pkf file (default: the app's; piquito-cli models
+                      says which is in use, and for which language)
       --txt, --md, --srt, --vtt, --json
                       the transcript's format (txt)
       --times         each sentence's start time, in txt and md
@@ -1144,12 +1145,16 @@ fn every() -> impl Iterator<Item = &'static model::Entry> {
         .chain(model::RETIRED.iter().map(|r| &r.entry))
 }
 
-/// The catalog, each model's download here and whether it is here, and the
-/// one in use
+/// The catalog, each model's download here and whether it is here, the one
+/// in use, and one that takes a language's recordings from it ("in use for
+/// ja": model::others)
 fn models() -> Result<i32, String> {
     let data = model::data_dir().ok_or("no data folder for the app on this system")?;
     let s = model::load_settings(&data);
     let using = model::usable(&data, &s);
+    let others = using
+        .as_deref()
+        .map_or(Vec::new(), |u| model::others(&data, &s, u));
     let dir = data.join("models");
     let (here, refused) = (editions::Device::this(), editions::Refusals::read(&dir));
     // each column as wide as its widest entry and two spaces, so that a long
@@ -1180,6 +1185,11 @@ fn models() -> Result<i32, String> {
             "not downloaded".to_string()
         } else if in_use {
             format!("in use{editions}")
+        } else if let Some((l, _)) = others.iter().find(|(_, p)| {
+            model::same_file(p, &model::file_in(&dir, e))
+                || model::same_file(p, &model::slim_in(&dir, e))
+        }) {
+            format!("in use for {l}{editions}")
         } else {
             format!("downloaded{editions}")
         };

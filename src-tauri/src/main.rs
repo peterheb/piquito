@@ -3075,12 +3075,18 @@ fn headless(args: &[String]) -> Result<(), String> {
     Ok(())
 }
 
-/// `piquito --download NAME DIR`: the window's download alone, resuming
-/// what a stopped one kept and trying again as the window does.
+/// `piquito --download NAME[,NAME] DIR`: the window's download alone,
+/// setup's of two models too, resuming what a stopped one kept and trying
+/// again as the window does.
 fn download_alone(args: &[String]) -> Result<PathBuf, String> {
-    let e = model::entry(args.get(1).ok_or("--download NAME DIR")?).ok_or("no such model")?;
+    let names = args.get(1).ok_or("--download NAME DIR")?;
+    let set: Vec<_> = names
+        .split(',')
+        .map(|n| model::entry(n).ok_or("no such model"))
+        .collect::<Result<_, _>>()?;
     let dir = PathBuf::from(args.get(2).ok_or("--download NAME DIR")?);
-    let job = Arc::new(download::Job::new(e, &[], &dir, None).ok_or("nothing to download")?);
+    let job =
+        Arc::new(download::Job::new(set[0], &set[1..], &dir, None).ok_or("nothing to download")?);
     let (tx, rx) = std::sync::mpsc::channel();
     job.start(
         dir,

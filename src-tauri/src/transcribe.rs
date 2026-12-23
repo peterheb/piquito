@@ -1548,6 +1548,61 @@ fn sentences(
 }
 
 #[cfg(test)]
+mod opening {
+    use super::{Opening, Segment, TWord, HEARS};
+
+    /// What an opening's words tell, and what it holds back: one in Japanese
+    /// ends the run for the model of Japanese, one in English goes on and
+    /// shows what it held, and one that says nothing of its language goes on
+    /// after HEARS chunks with words.
+    #[test]
+    fn an_opening_tells_the_language() {
+        let words = |text: &str, glued: bool| -> Vec<TWord> {
+            text.split(' ')
+                .map(|w| TWord {
+                    text: w.into(),
+                    glued,
+                    ..Default::default()
+                })
+                .collect()
+        };
+        let ja = "この 地域 の 医療 人材 を 計画的 に 育成 して いく こと が 重要 で ございます";
+        let en =
+            "this is what we have been told and it is not the first time that they have said so";
+        let line = |t: &str| Segment {
+            start: 0.0,
+            end: 1.0,
+            text: t.into(),
+            words: Vec::new(),
+            speaker: None,
+        };
+        assert!(Opening::of([""; 0]).is_none());
+
+        let mut o = Opening::of(["ja"]).unwrap();
+        assert!(o.hear(words(ja, true), false));
+        assert_eq!(o.other.as_deref(), Some("ja"));
+
+        let mut o = Opening::of(["ja"]).unwrap();
+        assert!(!o.hear(Vec::new(), false));
+        assert!(o.show(&[]).is_empty());
+        assert!(!o.hear(words("okay", false), false));
+        assert!(o.show(&[line("okay")]).is_empty());
+        assert!(!o.hear(words(en, false), false));
+        assert_eq!(o.show(&[line("this")]).len(), 2);
+        assert_eq!(o.show(&[line("is")]).len(), 1);
+        assert_eq!(o.other, None);
+        // told once: words in Japanese later change nothing
+        assert!(!o.hear(words(ja, true), false));
+
+        let mut o = Opening::of(["ja"]).unwrap();
+        for n in 1..=HEARS {
+            assert!(!o.hear(words("okay", false), false));
+            assert_eq!(o.show(&[line("okay")]).len(), if n < HEARS { 0 } else { n });
+        }
+    }
+}
+
+#[cfg(test)]
 mod passage {
     use super::{passage_cut, splice, Segment, Stretch, Word};
 
