@@ -1510,19 +1510,46 @@ fn fetch_file(w: &model::Wanted) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// The app's model from now on, if it has none.
+/// e, just downloaded or here already, as the app's model: where it has
+/// none, or where the one it has transcribes one language that e covers and
+/// takes from e once both are here (editions::beside), as the window has it
+/// after Add a model. Haas downloaded first, then nano, left Haas with every
+/// recording, English in Japanese letters (1.2.0 rc1).
 fn use_if_none(data: &Path, e: &model::Entry) -> Result<(), String> {
     let mut s = model::load_settings(data);
-    if s.model.is_none() && s.model_file.is_none() {
+    if s.model_file.is_none() && takes_over(s.model.as_deref(), e) {
         s.model = Some(e.name.to_string());
         model::save_settings(data, &s)?;
     }
     Ok(())
 }
 
+/// Whether e is to be the model in use after now (use_if_none)
+fn takes_over(now: Option<&str>, e: &model::Entry) -> bool {
+    now.is_none_or(|now| {
+        editions::beside(model::CATALOG, e)
+            .iter()
+            .any(|(_, o)| o.name == now)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A download is the model in use where there is none, and where the one
+    /// in use is of one language that it covers; never another way round.
+    #[test]
+    fn a_general_model_takes_over_from_one_of_a_language() {
+        let e = |n| entry(n).unwrap();
+        let (nano, haas) = (e("cohere-transcribe-2.0-nano"), e("haas-ja-v1.5"));
+        assert!(takes_over(None, haas));
+        assert!(takes_over(Some(haas.name), nano));
+        assert!(!takes_over(Some(nano.name), haas));
+        assert!(!takes_over(Some(nano.name), e("parakeet-ultra")));
+        // Ultra has no Japanese to give Haas
+        assert!(!takes_over(Some(haas.name), e("parakeet-ultra")));
+    }
 
     /// --cpu and --gpu take the whole model where it is beside the NPU
     /// edition's file, and the file as it is where it is not, or is no
