@@ -1108,6 +1108,12 @@ function detailsHtml(m) {
   );
 }
 
+/* A button's words, and the same as its aria-label, for one inside a row's or
+   a card's <label>: WebKit names a button there by the label's text, so
+   VoiceOver read Download as "Parakeet Ultra 580 MB Faster on this Mac"
+   (the accessibility tree on macOS 27.2, 2026-12-23). */
+const btnWords = (words) => `aria-label="${esc(words)}">${esc(words)}</button>`;
+
 /* A model as a card, setup's, Add a model's and Transcribe again's: its
    name, and its download's size or Downloaded; who made it and its
    catalog name; then o.line, or its meter in each language asked for and
@@ -1147,7 +1153,7 @@ function cardHtml(r, o = {}) {
     (why ? `<span class="pk-whyline">${esc(why)}</span>` : "") +
     `</span>` +
     (o.details
-      ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}">${esc(t("models.details"))}</button>`
+      ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}" ${btnWords(t("models.details"))}`
       : "") +
     (o.open ? detailsHtml(m) : "") +
     `</${tag}>`
@@ -1489,9 +1495,9 @@ function renderManage() {
             : "");
       const acts = d
         ? (d.step === "failed"
-            ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
+            ? `<button class="pk-btn" type="button" data-pick-retry="1" ${btnWords(t("download.try_again"))}`
             : "") +
-          `<button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>`
+          `<button class="pk-btn" type="button" data-pick-cancel="1" ${btnWords(t("download.cancel"))}`
         : moreBtn(m.name, fullOf(m));
       return (
         `<li><label class="pk-mrow${on ? " is-on" : ""}">` +
@@ -1762,7 +1768,7 @@ const rowLine = (text, button) =>
    In sunk alone, Update was lost among the rows' gray (the S24's Manage
    models, 2026-12-16). */
 const rowBtn = (attr, words, quiet) =>
-  `<button class="pk-btn pk-btn-sm${quiet || barUp() ? "" : " pk-btn-primary"}" type="button" ${attr}>${esc(t(words))}</button>`;
+  `<button class="pk-btn pk-btn-sm${quiet || barUp() ? "" : " pk-btn-primary"}" type="button" ${attr} ${btnWords(t(words))}`;
 
 /* The line of who's download in the job, on its row: under way (in going's
    words), stopped, or waiting its turn; "" where it isn't in the job. Stop
