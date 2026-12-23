@@ -2755,7 +2755,8 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   color: var(--ink-muted);
   overflow-wrap: anywhere;
 }
-.pk-mrow-sub .pk-bar {
+.pk-mrow-sub .pk-bar,
+.pk-mrow-for {
   flex-basis: 100%;
 }
 .pk-mrow .pk-det {

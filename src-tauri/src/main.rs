@@ -770,6 +770,7 @@ async fn status(state: State<'_, AppState>) -> Result<Status, Problem> {
                 let v = editions::view(&dir, e, editions::Device::this());
                 let mut entry = serde_json::to_value(e).unwrap_or_default();
                 entry["bytes"] = v.bytes.into();
+                entry["beside"] = serde_json::to_value(&v.beside).unwrap_or_default();
                 // a new model, announced on this run, where an earlier version
                 // ran here: the window offers it, and keeps the offer
                 // (prefs.pending_offer) until the person acts on it
@@ -951,7 +952,10 @@ async fn choose_model(name: String) -> Result<(), Problem> {
 
 /// Download a catalog model, or go on with its download; once it checks it
 /// is the model in use, but with only, for Transcribe again, whose run is
-/// the model's alone. "download" events say how it goes.
+/// the model's alone, and for a model that takes one language's recordings
+/// from the one in use. with, the models that come with it in setup
+/// (Ranked::beside), in the same download. "download" events say how it
+/// goes.
 // async, off the window's thread, as status is (model::runs and Job::new
 // reach Device::this())
 #[tauri::command]
@@ -960,8 +964,14 @@ async fn download_model(
     state: State<'_, AppState>,
     name: String,
     only: Option<bool>,
+    with: Option<Vec<String>>,
 ) -> Result<(), Problem> {
     let e = model::entry(&name).ok_or("no such model")?;
+    let with: Vec<&'static model::Entry> = with
+        .iter()
+        .flatten()
+        .filter_map(|n| model::entry(n))
+        .collect();
     let dir = data_dir()?.join("models");
     let mut slot = state.download.lock().unwrap();
     if let Some(j) = slot.as_ref() {
@@ -979,15 +989,14 @@ async fn download_model(
         }
     }
     // what Manage models offers: a download, Faster or an update
-    let fresh = model::runs(&dir, e).is_none() && only != Some(true);
-    let Some(job) = download::Job::new(e, &dir) else {
+    let fresh = only != Some(true) && (model::runs(&dir, e).is_none() || !with.is_empty());
+    let Some(job) = download::Job::new(e, &with, &dir, slot.as_deref()) else {
         return Ok(());
     };
     let job = Arc::new(job);
     *slot = Some(job.clone());
     let (tell, done) = (app.clone(), app.clone());
     job.start(
-        e,
         dir,
         move |s| {
             let _ = tell.emit("download", s);
@@ -1005,30 +1014,38 @@ async fn download_model(
                 }
             }
             // apart from the download's thread, which is the job's until it ends
-            std::thread::spawn(move || ready(&done, e));
+            let mut set = with;
+            set.push(e);
+            std::thread::spawn(move || ready(&done, &set));
         },
     );
     Ok(())
 }
 
-/// A model downloaded, or its NPU edition, that transcriptions use: loaded
-/// now, so that Core ML compiles its encoder for this Mac (QNN loads its
-/// graph) while no one waits on it, the window saying so ("preparing",
-/// true then false). Left to the first transcription, the compile held it
-/// at "Loading the model" with no word of why (Peter, after Manage
-/// models' Update, 2026-11-18). A transcription meanwhile waits for the
-/// engine and finds it ready. Nothing where the model has no NPU encoder.
-fn ready(app: &AppHandle, e: &'static model::Entry) {
+/// Models downloaded, or their NPU editions, that transcriptions use, the
+/// one in use or one that takes a language's recordings from it
+/// (model::others): each loaded now, the one in use last, so that Core ML
+/// compiles its encoder for this Mac (QNN loads its graph) while no one
+/// waits on it, the window saying so ("preparing", true then false). Left to
+/// the first transcription, the compile held it at "Loading the model" with
+/// no word of why (after Manage models' Update, 2026-11-18). A transcription
+/// meanwhile waits for the engine and finds it ready. Nothing for one with
+/// no NPU encoder.
+fn ready(app: &AppHandle, set: &[&'static model::Entry]) {
     let Ok(data) = data_dir() else { return };
     let settings = model::load_settings(&data);
-    let Some(path) = model::usable(&data, &settings) else {
+    let Some(using) = model::usable(&data, &settings) else {
         return;
     };
-    if model::catalog_file(&data, &path).map(|c| c.name) != Some(e.name)
-        || model::encoder_of(&data, &path).is_none()
-    {
-        return;
-    }
+    let mut paths: Vec<PathBuf> = model::others(&data, &settings, &using)
+        .into_iter()
+        .map(|(_, p)| p)
+        .collect();
+    paths.push(using);
+    paths.retain(|p| {
+        model::catalog_file(&data, p).is_some_and(|c| set.iter().any(|e| e.name == c.name))
+            && model::encoder_of(&data, p).is_some()
+    });
     // A graph for another chip of this Hexagon is checked at its first
     // load (npucheck.rs), and that waits for a transcription, which a
     // person starts with the screen on: a download can end with it off, a
@@ -1036,10 +1053,14 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
     // 2 s and the check would read as a refusal (pktito-9950x on snappy's
     // X1E, 2026-12-13: "Waiting unloaded timeout! (over 2000 ms)").
     #[cfg(all(windows, target_arch = "aarch64"))]
-    if model::encoder_of(&data, &path)
-        .and_then(|g| model::npu_edition(&g).map(|(d, e, ed)| (d.to_path_buf(), e, ed)))
-        .is_some_and(|(d, e, ed)| piquito_app::npucheck::due(&d, e, ed, editions::Device::this()))
-    {
+    paths.retain(|p| {
+        !model::encoder_of(&data, p)
+            .and_then(|g| model::npu_edition(&g).map(|(d, e, ed)| (d.to_path_buf(), e, ed)))
+            .is_some_and(|(d, e, ed)| {
+                piquito_app::npucheck::due(&d, e, ed, editions::Device::this())
+            })
+    });
+    if paths.is_empty() {
         return;
     }
     // the computer awake, and its display, while the graph loads
@@ -1049,8 +1070,10 @@ fn ready(app: &AppHandle, e: &'static model::Entry) {
     let state = app.state::<AppState>();
     let _ = app.emit("preparing", true);
     let mut slot = state.engine.lock().unwrap();
-    if let Err(why) = ensure_engine(&mut slot, &data, &path) {
-        eprintln!("piquito: {why}");
+    for p in &paths {
+        if let Err(why) = ensure_engine(&mut slot, &data, p) {
+            eprintln!("piquito: {why}");
+        }
     }
     drop(slot);
     let _ = app.emit("preparing", false);
@@ -1238,8 +1261,7 @@ fn cancel(app: &AppHandle, j: &download::Job) -> Result<(), Problem> {
         j.ctl.cancel.store(true, Ordering::Relaxed);
         return Ok(());
     }
-    let e = model::entry(&j.name()).ok_or("no such model")?;
-    let _ = model::remove_parts(&data_dir()?.join("models"), e);
+    j.undo(&data_dir()?.join("models"));
     j.set_step("cancelled");
     let _ = app.emit("download", j.state());
     Ok(())
@@ -1646,8 +1668,15 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
         "" => model::usable(&data, &settings),
         name => model::entry(name).and_then(|e| model::file_of(&data.join("models"), e)),
     };
-    let Some(model_path) = chosen else {
+    let Some(mut model_path) = chosen else {
         return fail(Problem::new("transcribe.no_model"));
+    };
+    // the models here that take a language's recordings from the one in use,
+    // each by how the recording begins (transcribe::Opening); none where the
+    // person chose this run's model or said its language
+    let mut others = match (again_with.model.as_str(), &again_with.language) {
+        ("", None) => model::others(&data, &settings, &model_path),
+        _ => Vec::new(),
     };
     // who said what too, with the switch on (or, run again, as the
     // transcript had them) and the diarizer downloaded
@@ -1660,10 +1689,6 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     // the diarizer only with speakers: a transcription without them leaves
     // it to a find, and to Manage models' Delete of its model
     let mut dslot = diarizer.as_ref().map(|_| state.diarizer.lock().unwrap());
-    let loading = slot.as_ref().map(|e| e.path != model_path).unwrap_or(true)
-        || dslot
-            .as_ref()
-            .is_some_and(|d| d.as_ref().map(|d| d.path.as_path()) != diarizer.as_deref());
     // the recording transcribed as it is read (PKT-41), as the phones'
     // are: the reader on a thread of its own fills x while the model loads
     // and the transcription reads x as it fills (transcribe::run_growing);
@@ -1672,6 +1697,11 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
     // the model loads (decode::decode_into).
     let mut again = false;
     let (x, (r, decoded, transcribed, name, on_npu, heard_by, stretches, loaded, made)) = loop {
+        let loading = slot.as_ref().map(|e| e.path != model_path).unwrap_or(true)
+            || dslot
+                .as_ref()
+                .is_some_and(|d| d.as_ref().map(|d| d.path.as_path()) != diarizer.as_deref());
+        let mut opening = transcribe::Opening::of(others.iter().map(|(l, _)| *l));
         let x = engine::Growing::new();
         let stopped = || {
             let s = state.stop.load(Ordering::Relaxed) == id;
@@ -1780,6 +1810,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 model,
                 asr,
                 &x,
+                opening.as_mut(),
                 speakers.as_mut(),
                 |done, segs| {
                     // the pace so far, the model's loading left out
@@ -1809,7 +1840,7 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 stopped,
             );
             let transcribed = t1.elapsed().as_secs_f64();
-            if r.is_err() {
+            if r.is_err() || opening.as_ref().is_some_and(|o| o.other.is_some()) {
                 x.cancel();
             }
             let (r, d) = ended(r);
@@ -1842,6 +1873,17 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
                 eta: -1.0,
                 ..Default::default()
             });
+            continue;
+        }
+        // in a language another model here transcribes: the job again, from
+        // the start, with that one, which no other takes it from
+        let theirs = opening
+            .and_then(|o| o.other)
+            .and_then(|l| others.iter().position(|(m, _)| *m == l));
+        if let Some(i) = theirs {
+            model_path = others.swap_remove(i).1;
+            others.clear();
+            *state.transcribing.lock().unwrap() = Some(model_path.clone());
             continue;
         }
         break (x, got);
@@ -3038,10 +3080,9 @@ fn headless(args: &[String]) -> Result<(), String> {
 fn download_alone(args: &[String]) -> Result<PathBuf, String> {
     let e = model::entry(args.get(1).ok_or("--download NAME DIR")?).ok_or("no such model")?;
     let dir = PathBuf::from(args.get(2).ok_or("--download NAME DIR")?);
-    let job = Arc::new(download::Job::new(e, &dir).ok_or("nothing to download")?);
+    let job = Arc::new(download::Job::new(e, &[], &dir, None).ok_or("nothing to download")?);
     let (tx, rx) = std::sync::mpsc::channel();
     job.start(
-        e,
         dir,
         |s| match s.step {
             "failed" => eprintln!(

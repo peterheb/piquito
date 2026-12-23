@@ -800,6 +800,22 @@ pub fn usable(data: &Path, s: &Settings) -> Option<PathBuf> {
     file_of(&dir, in_use(&dir, s.model.as_deref()?)?)
 }
 
+/// The models here that take a language's recordings from the one at path
+/// (editions::beside_here), where that is the catalog model in use: a
+/// file of the person's own is theirs to try, on whatever they give it.
+pub fn others(data: &Path, s: &Settings, path: &Path) -> Vec<(&'static str, PathBuf)> {
+    if s.model_file.is_some() {
+        return Vec::new();
+    }
+    let dir = data.join("models");
+    catalog_file(data, path).map_or(Vec::new(), |e| {
+        editions::beside_here(&dir, e, Device::this(), &Refusals::read(&dir))
+            .into_iter()
+            .map(|(l, _, p)| (l, p))
+            .collect()
+    })
+}
+
 /// e's model file in dir that runs here (runs), if one does.
 pub fn file_of(dir: &Path, e: &Entry) -> Option<PathBuf> {
     runs(dir, e).map(|r| r.model)

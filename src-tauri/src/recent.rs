@@ -271,7 +271,7 @@ pub fn hear_again(
     let (i, j) = ((pa * rate) as usize, ((pb * rate) as usize).min(x.len()));
     let t1 = std::time::Instant::now();
     let (mut segs, _, mut marks, _) =
-        transcribe::run_windows(model, asr, &x[i.min(j)..j], None, |_, _| {}, || false)?;
+        transcribe::run_windows(model, asr, &x[i.min(j)..j], None, None, |_, _| {}, || false)?;
     transcribe::shifted(&mut segs, &mut marks, pa);
     let segs = transcribe::inside(segs, a, b, &t.segments);
     marks.retain(|m| m.end > a && m.start < b);

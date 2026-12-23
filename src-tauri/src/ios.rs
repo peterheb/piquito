@@ -540,6 +540,11 @@ pub extern "C" fn pkapp_use_ane(
 /// complete transcript's speakers are cut for pkapp_hear (stash). language,
 /// where it is not "", is told to a model that takes one (Transcribe again);
 /// clean, a model that writes both ways asked for clean (engine::style_for).
+/// others, the languages another model here transcribes (Core.catalog's
+/// beside), comma-separated, "" for none: a recording that begins in one of
+/// them ends the run as soon as that is known, nothing of it said, and the
+/// answer is {"other": its language}, for that model to transcribe
+/// (transcribe::Opening).
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_transcribe(
     handle: u64,
@@ -548,6 +553,7 @@ pub extern "C" fn pkapp_transcribe(
     name: *const c_char,
     voices: *const c_char,
     language: *const c_char,
+    others: *const c_char,
     clean: bool,
     ctx: *mut c_void,
     audio_fn: extern "C" fn(*mut c_void, f64, f64, *const u8, usize),
@@ -557,6 +563,7 @@ pub extern "C" fn pkapp_transcribe(
     let name = arg(name);
     let voices = arg(voices);
     let language = arg(language);
+    let mut opening = transcribe::Opening::of(arg(others).split(',').filter(|l| !l.is_empty()));
     answer(|| {
         let l = unsafe { &mut *(handle as usize as *mut Loaded) };
         // Transcribe again's language, told to a model that takes one; "" for
@@ -591,6 +598,7 @@ pub extern "C" fn pkapp_transcribe(
                 &l.model,
                 &mut l.asr,
                 &x,
+                opening.as_mut(),
                 speakers.as_mut(),
                 |done, segs| {
                     let estimate = x.estimate();
@@ -618,8 +626,9 @@ pub extern "C" fn pkapp_transcribe(
                     stop
                 },
             );
-            // the transcription failed: the reader goes no further
-            if run.is_err() {
+            // the transcription failed, or is another model's: the reader
+            // goes no further
+            if run.is_err() || opening.as_ref().is_some_and(|o| o.other.is_some()) {
                 x.cancel();
             }
             // the reader ends x whatever happens, so this returns
@@ -640,6 +649,9 @@ pub extern "C" fn pkapp_transcribe(
                 };
                 return Ok(json!({ "error": line, "key": p.key, "detail": p.detail }));
             }
+        }
+        if let Some(l) = opening.and_then(|o| o.other) {
+            return Ok(json!({ "other": l }));
         }
         // stopped before the reader's end: the length the track gives, and
         // the waveform as far as it got

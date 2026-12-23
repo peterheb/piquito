@@ -572,7 +572,9 @@ function offers() {
    kept (prefs.pending_offer, keepOffer), where it is the model the core
    recommends for their languages (st.ranked), not here, and has more
    accuracy units there than the model in use: GigaAM for Russian where
-   Ultra is in use (5 units to 4). A file of the person's own counts as
+   Ultra is in use (5 units to 4); or a model of one of their languages
+   alone, Haas for Japanese, announced for it wherever it is among them. A
+   file of the person's own counts as
    the catalog model it is a copy of (st.model_file_is); one that is no
    catalog model's, or none in use (setup's to choose), is offered
    nothing, and neither is a retired model, whose successor is offered as
@@ -584,19 +586,39 @@ function offers() {
 function moreAccurate() {
   const ranked = st.ranked || [];
   const used = st.model_file ? st.model_file_is : st.model;
-  const rec = ranked.find((r) => r.recommended);
-  if (!used || !rec || rec.name === used || rec.name === st.upgrade)
-    return null;
-  const m = entryOf(rec.name),
-    now = ranked.find((r) => r.name === used);
-  if (!m || m.have || m.partial || !now) return null;
-  if (begun.has(m.name)) return null; // a download of it begun this run
-  const langs = myLangs(),
-    first = langs[0];
-  if (!(m.announced || keptName() === m.name)) return null;
-  if (!(m.announce || []).includes(first)) return null;
+  const now = ranked.find((r) => r.name === used);
+  if (!used || !now) return null;
+  const langs = myLangs();
+  const fits = (r, first) => {
+    const m = entryOf(r.name);
+    return (
+      m &&
+      r.name !== used &&
+      r.name !== st.upgrade &&
+      !m.have &&
+      !m.partial &&
+      !begun.has(m.name) && // a download of it begun this run
+      (m.announced || keptName() === m.name) &&
+      (m.announce || []).includes(first)
+    );
+  };
+  // a model of one of their languages alone, wherever it is among them,
+  // where it takes that language's recordings from the one in use, or it
+  // is their only language: in use in place of one that lacks it, it would
+  // leave the others to no model
+  const own = ranked.find(
+    (r) =>
+      entryOf(r.name)?.languages.length === 1 &&
+      takes(r) &&
+      (langs.length === 1 || besides().some((b) => b.name === r.name)) &&
+      fits(r, entryOf(r.name).languages[0]),
+  );
+  const rec = own || ranked.find((r) => r.recommended);
+  const first = own ? entryOf(own.name).languages[0] : langs[0];
+  if (!rec || !fits(rec, first)) return null;
   const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
-  if (units(rec) <= units(now)) return null;
+  if (!own && units(rec) <= units(now)) return null;
+  const m = entryOf(rec.name);
   const also = rec.dots
     .filter(([l, n]) => l !== first && n != null)
     .map(([l]) => langName(l));
@@ -644,7 +666,7 @@ function keepOffer() {
 const begun = new Set();
 /* A model's download begun, from any of the screens that start one */
 async function downloadModel(args) {
-  begun.add(args.name);
+  for (const n of [args.name, ...(args.with || [])]) begun.add(n);
   if (keptName() === args.name) await setPref("pending_offer", null);
   return invoke("download_model", args);
 }
@@ -689,11 +711,21 @@ const live = (f) => f.step === "waiting" || busy(f);
 /* --------------------------------------------------------------- model -- */
 
 const inUse = () => st.catalog.find((m) => m.name === st.model);
-function modelLabel(long) {
+/* The models that take a language's recordings from the catalog model in
+   use (editions::beside: Haas, Japanese from nano), each { language, name,
+   here }: a recording that begins in that language is transcribed by its
+   own model once that is here. None beside a file of the person's own. */
+const besides = () => (st.model_file ? [] : inUse()?.beside || []);
+const besideHere = () => besides().filter((b) => b.here);
+/* the header's, both where one is beside it: "Cohere nano + Haas" */
+function modelLabel() {
   if (st.model_file) return ownLabel();
   const m = inUse();
   if (!m) return t("models.choose");
-  return long ? `${labelOf(m)}${DOT}${m.name}` : labelOf(m);
+  return besideHere().reduce(
+    (label, b) => t("models.pair", { label, other: labelOf(entryOf(b.name)) }),
+    labelOf(m),
+  );
 }
 
 /* a catalog model's name and what it transcribes, in the window's words;
@@ -728,13 +760,18 @@ const sizeOf = (bytes) =>
     ? t("models.size_gb", { gb: num(bytes / 1e9, 1) })
     : t("models.size_mb", { mb: num(mb(bytes)) });
 
-/* A download starts with what it already has; its first event follows at once. */
-async function startDownload(m) {
+/* A download starts with what it already has; its first event follows at
+   once. with, the models that come with m in the same download, setup's
+   for a language of its own. */
+async function startDownload(m, withThem = []) {
+  const set = [m, ...withThem];
+  const sum = (f) => set.reduce((n, x) => n + f(x), 0);
   dl = {
     name: m.name,
+    with: withThem.map((x) => x.name),
     step: "downloading",
-    got: m.partial,
-    total: m.bytes,
+    got: sum((x) => (x.have ? 0 : x.partial)),
+    total: sum((x) => (x.have ? 0 : x.bytes)),
     speed: 0,
     host: "",
     problem: null,
@@ -743,7 +780,7 @@ async function startDownload(m) {
   };
   render();
   try {
-    await downloadModel({ name: m.name });
+    await downloadModel({ name: m.name, with: dl.with });
   } catch (e) {
     dl = null;
     render();
@@ -792,6 +829,15 @@ const langsOf = (m) =>
     .map((c) => ({ c, n: langLabel(c) }))
     .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
+/* What a model here takes from the one in use ("For recordings in
+   Japanese"), "" for none */
+function besideLine(m) {
+  const langs = besideHere()
+    .filter((b) => b.name === m.name)
+    .map((b) => langName(b.language));
+  return langs.length ? t("models.for_lang", { lang: listOf(langs) }) : "";
+}
+
 /* The model menu: what the model in use is asked, the models here to
    choose from, and Manage models. Each model by its full name, its file's
    name its tooltip; the check is the model in use. A retired model in use
@@ -800,8 +846,8 @@ const langsOf = (m) =>
    its path under that. */
 function modelMenu(anchor, keys) {
   const using = st.model_file ? st.model_file_is : st.model;
-  const row = (attrs, label, on) =>
-    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${on}" ${attrs}><span>${esc(label)}</span>${on ? ICON.check : ""}</button>`;
+  const row = (attrs, label, on, small = "") =>
+    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${on}" ${attrs}><span>${esc(label)}</span>${small ? `<small class="pk-sub">${esc(small)}</small>` : ""}${on ? ICON.check : ""}</button>`;
   const sep = `<div class="pk-menu-sep" aria-hidden="true"></div>`;
   const items = [];
   // the Transcript choice, where the model in use writes both ways (the
@@ -822,7 +868,12 @@ function modelMenu(anchor, keys) {
     const on = !st.model_file && st.model === m.name;
     if (m.have || on)
       items.push(
-        row(`data-model="${m.name}" title="${esc(m.name)}"`, fullOf(m), on),
+        row(
+          `data-model="${m.name}" title="${esc(m.name)}"`,
+          fullOf(m),
+          on,
+          besideLine(m),
+        ),
       );
   }
   if (st.model_file) {
@@ -903,6 +954,11 @@ const myLangs = () => {
    languages' (st.ranked, asked with each status), Transcribe again's the
    transcript's language's. */
 const rankedFor = (languages) => invoke("ranked", { languages });
+
+/* whether a model of the list takes one of the languages it is ranked for:
+   setup's and Add a model's leave out one that takes none (Haas for an
+   English speaker), which would only be passed over */
+const takes = (r) => r.dots.some(([, n]) => n != null);
 
 /* the languages changed: the lists ranked for them again */
 async function setLangs(list) {
@@ -1061,11 +1117,11 @@ function detailsHtml(m) {
 function cardHtml(r, o = {}) {
   const m = entryOf(r.name);
   const id = `${o.group || "rec"}-${m.key}`;
-  const tagged = r.recommended && !o.noTag && o.line == null;
+  const tagged = (r.recommended || r.beside) && !o.noTag && o.line == null;
   const marks = tagged
     ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
     : "";
-  const why = tagged ? whyLine(r, true) : "";
+  const why = tagged && !r.beside && !o.pair ? whyLine(r, true) : "";
   // its catalog name in the line's words, in the mono of the files'
   const by = esc(t("models.by", { by: m.by, name: "⁣" })).replace(
     "⁣",
@@ -1257,7 +1313,8 @@ function addLangMenu(anchor, keys) {
 
 /* Add a model's download, in Manage models' list: its row says how far it
    has got, and once it is in it is the model in use, the one before kept
-   on this computer. */
+   on this computer; or takes its language's recordings from the one in
+   use (besides). */
 let pickDl = null; // { name, step, got, total }
 
 async function addModel(name) {
@@ -1281,14 +1338,24 @@ async function pickDownload(s) {
   if (s.step === "done") {
     const { name } = pickDl;
     pickDl = null;
+    // one that takes a language's recordings from the model in use leaves
+    // that in use
+    const its = besides().filter((b) => b.name === name);
     try {
-      await invoke("choose_model", { name });
+      if (!its.length) await invoke("choose_model", { name });
     } catch (e) {
       toastErr(e);
     }
     await refresh();
     if (!$("manage").hidden) renderManage();
     const m = entryOf(name);
+    if (its.length)
+      return toast(
+        t("models.ready_for", {
+          label: labelOf(m),
+          lang: listOf(its.map((b) => langName(b.language))),
+        }),
+      );
     toast(t("models.ready", { label: m ? labelOf(m) : name }));
     return;
   }
@@ -1405,7 +1472,10 @@ function renderManage() {
           (d.step !== "failed"
             ? `<span class="pk-bar pk-bar-sm" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i></span>`
             : "")
-        : rankHtml(r);
+        : rankHtml(r) +
+          (besideLine(m)
+            ? `<span class="pk-mrow-for">${esc(besideLine(m))}</span>`
+            : "");
       const acts = d
         ? (d.step === "failed"
             ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
@@ -1523,25 +1593,35 @@ function renderManage() {
    With nothing left to add, one line says so. */
 function renderAdd() {
   const ranked = (st.ranked || []).filter((r) => entryOf(r.name));
-  const notHere = ranked.filter((r) => !entryOf(r.name).have);
-  // chosen to begin with: the recommended one, else the first that takes
-  // one of the person's languages; none where every model that does is
-  // here already, which a line says, Download waiting for a choice (it
-  // had chosen Parakeet v2 for Russian, which it lacks)
-  const takes = (r) => r.dots.some(([, n]) => n != null);
-  const none = !notHere.some(takes);
+  const all = ranked.filter((r) => !entryOf(r.name).have);
+  const notHere = all.filter(takes);
+  // chosen to begin with: one that would take a language's recordings from
+  // the model in use, else the recommended one, else the first; where
+  // every model for their languages is here already, a line says so,
+  // Download waiting for a change of languages
+  const none = !notHere.length;
+  const mate = (r) => r.beside && besides().some((b) => b.name === r.name);
   // a choice lasts until the languages change, as Android's does: one
   // made for Russian stayed chosen, and Download stayed on, under a line
   // saying every model for the new languages was here
   const langs = myLangs().join(",");
   if (langs !== addLangs || !notHere.some((r) => r.name === addPick))
-    addPick = (notHere.find((r) => r.recommended) || notHere.find(takes) || {})
-      .name;
+    addPick = (
+      notHere.find(mate) ||
+      notHere.find((r) => r.recommended) ||
+      notHere[0] ||
+      {}
+    ).name;
   addLangs = langs;
   const card = (r, o) =>
-    cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
+    cardHtml(r, {
+      ...o,
+      details: true,
+      open: manageOpen.has(r.name),
+      pair: ranked.some((x) => x.beside),
+    });
   // every model this build offers already here: one line says so
-  if (!notHere.length) {
+  if (!all.length) {
     $("manage-body").innerHTML =
       `<p class="pk-small pk-all-here">${esc(t("manage.add_all_here"))}</p>`;
     $("manage-foot").innerHTML =
@@ -1553,13 +1633,12 @@ function renderAdd() {
     langsHtml("add", "manage.ranked_for") +
     (none
       ? `<p class="pk-small pk-add-none">${esc(t("manage.add_have_langs", { langs: listOf(myLangs().map(langName)) }))}</p>`
-      : "") +
-    `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
-    notHere
-      .map((r) => card(r, { group: "add", on: r.name === addPick }))
-      .join("") +
-    `</div>` +
-    rankHelpHtml();
+      : `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
+        notHere
+          .map((r) => card(r, { group: "add", on: r.name === addPick }))
+          .join("") +
+        `</div>` +
+        rankHelpHtml());
   const m = entryOf(addPick);
   const busy = !!pickDl || !!dl;
   const goWords = !m
@@ -2772,7 +2851,7 @@ function renderSetup() {
     invoke("cancel_download").catch((e) => toastErr(e));
   if (mode === "failed") {
     $("dl-retry").onclick = () =>
-      downloadModel({ name: dl.name }).catch((e) => toastErr(e));
+      downloadModel({ name: dl.name, with: dl.with }).catch((e) => toastErr(e));
     $("dl-file").onclick = useOwnFile;
   } else {
     $("dl-pause").onclick = () =>
@@ -2780,7 +2859,7 @@ function renderSetup() {
         ? invoke("pause_download")
         : dl.speakers
           ? invoke("download_diarizer")
-          : downloadModel({ name: dl.name })
+          : downloadModel({ name: dl.name, with: dl.with })
       ).catch((e) => toastErr(e));
   }
   updateDownload();
@@ -2798,13 +2877,13 @@ function renderSetup() {
    recommendation when the languages change, unless the person chose in
    the list since (setupPicked). Change changes the languages in place. */
 let setupAll = false;
-let setupOpen = false; // the recommendation's details shown
+let setupOpen = ""; // the recommended model whose details are shown, by name
 let setupPicked = null; // { langs, name }: chosen in the list, for those languages
 
 /* the list for the person's languages, or, where the core's could not be
    asked, the catalog in its order, so that setup always has a model */
 function setupList(langs) {
-  if (st.ranked && st.ranked.length) return st.ranked;
+  if (st.ranked && st.ranked.length) return st.ranked.filter(takes);
   return st.catalog.map((m, i) => ({
     name: m.name,
     recommended: i === 0,
@@ -2814,6 +2893,25 @@ function setupList(langs) {
     bolts: 0,
     bytes: m.bytes,
   }));
+}
+
+/* The recommended model and those beside it for a language of their own,
+   in a sentence: which transcribes what */
+const pairLine = (rec, withThem) =>
+  t("setup.why_pair", {
+    label: labelOf(entryOf(rec.name)),
+    other: listOf(withThem.map((r) => labelOf(entryOf(r.name)))),
+    lang: listOf(withThem.map((r) => langName(r.beside))),
+  });
+
+/* The models setup's button downloads: the one chosen in the list, or the
+   recommended one and those beside it */
+function setupSet() {
+  const list = setupList(myLangs());
+  const names = setupAll ? [] : list.filter((r) => r.beside).map((r) => r.name);
+  return [choice, ...names]
+    .map((name) => ({ m: entryOf(name), r: list.find((x) => x.name === name) }))
+    .filter(({ m }) => m);
 }
 
 function chooseHtml() {
@@ -2829,13 +2927,20 @@ function chooseHtml() {
       ? setupPicked.name
       : null;
   choice = picked || rec.name;
+  const withThem = list.filter((r) => r.beside);
   const cards = !setupAll
-    ? cardHtml(rec, {
-        line: coversLine(entryOf(rec.name), langs),
-        details: true,
-        open: setupOpen,
-        noTag: true,
-      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, false))}</p>`
+    ? `<div class="pk-cards">` +
+      [rec, ...withThem]
+        .map((r) =>
+          cardHtml(r, {
+            line: coversLine(entryOf(r.name), langs),
+            details: true,
+            open: setupOpen === r.name,
+            noTag: true,
+          }),
+        )
+        .join("") +
+      `</div><p class="pk-small pk-why">${esc(withThem.length ? pairLine(rec, withThem) : whyLine(rec, false))}</p>`
     : `<fieldset class="pk-choices"><legend>${esc(t("setup.legend"))}</legend>` +
       list
         .map((r) =>
@@ -2843,6 +2948,7 @@ function chooseHtml() {
             group: "model",
             on: r.name === choice,
             open: r.name === choice,
+            pair: withThem.length > 0,
           }),
         )
         .join("") +
@@ -2876,18 +2982,19 @@ function chooseHtml() {
 function updateChoose() {
   const m = entryOf(choice);
   if (!m) return;
-  const r = setupList(myLangs()).find((x) => x.name === choice);
-  const bytes = r ? r.bytes : m.bytes;
-  const go = m.have
+  const get = setupSet().filter(({ m }) => !m.have);
+  const kept = get.reduce((n, { m }) => n + (m.partial || 0), 0);
+  const bytes = get.reduce((n, { m, r }) => n + (r ? r.bytes : m.bytes), 0);
+  const go = !get.length
     ? t("setup.use", { label: labelOf(m) })
-    : m.partial
-      ? t("setup.download_rest", { size: sizeOf(bytes - m.partial) })
+    : kept
+      ? t("setup.download_rest", { size: sizeOf(bytes - kept) })
       : t("setup.download", { size: sizeOf(bytes) });
-  $("go").innerHTML = `${m.have ? ICON.check : ICON.download}${esc(go)}`;
+  $("go").innerHTML = `${get.length ? ICON.download : ICON.check}${esc(go)}`;
   const w = waiting();
   $("go-note").textContent = w
     ? t("setup.waiting", { n: w })
-    : !m.have && wantSpeakers()
+    : get.length && wantSpeakers()
       ? t("setup.then_speakers", { size: sizeOf(st.diarizer.need) })
       : "";
 }
@@ -2905,21 +3012,27 @@ $("setup-body").addEventListener("click", async (e) => {
     e.preventDefault();
     return invoke("open_link", { url: a.href }).catch(toastErr);
   }
-  if (e.target.closest(".pk-rec") && !setupAll) {
-    setupOpen = !setupOpen;
+  const card = e.target.closest(".pk-rec");
+  if (card && !setupAll) {
+    const name = card.dataset.card;
+    setupOpen = setupOpen === name ? "" : name;
     setupKey = "";
     renderSetup();
     $("setup-body")
-      .querySelector("[data-details]")
+      .querySelector(`[data-details="${name}"]`)
       ?.focus({ preventScroll: true });
   }
 });
 
 async function go() {
   const m = st.catalog.find((x) => x.name === choice);
-  if (!m.have) {
+  const set = setupSet().map((x) => x.m);
+  if (set.some((x) => !x.have)) {
     speakersNext = wantSpeakers();
-    return startDownload(m);
+    return startDownload(
+      m,
+      set.filter((x) => x !== m),
+    );
   }
   try {
     await invoke("choose_model", { name: m.name });
@@ -2947,14 +3060,19 @@ function shownDl() {
 
 function downloadHtml() {
   const name = dl.after ? dl.after.name : dl.name;
-  const m = st.catalog.find((x) => x.name === name);
+  const others = ((dl.after || dl).with || []).map(nameOfModel);
   const title =
     dl.speakers && !dl.after
       ? t("download.title_speakers")
-      : t("download.title", { label: m ? labelOf(m) : name });
+      : others.length
+        ? t("download.title_pair", {
+            label: nameOfModel(name),
+            other: listOf(others),
+          })
+        : t("download.title", { label: nameOfModel(name) });
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(title)}</h1>
-      <p class="pk-text">${t("download.from_html", { file: esc(dl.name), host: '<span id="dl-host"></span>' })}</p></div>
+      <p class="pk-text">${t("download.from_html", { file: esc(listOf([dl.name, ...(dl.with || [])])), host: '<span id="dl-host"></span>' })}</p></div>
     <div class="pk-dl">
       <div class="pk-spread" id="dl-spread"><span class="pk-figure" id="dl-pct"></span><span class="pk-stamp" id="dl-nums"></span></div>
       <div class="pk-bar" id="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t("download.bar"))}"><i></i></div>
@@ -3147,7 +3265,7 @@ listen("download", async (e) => {
         retry: false,
         trying: false,
         speakers: true,
-        after: { name: s.name, bytes: s.total },
+        after: { name: s.name, with: s.with, bytes: s.total },
       };
       setupKey = "";
       renderSetup();
@@ -3162,9 +3280,15 @@ listen("download", async (e) => {
     dl = null;
     setupKey = "";
     await refresh();
-    const m = st.catalog.find((x) => x.name === s.name);
     if (s.step === "done")
-      toast(t("models.ready", { label: m ? labelOf(m) : s.name }));
+      toast(
+        (s.with || []).length
+          ? t("models.ready_pair", {
+              label: nameOfModel(s.name),
+              other: listOf(s.with.map(nameOfModel)),
+            })
+          : t("models.ready", { label: nameOfModel(s.name) }),
+      );
     return;
   }
   dl = s;
@@ -3179,8 +3303,7 @@ listen("download", async (e) => {
 function renderReady() {
   // its name in a span, which app.css ends in an ellipsis where the side
   // is narrower than it
-  $("ready-model").innerHTML =
-    `<span>${esc(modelLabel(false))}</span>${ICON.down}`;
+  $("ready-model").innerHTML = `<span>${esc(modelLabel())}</span>${ICON.down}`;
   for (const b of [$("choose"), $("side-choose")]) {
     b.innerHTML = `${ICON.plus}${esc(t("ready.choose"))}`;
     b.title = tip(t("ready.choose_tip"), "O");

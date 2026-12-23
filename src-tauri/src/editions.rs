@@ -734,6 +734,19 @@ pub fn recommend<'a, 'l>(
     d: &Device,
     r: &Refusals,
 ) -> Option<Recommended<'a, 'l>> {
+    weigh(catalog, languages, &[], d, r)
+}
+
+/// recommend's rule with the languages of apart left out of the accuracy:
+/// each has a model of its own beside the one this gives (recommend_set),
+/// which still covers them, to hear that a recording is in one.
+fn weigh<'a, 'l>(
+    catalog: &'a [Entry],
+    languages: &[&'l str],
+    apart: &[&str],
+    d: &Device,
+    r: &Refusals,
+) -> Option<Recommended<'a, 'l>> {
     if languages.is_empty() || languages.len() > MAX_LANGUAGES {
         return None;
     }
@@ -752,6 +765,12 @@ pub fn recommend<'a, 'l>(
     if want == 0 {
         return None;
     }
+    let judged = languages
+        .iter()
+        .take(MAX_LANGUAGES)
+        .enumerate()
+        .filter(|(_, l)| apart.contains(l))
+        .fold(want, |w, (k, _)| w & !(1 << (MAX_LANGUAGES - 1 - k)));
     let max_x = list_max(catalog, languages, d, r);
     let candidates: Vec<Candidate> = catalog
         .iter()
@@ -775,7 +794,7 @@ pub fn recommend<'a, 'l>(
     let kept = |c: &&Candidate| !any_well || c.bolts >= RUNS_WELL;
     let mut best: Option<&Candidate> = None;
     for c in candidates.iter().filter(kept) {
-        if best.is_none_or(|b| before(c, b, languages, want, any_well)) {
+        if best.is_none_or(|b| before(c, b, languages, judged, any_well)) {
             best = Some(c);
         }
     }
@@ -793,7 +812,7 @@ pub fn recommend<'a, 'l>(
         .filter(|c| !std::ptr::eq(c.entry, best.entry));
     let (mut slow_better, mut level, mut level_slower) = (false, false, false);
     for c in others {
-        let a = accuracy(c.entry, best.entry, languages, want);
+        let a = accuracy(c.entry, best.entry, languages, judged);
         let slower = if any_well {
             c.shown < best.shown
         } else {
@@ -831,14 +850,93 @@ pub fn recommend<'a, 'l>(
     })
 }
 
+/// The language of a model of one language, None for one of several.
+pub fn only_language(e: &Entry) -> Option<&'static str> {
+    match e.languages {
+        [l] => Some(l),
+        _ => None,
+    }
+}
+
+/// The models to start on for several languages: recommend's, or, where
+/// recommend gives one of them alone a model of that language only (Haas for
+/// Japanese), that model beside a general one, which covers it too and is
+/// chosen by its accuracy in the rest. The general one hears each recording's
+/// opening, and one in such a language is transcribed by its own model
+/// (beside, transcribe::Opening): someone who speaks Japanese and English
+/// gets nano and Haas, 1.1 GB on a Mac, where the 2B alone is 2.2 GB and
+/// less accurate in Japanese than Haas. For one language, and where no
+/// general model covers the language, recommend's alone.
+pub fn recommend_set<'a, 'l>(
+    catalog: &'a [Entry],
+    languages: &[&'l str],
+    d: &Device,
+    r: &Refusals,
+) -> Option<(Recommended<'a, 'l>, Vec<&'a Entry>)> {
+    let alone = recommend(catalog, languages, d, r)?;
+    if languages.len() < 2 {
+        return Some((alone, Vec::new()));
+    }
+    let own: Vec<(&str, &Entry)> = languages
+        .iter()
+        .filter_map(|&l| {
+            let e = recommend(catalog, &[l], d, r)?.entry;
+            only_language(e).map(|_| (l, e))
+        })
+        .collect();
+    let apart: Vec<&str> = own.iter().map(|(l, _)| *l).collect();
+    // general where it covers each of those and another of the languages
+    let covers = |e: &Entry| {
+        apart.iter().all(|l| e.languages.contains(l))
+            && languages
+                .iter()
+                .any(|l| !apart.contains(l) && e.languages.contains(l))
+    };
+    match weigh(catalog, languages, &apart, d, r) {
+        Some(general) if !own.is_empty() && covers(general.entry) => {
+            Some((general, own.into_iter().map(|(_, e)| e).collect()))
+        }
+        _ => Some((alone, Vec::new())),
+    }
+}
+
+/// The models of one language that take its recordings from general, a model
+/// of several in use, once they are here: each language general covers whose
+/// most accurate model, of the whole catalog, is one of that language alone
+/// (the lowest everyday rate). Whatever its speed here: someone who
+/// downloaded it did for its accuracy. Parakeet v2, English alone, is not
+/// the most accurate in English, so one left here by an earlier version takes
+/// nothing.
+pub fn beside<'a>(catalog: &'a [Entry], general: &Entry) -> Vec<(&'static str, &'a Entry)> {
+    if only_language(general).is_some() {
+        return Vec::new();
+    }
+    general
+        .languages
+        .iter()
+        .filter_map(|&l| {
+            let best = catalog
+                .iter()
+                .filter(|e| e.languages.contains(&l))
+                .filter_map(|e| everyday(e, l).map(|x| (e, x)))
+                .min_by(|a, b| a.1.total_cmp(&b.1))?
+                .0;
+            only_language(best).map(|_| (l, best))
+        })
+        .collect()
+}
+
 /// A model in the list the screens show for some languages: setup's, Add a
 /// model's and Transcribe again's.
 #[derive(Clone, Debug, Serialize)]
 pub struct Ranked {
     pub name: &'static str,
-    /// recommend's model, and why it took it (None for the others)
+    /// recommend_set's general model, and why it took it (None for the
+    /// others)
     pub recommended: bool,
     pub why: Option<Why>,
+    /// recommend_set's model of one language beside it: that language
+    pub beside: Option<&'static str>,
     /// Its accuracy units in each language, 0 to 5 (units), None where it is
     /// not offered for it (the screens say "Lacks ..."), 0 where it has no
     /// rate. Named dots, as the screens before units read it.
@@ -859,15 +957,17 @@ pub struct Ranked {
 }
 
 /// The catalog for languages, in the order the screens list it: the
-/// recommended model first, then those offered for more of the languages
-/// (the first language breaking a tie), then the more accurate (accuracy:
+/// recommended model first, then those recommended beside it for a language
+/// of their own (recommend_set), then those offered for more of the
+/// languages (the first language breaking a tie), then the more accurate (accuracy:
 /// units in the first language, then over the others), then the more
 /// bolts it shows, then the smaller download, then the catalog's order.
 /// Where the probe has run on d, the bolts it shows weigh each model's
 /// speed against the fastest of those offered for one of the languages,
 /// the rows the screens draw bolts on (hybrid_bolts); slow stays bolts'.
 pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> Vec<Ranked> {
-    let rec = recommend(catalog, languages, d, r);
+    let (rec, with) = recommend_set(catalog, languages, d, r).unzip();
+    let with = with.unwrap_or_default();
     let rec_bolts = rec
         .as_ref()
         .map_or(0, |p| bolts(p.entry, choose(p.entry, d, r), d));
@@ -893,6 +993,10 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 .map(|l| l.to_string())
                 .collect();
             let rec = rec.as_ref().filter(|p| std::ptr::eq(p.entry, e));
+            let beside = with
+                .iter()
+                .find(|w| std::ptr::eq(**w, e))
+                .and_then(|w| only_language(w));
             let ed = choose(e, d, r);
             let bolts = bolts(e, ed, d);
             let shown = hybrid_bolts(speed(e, ed, d), max_x);
@@ -901,6 +1005,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 name: e.name,
                 recommended: rec.is_some(),
                 why: rec.map(|p| p.why),
+                beside,
                 dots,
                 only,
                 bolts: shown,
@@ -916,6 +1021,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
     list.sort_by(|a, b| {
         b.2.recommended
             .cmp(&a.2.recommended)
+            .then(b.2.beside.is_some().cmp(&a.2.beside.is_some()))
             .then((b.1.count_ones(), b.1).cmp(&(a.1.count_ones(), a.1)))
             .then(accuracy(b.0, a.0, languages, all))
             .then(b.2.bolts.cmp(&a.2.bolts))
@@ -1433,9 +1539,21 @@ pub struct View {
     /// Why the NPU refused the edition that fits best, where it did here.
     pub refused: Option<String>,
     pub offer: Option<OfferView>,
+    /// The models that take a language's recordings from this one where it
+    /// is in use (beside), here or to download.
+    pub beside: Vec<Beside>,
     /// The bytes it takes here, where it runs: its files here. Where
     /// nothing runs, the chosen edition's, which its Download fetches.
     pub bytes: u64,
+}
+
+/// A model of one language, for the one that covers it too (View::beside).
+#[derive(Clone, Debug, Serialize)]
+pub struct Beside {
+    pub language: &'static str,
+    pub name: &'static str,
+    /// It runs here, and so takes that language's recordings.
+    pub here: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1493,8 +1611,30 @@ pub fn view(dir: &Path, e: &'static Entry, d: &Device) -> View {
             kept: o.kept,
             files: o.files.iter().map(|p| p.file).collect(),
         }),
+        beside: beside(model::CATALOG, e)
+            .into_iter()
+            .map(|(language, e)| Beside {
+                language,
+                name: e.name,
+                here: self::runs(dir, e, d, &r).is_some(),
+            })
+            .collect(),
         bytes,
     }
+}
+
+/// beside's models for general that run in dir, each with its language and
+/// its model file here.
+pub fn beside_here(
+    dir: &Path,
+    general: &Entry,
+    d: &Device,
+    r: &Refusals,
+) -> Vec<(&'static str, &'static Entry, PathBuf)> {
+    beside(model::CATALOG, general)
+        .into_iter()
+        .filter_map(|(l, e)| runs(dir, e, d, r).map(|x| (l, e, x.model)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -1828,6 +1968,70 @@ mod tests {
             n += 1;
         }
         assert!(n > 0);
+    }
+
+    /// Japanese and another language: a general model and Haas beside it, on
+    /// a Mac nano, whose English is as accurate as the 2B's by the units and
+    /// whose download is smaller; Haas alone for Japanese alone; and no
+    /// other language has a model of its own that recommend gives.
+    #[test]
+    fn a_language_with_a_model_of_its_own_gets_it_beside_a_general_one() {
+        let r = Refusals::default();
+        let mac = Device {
+            cores: 12,
+            arm: true,
+            memory: 16,
+            ..device("macos", (26, 0), None)
+        };
+        let set = |langs: &[&str], d: &Device| {
+            let (g, with) = recommend_set(CATALOG, langs, d, &r).unwrap();
+            let with: Vec<&str> = with.iter().map(|e| e.name).collect();
+            (g.entry.name, with)
+        };
+        let (nano, haas) = ("cohere-transcribe-2.0-nano", "haas-ja-v1.5");
+        assert_eq!(set(&["ja", "en"], &mac), (nano, vec![haas]));
+        assert_eq!(set(&["en", "ja"], &mac), (nano, vec![haas]));
+        assert_eq!(set(&["en", "ja", "ko"], &mac).1, [haas]);
+        assert_eq!(set(&["ja"], &mac), (haas, vec![]));
+        assert_eq!(set(&["en"], &mac).1, [""; 0]);
+        // no general model covers Japanese and Russian
+        assert_eq!(set(&["ja", "ru"], &mac).1, [""; 0]);
+        // a Pi, where Haas is under 2 bolts and recommend gives nano
+        let pi = Device {
+            cores: 4,
+            arm: true,
+            memory: 4,
+            ..device("linux", (0, 0), None)
+        };
+        assert_eq!(set(&["ja", "en"], &pi), (nano, vec![]));
+        for l in CATALOG.iter().flat_map(|e| e.languages) {
+            let own = only_language(recommend(CATALOG, &[l], &mac, &r).unwrap().entry);
+            assert_eq!(own, (*l == "ja").then_some("ja"), "{l}");
+        }
+        // and the list says so: the general one first, then Haas
+        let list = ranked(CATALOG, &["ja", "en"], &mac, &r);
+        assert_eq!((list[0].name, list[0].recommended), (nano, true));
+        assert_eq!((list[1].name, list[1].beside), (haas, Some("ja")));
+        assert!(list[2..].iter().all(|m| m.beside.is_none()));
+        let list = ranked(CATALOG, &["ja"], &mac, &r);
+        assert_eq!((list[0].name, list[0].beside), (haas, None));
+    }
+
+    /// The models that take a language's recordings from the one in use:
+    /// Haas from the two that cover Japanese, and none from another, nor
+    /// Parakeet v2's English from any.
+    #[test]
+    fn haas_takes_japanese_from_the_models_that_cover_it() {
+        for e in CATALOG {
+            let got: Vec<_> = beside(CATALOG, e)
+                .iter()
+                .map(|(l, e)| (*l, e.name))
+                .collect();
+            match e.languages.contains(&"ja") && e.languages.len() > 1 {
+                true => assert_eq!(got, [("ja", "haas-ja-v1.5")], "{}", e.name),
+                false => assert!(got.is_empty(), "{}", e.name),
+            }
+        }
     }
 
     /// Where the probe has run, a list shows each model's bolts beside the

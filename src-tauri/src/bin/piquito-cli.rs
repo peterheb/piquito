@@ -252,18 +252,46 @@ fn parse(args: &[String]) -> Result<Cmd, String> {
     })
 }
 
+/// A model loaded to transcribe with, and what its transcripts' JSON names
+struct Loaded {
+    path: PathBuf,
+    model: engine::Model,
+    asr: engine::Asr,
+    made: format::Made,
+}
+
+impl Loaded {
+    fn new(
+        path: PathBuf,
+        o: &Opts,
+        diarizer: Option<&engine::Model>,
+        awake: &awake::Awake,
+    ) -> Result<Loaded, String> {
+        let model = engine::Model::load(&path)?;
+        let mut asr = engine::Asr::new(&model, o.threads)?;
+        // the display on while a Snapdragon's NPU runs the encoder
+        // (Awake::display)
+        awake.display(encoder(&mut asr, &model, &path, o)? == "NPU");
+        // what makes the transcripts, which the JSON names: the engine, the
+        // models and what they are asked
+        let made = format::Made::of(&model, &asr).heard_by(diarizer);
+        Ok(Loaded {
+            path,
+            model,
+            asr,
+            made,
+        })
+    }
+}
+
 /// Each file transcribed and written: on to the next after one that fails,
-/// which says why; 1 if any did.
+/// which says why; 1 if any did. With no model named, one that begins in a
+/// language another model here transcribes is that one's, as in the app
+/// (model::others, transcribe::Opening).
 fn transcribe_all(o: &Opts) -> Result<i32, String> {
     // the computer awake until the last file is written (awake.rs)
     let _awake = awake::awake("piquito-cli is transcribing");
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
-    let model = engine::Model::load(&path)?;
-    let mut asr = engine::Asr::new(&model, o.threads)?;
-    // the display on while a Snapdragon's NPU runs the encoder
-    // (Awake::display)
-    _awake.display(encoder(&mut asr, &model, &path, o)? == "NPU");
-    let name = model.name();
     // the diarizer, with --speakers: its own model and working memory
     let diarizer = match o.speakers {
         true => {
@@ -291,9 +319,13 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
     let mut diarizer = diarizer;
     // its model's name, which the JSON names
     let heard_by = diarizer.as_ref().map(|(d, _)| d.name());
-    // what makes the transcripts, which the JSON names: the engine, the
-    // models and what they are asked
-    let made = format::Made::of(&model, &asr).heard_by(diarizer.as_ref().map(|(d, _)| d));
+    let others = match (&o.model, model::data_dir()) {
+        (None, Some(data)) => model::others(&data, &model::load_settings(&data), &path),
+        _ => Vec::new(),
+    };
+    let mut first = Loaded::new(path, o, diarizer.as_ref().map(|(d, _)| d), &_awake)?;
+    // the last file's, where that was another model's, kept for the next
+    let mut other: Option<Loaded> = None;
     let show = !o.quiet && std::io::stderr().is_terminal();
     let mut failed = 0;
     for f in &o.files {
@@ -307,21 +339,51 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 status(&format!("{label}: reading the audio"));
             }
             let x = decode::decode(file).map_err(|e| e.message())?;
+            let told = |done: f64, _: &[transcribe::Segment]| {
+                if show {
+                    status(&format!("{label}: transcribing {:.0}%", done * 100.0));
+                }
+            };
             let mut speakers = diarizer
                 .as_mut()
                 .map(|(d, diar)| transcribe::Speakers::new(d, diar));
-            let (segs, windows, marks, _) = transcribe::run_windows(
-                &model,
-                &mut asr,
+            let mut opening = transcribe::Opening::of(others.iter().map(|(l, _)| *l));
+            let mut by = &mut first;
+            let mut ran = transcribe::run_windows(
+                &by.model,
+                &mut by.asr,
                 &x,
+                opening.as_mut(),
                 speakers.as_mut(),
-                |done, _| {
-                    if show {
-                        status(&format!("{label}: transcribing {:.0}%", done * 100.0));
-                    }
-                },
+                told,
                 || false,
             )?;
+            let theirs = opening
+                .and_then(|p| p.other)
+                .and_then(|l| others.iter().find(|(m, _)| *m == l));
+            if let Some((_, path)) = theirs {
+                let path = match o.cpu || o.gpu {
+                    true => whole_beside(path.clone()),
+                    false => path.clone(),
+                };
+                if other.as_ref().is_none_or(|l| l.path != path) {
+                    other = None;
+                    let d = speakers.as_ref().map(|s| s.model);
+                    other = Some(Loaded::new(path, o, d, &_awake)?);
+                }
+                by = other.as_mut().unwrap();
+                ran = transcribe::run_windows(
+                    &by.model,
+                    &mut by.asr,
+                    &x,
+                    None,
+                    speakers.as_mut(),
+                    told,
+                    || false,
+                )?;
+            }
+            let (segs, windows, marks, _) = ran;
+            let name = by.model.name();
             let t = format::Transcript {
                 name: &label,
                 duration: x.len() as f64 / decode::RATE as f64,
@@ -332,7 +394,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 names: speakers.as_ref().map(|_| &[][..]),
                 diarizer: heard_by.as_deref(),
                 name_lone: true,
-                made: Some(&made),
+                made: Some(&by.made),
                 marks: &marks,
             };
             // json with the engine's chunks and their tokens, as piquito-c's
@@ -366,7 +428,8 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
         }
     }
     let stopped = [
-        Some(asr.gpu()),
+        Some(first.asr.gpu()),
+        other.as_ref().map(|l| l.asr.gpu()),
         diarizer.as_ref().map(|(_, diar)| diar.gpu()),
     ];
     if gpu_left(o, stopped.into_iter().flatten()) {
