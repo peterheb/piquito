@@ -184,6 +184,7 @@ pub fn heard(model: &crate::engine::Model, asr: &mut crate::engine::Asr) -> Resu
         model: Some(name.as_str()),
         segments: &segments,
         names: None,
+        called: &[],
         diarizer: None,
         name_lone: true,
         made: None,

@@ -6543,6 +6543,13 @@ const nameOf = (f, n) =>
    "speakers": [], as piquito-c's and piquito-cli's */
 const namesSaved = (f) =>
   spkShown(f) || (!!f && !f.hidden && !!f.diarizer) ? f.names || [] : null;
+/* what the window calls its speakers without their names, Other first and
+   then speaker n at n, for a saved file to say the same; the JSON's words
+   are piquito-c's in every language (format.rs, name_of) */
+const calledSaved = (f) =>
+  Array.from({ length: 1 + Math.max(0, ...present(f)) }, (_, n) =>
+    nameOf({}, n),
+  );
 const turnStarts = (segs, i) =>
   segs[i].speaker != null &&
   (i === 0 || segs[i - 1].speaker !== segs[i].speaker);
@@ -8258,6 +8265,7 @@ const textOf = (f, ext, times = !!prefs.times) =>
     segments: f.segments,
     times,
     names: namesSaved(f),
+    called: calledSaved(f),
     diarizer: f.diarizer || null,
     made: f.made || null,
     marks: f.marks || [],

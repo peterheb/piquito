@@ -1826,6 +1826,7 @@ mod files {
             model: Some(&name),
             segments: &segs,
             names: heard.as_ref().map(|_| &[][..]),
+            called: &[],
             diarizer: by.as_deref(),
             name_lone: false,
             made: Some(&made),

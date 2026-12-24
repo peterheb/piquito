@@ -95,8 +95,10 @@ void pkapp_stop(void);
 void pkapp_quiet(void);
 
 /* {"text"}: a Transcript as txt, md, srt, vtt or json, with each turn's
- * speaker where speakers */
-char *pkapp_format(const char *transcript, const char *ext, const char *name, bool times, bool speakers);
+ * speaker where speakers; called, a JSON array: what the screen calls the
+ * speakers without names, "Other" first and then speaker n at n */
+char *pkapp_format(const char *transcript, const char *ext, const char *name, bool times, bool speakers,
+                   const char *called);
 
 /* The speaker models this build offers, a set: {"offer": {"name",
  * "license", "file", "bytes", "parts": [{"file", "bytes", "url"}], "kept",

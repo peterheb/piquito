@@ -309,13 +309,19 @@ enum Core {
     static func delete(_ name: String) { pkapp_delete(Store.models.path, name) }
 
     /// transcript as a file of the kind ext names: txt, md, srt, vtt, json;
-    /// with speakers, each turn's name, where the switch shows them.
+    /// with speakers, each turn's name, where the switch shows them, and
+    /// "Speaker 1" for one without a name in the app's language (the JSON's
+    /// stay English: format.rs, name_of).
     static func format(
         _ transcript: Transcript, ext: String, name: String, times: Bool, speakers: Bool
     ) throws -> String {
         struct Text: Decodable { let text: String }
         let json = String(decoding: try JSONEncoder().encode(transcript), as: UTF8.self)
-        return try take(pkapp_format(json, ext, name, times, speakers), as: Text.self).text
+        let last = transcript.segments.compactMap(\.speaker).max() ?? 0
+        let called = String(
+            decoding: try JSONEncoder().encode((0...last).map { Speakers.nameOf([], $0) }),
+            as: UTF8.self)
+        return try take(pkapp_format(json, ext, name, times, speakers, called), as: Text.self).text
     }
 
     /// The speaker model this build offers, as the models folder has it;

@@ -83,7 +83,12 @@ impl Transcript {
     /// with none where the diarizer heard the recording and no one spoke,
     /// which the screen has no switch for: the JSON's "speakers": [], as
     /// piquito-c's and piquito-cli's.
-    fn formatted<'t>(&'t self, name: &'t str, speakers: bool) -> format::Transcript<'t> {
+    fn formatted<'t>(
+        &'t self,
+        name: &'t str,
+        speakers: bool,
+        called: &'t [String],
+    ) -> format::Transcript<'t> {
         let speakers =
             speakers || format::no_one_spoke(&self.diarizer, self.hidden, &self.segments);
         format::Transcript {
@@ -92,6 +97,7 @@ impl Transcript {
             model: Some(&self.model),
             segments: &self.segments,
             names: speakers.then_some(&self.names[..]),
+            called,
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
             made: self.made.as_ref(),
@@ -689,7 +695,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_quiet<'a>(
 /// Engine.format(transcript, ext, name, times, speakers): a Transcript's
 /// JSON as a file of the kind ext names (txt, md, srt, vtt, json), the
 /// desktop's; times puts each sentence's time before it in txt and md, and
-/// speakers each turn's name, where the switch shows them.
+/// speakers each turn's name, where the switch shows them; called, a JSON
+/// array, what the screen calls each speaker unnamed (format::Transcript).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
     mut unowned: EnvUnowned<'a>,
@@ -699,6 +706,7 @@ pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
     name: JString<'a>,
     times: jboolean,
     speakers: jboolean,
+    called: JString<'a>,
 ) -> JObject<'a> {
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
@@ -709,7 +717,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
                 Ok(t) => t,
                 Err(e) => return throw(env, &e.to_string()).map(|_| JObject::null()),
             };
-            let text = format::text(&t.formatted(&name, speakers), &ext, times);
+            let called = format::called(&called.try_to_string(env)?);
+            let text = format::text(&t.formatted(&name, speakers, &called), &ext, times);
             match text {
                 Ok(text) => Ok(env.new_string(text)?.into()),
                 Err(why) => throw(env, &why).map(|_| JObject::null()),

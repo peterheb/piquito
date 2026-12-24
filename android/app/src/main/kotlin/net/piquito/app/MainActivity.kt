@@ -1499,7 +1499,8 @@ class MainActivity : ComponentActivity() {
         // the names with any voice: format.rs leaves a lone one out of the text, as the screen
         // does, and the JSON keeps it
         val spoken = !Transcriber.hidden && Speakers.present(Transcriber.segments).isNotEmpty()
-        return Engine.format(tr, ext, Transcriber.name, times, spoken)
+        val called = Speakers.called(resources, Transcriber.segments)
+        return Engine.format(tr, ext, Transcriber.name, times, spoken, called)
     }
 
     /**

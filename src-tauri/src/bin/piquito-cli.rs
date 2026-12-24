@@ -393,6 +393,7 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 // the default names, "Speaker 1" and on, a lone voice's
                 // too, as piquito-c names them
                 names: speakers.as_ref().map(|_| &[][..]),
+                called: &[],
                 diarizer: heard_by.as_deref(),
                 name_lone: true,
                 made: Some(&by.made),

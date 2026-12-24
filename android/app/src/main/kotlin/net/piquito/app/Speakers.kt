@@ -214,6 +214,15 @@ object Speakers {
                 ?: res.getString(R.string.speakers_default, n)
 
     /**
+     * What the screen calls the speakers of segs without their names, Other first and then speaker
+     * n at n, for a saved file to say the same (Engine.format), as a JSON array.
+     */
+    fun called(res: Resources, segs: List<Seg>): String {
+        val last = segs.maxOfOrNull { it.speaker ?: 0 } ?: 0
+        return JSONArray((0..last).map { nameOf(res, emptyList(), it) }).toString()
+    }
+
+    /**
      * Whether a numbered speaker is left with turn u given to Other: with none, no speakers show.
      */
     fun leaves(segs: List<Seg>, u: Turn): Boolean =

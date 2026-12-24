@@ -199,7 +199,7 @@ final class Speakers {
     /// voices the held run kept from a number, named at their turns as a
     /// speaker is and a choice in Who's speaking, but not one voice, so no
     /// one to find or rename (app.js, slotOf).
-    static func nameOf(_ names: [String], _ n: Int) -> String {
+    nonisolated static func nameOf(_ names: [String], _ n: Int) -> String {
         if n == 0 { return L("speakers_other") }
         let given =
             n >= 1 && n <= names.count ? names[n - 1].trimmingCharacters(in: .whitespaces) : ""

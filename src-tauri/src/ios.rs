@@ -69,7 +69,12 @@ impl Transcript {
     /// What format.rs takes of it, named name: with its speakers where the
     /// switch shows them (speakers), as android.rs's has it, and with none
     /// where the diarizer heard no one.
-    fn formatted<'t>(&'t self, name: &'t str, speakers: bool) -> format::Transcript<'t> {
+    fn formatted<'t>(
+        &'t self,
+        name: &'t str,
+        speakers: bool,
+        called: &'t [String],
+    ) -> format::Transcript<'t> {
         let speakers =
             speakers || format::no_one_spoke(&self.diarizer, self.hidden, &self.segments);
         format::Transcript {
@@ -78,6 +83,7 @@ impl Transcript {
             model: Some(&self.model),
             segments: &self.segments,
             names: speakers.then_some(&self.names[..]),
+            called,
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
             made: self.made.as_ref(),
@@ -719,8 +725,9 @@ fn parse(transcript: *const c_char) -> Result<Transcript, String> {
 
 /// A Transcript's JSON as a file of the kind ext names (txt, md, srt, vtt,
 /// json), the desktop's; times puts each sentence's time before it in txt
-/// and md, and speakers each turn's name, where the switch shows them.
-/// {"text"}.
+/// and md, and speakers each turn's name, where the switch shows them;
+/// called, a JSON array, what the screen calls each speaker unnamed
+/// (format::Transcript). {"text"}.
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_format(
     transcript: *const c_char,
@@ -728,11 +735,12 @@ pub extern "C" fn pkapp_format(
     name: *const c_char,
     times: bool,
     speakers: bool,
+    called: *const c_char,
 ) -> *mut c_char {
-    let (ext, name) = (arg(ext), arg(name));
+    let (ext, name, called) = (arg(ext), arg(name), format::called(&arg(called)));
     answer(|| {
         let t = parse(transcript)?;
-        let text = format::text(&t.formatted(&name, speakers), &ext, times)?;
+        let text = format::text(&t.formatted(&name, speakers, &called), &ext, times)?;
         Ok(json!({ "text": text }))
     })
 }

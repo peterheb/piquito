@@ -161,7 +161,8 @@ object Engine {
     /**
      * A transcript as a file of the kind ext names: txt, md, srt, vtt or json, the desktop's bytes;
      * times puts each sentence's time before it in txt and md, and speakers each turn's name, where
-     * the switch shows them (Speakers.shown).
+     * the switch shows them (Speakers.shown); called, a JSON array, what the screen calls each
+     * speaker without a name (Speakers.called), but in the JSON, whose words are English.
      */
     @JvmStatic
     external fun format(
@@ -170,6 +171,7 @@ object Engine {
         name: String,
         times: Boolean,
         speakers: Boolean,
+        called: String,
     ): String
 
     /**
