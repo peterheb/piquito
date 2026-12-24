@@ -1054,16 +1054,25 @@ const listOf = (xs) => {
     return xs.join(", ");
   }
 };
-/* a list with no "and" in it, for one a count follows: "English, Chinese" */
+/* a list with no "and" in it, for one a count follows: "English, Chinese",
+   with what the language puts between the first two of three. (Intl's own
+   list without one, its "unit", is for "3 ft 7 in": Russian and Japanese
+   have a space in it and no comma.) */
 const listShort = (xs) => {
   try {
-    return new Intl.ListFormat(LANG, { style: "short", type: "unit" }).format(
-      xs,
-    );
+    const [, between] = new Intl.ListFormat(LANG).formatToParts([
+      "1",
+      "2",
+      "3",
+    ]);
+    return xs.join(between.value);
   } catch {
     return xs.join(", ");
   }
 };
+/* what goes between two sentences: a space, but in the languages written
+   without them */
+const GAP = /^(ja|zh|th|lo|km|my)\b/.test(LANG) ? "" : " ";
 
 /* Accuracy in a language as a meter of five units (editions::units): the
    part of a model's gap to the language's most accurate model that the
@@ -1241,7 +1250,7 @@ function coversLine(m, langs) {
    (whyLine) */
 function lacksLine(r) {
   const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
-  return lacks.length ? ` ${t("setup.lacks", { langs: listOf(lacks) })}` : "";
+  return lacks.length ? GAP + t("setup.lacks", { langs: listOf(lacks) }) : "";
 }
 
 /* Why the recommended model is the one, in a sentence: the languages it
@@ -7621,14 +7630,15 @@ function spkChanged(f, row, joined) {
 
 /* A sentence a change of speaker cut, put back together once the change is
    undone in effect: where a sentence has no end of its
-   own (. ? ! or …, a closing quote or bracket after it) and the next is now
+   own (. ? ! or …, or another script's, as Japanese's 。, a closing quote or
+   bracket after it: libpiquito's sentences.c) and the next is now
    the same speaker's, the two are one again, and on along as many as follow,
    up to the 30 s libpiquito's pk_sentences holds a sentence to. Only around
    rows from to to, the ones just changed: elsewhere a cut without an end is
    pk_sentences' own. The row the others joined and how many words it had,
    or null where nothing joined. In four podcasts (2 h) the 8 such cuts
    joined into sentences of 1.4 to 15.9 s. */
-const ENDS = /[.?!…]["”’')\]]*$/;
+const ENDS = /[.?!…。．？！؟۔։]["”’')\]»›」』〉》】〕）］｝]*$/;
 function rejoin(f, from, to) {
   const segs = f.segments;
   let joined = null,
@@ -7648,7 +7658,8 @@ function rejoin(f, from, to) {
       segs.splice(k, 2, {
         ...a,
         end: b.end,
-        text: `${a.text} ${b.text}`,
+        // no space in Japanese or Chinese (transcribe.rs, Word's glued)
+        text: a.text + ((b.words || [])[0]?.glued ? "" : " ") + b.text,
         words: (a.words || []).concat(b.words || []),
       });
       last--;

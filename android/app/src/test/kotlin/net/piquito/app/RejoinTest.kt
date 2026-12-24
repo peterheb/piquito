@@ -97,6 +97,26 @@ class RejoinTest {
         assertEquals(0 to 8, Speakers.rejoin(segs, 1, 1))
     }
 
+    /** Japanese: no space where two are joined, and 。 ends a sentence, inside 」 too. */
+    @Test
+    fun wordsWithNoSpaces() {
+        fun ja(a: Double, b: Double, vararg words: String) =
+            Seg(a, b, words.joinToString(""), words.map { Word(it, a, b, glued = true) }, 1)
+        val segs =
+            mutableListOf(
+                ja(0.0, 1.0, "今日", "は"),
+                ja(1.0, 2.0, "晴れ", "です。"),
+                ja(2.0, 3.0, "「はい。」"),
+                ja(3.0, 4.0, "次", "の"),
+            )
+        assertEquals(0 to 2, Speakers.rejoin(segs, 1, 2))
+        assertEquals(listOf("1: 今日は晴れです。", "1: 「はい。」", "1: 次の"), texts(segs))
+        // and the mark goes back to the core with each word, and comes from it
+        val again = Transcriber.parse(org.json.JSONArray(segs.map { it.json() }))
+        assertEquals(listOf(true, true, true, true), again[0].words.map { it.glued })
+        assertEquals(false, seg(0.0, 1.0, "So we", 1).json().toString().contains("glued"))
+    }
+
     @Test
     fun onlyAroundTheRowsChanged() {
         // rows 0-1 would join, but the change was at 3 (from 2 through 4)

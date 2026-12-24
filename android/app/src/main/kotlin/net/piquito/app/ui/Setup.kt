@@ -471,7 +471,7 @@ private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): St
             res.getQuantityString(
                 R.plurals.setup_covers_more,
                 more,
-                covered.joinToString(", ") { Redo.name(it) },
+                listShort(covered.map { Redo.name(it) }),
                 more,
             )
         else
@@ -480,7 +480,7 @@ private fun covers(res: Resources, o: Offer, r: Ranked, langs: List<String>): St
                 listOfLanguages(res, covered.ifEmpty { o.languages }),
             )
     return if (r.lacks.isEmpty() || r.beside != null) line
-    else line + " " + res.getString(R.string.setup_lacks, listOfLanguages(res, r.lacks))
+    else line + sentenceGap() + res.getString(R.string.setup_lacks, listOfLanguages(res, r.lacks))
 }
 
 /**

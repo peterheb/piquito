@@ -430,7 +430,7 @@ final class Speakers {
 
     /// A sentence's end: its stop, and the quotes and brackets closing after
     /// it (app.js, ENDS).
-    private static let ends = #/[.?!…]["”’')\]]*$/#
+    private static let ends = #/[.?!…。．？！؟۔։]["”’')\]»›」』〉》】〕）］｝]*$/#
 
     /// The longest a sentence made one again runs: pk_sentences' 30 s, a
     /// caption's most.
@@ -453,8 +453,10 @@ final class Speakers {
             let open = a.text.trimmingCharacters(in: .whitespaces).firstMatch(of: ends) == nil
             if a.speaker != nil && a.speaker == b.speaker && open && b.end - a.start <= longest {
                 if joined?.0 != k { joined = (k, a.words.count) }
+                // no space in Japanese or Chinese (Word's glued)
+                let between = b.words.first?.glued == true ? "" : " "
                 segs[k] = Segment(
-                    start: a.start, end: b.end, text: "\(a.text) \(b.text)",
+                    start: a.start, end: b.end, text: a.text + between + b.text,
                     words: a.words + b.words, speaker: a.speaker)
                 segs.remove(at: k + 1)
                 last -= 1

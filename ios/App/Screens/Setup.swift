@@ -356,10 +356,10 @@ private struct Choose: View {
         // commas, the sentence's own "and" before the count
         let line =
             more > 0
-            ? L("setup_covers_more", count: more, covered.map(languageName).joined(separator: ", "))
+            ? L("setup_covers_more", count: more, listShort(covered.map(languageName)))
             : L("setup_covers", languageList(covered))
         return r.lacks.isEmpty || !lacks
-            ? line : line + " " + L("setup_lacks", languageList(r.lacks))
+            ? line : line + sentenceGap + L("setup_lacks", languageList(r.lacks))
     }
 }
 

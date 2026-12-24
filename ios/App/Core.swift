@@ -35,11 +35,14 @@ private struct Failed: Decodable {
 }
 private struct Nothing: Decodable {}
 
-/// A word of a transcript, its times in seconds.
+/// A word of a transcript, its times in seconds; glued where no space goes
+/// between it and the word before, as in Japanese and Chinese, and left out
+/// of the JSON elsewhere (transcribe.rs, Word).
 struct Word: Codable, Hashable {
     let start: Double
     let end: Double
     let text: String
+    let glued: Bool?
 }
 
 /// A sentence, or 20 s of one (transcribe.rs), with its words; with

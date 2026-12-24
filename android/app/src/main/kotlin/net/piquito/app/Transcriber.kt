@@ -16,8 +16,11 @@ import kotlin.concurrent.thread
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** A word of a transcript, its times in seconds. */
-class Word(val text: String, val start: Double, val end: Double)
+/**
+ * A word of a transcript, its times in seconds; glued where no space goes between it and the word
+ * before, as in Japanese and Chinese (transcribe.rs, Word).
+ */
+class Word(val text: String, val start: Double, val end: Double, val glued: Boolean = false)
 
 /**
  * A sentence of a transcript: times in seconds; with speakers, whose it is, numbered from 1 by
@@ -43,7 +46,11 @@ class Seg(
                 "words",
                 JSONArray(
                     words.map {
-                        JSONObject().put("start", it.start).put("end", it.end).put("text", it.text)
+                        JSONObject()
+                            .put("start", it.start)
+                            .put("end", it.end)
+                            .put("text", it.text)
+                            .apply { if (it.glued) put("glued", true) }
                     }
                 ),
             )
@@ -363,7 +370,12 @@ object Transcriber {
                 s.getString("text"),
                 (0 until w.length()).map { j ->
                     val o = w.getJSONObject(j)
-                    Word(o.getString("text"), o.getDouble("start"), o.getDouble("end"))
+                    Word(
+                        o.getString("text"),
+                        o.getDouble("start"),
+                        o.getDouble("end"),
+                        o.optBoolean("glued"),
+                    )
                 },
                 if (s.has("speaker")) s.getInt("speaker") else null,
             )

@@ -44,11 +44,23 @@ fun listOfLanguages(res: Resources, langs: List<String>): String =
  * in brackets and words, so that a model's 25 languages came out as "[[[[…[Bulgarian, Croatian one
  * two]…" in the details; the strings around the list are pseudo-localised still.
  */
-fun listOfNames(names: List<String>): String {
-    val here = Redo.screen()
-    val locale = if (here.country == "XA" || here.country == "XB") Locale.ENGLISH else here
-    return ListFormatter.getInstance(locale).format(names)
+fun listOfNames(names: List<String>): String = ListFormatter.getInstance(listed()).format(names)
+
+private fun listed(): Locale =
+    Redo.screen().let { if (it.country == "XA" || it.country == "XB") Locale.ENGLISH else it }
+
+/**
+ * Names as a list with no "and" in it, for one a count follows: "English, Chinese", with what the
+ * language puts between the first two of three (app.js, listShort).
+ */
+fun listShort(names: List<String>): String {
+    val three = ListFormatter.getInstance(listed()).format("1", "2", "3")
+    return names.joinToString(three.substringAfter("1").substringBefore("2"))
 }
+
+/** What goes between two sentences: a space, but in the languages written without them. */
+fun sentenceGap(): String =
+    if (listed().language in setOf("ja", "zh", "th", "lo", "km", "my")) "" else " "
 
 /**
  * A model's size as the cards give it (app.js, sizeOf): megabytes under a gigabyte, else gigabytes

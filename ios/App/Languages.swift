@@ -77,6 +77,24 @@ func languageList(_ codes: [String]) -> String {
     ListFormatter.localizedString(byJoining: codes.map(languageName))
 }
 
+/// Names as a list with no "and" in it, for one a count follows: "English,
+/// Chinese", with what the language puts between the first two of three
+/// (app.js, listShort).
+func listShort(_ names: [String]) -> String {
+    let three = ListFormatter.localizedString(byJoining: ["1", "2", "3"])
+    guard let a = three.range(of: "1"),
+        let b = three.range(of: "2", range: a.upperBound..<three.endIndex)
+    else { return names.joined(separator: ", ") }
+    return names.joined(separator: String(three[a.upperBound..<b.lowerBound]))
+}
+
+/// What goes between two sentences: a space, but in the languages written
+/// without them.
+var sentenceGap: String {
+    let here = Bundle.main.preferredLocalizations.first ?? "en"
+    return ["ja", "zh", "th", "lo", "km", "my"].contains(String(here.prefix(2))) ? "" : " "
+}
+
 /// Names as a list in the screen's words, models' as languageList's are.
 func listed(_ names: [String]) -> String {
     ListFormatter.localizedString(byJoining: names)

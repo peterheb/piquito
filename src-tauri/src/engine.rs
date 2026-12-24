@@ -344,6 +344,7 @@ extern "C" {
         out: *mut Cue,
     ) -> c_long;
     fn pk_language_guess(w: *const RawTWord, n: usize) -> *const c_char;
+    fn pk_is_cjk(c: i32) -> c_int;
     fn pk_marks(
         w: *const RawTWord,
         n: usize,
@@ -485,6 +486,12 @@ pub fn qnn_chip() -> Result<String, String> {
     Ok(unsafe { CStr::from_ptr(chip.as_ptr()) }
         .to_string_lossy()
         .into_owned())
+}
+
+/// Whether c is a Chinese character or a kana, which no space goes before
+/// (pk_is_cjk).
+pub fn is_cjk(c: char) -> bool {
+    unsafe { pk_is_cjk(c as i32) != 0 }
 }
 
 /// The language of words, as pk_language_guess names it ("en", "de"):

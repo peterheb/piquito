@@ -467,7 +467,40 @@ pub fn load(data: &Path, id: &str) -> Result<Transcript, Problem> {
     }
     let b =
         fs::read(dir(data).join(format!("{id}.json"))).map_err(|_| Problem::new("recent.gone"))?;
-    serde_json::from_slice(&b).map_err(|e| Problem::new("recent.unreadable").detail(e))
+    let mut t: Transcript =
+        serde_json::from_slice(&b).map_err(|e| Problem::new("recent.unreadable").detail(e))?;
+    reglue(&mut t.segments);
+    for v in &mut t.versions {
+        reglue(&mut v.segments);
+    }
+    Ok(t)
+}
+
+/// The words with no space before them marked so again (Word's glued), in a
+/// transcript with none marked: the phones' apps up to 1.1 left the marks
+/// out of the ones they kept, whose captions then had a space between every
+/// two words of Japanese. A sentence's text says where its spaces are; its
+/// first word is glued where it starts with a Chinese character or a kana,
+/// as pk_twords has a stretch's first.
+fn reglue(segments: &mut [Segment]) {
+    if segments.iter().any(|s| s.words.iter().any(|w| w.glued)) {
+        return;
+    }
+    for s in segments {
+        let mut rest = s.text.trim_start();
+        for (k, w) in s.words.iter_mut().enumerate() {
+            let after = rest.trim_start();
+            // the words don't spell the text: nothing to go by
+            let Some(left) = after.strip_prefix(w.text.as_str()) else {
+                break;
+            };
+            w.glued = match k {
+                0 => w.text.chars().next().is_some_and(crate::engine::is_cjk),
+                _ => after.len() == rest.len() && !w.text.is_empty(),
+            };
+            rest = left;
+        }
+    }
 }
 
 /// One transcript off the list, and its file.
@@ -773,6 +806,54 @@ mod tests {
         );
         assert!(relink(&data, "18", Path::new("x"), 0, 0).is_err());
         let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A transcript a phone kept without the marks of the words that no
+    /// space goes before has them again as its text has them, and its
+    /// earlier versions; one of words with spaces has none.
+    #[test]
+    fn glue_found_again() {
+        let seg = |text: &str, words: &[&str]| Segment {
+            start: 0.0,
+            end: 1.0,
+            text: text.into(),
+            words: words
+                .iter()
+                .map(|w| crate::transcribe::Word {
+                    start: 0.0,
+                    end: 1.0,
+                    text: w.to_string(),
+                    glued: false,
+                })
+                .collect(),
+            speaker: None,
+        };
+        let marks = |segments: &[Segment]| -> Vec<Vec<bool>> {
+            segments
+                .iter()
+                .map(|s| s.words.iter().map(|w| w.glued).collect())
+                .collect()
+        };
+        let mut t = vec![
+            seg("今日は晴れです。", &["今日", "は", "晴れ", "です。"]),
+            seg("iPhone 17 を買う", &["iPhone", "17", "を", "買う"]),
+            seg("not its words", &["other", "words"]),
+        ];
+        reglue(&mut t);
+        assert_eq!(
+            marks(&t),
+            [
+                vec![true; 4],
+                vec![false, false, false, true],
+                vec![false; 2]
+            ]
+        );
+        for s in &t[..2] {
+            assert_eq!(crate::transcribe::text_of(&s.words), s.text);
+        }
+        let mut t = vec![seg("So we went home.", &["So", "we", "went", "home."])];
+        reglue(&mut t);
+        assert_eq!(marks(&t), [vec![false; 4]]);
     }
 
     /// A sentence a change of speaker cut, joined again by the window and
