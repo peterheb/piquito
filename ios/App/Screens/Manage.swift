@@ -336,7 +336,8 @@ struct Manage: View {
         if let auto = m.automatic {
             out.append(
                 Row(
-                    id: "auto:", title: L("models_auto"), note: m.automaticLine(auto), on: onAuto,
+                    id: "auto:", title: L("models_auto"),
+                    note: L("models_auto_on") + "\n" + m.automaticLine(auto), on: onAuto,
                     choose: { m.choose(nil) }))
         }
         for r in ranked {

@@ -851,7 +851,9 @@ function automatic() {
 }
 /* Which model Automatic uses for which of the person's languages, "English:
    Cohere nano · Japanese: Haas"; the general one's as the other languages
-   where they are more than three, or none of theirs */
+   where they are more than three, or none of theirs; and those that neither
+   has: with GigaAM here for Russian, the line had left Russian out, and its
+   recordings go to nano, which lacks it (2026-12-23) */
 function automaticLine({ m, its }) {
   const line = (langs, label) => {
     const said = listOf(langs.map(langName));
@@ -864,12 +866,18 @@ function automaticLine({ m, its }) {
     own = its.map((b) => line([b.language], labelOf(entryOf(b.name)))),
     rest = myLangs().filter(
       (l) => m.languages.includes(l) && !its.some((b) => b.language === l),
+    ),
+    lacks = myLangs().filter(
+      (l) => !m.languages.includes(l) && !its.some((b) => b.language === l),
     );
-  return (
-    rest.length && rest.length <= 3
+  return [
+    ...(rest.length && rest.length <= 3
       ? [line(rest, label), ...own]
-      : [...own, t("models.auto_rest", { label })]
-  ).join(DOT);
+      : [...own, t("models.auto_rest", { label })]),
+    ...(lacks.length
+      ? [t("models.lacks", { langs: listOf(lacks.map(langName)) })]
+      : []),
+  ].join(DOT);
 }
 /* The model of that name in use, for every recording where Automatic is
    offered in its place; or, "" for the name, Automatic. Says which. */
@@ -910,8 +918,9 @@ function modelMenu(anchor, keys) {
     );
   }
   // the models here: a menu of what can be chosen now. What each is for,
-  // the others to download and a model file of the person's own are
-  // Manage models' (openManage), where there is room to say so.
+  // which Automatic uses for which language, the others to download and a
+  // model file of the person's own are Manage models' (openManage), where
+  // there is room to say so; here, only that a model is for one language.
   const auto = automatic();
   if (auto)
     items.push(
@@ -919,7 +928,7 @@ function modelMenu(anchor, keys) {
         'data-auto="1"',
         t("models.auto"),
         isAutomatic(),
-        automaticLine(auto),
+        t("models.auto_by"),
       ),
     );
   const isOn = (m) => !st.model_file && !isAutomatic() && st.model === m.name;
@@ -930,11 +939,7 @@ function modelMenu(anchor, keys) {
           `data-model="${m.name}" title="${esc(m.name)}"`,
           fullOf(m),
           isOn(m),
-          !auto
-            ? ""
-            : m.languages.length === 1
-              ? aboutOf(m)
-              : t("models.for_all"),
+          m.languages.length === 1 ? aboutOf(m) : "",
         ),
       );
   }
@@ -1577,7 +1582,7 @@ function renderManage() {
       `<li><label class="pk-mrow${isAutomatic() ? " is-on" : ""}">` +
         `<input type="radio" name="here" value="auto"${isAutomatic() ? " checked" : ""} aria-describedby="here-auto">` +
         `<span class="pk-name">${esc(t("models.auto"))}</span><span class="pk-stamp"></span><span class="pk-mrow-acts"></span>` +
-        `<span class="pk-mrow-sub pk-small" id="here-auto">${esc(automaticLine(auto))}</span></label></li>`,
+        `<span class="pk-mrow-sub pk-small" id="here-auto"><span>${esc(t("models.auto_on"))}<br>${esc(automaticLine(auto))}</span></span></label></li>`,
     );
   // a file of the person's own, in use: named as the header names it, its
   // path under that; another chosen lets it go (main.rs, choose_model)

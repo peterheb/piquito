@@ -202,7 +202,10 @@ fun Manage(
                 Row(
                     "auto:",
                     res.getString(R.string.models_auto),
-                    note = Models.automaticLine(res, auto, langs, offers),
+                    note =
+                        res.getString(R.string.models_auto_on) +
+                            "\n" +
+                            Models.automaticLine(res, auto, langs, offers),
                     on = onAuto,
                     choose = { a.use(null) },
                 )

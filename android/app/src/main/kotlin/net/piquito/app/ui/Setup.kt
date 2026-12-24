@@ -796,13 +796,13 @@ private fun Bar(done: Double, stopped: Boolean, label: String) {
  * + Haas" (Models.inUse): what the model in use is asked, the models here to choose from, and
  *   Manage models. First the Transcript choice, Verbatim or Clean, where the model in use writes
  *   both (Offer.clean), one choice for every such model (Models.clean). Then Automatic, where
- *   models here divide the languages between them, and which it uses for which (automatic); and
- *   each model here, and the one in use, by its full name, the one in use checked, under it that it
- *   is for every recording, or its one language, where Automatic is offered; a model file of one's
- *   own while it is in use. Then Manage models, where what each is for, the others to download and
- *   Open a model file are (Manage, AddModel), with room to say so, and where what they take is
- *   deleted, as the desktop's Store edition has it in place of Show in File Explorer: the app's
- *   storage is no folder the person can open.
+ *   models here divide the languages between them (automatic); and each model here, and the one in
+ *   use, by its full name, the one in use checked, under it that it is for one language, where it
+ *   is; a model file of one's own while it is in use. Then Manage models, where what each is for,
+ *   which Automatic uses for which language, the others to download and Open a model file are
+ *   (Manage, AddModel), with room to say so, and where what they take is deleted, as the desktop's
+ *   Store edition has it in place of Show in File Explorer: the app's storage is no folder the
+ *   person can open.
  */
 @Composable
 fun ModelButton(
@@ -866,14 +866,15 @@ fun ModelButton(
             }
             // the models here: a menu of what can be chosen now. A retired
             // model in use is its successor's row (Models.model), and is here.
+            // What each is for, and which Automatic uses for which language, is Manage
+            // models', where there is room to say so; here, only that one is for one language.
             if (auto != null) {
-                val langs = Models.languages.ifEmpty { listOf("en") }
                 Item(
                     stringResource(R.string.models_auto),
                     null,
                     hint = if (onAuto) check else null,
                     selected = onAuto,
-                    note = AnnotatedString(Models.automaticLine(res, auto, langs, offers)),
+                    note = AnnotatedString(stringResource(R.string.models_auto_by)),
                 ) {
                     open = false
                     if (!onAuto) onPick(null)
@@ -882,18 +883,13 @@ fun ModelButton(
             for (o in offers) {
                 val on = own == null && !onAuto && o.name == model
                 if (!o.have && !on) continue
-                val its =
-                    when {
-                        auto == null -> null
-                        o.languages.size == 1 -> Models.about(res, o.key)
-                        else -> stringResource(R.string.models_for_all)
-                    }
+                val only = if (o.languages.size == 1) Models.about(res, o.key) else null
                 Item(
                     Models.full(res, o.key),
                     null,
                     hint = if (on) check else null,
                     selected = on,
-                    note = its?.let(::AnnotatedString),
+                    note = only?.let(::AnnotatedString),
                 ) {
                     open = false
                     if (!on) onPick(o)

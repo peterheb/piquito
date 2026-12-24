@@ -2051,9 +2051,21 @@
         }
       }
     },
+    "models_auto_by": {
+      "extractionState": "manual",
+      "comment": "under it in the model menu: Piquito chooses the model, by the language of each recording (models.auto_by)",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chosen by language"
+          }
+        }
+      }
+    },
     "models_auto_lang": {
       "extractionState": "manual",
-      "comment": "under it, each model it uses, \"English and Korean: Cohere nano · Japanese: Haas\" (models.auto_lang); %1$s is one language or a list of them, %2$s the model's name",
+      "comment": "under it in Manage models, each model it uses, \"English and Korean: Cohere nano · Japanese: Haas\" (models.auto_lang); %1$s is one language or a list of them, %2$s the model's name",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2065,12 +2077,12 @@
     },
     "models_auto_on": {
       "extractionState": "manual",
-      "comment": "once Automatic is chosen (models.auto_on)",
+      "comment": "under it in Manage models, over that line, and once it is chosen (models.auto_on)",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Piquito picks the model for each recording"
+            "value": "Piquito picks the model by each recording’s language"
           }
         }
       }
@@ -2140,18 +2152,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Downloaded"
-          }
-        }
-      }
-    },
-    "models_for_all": {
-      "extractionState": "manual",
-      "comment": "under each other model of several languages in the model menu, where Automatic is offered: chosen, it transcribes them all (models.for_all)",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "For every recording"
           }
         }
       }
@@ -2229,7 +2229,7 @@
     },
     "models_lacks": {
       "extractionState": "manual",
-      "comment": "in a model's row, where it doesn't transcribe some of the person's languages; %1$s is a list of their names; the desktop's models.lacks",
+      "comment": "in a model's row or Automatic's, where it doesn't transcribe some of the person's languages; %1$s is a list of their names; the desktop's models.lacks",
       "localizations": {
         "en": {
           "stringUnit": {

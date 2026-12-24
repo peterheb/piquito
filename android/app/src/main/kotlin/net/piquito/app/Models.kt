@@ -1101,9 +1101,9 @@ object Models {
 
     /**
      * Which model Automatic uses for which of the person's languages (langs), a line under it in
-     * the model menu and in Manage models (app.js, automaticLine): "English: Cohere nano ·
-     * Japanese: Haas". The general one's are the other languages where they are more than three, or
-     * none of theirs.
+     * Manage models (app.js, automaticLine): "English: Cohere nano · Japanese: Haas". The general
+     * one's are the other languages where they are more than three, or none of theirs. Last, those
+     * none of its models has: "Lacks Russian".
      */
     fun automaticLine(
         res: Resources,
@@ -1117,13 +1117,17 @@ object Models {
         }
         val label = label(res, auto.general.key)
         val own = auto.its.map { line(listOf(it.language), labelOf(res, it.name, offers)) }
-        val rest = langs.filter { l ->
-            l in auto.general.languages && auto.its.none { it.language == l }
-        }
+        val (rest, lacks) =
+            langs
+                .filter { l -> auto.its.none { it.language == l } }
+                .partition { it in auto.general.languages }
         val all =
             if (rest.size in 1..3) listOf(line(rest, label)) + own
             else own + res.getString(R.string.models_auto_rest, label)
-        return all.joinToString("\u00a0· ")
+        val without =
+            if (lacks.isEmpty()) emptyList()
+            else listOf(res.getString(R.string.models_lacks, listOfLanguages(res, lacks)))
+        return (all + without).joinToString("\u00a0· ")
     }
 
     /** A catalog model's words, as the desktop's window has them (catalog.KEY). */

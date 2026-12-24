@@ -719,14 +719,14 @@ struct ModelMenu: View {
                 }
             }
             Section {
-                // Automatic, where models here divide the languages, and
-                // which it uses for which
-                if let auto {
+                // Automatic, where models here divide the languages; which it
+                // uses for which is Manage models'
+                if auto != nil {
                     Toggle(
                         isOn: Binding(get: { onAuto }, set: { _ in if !onAuto { m.choose(nil) } })
                     ) {
                         Text(L("models_auto"))
-                        Text(m.automaticLine(auto))
+                        Text(L("models_auto_by"))
                     }
                 }
                 // the models here, and the one in use even where it isn't:
@@ -748,11 +748,8 @@ struct ModelMenu: View {
                     ) {
                         Text(full(o.key))
                         // a menu's own second line, small under the first:
-                        // one's only language, or that it is for them all
-                        if auto != nil {
-                            Text(
-                                o.entry.languages.count == 1 ? about(o.key) : L("models_for_all"))
-                        }
+                        // one's only language
+                        if o.entry.languages.count == 1 { Text(about(o.key)) }
                     }
                 }
                 if let own = m.own {

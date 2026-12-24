@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -181,16 +182,20 @@ class PairTest {
 
     private fun row(title: String, line: String) = compose.onNode(hasText(title) and hasText(line))
 
-    /** Automatic is the choice, says what it uses for what, and each model is one under it. */
+    /** Automatic is the choice, says how it chooses, and each model is one under it. */
     @Test
     fun theModelButtonNamesBothAndTheMenuHasAutomaticChosen() {
         Models.languages = listOf("en", "ja")
         button(pairOffers(NANO, HAAS))
         compose.onNodeWithContentDescription("Model: Cohere nano + Haas").performClick()
         compose.waitForIdle()
-        row("Automatic", "English: Cohere nano\u00a0· Japanese: Haas").assertIsSelected()
+        row("Automatic", "Chosen by language").assertIsSelected()
         row("Haas-ja-v1.5", "Japanese only").assertIsNotSelected()
-        row("Cohere Transcribe 2 Nano", "For every recording").assertIsNotSelected().performClick()
+        compose
+            .onNode(hasText("Cohere Transcribe 2 Nano"))
+            .assertTextEquals("Cohere Transcribe 2 Nano")
+            .assertIsNotSelected()
+            .performClick()
         compose.waitForIdle()
         assertEquals(listOf<String?>(NANO), picked)
     }
@@ -202,7 +207,7 @@ class PairTest {
         button(pairOffers(NANO, HAAS), alone = true)
         compose.onNodeWithContentDescription("Model: Cohere nano").performClick()
         compose.waitForIdle()
-        row("Cohere Transcribe 2 Nano", "For every recording").assertIsSelected()
+        compose.onNode(hasText("Cohere Transcribe 2 Nano")).assertIsSelected()
         compose.onNode(hasText("Automatic")).assertIsNotSelected().performClick()
         compose.waitForIdle()
         assertEquals(listOf<String?>(null), picked)
@@ -235,7 +240,11 @@ class PairTest {
         assertEquals(rest, line(listOf("en", "fr", "de", "es", "ja")))
         assertEquals(rest, line(listOf("ja")))
         // Russian is neither's
-        assertEquals("English: Cohere nano · Japanese: Haas", line(listOf("ru", "en")))
+        assertEquals(
+            "English: Cohere nano · Japanese: Haas · Lacks Russian",
+            line(listOf("ru", "en")),
+        )
+        assertEquals("$rest · Lacks Russian and Ukrainian", line(listOf("ja", "ru", "uk")))
     }
 
     @Test
@@ -244,7 +253,7 @@ class PairTest {
         compose.onNodeWithContentDescription("Model: Cohere nano").performClick()
         compose.waitForIdle()
         compose.onNode(hasText("Automatic")).assertDoesNotExist()
-        compose.onAllNodesWithText("For every recording").assertCountEquals(0)
+        compose.onNode(hasText("Chosen by language")).assertDoesNotExist()
     }
 
     @Test

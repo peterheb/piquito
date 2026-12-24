@@ -424,7 +424,10 @@ class ManageTest {
         manage(pairOffers(NANO, HAAS), NANO)
         // English alone is the person's here, and Haas, downloaded, is in the list all the same
         choice("Automatic").assertIsSelected()
-        compose.onNode(hasText("English: Cohere nano\u00a0· Japanese: Haas")).assertExists()
+        val line = "English: Cohere nano\u00a0· Japanese: Haas"
+        compose
+            .onNode(hasText("Piquito picks the model by each recording’s language\n$line"))
+            .assertExists()
         choice("Haas-ja-v1.5").assertIsNotSelected()
         choice("Cohere Transcribe 2 Nano").assertIsNotSelected().performClick()
         compose.waitForIdle()

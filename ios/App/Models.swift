@@ -374,9 +374,10 @@ final class Models {
     }
 
     /// Which model Automatic uses for which of the person's languages, a
-    /// line under it (app.js, automaticLine): "English: Cohere nano ·
-    /// Japanese: Haas". The general one's are the other languages where they
-    /// are more than three, or none of theirs.
+    /// line under it in Manage models (app.js, automaticLine): "English:
+    /// Cohere nano · Japanese: Haas". The general one's are the other
+    /// languages where they are more than three, or none of theirs. Last,
+    /// those none of its models has: "Lacks Russian".
     func automaticLine(_ a: (general: Offer, its: [Beside])) -> String {
         func line(_ codes: [String], _ label: String) -> String {
             let said = languageList(codes)
@@ -387,12 +388,13 @@ final class Models {
         }
         let general = label(a.general.key)
         let own = a.its.map { line([$0.language], labelOf($0.name)) }
-        let rest = languages.filter { l in
-            a.general.entry.languages.contains(l) && !a.its.contains { $0.language == l }
-        }
-        return
-            ((1...3).contains(rest.count)
-            ? [line(rest, general)] + own : own + [L("models_auto_rest", general)])
+        let others = languages.filter { l in !a.its.contains { $0.language == l } }
+        let rest = others.filter { a.general.entry.languages.contains($0) }
+        let lacks = others.filter { !rest.contains($0) }
+        let all =
+            (1...3).contains(rest.count)
+            ? [line(rest, general)] + own : own + [L("models_auto_rest", general)]
+        return (all + (lacks.isEmpty ? [] : [L("models_lacks", languageList(lacks))]))
             .joined(separator: dot)
     }
 
