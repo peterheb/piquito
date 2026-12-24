@@ -38,7 +38,7 @@
     <!-- Add a model, in place of its list, where every model Piquito offers is on the device already (Android's add_all_here_phone); %1$s is "iPhone" or "iPad" -->
     <string name="add_all_here_ios">Every model Piquito offers is on this %1$s.</string>
     <!-- Manage models, over the models on the device, as choices (Android's manage_here_phone); %1$s is "iPhone" or "iPad" -->
-    <string name="manage_here_ios">On this %1$s&#160;· new transcriptions use the selected model</string>
+    <string name="manage_here_ios">On this %1$s</string>
     <!-- VoiceOver's rotor over a transcript: the first sentence of each speaker's turn, by the speaker's name -->
     <string name="rotor_turns">Speakers</string>
     <!-- VoiceOver's rotor over a transcript: the sentences a search finds -->

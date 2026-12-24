@@ -340,9 +340,9 @@
     <!-- Manage models' language chips: the one that opens the list of every language to add or remove -->
     <string name="models_langs_title">Your languages</string>
     <!-- Manage models, over the models on the device, as choices: the one chosen is the one a new transcription uses -->
-    <string name="manage_here_phone">On this phone&#160;· new transcriptions use the selected model</string>
-    <string name="manage_here_tablet">On this tablet&#160;· new transcriptions use the selected model</string>
-    <string name="manage_here_computer">On this computer&#160;· new transcriptions use the selected model</string>
+    <string name="manage_here_phone">On this phone</string>
+    <string name="manage_here_tablet">On this tablet</string>
+    <string name="manage_here_computer">On this computer</string>
     <!-- Manage models, under the models on the device: the list of every model, ranked for the person's languages, to download one more -->
     <string name="manage_add">Add a model…</string>
     <string name="add_title">Add a model</string>
