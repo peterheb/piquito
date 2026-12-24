@@ -533,7 +533,7 @@ struct VersionRow: Identifiable {
 /// When a version was made: its day, month and time (app.js, madeWhen).
 private func madeWhen(_ secs: UInt64) -> String {
     Date(timeIntervalSince1970: Double(secs)).formatted(
-        .dateTime.day().month(.abbreviated).hour().minute())
+        .dateTime.day().month(.abbreviated).hour().minute().locale(AppLanguage.shared.locale))
 }
 
 /// A version's model, and Clean where it was written so (app.js, madeBy):
@@ -553,5 +553,5 @@ private func madeWhen(_ secs: UInt64) -> String {
         let name = Models.shared.labelOf(p.model)
         if !by.contains(name) { by.append(name) }
     }
-    return by.isEmpty ? [] : [L("versions_partly", ListFormatter.localizedString(byJoining: by))]
+    return by.isEmpty ? [] : [L("versions_partly", listed(by))]
 }

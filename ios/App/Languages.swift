@@ -45,12 +45,16 @@ extension Models {
     var recommended: Ranked? { ranked().first { $0.recommended } }
 }
 
+/// Gigabytes to one place, in the screen's numbers.
+private func gigabytes(_ bytes: Int64) -> String {
+    (Double(bytes) / 1e9).formatted(
+        .number.precision(.fractionLength(1)).locale(AppLanguage.shared.locale))
+}
+
 /// A size as the cards give it: MB, or GB to one place from a gigabyte.
 func sizeText(_ bytes: Int64) -> String {
     if bytes >= 1_000_000_000 {
-        return L(
-            "setup_size_gb",
-            (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1))))
+        return L("setup_size_gb", gigabytes(bytes))
     }
     return L("setup_size", mb(bytes))
 }
@@ -68,20 +72,20 @@ func sizeText(_ bytes: Int64, unitOf total: Int64) -> String {
 /// numberInUnitOf).
 func sizeNumber(_ bytes: Int64, unitOf total: Int64) -> String {
     total >= 1_000_000_000
-        ? (Double(bytes) / 1e9).formatted(.number.precision(.fractionLength(1)))
+        ? gigabytes(bytes)
         : megabytes(bytes)
 }
 
 /// Language names as a list in the screen's words: "English and Spanish".
 func languageList(_ codes: [String]) -> String {
-    ListFormatter.localizedString(byJoining: codes.map(languageName))
+    listed(codes.map(languageName))
 }
 
 /// Names as a list with no "and" in it, for one a count follows: "English,
 /// Chinese", with what the language puts between the first two of three
 /// (app.js, listShort).
 func listShort(_ names: [String]) -> String {
-    let three = ListFormatter.localizedString(byJoining: ["1", "2", "3"])
+    let three = listed(["1", "2", "3"])
     guard let a = three.range(of: "1"),
         let b = three.range(of: "2", range: a.upperBound..<three.endIndex)
     else { return names.joined(separator: ", ") }
@@ -91,11 +95,15 @@ func listShort(_ names: [String]) -> String {
 /// What goes between two sentences: a space, but in the languages written
 /// without them.
 var sentenceGap: String {
-    let here = Bundle.main.preferredLocalizations.first ?? "en"
-    return ["ja", "zh", "th", "lo", "km", "my"].contains(String(here.prefix(2))) ? "" : " "
+    ["ja", "zh", "th", "lo", "km", "my"].contains(String(AppLanguage.shared.tag.prefix(2)))
+        ? "" : " "
 }
 
-/// Names as a list in the screen's words, models' as languageList's are.
+/// Names as a list in the screen's words, models' as languageList's are:
+/// by the app's language, which ListFormatter.localizedString knows only from
+/// the start after it is chosen (AppLanguage).
 func listed(_ names: [String]) -> String {
-    ListFormatter.localizedString(byJoining: names)
+    let f = ListFormatter()
+    f.locale = AppLanguage.shared.locale
+    return f.string(from: names) ?? names.joined(separator: ", ")
 }

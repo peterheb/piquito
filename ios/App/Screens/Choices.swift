@@ -390,8 +390,7 @@ struct ModelDetails: View {
                 (
                     L("details_languages"),
                     .text(
-                        ListFormatter.localizedString(
-                            byJoining: o.entry.languages.map(languageName).sorted()))
+                        listed(o.entry.languages.map(languageName).sorted()))
                 )
             ]
             + (o.entry.released.isEmpty
@@ -484,12 +483,17 @@ struct ModelDetails: View {
     /// "2026-12-07" as the person's calendar says a day, "December 7, 2026";
     /// a month alone as a month.
     private func released(_ s: String) -> String {
+        let here = AppLanguage.shared.locale
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        if let d = f.date(from: s) { return d.formatted(date: .long, time: .omitted) }
+        if let d = f.date(from: s) {
+            return d.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: here))
+        }
         f.dateFormat = "yyyy-MM"
-        if let d = f.date(from: s) { return d.formatted(.dateTime.month(.wide).year()) }
+        if let d = f.date(from: s) {
+            return d.formatted(.dateTime.month(.wide).year().locale(here))
+        }
         return s
     }
 }
