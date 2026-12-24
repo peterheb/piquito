@@ -19,11 +19,12 @@
 # The model is AliceBench's own copy, in DIR/models, apart from the app's
 # models folder, which the app may change (from 0.9.7 it deletes the whole
 # .pkf once the Neural Engine or an NPU has run from the slim one,
-# docs/EDITIONS.md): the whole .pkf everywhere, and on a Mac also the Neural
-# Engine's slim file and encoder, each downloaded once and again only when
-# the catalog's changes (piquito-cli download --to). A Mac times the Neural
-# Engine's, as the app runs; ALICEBENCH_CPU=1 times the CPU's there. A
-# a CLI before 0.9.7 (pktito-cli, its name then) has no --to, and uses the app's models as before.
+# docs/EDITIONS.md): the whole .pkf everywhere, and on a Mac that runs it on
+# the Neural Engine also the slim file and encoder, each downloaded once and
+# again only when the catalog's changes (piquito-cli download --to). A Mac
+# times its Neural Engine, or its GPU where that is faster, as the app runs;
+# ALICEBENCH_CPU=1 times the CPU there. A CLI before 0.9.7 (pktito-cli, its
+# name then) has no --to, and uses the app's models as before.
 #
 # The chapters are FLAC, 16 kHz mono, made from LibriVox's 64 kbps MP3s with
 #     ffmpeg -i wonderland_ch_NN_64kb.mp3 -map 0:a -map_metadata -1 \
@@ -104,8 +105,10 @@ cpu=$([ -n "$mac" ] && [ "${ALICEBENCH_CPU:-}" = 1 ] && echo --cpu || true)
 if [ -f "$models/$name.pkf" ]; then
     model=$models/$name.pkf
     if [ -n "$mac" ]; then
-        "$cli" download --to "$models" $name >/dev/null
-        [ -n "$cpu" ] || model=$models/$name-slim.pkf
+        # download prints the file this Mac runs: the Neural Engine's, or the
+        # whole model where the GPU is faster (M5 Ultra), which has no other
+        best=$("$cli" download --to "$models" $name)
+        [ -n "$cpu" ] || model=$best
     fi
 else
     "$cli" download $name >/dev/null
