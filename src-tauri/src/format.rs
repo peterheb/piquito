@@ -146,8 +146,11 @@ impl Made {
 /// What a transcript is written from: the file's name, the recording's
 /// length in seconds, the model that made it, and its segments; and where
 /// it shows its speakers (the window's switch, piquito-cli's --speakers),
-/// their names, the name of speaker n at n - 1, "Speaker n" for one not
-/// there or empty, and the diarizer that found them, where it is known.
+/// their names, the name of speaker n at n - 1, empty or not there for one
+/// not named, and the diarizer that found them, where it is known. What an
+/// app's window calls each of them unnamed, in its language, is in called:
+/// "Other" first, then speaker n at n; empty, as piquito-cli has it, for
+/// piquito-c's "Speaker n".
 /// Without names a file has no speakers, whatever its segments know of
 /// them. A lone voice is named in the text only with name_lone, as
 /// piquito-cli names it (piquito-c does too): the apps show one voice as they
@@ -161,6 +164,7 @@ pub struct Transcript<'a> {
     pub model: Option<&'a str>,
     pub segments: &'a [Segment],
     pub names: Option<&'a [String]>,
+    pub called: &'a [String],
     pub diarizer: Option<&'a str>,
     pub name_lone: bool,
     pub made: Option<&'a Made>,
@@ -203,19 +207,31 @@ impl Transcript<'_> {
         }
     }
 
-    /// Speaker n's name: the one given, else "Speaker n", and 0's "Other",
-    /// as piquito-c writes them (its core/cli.c, --speakers). The files' own
-    /// words, the same in every language of the window.
+    /// Speaker n's name: the one given, else what the window calls it
+    /// (called), so that a file reads as the screen did, else "Speaker n",
+    /// and 0's "Other", as piquito-c writes them (its core/cli.c, --speakers).
     fn name_of(&self, n: u32) -> String {
-        if n == 0 {
-            return OTHER.to_string();
-        }
+        let at = |names: &[String], i: usize| {
+            let s = names.get(i)?.trim();
+            (!s.is_empty()).then(|| s.to_string())
+        };
+        let i = n as usize;
         self.names
-            .and_then(|names| names.get((n as usize).wrapping_sub(1)))
-            .map(|s| s.trim())
-            .filter(|s| !s.is_empty())
-            .map_or_else(|| format!("Speaker {n}"), str::to_string)
+            .filter(|_| n > 0)
+            .and_then(|names| at(names, i - 1))
+            .or_else(|| at(self.called, i))
+            .unwrap_or_else(|| match n {
+                0 => OTHER.to_string(),
+                n => format!("Speaker {n}"),
+            })
     }
+}
+
+/// Transcript's called from the JSON array the phones give it in; none, and so
+/// piquito-c's words, where it cannot be read.
+#[cfg_attr(not(any(target_os = "android", target_os = "ios")), allow(dead_code))]
+pub fn called(json: &str) -> Vec<String> {
+    serde_json::from_str(json).unwrap_or_default()
 }
 
 /// t in a format: times before each sentence of .txt and .md if asked.
@@ -232,8 +248,9 @@ pub fn text_windows(
     times: bool,
     windows: &[Window],
 ) -> Result<String, String> {
-    // the JSON's speakers are the transcript's own, a lone voice's too
-    let all = t;
+    // the JSON's speakers are the transcript's own, a lone voice's too, and
+    // its words piquito-c's in every language of the window: a program reads it
+    let all = &Transcript { called: &[], ..*t };
     let t = &t.shown();
     let segs = t.segments;
     // the name that starts each segment beginning a turn, where the file shows
@@ -855,6 +872,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &segs,
             names: Some(&names),
+            called: &[],
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
             made: Some(&made),
@@ -889,6 +907,57 @@ mod tests {
         );
     }
 
+    /// A file names its speakers as the window does: what it calls one
+    /// without a name, and Other, are the window's words in text, Markdown
+    /// and subtitles, a name given stays itself, and a speaker the window
+    /// said nothing for is piquito-c's; the JSON is English throughout.
+    #[test]
+    fn unnamed_speakers_in_the_windows_words() {
+        let segs = vec![
+            said(0, vec![word("Stay", 0.0, 0.3), word("tuned.", 0.3, 0.4)]),
+            said(1, vec![word("Yes.", 0.5, 0.8)]),
+            said(2, vec![word("No.", 1.6, 1.9)]),
+            said(3, vec![word("Why?", 2.6, 3.0)]),
+        ];
+        let names = vec![String::new(), "Ada".to_string()];
+        let called = called("[\"その他\",\"話者1\",\"話者2\"]");
+        let made = v2(true);
+        let t = Transcript {
+            name: "talk.wav",
+            duration: 3.0,
+            model: Some("Parakeet TDT 0.6B v2"),
+            segments: &segs,
+            names: Some(&names),
+            called: &called,
+            diarizer: Some("Nemotron 3 Diarization"),
+            name_lone: false,
+            made: Some(&made),
+            marks: &[],
+        };
+        assert_eq!(
+            text(&t, "txt", false).unwrap(),
+            "その他: Stay tuned.\n\n話者1: Yes.\n\nAda: No.\n\nSpeaker 3: Why?\n"
+        );
+        let md = text(&t, "md", false).unwrap();
+        assert!(md.contains("**話者1:** Yes."), "{md}");
+        let srt = text(&t, "srt", false).unwrap();
+        assert!(
+            srt.contains("\n話者1: Yes.\n") && srt.contains("\nその他: "),
+            "{srt}"
+        );
+        let vtt = text(&t, "vtt", false).unwrap();
+        assert!(vtt.contains("<v 話者1>話者1: Yes."), "{vtt}");
+        let english = Transcript { called: &[], ..t };
+        let json = text(&t, "json", false).unwrap();
+        assert_eq!(json, text(&english, "json", false).unwrap());
+        assert!(
+            json.contains("\"Speaker 1: Yes.\"") && json.contains("\"Other: "),
+            "{json}"
+        );
+        // what cannot be read is no words at all
+        assert!(super::called("nonsense").is_empty());
+    }
+
     /// Turns, a one-sentence interruption, and a name given to one speaker
     /// of two, in every format; and the same segments without names, which
     /// have no speakers in any.
@@ -908,6 +977,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &segs,
             names: Some(&names),
+            called: &[],
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
             made: Some(&made),
@@ -1001,6 +1071,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &segs,
             names: Some(&[]),
+            called: &[],
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
             made: Some(&made),
@@ -1059,6 +1130,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &segs,
             names: Some(&[]),
+            called: &[],
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: true,
             made: Some(&made),
@@ -1141,6 +1213,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &segs,
             names: Some(&[]),
+            called: &[],
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: false,
             made: None,
@@ -1172,6 +1245,7 @@ mod tests {
             model: Some("cohere-transcribe-2.0-nano"),
             segments: &segs,
             names: None,
+            called: &[],
             diarizer: None,
             name_lone: false,
             made: Some(&made),
@@ -1233,6 +1307,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &segs,
             names: None,
+            called: &[],
             diarizer: None,
             name_lone: false,
             made: None,
@@ -1262,6 +1337,7 @@ mod tests {
             model: Some("parakeet-tdt-0.6b-v2"),
             segments: &[],
             names: Some(&[]),
+            called: &[],
             diarizer: Some("Nemotron-3-Diarization"),
             name_lone: true,
             made: Some(&made),

@@ -332,6 +332,7 @@ private func whenDone(_ secs: UInt64) -> String {
     if cal.isDateInToday(day) { return L("date_today") }
     if cal.isDateInYesterday(day) { return L("date_yesterday") }
     let f = DateFormatter()
+    f.locale = AppLanguage.shared.locale
     f.setLocalizedDateFormatFromTemplate(
         cal.isDate(day, equalTo: Date(), toGranularity: .year) ? "MMMd" : "yMMMd")
     return f.string(from: day)

@@ -23,7 +23,8 @@ FILE is audio or video; one goes to stdout, several each beside its file.
 PATH is a file or a folder of them. Past --, every argument is a FILE.
 
   -m, --model MODEL   a model's name, as piquito-cli models lists it, or a
-                      .pkf file (default: the app's model)
+                      .pkf file (default: the app's; piquito-cli models
+                      says which is in use, and for which language)
       --txt, --md, --srt, --vtt, --json
                       the transcript's format (txt)
       --times         each sentence's start time, in txt and md
@@ -37,7 +38,7 @@ PATH is a file or a folder of them. Past --, every argument is a FILE.
                       chooses, as the app does
                         --cpu  the CPU: the same transcript on every computer
                                (with download, the model for any CPU)
-                        --gpu  a GPU, through CUDA or Vulkan (Linux and Windows)
+                        --gpu  a GPU, through CUDA, Metal or Vulkan
                         --npu  a Mac's Neural Engine, or on Windows on Arm
                                a Snapdragon's NPU
       --to DIR        with download, into DIR, apart from the app's models
@@ -252,18 +253,46 @@ fn parse(args: &[String]) -> Result<Cmd, String> {
     })
 }
 
+/// A model loaded to transcribe with, and what its transcripts' JSON names
+struct Loaded {
+    path: PathBuf,
+    model: engine::Model,
+    asr: engine::Asr,
+    made: format::Made,
+}
+
+impl Loaded {
+    fn new(
+        path: PathBuf,
+        o: &Opts,
+        diarizer: Option<&engine::Model>,
+        awake: &awake::Awake,
+    ) -> Result<Loaded, String> {
+        let model = engine::Model::load(&path)?;
+        let mut asr = engine::Asr::new(&model, o.threads)?;
+        // the display on while a Snapdragon's NPU runs the encoder
+        // (Awake::display)
+        awake.display(encoder(&mut asr, &model, &path, o)? == "NPU");
+        // what makes the transcripts, which the JSON names: the engine, the
+        // models and what they are asked
+        let made = format::Made::of(&model, &asr).heard_by(diarizer);
+        Ok(Loaded {
+            path,
+            model,
+            asr,
+            made,
+        })
+    }
+}
+
 /// Each file transcribed and written: on to the next after one that fails,
-/// which says why; 1 if any did.
+/// which says why; 1 if any did. With no model named, one that begins in a
+/// language another model here transcribes is that one's, as in the app
+/// (model::others, transcribe::Opening).
 fn transcribe_all(o: &Opts) -> Result<i32, String> {
     // the computer awake until the last file is written (awake.rs)
     let _awake = awake::awake("piquito-cli is transcribing");
     let path = model_path(o.model.as_deref(), o.cpu || o.gpu)?;
-    let model = engine::Model::load(&path)?;
-    let mut asr = engine::Asr::new(&model, o.threads)?;
-    // the display on while a Snapdragon's NPU runs the encoder
-    // (Awake::display)
-    _awake.display(encoder(&mut asr, &model, &path, o)? == "NPU");
-    let name = model.name();
     // the diarizer, with --speakers: its own model and working memory
     let diarizer = match o.speakers {
         true => {
@@ -291,9 +320,13 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
     let mut diarizer = diarizer;
     // its model's name, which the JSON names
     let heard_by = diarizer.as_ref().map(|(d, _)| d.name());
-    // what makes the transcripts, which the JSON names: the engine, the
-    // models and what they are asked
-    let made = format::Made::of(&model, &asr).heard_by(diarizer.as_ref().map(|(d, _)| d));
+    let others = match (&o.model, model::data_dir()) {
+        (None, Some(data)) => model::others(&data, &model::load_settings(&data), &path),
+        _ => Vec::new(),
+    };
+    let mut first = Loaded::new(path, o, diarizer.as_ref().map(|(d, _)| d), &_awake)?;
+    // the last file's, where that was another model's, kept for the next
+    let mut other: Option<Loaded> = None;
     let show = !o.quiet && std::io::stderr().is_terminal();
     let mut failed = 0;
     for f in &o.files {
@@ -307,21 +340,51 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 status(&format!("{label}: reading the audio"));
             }
             let x = decode::decode(file).map_err(|e| e.message())?;
+            let told = |done: f64, _: &[transcribe::Segment]| {
+                if show {
+                    status(&format!("{label}: transcribing {:.0}%", done * 100.0));
+                }
+            };
             let mut speakers = diarizer
                 .as_mut()
                 .map(|(d, diar)| transcribe::Speakers::new(d, diar));
-            let (segs, windows, marks, _) = transcribe::run_windows(
-                &model,
-                &mut asr,
+            let mut opening = transcribe::Opening::of(others.iter().map(|(l, _)| *l));
+            let mut by = &mut first;
+            let mut ran = transcribe::run_windows(
+                &by.model,
+                &mut by.asr,
                 &x,
+                opening.as_mut(),
                 speakers.as_mut(),
-                |done, _| {
-                    if show {
-                        status(&format!("{label}: transcribing {:.0}%", done * 100.0));
-                    }
-                },
+                told,
                 || false,
             )?;
+            let theirs = opening
+                .and_then(|p| p.other)
+                .and_then(|l| others.iter().find(|(m, _)| *m == l));
+            if let Some((_, path)) = theirs {
+                let path = match o.cpu || o.gpu {
+                    true => whole_beside(path.clone()),
+                    false => path.clone(),
+                };
+                if other.as_ref().is_none_or(|l| l.path != path) {
+                    other = None;
+                    let d = speakers.as_ref().map(|s| s.model);
+                    other = Some(Loaded::new(path, o, d, &_awake)?);
+                }
+                by = other.as_mut().unwrap();
+                ran = transcribe::run_windows(
+                    &by.model,
+                    &mut by.asr,
+                    &x,
+                    None,
+                    speakers.as_mut(),
+                    told,
+                    || false,
+                )?;
+            }
+            let (segs, windows, marks, _) = ran;
+            let name = by.model.name();
             let t = format::Transcript {
                 name: &label,
                 duration: x.len() as f64 / decode::RATE as f64,
@@ -330,9 +393,10 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
                 // the default names, "Speaker 1" and on, a lone voice's
                 // too, as piquito-c names them
                 names: speakers.as_ref().map(|_| &[][..]),
+                called: &[],
                 diarizer: heard_by.as_deref(),
                 name_lone: true,
-                made: Some(&made),
+                made: Some(&by.made),
                 marks: &marks,
             };
             // json with the engine's chunks and their tokens, as piquito-c's
@@ -366,7 +430,8 @@ fn transcribe_all(o: &Opts) -> Result<i32, String> {
         }
     }
     let stopped = [
-        Some(asr.gpu()),
+        Some(first.asr.gpu()),
+        other.as_ref().map(|l| l.asr.gpu()),
         diarizer.as_ref().map(|(_, diar)| diar.gpu()),
     ];
     if gpu_left(o, stopped.into_iter().flatten()) {
@@ -654,13 +719,14 @@ fn wer(errors: usize, words: usize) -> f64 {
 
 /// The encoder a transcription runs: on a Mac, the Neural Engine's where the
 /// model is a catalog one whose Core ML encoder is beside it (libpiquito's
-/// npu/ane.m) and --cpu doesn't say otherwise, else the CPU's, libpiquito's
-/// own. Core ML compiles the encoder for this Mac the first time this
+/// npu/ane.m) and --cpu doesn't say otherwise, unless the file is whole and
+/// the GPU outruns it (Device::gpu_first); else the GPU's through Metal where
+/// the engine takes it (an M5's or later), else the CPU's, libpiquito's own. Core ML compiles the encoder for this Mac the first time this
 /// program loads it, which takes a while, once (about 10 s for v2 on the
 /// M4 Pro). Where the Neural Engine can't run it, Core ML's reason is said
 /// and the CPU's runs, if the model file has one: the slim file, the
 /// Neural Engine edition's, has none, and says what to download. "Neural
-/// Engine" or "CPU", for bench to say.
+/// Engine", "GPU (Metal)" or "CPU", for bench to say.
 #[cfg(target_os = "macos")]
 fn encoder(
     asr: &mut engine::Asr,
@@ -668,21 +734,34 @@ fn encoder(
     path: &Path,
     o: &Opts,
 ) -> Result<&'static str, String> {
+    let whole = model.has_encoder();
     if o.gpu {
+        if !whole {
+            return Err(format!(
+                "--gpu: {} is the Neural Engine's edition, with no encoder of its own: piquito-cli download --cpu downloads the whole model",
+                path.display()
+            ));
+        }
         return on_gpu(asr);
     }
-    let whole = model.has_encoder();
-    // the CPU where the model has its encoder, unless --npu said the
-    // Neural Engine or nothing
-    let cpu_or = |why: String| {
+    if o.cpu {
+        asr.set_gpu(engine::GpuMode::Cpu);
+    }
+    // the GPU or the CPU where the model has its encoder, unless --npu said
+    // the Neural Engine or nothing
+    let cpu_or = |asr: &mut engine::Asr, why: String| {
         if o.npu {
             Err(format!("--npu: {why}"))
         } else if whole {
-            Ok("CPU")
+            let (on, g) = asr.gpu_open();
+            Ok(if on { gpu_named(&g) } else { "CPU" })
         } else {
             Err(why)
         }
     };
+    if whole && !o.cpu && !o.npu && piquito_app::editions::Device::this().gpu_first {
+        return cpu_or(asr, String::new());
+    }
     // the catalog model's file, whole or slim, in the app's models or any
     // other folder (download --to): its encoder is the one beside it
     let dir = path.parent().unwrap_or(Path::new(".")).to_path_buf();
@@ -691,31 +770,41 @@ fn encoder(
             || model::same_file(&model::slim_in(&dir, e), path)
     });
     let Some(e) = e else {
-        return cpu_or(format!(
-            "{} has no encoder of its own and isn't a catalog model's",
-            path.display()
-        ));
+        return cpu_or(
+            asr,
+            format!(
+                "{} has no encoder of its own and isn't a catalog model's",
+                path.display()
+            ),
+        );
     };
     let again = format!(
         "piquito-cli download {} --cpu downloads the one for the CPU",
         e.name
     );
     if o.cpu {
-        return cpu_or(format!(
-            "{} here is the Neural Engine's edition, with no encoder for the CPU: {again}",
-            e.name
-        ));
+        return cpu_or(
+            asr,
+            format!(
+                "{} here is the Neural Engine's edition, with no encoder for the CPU: {again}",
+                e.name
+            ),
+        );
     }
     if !model::neural() {
-        return cpu_or(format!(
-            "the Neural Engine's edition needs macOS 15 or later: {again}"
-        ));
+        return cpu_or(
+            asr,
+            format!("the Neural Engine's edition needs macOS 15 or later: {again}"),
+        );
     }
     if !model::have_encoder(&dir, e) {
-        return cpu_or(format!(
-            "{}'s Core ML encoder isn't here: piquito-cli download {}",
-            e.name, e.name
-        ));
+        return cpu_or(
+            asr,
+            format!(
+                "{}'s Core ML encoder isn't here: piquito-cli download {}",
+                e.name, e.name
+            ),
+        );
     }
     let show = !o.quiet && std::io::stderr().is_terminal();
     if show {
@@ -731,11 +820,12 @@ fn encoder(
             // the model's own encoder again
             let _ = asr.use_ane(None);
             if whole && !o.npu {
-                eprintln!("piquito-cli: the Neural Engine can't run the encoder here ({why}); using the CPU");
+                eprintln!("piquito-cli: the Neural Engine can't run the encoder here ({why}); not using it");
             }
-            cpu_or(format!(
-                "the Neural Engine can't run the encoder here ({why}): {again}"
-            ))
+            cpu_or(
+                asr,
+                format!("the Neural Engine can't run the encoder here ({why}): {again}"),
+            )
         }
     }
 }
@@ -890,6 +980,7 @@ fn on_gpu(asr: &mut engine::Asr) -> Result<&'static str, String> {
 fn gpu_named(g: &engine::Gpu) -> &'static str {
     match g.api.as_str() {
         "cuda" => "GPU (CUDA)",
+        "metal" => "GPU (Metal)",
         "vulkan" => "GPU (Vulkan)",
         _ => "GPU",
     }
@@ -1005,15 +1096,12 @@ fn whole_beside(path: PathBuf) -> PathBuf {
         .unwrap_or(path)
 }
 
-/// Whether e's NPU edition is in dir and runs here: the Neural Engine's on
-/// a Mac that runs it (model::neural); this PC's Snapdragon graph on
-/// Windows on Arm, where it is not refused (model::runs).
+/// Whether e's NPU edition is in dir and is what runs here: the Neural
+/// Engine's on a Mac, unless its GPU outruns that and the whole model is
+/// here; this PC's Snapdragon graph on Windows on Arm, where it is not
+/// refused (model::runs).
 fn neural(dir: &Path, e: &model::Entry) -> bool {
-    if cfg!(target_os = "macos") {
-        model::neural() && model::have_neural(dir, e)
-    } else {
-        model::runs(dir, e).is_some_and(|r| r.encoder.is_some())
-    }
+    model::runs(dir, e).is_some_and(|r| r.encoder.is_some())
 }
 
 /// What models calls the NPU: Apple's name for it on a Mac.
@@ -1081,12 +1169,16 @@ fn every() -> impl Iterator<Item = &'static model::Entry> {
         .chain(model::RETIRED.iter().map(|r| &r.entry))
 }
 
-/// The catalog, each model's download here and whether it is here, and the
-/// one in use
+/// The catalog, each model's download here and whether it is here, the one
+/// in use, and one that takes a language's recordings from it ("in use for
+/// ja": model::others)
 fn models() -> Result<i32, String> {
     let data = model::data_dir().ok_or("no data folder for the app on this system")?;
     let s = model::load_settings(&data);
     let using = model::usable(&data, &s);
+    let others = using
+        .as_deref()
+        .map_or(Vec::new(), |u| model::others(&data, &s, u));
     let dir = data.join("models");
     let (here, refused) = (editions::Device::this(), editions::Refusals::read(&dir));
     // each column as wide as its widest entry and two spaces, so that a long
@@ -1105,7 +1197,8 @@ fn models() -> Result<i32, String> {
                     all(windows, target_arch = "aarch64")
                 )) =>
             {
-                " (CPU)".to_string()
+                // a Mac's whole model runs on its GPU where that is an M5's or later
+                format!(" ({})", if here.gpu { "GPU" } else { "CPU" })
             }
             _ => String::new(),
         };
@@ -1117,6 +1210,11 @@ fn models() -> Result<i32, String> {
             "not downloaded".to_string()
         } else if in_use {
             format!("in use{editions}")
+        } else if let Some((l, _)) = others.iter().find(|(_, p)| {
+            model::same_file(p, &model::file_in(&dir, e))
+                || model::same_file(p, &model::slim_in(&dir, e))
+        }) {
+            format!("in use for {l}{editions}")
         } else {
             format!("downloaded{editions}")
         };
@@ -1226,8 +1324,9 @@ fn fetch(m: &str, cpu: bool, to: Option<PathBuf>) -> Result<i32, String> {
         return Ok(0);
     }
     // the Neural Engine's edition only on a Mac whose chip runs one
-    // (model::neural); anywhere else, the whole model
-    let cpu = cpu || !model::neural();
+    // (model::neural) and whose GPU doesn't outrun it; anywhere else, the
+    // whole model
+    let cpu = cpu || !model::neural() || editions::Device::this().gpu_first;
     let ne = e.coreml();
     let here = if cpu {
         current(e.whole())
@@ -1412,19 +1511,47 @@ fn fetch_file(w: &model::Wanted) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// The app's model from now on, if it has none.
+/// e, just downloaded or here already, as the app's model: where it has
+/// none, or where the one it has transcribes one language that e covers and
+/// takes from e once both are here (editions::beside), as the window has it
+/// after Add a model. Haas downloaded first, then nano, left Haas with every
+/// recording, English in Japanese letters (1.2.0 rc1).
 fn use_if_none(data: &Path, e: &model::Entry) -> Result<(), String> {
     let mut s = model::load_settings(data);
-    if s.model.is_none() && s.model_file.is_none() {
+    if s.model_file.is_none() && takes_over(s.model.as_deref(), e) {
         s.model = Some(e.name.to_string());
+        s.alone = false;
         model::save_settings(data, &s)?;
     }
     Ok(())
 }
 
+/// Whether e is to be the model in use after now (use_if_none)
+fn takes_over(now: Option<&str>, e: &model::Entry) -> bool {
+    now.is_none_or(|now| {
+        editions::beside(model::CATALOG, e)
+            .iter()
+            .any(|(_, o)| o.name == now)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A download is the model in use where there is none, and where the one
+    /// in use is of one language that it covers; never another way round.
+    #[test]
+    fn a_general_model_takes_over_from_one_of_a_language() {
+        let e = |n| entry(n).unwrap();
+        let (nano, haas) = (e("cohere-transcribe-2.0-nano"), e("haas-ja-v1.5"));
+        assert!(takes_over(None, haas));
+        assert!(takes_over(Some(haas.name), nano));
+        assert!(!takes_over(Some(nano.name), haas));
+        assert!(!takes_over(Some(nano.name), e("parakeet-ultra")));
+        // Ultra has no Japanese to give Haas
+        assert!(!takes_over(Some(haas.name), e("parakeet-ultra")));
+    }
 
     /// --cpu and --gpu take the whole model where it is beside the NPU
     /// edition's file, and the file as it is where it is not, or is no

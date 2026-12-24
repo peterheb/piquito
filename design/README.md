@@ -15,6 +15,7 @@ Piquito is a free tool, written by people who use it. Write the way a knowledgea
 5. **No disclaimers in running copy.** Legal terms live in one place, the privacy page and the footer. Hedge ("may", "in most cases") only what is uncertain, and then say what it depends on.
 6. **Errors say what happened and what to do.** The headline is the fact ("File not found") or the fix ("Install ffmpeg to read audio and video here"). Add a remedy only when the reader can act on it ("Close other apps and try again"). The system's own words (an error code, a server's answer) go in the details, never the headline.
 7. **Use the reader's words.** Files, recordings, videos and transcripts; not decoders, chunks or VAD. Name formats, platforms and models exactly as published: MP3, Windows on Arm, parakeet-tdt-0.6b-v2.
+8. **After adding text to a screen, step back and look at the whole of it.** Ask of everything there, not only the new line, what it is for and why it belongs on this screen. Take off what the screen already shows and what answers a question nobody has. "New transcriptions use the selected model" stood over the list in Manage models, where the filled circle shows the choice; once Automatic was on the list, it wasn't true either.
 
 Mechanics:
 

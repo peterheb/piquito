@@ -109,6 +109,7 @@ final class AppState {
                 && !Downloads.shared.faster
                 && Downloads.shared.only == nil)
             || Models.shared.copying != nil || Transcriber.shared.preparing
+            || Transcriber.shared.preparingMore
     }
 
     #if DEBUG
@@ -378,7 +379,7 @@ func took(_ secs: Double) -> String {
     secs < 60
         ? L(
             "time_seconds",
-            String(format: secs < 10 ? "%.2f" : "%.1f", locale: Locale.current, secs))
+            String(format: secs < 10 ? "%.2f" : "%.1f", locale: AppLanguage.shared.locale, secs))
         : clock(secs)
 }
 
@@ -386,5 +387,5 @@ func took(_ secs: Double) -> String {
 /// its decimal the locale's.
 func pace(_ audio: Double, _ took: Double) -> String {
     guard took > 0 else { return "" }
-    return L("real_time", String(format: "%.1f", locale: Locale.current, audio / took))
+    return L("real_time", String(format: "%.1f", locale: AppLanguage.shared.locale, audio / took))
 }

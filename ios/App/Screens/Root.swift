@@ -103,6 +103,20 @@ struct Root: View {
         .sheet(isPresented: Binding(get: { s.managing }, set: { s.managing = $0 })) {
             Manage().presentationBackground(Pk.ground)
         }
+        // Select language (AppLanguage), from its keys on any screen with no
+        // sheet up, or from the L on About's garden
+        .background {
+            Button("") { AppLanguage.shared.asking = true }
+                .keyboardShortcut("l", modifiers: [.control, .option, .shift])
+                .opacity(0)
+                .accessibilityHidden(true)
+        }
+        .sheet(
+            isPresented: Binding(
+                get: { AppLanguage.shared.asking }, set: { AppLanguage.shared.asking = $0 })
+        ) {
+            SelectLanguage().presentationBackground(Pk.ground)
+        }
         // Rename, from the Speakers menu and Who's speaking: the speaker's
         // card (SpeakerCard), a sheet, where iOS's alert had a field alone
         .sheet(

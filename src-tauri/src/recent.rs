@@ -271,7 +271,7 @@ pub fn hear_again(
     let (i, j) = ((pa * rate) as usize, ((pb * rate) as usize).min(x.len()));
     let t1 = std::time::Instant::now();
     let (mut segs, _, mut marks, _) =
-        transcribe::run_windows(model, asr, &x[i.min(j)..j], None, |_, _| {}, || false)?;
+        transcribe::run_windows(model, asr, &x[i.min(j)..j], None, None, |_, _| {}, || false)?;
     transcribe::shifted(&mut segs, &mut marks, pa);
     let segs = transcribe::inside(segs, a, b, &t.segments);
     marks.retain(|m| m.end > a && m.start < b);
@@ -432,12 +432,16 @@ fn write_whole(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
 pub fn add(data: &Path, t: &Transcript) -> Result<Vec<String>, String> {
     let d = dir(data);
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    // the list as it was, read before t is on disk: a first transcript would
+    // else be a list to make again (read), and its log say one was missing.
+    // t is written whatever that gives
+    let was = read(data);
     write_whole(
         &d.join(format!("{}.json", t.item.id)),
         &serde_json::to_vec(t).unwrap(),
     )
     .map_err(|e| e.to_string())?;
-    let mut items = read(data)?;
+    let mut items = was?;
     let mut gone: Vec<String> = Vec::new();
     items.retain(|i| {
         let keep = i.path != t.item.path && i.id != t.item.id;
@@ -463,7 +467,40 @@ pub fn load(data: &Path, id: &str) -> Result<Transcript, Problem> {
     }
     let b =
         fs::read(dir(data).join(format!("{id}.json"))).map_err(|_| Problem::new("recent.gone"))?;
-    serde_json::from_slice(&b).map_err(|e| Problem::new("recent.unreadable").detail(e))
+    let mut t: Transcript =
+        serde_json::from_slice(&b).map_err(|e| Problem::new("recent.unreadable").detail(e))?;
+    reglue(&mut t.segments);
+    for v in &mut t.versions {
+        reglue(&mut v.segments);
+    }
+    Ok(t)
+}
+
+/// The words with no space before them marked so again (Word's glued), in a
+/// transcript with none marked: the phones' apps up to 1.1 left the marks
+/// out of the ones they kept, whose captions then had a space between every
+/// two words of Japanese. A sentence's text says where its spaces are; its
+/// first word is glued where it starts with a Chinese character or a kana,
+/// as pk_twords has a stretch's first.
+fn reglue(segments: &mut [Segment]) {
+    if segments.iter().any(|s| s.words.iter().any(|w| w.glued)) {
+        return;
+    }
+    for s in segments {
+        let mut rest = s.text.trim_start();
+        for (k, w) in s.words.iter_mut().enumerate() {
+            let after = rest.trim_start();
+            // the words don't spell the text: nothing to go by
+            let Some(left) = after.strip_prefix(w.text.as_str()) else {
+                break;
+            };
+            w.glued = match k {
+                0 => w.text.chars().next().is_some_and(crate::engine::is_cjk),
+                _ => after.len() == rest.len() && !w.text.is_empty(),
+            };
+            rest = left;
+        }
+    }
 }
 
 /// One transcript off the list, and its file.
@@ -769,6 +806,54 @@ mod tests {
         );
         assert!(relink(&data, "18", Path::new("x"), 0, 0).is_err());
         let _ = fs::remove_dir_all(&data);
+    }
+
+    /// A transcript a phone kept without the marks of the words that no
+    /// space goes before has them again as its text has them, and its
+    /// earlier versions; one of words with spaces has none.
+    #[test]
+    fn glue_found_again() {
+        let seg = |text: &str, words: &[&str]| Segment {
+            start: 0.0,
+            end: 1.0,
+            text: text.into(),
+            words: words
+                .iter()
+                .map(|w| crate::transcribe::Word {
+                    start: 0.0,
+                    end: 1.0,
+                    text: w.to_string(),
+                    glued: false,
+                })
+                .collect(),
+            speaker: None,
+        };
+        let marks = |segments: &[Segment]| -> Vec<Vec<bool>> {
+            segments
+                .iter()
+                .map(|s| s.words.iter().map(|w| w.glued).collect())
+                .collect()
+        };
+        let mut t = vec![
+            seg("今日は晴れです。", &["今日", "は", "晴れ", "です。"]),
+            seg("iPhone 17 を買う", &["iPhone", "17", "を", "買う"]),
+            seg("not its words", &["other", "words"]),
+        ];
+        reglue(&mut t);
+        assert_eq!(
+            marks(&t),
+            [
+                vec![true; 4],
+                vec![false, false, false, true],
+                vec![false; 2]
+            ]
+        );
+        for s in &t[..2] {
+            assert_eq!(crate::transcribe::text_of(&s.words), s.text);
+        }
+        let mut t = vec![seg("So we went home.", &["So", "we", "went", "home."])];
+        reglue(&mut t);
+        assert_eq!(marks(&t), [vec![false; 4]]);
     }
 
     /// A sentence a change of speaker cut, joined again by the window and

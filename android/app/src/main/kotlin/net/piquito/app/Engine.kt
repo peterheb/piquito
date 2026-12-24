@@ -104,14 +104,23 @@ object Engine {
     @JvmStatic external fun credits(): String
 
     /**
+     * What About's bird sings when it is tapped: samples, 16-bit little-endian, 44,100 a second,
+     * one channel (chirp.rs). The first call makes them.
+     */
+    @JvmStatic external fun chirp(): ByteArray
+
+    /**
      * The recording open at fd, read and transcribed on this thread: the transcript. fd stays the
      * caller's; name is what an error calls it. One that can't be read throws its problem
      * (problem). With diar (loadDiarizer's, or 0 for none), each segment one speaker's and saying
      * whose, the diarizer heard in the same pass, and the speakers' stretches with them. With
      * voices, the recent list's folder (Recents.data), a complete transcript's speakers are cut for
      * hear; "" keeps none. language, unless "", is told to a model that takes one (Transcribe
-     * again); "" has each chunk heard in its own. clean asks a model that writes both ways for a
-     * clean transcript (engine.rs, style_for).
+     * again); "" has each chunk heard in its own. others are the languages other models here
+     * transcribe in place of this one (Offer.beside), comma-separated, "" for none: a recording
+     * that begins in one of them ends the run as soon as that is known, no segments of it said, and
+     * the answer is {"other": the language} for its own model to transcribe (otherIn). clean asks a
+     * model that writes both ways for a clean transcript (engine.rs, style_for).
      */
     @JvmStatic
     external fun transcribe(
@@ -122,6 +131,7 @@ object Engine {
         kept: Kept?,
         voices: String,
         language: String,
+        others: String,
         clean: Boolean,
         progress: Progress,
     ): String
@@ -151,7 +161,8 @@ object Engine {
     /**
      * A transcript as a file of the kind ext names: txt, md, srt, vtt or json, the desktop's bytes;
      * times puts each sentence's time before it in txt and md, and speakers each turn's name, where
-     * the switch shows them (Speakers.shown).
+     * the switch shows them (Speakers.shown); called, a JSON array, what the screen calls each
+     * speaker without a name (Speakers.called), but in the JSON, whose words are English.
      */
     @JvmStatic
     external fun format(
@@ -160,6 +171,7 @@ object Engine {
         name: String,
         times: Boolean,
         speakers: Boolean,
+        called: String,
     ): String
 
     /**
@@ -471,3 +483,10 @@ object Engine {
      */
     @JvmStatic external fun trouble(why: String): String
 }
+
+/**
+ * The language Engine.transcribe's answer hands the recording on for, null for a transcript, whose
+ * JSON, megabytes for a recording of hours, is not parsed to say so.
+ */
+fun otherIn(answer: String): String? =
+    answer.takeIf { it.startsWith("{\"other\"") }?.let { JSONObject(it).getString("other") }

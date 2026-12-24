@@ -79,6 +79,11 @@ final class Models {
     private(set) var offers: [Offer] = []
     /// the catalog model in use, by name
     private(set) var model: String?
+    /// that model is for every recording, chosen by itself where Automatic
+    /// was offered in its place (the desktop's Settings::alone); false is
+    /// Automatic, a recording that begins in a language another model here
+    /// takes from it being that one's (takers): the defaults' alone
+    private(set) var alone = false
     /// the person's own model file, in use instead when there is one
     private(set) var own: URL?
     /// whether there is a model to transcribe with (usable)
@@ -241,6 +246,7 @@ final class Models {
         named = d.string(forKey: "model")
         // a retired model in use as its successor, whose place the screen names
         model = named.map { n in retired.first { $0.name == n }?.entry.retired_by ?? n }
+        alone = d.bool(forKey: "alone")
         own = d.string(forKey: "model_file").map { URL(fileURLWithPath: $0) }
             .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
         ready = usable() != nil
@@ -340,10 +346,88 @@ final class Models {
         return nil
     }
 
-    /// The catalog model of that name in use, which is here. The own file is
-    /// let go and deleted, as the desktop's menu lets it go (choose_model):
-    /// it was a copy, and it took as much room as a model.
-    func use(_ name: String) {
+    /// The models that take a language's recordings from the catalog model
+    /// in use (editions.rs, beside: Haas, Japanese from nano), here or to
+    /// download: a recording that begins in that language is transcribed by
+    /// its own model once that is here. None beside a file of the person's
+    /// own.
+    var besides: [Beside] {
+        own == nil ? model.flatMap { offer($0) }?.entry.beside ?? [] : []
+    }
+
+    /// Those of them here, a run's: none where the one in use is for every
+    /// recording (alone). With any, the choice is Automatic.
+    var takers: [Beside] { alone ? [] : besides.filter(\.here) }
+
+    /// Automatic, the first choice in the model menu and in Manage models
+    /// where models here divide the languages between them (app.js,
+    /// automatic): the general one, that in use, else the catalog's first
+    /// here, and those here that take a language's recordings from it; nil
+    /// where none do. Each model is a choice of its own under it, for every
+    /// recording.
+    var automatic: (general: Offer, its: [Beside])? {
+        for o in offers.filter({ $0.name == model }) + offers where o.have {
+            let its = o.entry.beside.filter(\.here)
+            if !its.isEmpty { return (o, its) }
+        }
+        return nil
+    }
+
+    /// Which model Automatic uses for which of the person's languages, a
+    /// line under it in Manage models (app.js, automaticLine): "English:
+    /// Cohere nano · Japanese: Haas". The general one's are the other
+    /// languages where they are more than three, or none of theirs. Last,
+    /// those none of its models has: "Lacks Russian".
+    func automaticLine(_ a: (general: Offer, its: [Beside])) -> String {
+        func line(_ codes: [String], _ label: String) -> String {
+            let said = languageList(codes)
+            return L(
+                "models_auto_lang",
+                said.prefix(1).uppercased(with: screenLocale) + said.dropFirst(),
+                label)
+        }
+        let general = label(a.general.key)
+        let own = a.its.map { line([$0.language], labelOf($0.name)) }
+        let others = languages.filter { l in !a.its.contains { $0.language == l } }
+        let rest = others.filter { a.general.entry.languages.contains($0) }
+        let lacks = others.filter { !rest.contains($0) }
+        let all =
+            (1...3).contains(rest.count)
+            ? [line(rest, general)] + own : own + [L("models_auto_rest", general)]
+        return (all + (lacks.isEmpty ? [] : [L("models_lacks", languageList(lacks))]))
+            .joined(separator: dot)
+    }
+
+    /// A model chosen in the model menu or in Manage models, or, with nil,
+    /// Automatic, loaded ahead of its first recording and said in the toast
+    /// (app.js, useModel): one chosen where Automatic is offered is for every
+    /// recording.
+    func choose(_ o: Offer?) {
+        let auto = automatic
+        if let o {
+            use(o.name, alone: auto == nil ? nil : true)
+        } else if let auto {
+            use(auto.general.name, alone: false)
+        }
+        Transcriber.shared.prepare()
+        AppState.shared.say(o.map { L("models_using", label($0.key)) } ?? L("models_auto_on"))
+    }
+
+    /// A model that takes a language's recordings from the one in use is
+    /// here, downloaded for that: Automatic, where that one was for every
+    /// recording.
+    func together() {
+        UserDefaults.standard.removeObject(forKey: "alone")
+        refresh()
+    }
+
+    /// The catalog model of that name in use, which is here: with alone, for
+    /// every recording, or with it false, as Automatic (Models.alone);
+    /// without it, whichever of the two it was. The own file is let go and
+    /// deleted, as the desktop's menu lets it go (choose_model): it was a
+    /// copy, and it took as much room as a model.
+    func use(_ name: String, alone: Bool? = nil) {
+        if let alone { UserDefaults.standard.set(alone, forKey: "alone") }
         UserDefaults.standard.set(name, forKey: "model")
         UserDefaults.standard.removeObject(forKey: "model_file")
         for f
@@ -372,7 +456,7 @@ final class Models {
         // a retired model in use is in use as its successor (refresh)
         let by = o.entry.retired_by
         let inUse = own == nil && (model == o.name || (by != nil && model == by))
-        if Transcriber.shared.running && (inUse || Transcriber.shared.loadedName == o.name) {
+        if Transcriber.shared.running && inUse || Transcriber.shared.has(o.name) {
             return L("manage_cant_delete")
         }
         if Downloads.shared.state?.name == o.name { Downloads.shared.cancel() }
@@ -400,8 +484,8 @@ final class Models {
     func notices(ranking: [Ranked]? = nil) -> [(key: String, text: String, add: Bool)] {
         var out: [(key: String, text: String, add: Bool)] = []
         if own == nil,
-            let r = moreAccurate(ranking ?? ranked(), used: model, first: languages.first),
-            let o = offer(r.name), let first = languages.first
+            let (r, first) = moreAccurate(ranking ?? ranked(), used: model),
+            let o = offer(r.name)
         {
             let also = r.dots.filter { $0.language != first && $0.n != nil }.map(\.language)
             let text =
@@ -439,22 +523,37 @@ final class Models {
     /// the core recommends for their languages (ranked), not here, and has
     /// more accuracy units than the model in use in that one, the one they
     /// speak most: GigaAM for Russian where Ultra is in use (5 units to 4),
-    /// as the desktop's (app.js, moreAccurate) and Android's. A copy of a
-    /// catalog model is that model here already (open); none in use (the
-    /// setup screen's to choose) is offered nothing, and neither is a
-    /// retired model, whose successor is offered as such (the ranking has
-    /// no retired model to compare). A language the model in use does not
-    /// take counts as no units there.
-    func moreAccurate(_ ranked: [Ranked], used: String?, first: String?) -> Ranked? {
-        guard let used, let first, let rec = ranked.first(where: \.recommended),
-            let now = ranked.first(where: { $0.name == used }),
-            rec.name != used, rec.name != successor, !begun.contains(rec.name),
-            let o = offer(rec.name), !o.have, o.partial == 0,
-            announced(o.entry).contains(first)
-                || (keptName == rec.name && (o.entry.announce ?? []).contains(first))
+    /// as the desktop's (app.js, moreAccurate) and Android's; or a model of
+    /// one of their languages alone, Haas for Japanese, wherever that is
+    /// among them, where it takes that language's recordings from the one in
+    /// use or it is their only language: in use in place of one that lacks
+    /// it, it would leave the others to no model. With it the language it is
+    /// for. A copy of a catalog model is that model here already (open);
+    /// none in use (the setup screen's to choose) is offered nothing, and
+    /// neither is a retired model, whose successor is offered as such (the
+    /// ranking has no retired model to compare). A language the model in use
+    /// does not take counts as no units there.
+    func moreAccurate(_ ranked: [Ranked], used: String?) -> (Ranked, String)? {
+        guard let used, let now = ranked.first(where: { $0.name == used }),
+            let first = languages.first
         else { return nil }
+        func fits(_ r: Ranked, _ language: String) -> Bool {
+            guard let o = offer(r.name) else { return false }
+            return r.name != used && r.name != successor && !begun.contains(r.name)
+                && !o.have && o.partial == 0
+                && (announced(o.entry).contains(language)
+                    || (keptName == r.name && (o.entry.announce ?? []).contains(language)))
+        }
+        for r in ranked where r.takes {
+            guard let only = offer(r.name)?.entry.languages, only.count == 1,
+                languages.count == 1 || besides.contains(where: { $0.name == r.name }),
+                fits(r, only[0])
+            else { continue }
+            return (r, only[0])
+        }
+        guard let rec = ranked.first(where: \.recommended), fits(rec, first) else { return nil }
         func units(_ r: Ranked) -> Int { r.dots.first { $0.language == first }?.n ?? 0 }
-        return units(rec) > units(now) ? rec : nil
+        return units(rec) > units(now) ? (rec, first) : nil
     }
 
     /// Manage models from the start screen's line: on Add a model, its
@@ -494,7 +593,8 @@ final class Models {
     }
 
     private func taken(_ then: Offer?) -> String? {
-        if let then { use(then.name) } else { refresh() }
+        // the model that was for every recording, if it was, is gone
+        if let then { use(then.name, alone: false) } else { refresh() }
         return then.map { L("models_using", label($0.key)) }
     }
 

@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -383,5 +384,69 @@ class ManageTest {
                     .with(Queue.Item(ultra.name, "[]", 624_480_196)),
         )
         compose.onNodeWithText("Waiting\u00a0· 624\u00a0MB").assertExists()
+    }
+
+    private val used = mutableListOf<String?>()
+
+    private fun manage(
+        offers: List<Offer>,
+        model: String,
+        own: File? = null,
+        alone: Boolean = false,
+    ) {
+        compose.setContent {
+            PiquitoTheme {
+                Manage(
+                    offers,
+                    model,
+                    own,
+                    null,
+                    false,
+                    null,
+                    null,
+                    false,
+                    0,
+                    null,
+                    compact = false,
+                    ManageActions({}, {}, {}, {}, {}, {}, { used += it?.name }, {}, {}),
+                    rank = { pairRank(offers, it) },
+                    alone = alone,
+                )
+            }
+        }
+        compose.waitForIdle()
+    }
+
+    private fun choice(title: String) = compose.onNode(hasText(title) and isSelectable())
+
+    @Test
+    fun automaticIsTheFirstChoiceWhereModelsDivideTheLanguages() {
+        manage(pairOffers(NANO, HAAS), NANO)
+        // English alone is the person's here, and Haas, downloaded, is in the list all the same
+        choice("Automatic").assertIsSelected()
+        val line = "English: Cohere nano\u00a0· Japanese: Haas"
+        compose
+            .onNode(hasText("Piquito picks the model by each recording’s language\n$line"))
+            .assertExists()
+        choice("Haas-ja-v1.5").assertIsNotSelected()
+        choice("Cohere Transcribe 2 Nano").assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>(NANO), used)
+    }
+
+    @Test
+    fun oneModelForEveryRecordingIsChosenAlone() {
+        manage(pairOffers(NANO, HAAS), NANO, alone = true)
+        choice("Cohere Transcribe 2 Nano").assertIsSelected()
+        choice("Automatic").assertIsNotSelected().performClick()
+        compose.waitForIdle()
+        assertEquals(listOf<String?>(null), used)
+    }
+
+    @Test
+    fun besideAnotherModelThereIsNoAutomatic() {
+        manage(pairOffers(ULTRA, HAAS), ULTRA)
+        choice("Haas-ja-v1.5").assertExists()
+        choice("Automatic").assertDoesNotExist()
     }
 }

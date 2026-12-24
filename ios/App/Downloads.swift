@@ -131,11 +131,24 @@ final class Downloader: NSObject, URLSessionDownloadDelegate, @unchecked Sendabl
     /// came and waits for its check, else its resume data's.
     func kept(_ p: Part) -> Int64 {
         if FileManager.default.fileExists(atPath: Downloader.held(p.file).path) { return p.bytes }
-        guard let data = try? Data(contentsOf: Downloader.kept(p.file)),
-            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil)
-                as? [String: Any]
+        guard let data = try? Data(contentsOf: Downloader.kept(p.file)) else { return 0 }
+        return Downloader.received(data)
+    }
+
+    /// The bytes resume data says came: a property list's, or, from the
+    /// iOS 27.2 Simulator (2026-12-22), a keyed archive's of the same
+    /// dictionary, which read as none, so that a download paused and gone on
+    /// with in a later run was offered as one not begun.
+    private static func received(_ data: Data) -> Int64 {
+        let key = "NSURLSessionResumeBytesReceived"
+        let plist = try? PropertyListSerialization.propertyList(from: data, format: nil)
+        if let n = (plist as? [String: Any])?[key] as? NSNumber { return n.int64Value }
+        guard let top = (plist as? [String: Any])?["$top"] as? [String: Any],
+            let root = top.keys.first, let u = try? NSKeyedUnarchiver(forReadingFrom: data)
         else { return 0 }
-        return (plist["NSURLSessionResumeBytesReceived"] as? NSNumber)?.int64Value ?? 0
+        u.requiresSecureCoding = false
+        let said = u.decodeObject(forKey: root) as? [String: Any]
+        return (said?[key] as? NSNumber)?.int64Value ?? 0
     }
 
     /// What a download of file kept or got, let go.
@@ -339,10 +352,25 @@ final class Downloads {
     /// starts later is the work screen's.
     private(set) var withSetup = false
 
+    /// Setup's models as one download, where it is of several: the general
+    /// one, in use at its end, and those with a language of their own
+    /// (editions.rs, recommend_set), which come first, so that the app opens
+    /// with every one here. Those not here when it began, each with its
+    /// bytes and whether it is here now; what Cancel deletes. Kept in the
+    /// defaults (downloadSet) beside the one downloading.
+    struct Together: Codable {
+        let general: String
+        let others: [String]
+        var parts: [Asked]
+    }
+    private(set) var together: Together?
+
     /// Setup's model, its name and its bytes, while the speaker models that
     /// follow it download (withSetup): what the screen shows of their
     /// download counts it (shown).
     private(set) var setupModel: (name: String, bytes: Int64)?
+    /// and the models that came with it (together), for the page's title
+    private(set) var setupOthers: [String] = []
     /// What a stopped download of the speaker models kept, when setup's
     /// model began, for shown
     private var thenKept: Int64 = 0
@@ -378,6 +406,11 @@ final class Downloads {
     func shown(_ d: DownloadState) -> DownloadState {
         var s = d
         let spk = Speakers.shared.offer
+        // of setup's several models, those before it and after it too
+        if let t = together, t.parts.contains(where: { $0.name == d.name }) {
+            s.got += t.parts.reduce(Int64(0)) { $0 + ($1.done ? $1.bytes : 0) }
+            s.total = t.parts.reduce(Int64(0)) { $0 + $1.bytes }
+        }
         if let first = setupModel, d.name == spk?.name {
             s.got += first.bytes
             s.total += first.bytes
@@ -482,6 +515,10 @@ final class Downloads {
             wait?.cancel()
             return
         }
+        // one that is not setup's next of several is a download of its own
+        if together?.parts.contains(where: { $0.name == o.name && !$0.done }) != true {
+            setTogether(nil)
+        }
         // a download no job asked for (setup's, Add a model's, Transcribe
         // again's): one of its own
         if asked(o.name) == nil { setJob([]) }
@@ -497,6 +534,68 @@ final class Downloads {
             name: o.name, step: .downloading, got: o.partial, total: o.entry.offer?.bytes ?? 0,
             speed: state?.name == o.name ? state?.speed ?? 0 : 0)
         work = Task { await run(o.name, first: !o.have) }
+    }
+
+    /// Setup's models, general and those with a language of their own, as one
+    /// download (together), and the speaker models after them.
+    func start(_ general: Offer, with others: [Offer]) {
+        let away = (others + [general]).filter { !$0.have }
+        guard !others.isEmpty, let first = away.first, !running else {
+            return start(general, speakers: true)
+        }
+        let names = others.map(\.name)
+        // the same models' download, closed partway: what it brought is
+        // counted still, and Cancel's to delete
+        let before = kept().flatMap {
+            $0.general == general.name && $0.others == names ? $0.parts.filter(\.done) : nil
+        }
+        let here = (before ?? []).filter { p in !away.contains { $0.name == p.name } }
+        setTogether(
+            Together(
+                general: general.name, others: names,
+                parts: here
+                    + away.map { Asked(name: $0.name, bytes: $0.bytes, kind: .download) }))
+        for o in away { Models.shared.downloadBegun(o.name) }
+        start(first, speakers: true)
+    }
+
+    /// The defaults' downloadSet, a run before's.
+    private func kept() -> Together? {
+        UserDefaults.standard.data(forKey: "downloadSet").flatMap {
+            try? JSONDecoder().decode(Together.self, from: $0)
+        }
+    }
+
+    private func setTogether(_ t: Together?) {
+        together = t
+        let d = UserDefaults.standard
+        if let t, let data = try? JSONEncoder().encode(t) {
+            d.set(data, forKey: "downloadSet")
+        } else {
+            d.removeObject(forKey: "downloadSet")
+        }
+    }
+
+    /// name, one of setup's several models, here: the next one's download,
+    /// shown from now so that there is no moment of none between, and
+    /// started once this run has let go (work), as arrived's; false with the
+    /// last one here.
+    private func goesOn(_ name: String) -> Bool {
+        guard var t = together, let i = t.parts.firstIndex(where: { $0.name == name })
+        else { return false }
+        t.parts[i].done = true
+        setTogether(t)
+        guard let next = t.parts.first(where: { !$0.done }),
+            let o = Models.shared.offer(next.name)
+        else { return false }
+        state = DownloadState(
+            name: next.name, step: .downloading, got: o.partial, total: next.bytes,
+            speed: state?.speed ?? 0)
+        UserDefaults.standard.set(next.name, forKey: "downloading")
+        Task { @MainActor in
+            if let o = Models.shared.offer(next.name) { self.start(o) }
+        }
+        return true
     }
 
     /// Manage models' Update or Download (PKT-69): o's newer files, its
@@ -630,6 +729,10 @@ final class Downloads {
         }
         if name == Speakers.shared.offer?.name { return startSpeakers() }
         guard let o = Models.shared.offer(name) else { return }
+        // setup's several models, the rest of them after this one
+        if let t = kept(), t.parts.contains(where: { $0.name == name && !$0.done }) {
+            together = t
+        }
         if o.entry.offer == nil {
             d.removeObject(forKey: "downloading")
             return
@@ -646,7 +749,8 @@ final class Downloads {
         if speakers {
             startSpeakers()
         } else if let name = state?.name, let o = Models.shared.offer(name) {
-            start(o)
+            // Transcribe again's for its run alone still
+            start(o, only: only == name)
         }
     }
 
@@ -667,9 +771,25 @@ final class Downloads {
         wait?.cancel()
         Downloader.shared.stop()
         forget(name)
+        // a first download's files that came and checked before the rest
+        // (nano's slim .pkf, 118 MB), which nothing runs, as the desktop's
+        // Cancel deletes them (model.rs, remove_parts)
+        if let o = Models.shared.offer(name), !o.have {
+            for p in o.entry.files {
+                let file = Store.file(p.file)
+                for f in [file, Store.marker(file)] { try? FileManager.default.removeItem(at: f) }
+            }
+        }
+        // of setup's several models, those it brought already
+        for p in together?.parts ?? [] where p.name != name {
+            if p.done { Core.delete(p.name) }
+            forget(p.name)
+        }
+        setTogether(nil)
         UserDefaults.standard.removeObject(forKey: "downloadThenSpeakers")
         withSetup = false
         setupModel = nil
+        setupOthers = []
         state = nil
         only = nil
         Models.shared.refresh()
@@ -781,12 +901,13 @@ final class Downloads {
             // with setup's model, the app opens with both here and says the
             // model is ready, once: the speaker models came on setup's page
             if withSetup, let o = Models.shared.model.flatMap({ Models.shared.offer($0) }) {
-                Models.shared.news = L("models_ready", label(o.key))
+                Models.shared.news = ready(o.name, setupOthers)
             } else if !many {
                 Models.shared.news = L("speakers_ready")
             }
             withSetup = false
             setupModel = nil
+            setupOthers = []
             arrived(name)
             return
         }
@@ -808,19 +929,26 @@ final class Downloads {
             return
         }
         UserDefaults.standard.removeObject(forKey: "downloading")
+        if goesOn(name) { return }
+        // setup's several models all here: the general one is in use, and
+        // each is prepared
+        let set = together
+        setTogether(nil)
         // the setup's first model here: the speaker models' download shown
         // from this one's end, with no moment of none between
         let then =
             only != name && UserDefaults.standard.bool(forKey: "downloadThenSpeakers")
             ? Speakers.shared.offer.flatMap { $0.have ? nil : $0 } : nil
-        let total = state?.total ?? 0
+        let total =
+            set.map { $0.parts.reduce(Int64(0)) { $0 + $1.bytes } } ?? state?.total ?? 0
         state = then.map {
             DownloadState(
                 name: $0.name, step: .downloading, got: kept($0), total: $0.bytes,
                 speed: state?.speed ?? 0)
         }
         withSetup = then != nil
-        setupModel = then.map { _ in (name, total) }
+        setupModel = then.map { _ in (set?.general ?? name, total) }
+        setupOthers = then == nil ? [] : set?.others ?? []
         // in use once it is here, as the desktop's (main.rs, download_model);
         // the Neural Engine's edition or an update for a model here leaves the
         // one in use as it is
@@ -837,14 +965,30 @@ final class Downloads {
         // an update of a model no engine holds, in place now, before the
         // list is read again (Transcriber.settleIfFree)
         await Transcriber.shared.settleIfFree(name)
-        if first && !upgrade { Models.shared.use(name) } else { Models.shared.refresh() }
-        if !upgrade, then == nil, !many, let o = Models.shared.offer(name) {
-            Models.shared.news = L("models_ready", label(o.key))
+        // one that takes a language's recordings from the model in use leaves
+        // that in use (Models.besides)
+        let its = Models.shared.besides.filter { $0.name == name }.map(\.language)
+        if let set {
+            Models.shared.use(set.general, alone: false)
+        } else if first && !upgrade && its.isEmpty {
+            Models.shared.use(name)
+        } else if first && !its.isEmpty {
+            Models.shared.together()
+        } else {
+            Models.shared.refresh()
+        }
+        if !upgrade, then == nil, !many {
+            Models.shared.news =
+                first && !its.isEmpty && set == nil
+                ? L("models_ready_for", Models.shared.labelOf(name), languageList(its))
+                : ready(set?.general ?? name, set?.others ?? [])
         }
         arrived(name)
         // Core ML's compile, on the screen, where it says what it is doing
         // (Root, back from the background)
-        if UIApplication.shared.applicationState != .background { Transcriber.shared.prepare() }
+        if UIApplication.shared.applicationState != .background {
+            Transcriber.shared.prepare(with: set?.others ?? (its.isEmpty ? [] : [name]))
+        }
         // the setup's first model here: the speaker models next (start), once
         // this run has let go (work), their progress on the work screen
         let d = UserDefaults.standard
@@ -852,6 +996,15 @@ final class Downloads {
             d.removeObject(forKey: "downloadThenSpeakers")
             Task { @MainActor in self.startSpeakers() }
         }
+    }
+
+    /// "Cohere nano model ready", or with setup's other models "Cohere nano
+    /// and Haas models ready"
+    private func ready(_ name: String, _ others: [String]) -> String {
+        let m = Models.shared
+        return others.isEmpty
+            ? L("models_ready", m.labelOf(name))
+            : L("models_ready_pair", m.labelOf(name), listed(others.map(m.labelOf)))
     }
 
     /// A file's bytes so far, and the download's with them.

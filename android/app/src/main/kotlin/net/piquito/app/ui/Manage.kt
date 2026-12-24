@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -47,6 +48,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
+import net.piquito.app.Beside
 import net.piquito.app.Download
 import net.piquito.app.Editions
 import net.piquito.app.Models
@@ -55,6 +57,7 @@ import net.piquito.app.Queue
 import net.piquito.app.R
 import net.piquito.app.Ranked
 import net.piquito.app.Speakers
+import net.piquito.app.automatic
 import net.piquito.app.jobLine
 import net.piquito.app.jobStopped
 import net.piquito.app.mbIn
@@ -77,8 +80,8 @@ class ManageActions(
      * faster, its NPU's edition, an update, or a retired model's successor.
      */
     val faster: (Offer) -> Unit,
-    /** A model here chosen, the one new transcriptions use. */
-    val use: (Offer) -> Unit,
+    /** A model here chosen, or null, Automatic: what new transcriptions use (Models.choose). */
+    val use: (Offer?) -> Unit,
     /** Add a model, its own page (AddModel). */
     val add: () -> Unit,
     val close: () -> Unit,
@@ -105,10 +108,10 @@ private class Offering(
 /**
  * One thing the app keeps as a row of Manage models: its key (its kind and its name, "have:",
  * "part:", "own:", "retired:", "refused:" or "more:"), its name, its size, the line under it (its
- * accuracy and speed in the person's languages, or words), whether it is a choice (a model here,
- * the one in use chosen), the button a download has in place of the menu, its Delete and the
- * question before it, what it takes, for the total, and the line of what is offered for it
- * (Offering).
+ * accuracy and speed in the person's languages, or words), whether it is a choice (Automatic,
+ * "auto:", or a model here, the one in use chosen), the button a download has in place of the menu,
+ * its Delete and the question before it, what it takes, for the total, and the line of what is
+ * offered for it (Offering).
  */
 private class Row(
     val key: String,
@@ -131,21 +134,21 @@ private class Row(
 /**
  * Manage models, from the model menu (ModelButton; the 1.0 review's design, iOS's the same inside,
  * each platform's own frame): the person's languages, with Change; the models on this phone as
- * choices, the one chosen the one new transcriptions use, each with its accuracy in those languages
- * and its speed here, and a menu of its details and its Delete; on a model's row, what the core
- * offers for it (the NPU's edition, a newer build) and how it goes once asked for, and over the
- * list Update all where two or more have newer files, or the figure of the job of them (PKT-69); a
- * download under way with Stop, or one that stopped with Delete; a model file of the person's own;
- * Add a model…, setup's ranked list on a page of its own (AddModel); the speaker models; and what
- * they all take, with the room left. Android shows what the app keeps no one but as one number in
- * its settings, and only clearing all the app's storage would free it, the recent list with it. In
- * a window of Material's compact width (compact: under 600 dp, a phone's as the screen's root
- * measures it, MainActivity), Android's sheet from the screen's foot, where the thumb is, closed by
- * back, a swipe or a tap outside; in a wider one, a dialog in its middle, 440 dp wide grown with
- * the text (withText). While a transcription runs, the model in use and the one it loaded, if
- * another was chosen since, keep their Delete dimmed: the second is mapped under the transcription
- * (Models.delete), the first will be the next one's. The toast is shown here while this is up, over
- * the screen's.
+ * choices, Automatic first where they divide the languages between them (automatic), the one chosen
+ * what new transcriptions use, each with its accuracy in those languages and its speed here, and a
+ * menu of its details and its Delete; on a model's row, what the core offers for it (the NPU's
+ * edition, a newer build) and how it goes once asked for, and over the list Update all where two or
+ * more have newer files, or the figure of the job of them (PKT-69); a download under way with Stop,
+ * or one that stopped with Delete; a model file of the person's own; Add a model…, setup's ranked
+ * list on a page of its own (AddModel); the speaker models; and what they all take, with the room
+ * left. Android shows what the app keeps no one but as one number in its settings, and only
+ * clearing all the app's storage would free it, the recent list with it. In a window of Material's
+ * compact width (compact: under 600 dp, a phone's as the screen's root measures it, MainActivity),
+ * Android's sheet from the screen's foot, where the thumb is, closed by back, a swipe or a tap
+ * outside; in a wider one, a dialog in its middle, 440 dp wide grown with the text (withText).
+ * While a transcription runs, the model in use and the one it loaded, if another was chosen since,
+ * keep their Delete dimmed: the second is mapped under the transcription (Models.delete), the first
+ * will be the next one's. The toast is shown here while this is up, over the screen's.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -172,6 +175,8 @@ fun Manage(
     rank: (List<String>) -> List<Ranked> = { emptyList() },
     /** What Manage models was asked to download, in order (Downloads.job). */
     job: Queue = Queue(),
+    /** The model in use is for every recording (Models.alone). */
+    alone: Boolean = false,
 ) {
     val p = pk
     val res = LocalResources.current
@@ -188,8 +193,23 @@ fun Manage(
     var editing by rememberSaveable { mutableStateOf(false) }
     val langs = Models.languages.ifEmpty { listOf("en") }
     val ranked = remember(langs, offers, rank) { rank(langs) }
+    val auto = automatic(offers, model)
+    val onAuto = own == null && !alone && auto?.general?.name == model
     val ownBytes = remember(own) { own?.length() ?: 0L }
     val rows = buildList {
+        if (auto != null)
+            add(
+                Row(
+                    "auto:",
+                    res.getString(R.string.models_auto),
+                    note =
+                        res.getString(R.string.models_auto_on) +
+                            "\n" +
+                            Models.automaticLine(res, auto, langs, offers),
+                    on = onAuto,
+                    choose = { a.use(null) },
+                )
+            )
         for (r in ranked) {
             val o = offers.find { it.name == r.name } ?: continue
             // the row's name is the full one, the model menu's; a sentence's the short
@@ -250,7 +270,7 @@ fun Manage(
                             sizeOf(res, o.taken),
                             ranked = r,
                             offer = o,
-                            on = inUse,
+                            on = inUse && !onAuto,
                             choose = { a.use(o) },
                             ask = ask(res, offers, model, o, inUse, o.name),
                             delete = { a.delete(o) },
@@ -903,13 +923,14 @@ private fun used(res: Resources, total: Long, free: Long): String =
 /**
  * Add a model, from Manage models, a page of its own, from which the system's back returns there
  * (the 1.0 review's; iOS pushes it inside its sheet): setup's list, ranked by the core for the
- * person's languages, of the models not on the phone, as choices, the recommended one chosen where
- * it isn't here yet, with How do I select a model? under them (RankHelp); Download, which returns
- * to Manage models, where the new model shows how its download goes and is then the one in use; and
- * a model file of one's own. The models already here are Manage models' list, the page before this:
- * listed here too, under the choices, they put Download a screen's scroll under the cards on a
- * first run's phone, nano here and four to add (the S24's 749 dp window, the Robolectric shot
- * add-model, 2026-12-21). With every model here, one line says so.
+ * person's languages, of the models not on the phone that take one of them (Ranked.takes), as
+ * choices, the one chosen to begin with one that would take a language's recordings from the model
+ * in use (besides), else the recommended one, else the first, with How do I select a model? under
+ * them (RankHelp) and a model file of one's own; and Download, in sight whatever the list's length
+ * (Footed), which returns to Manage models, where the new model shows how its download goes and is
+ * then the one in use, or takes its language's recordings from the one that stays (Downloads). The
+ * models already here are Manage models' list, the page before this. With every model here, one
+ * line says so, and with every model for their languages here, another.
  */
 @Composable
 fun AddModel(
@@ -920,6 +941,8 @@ fun AddModel(
     onOwnFile: () -> Unit,
     /** The catalog ranked for languages (Models.ranked). */
     rank: (List<String>) -> List<Ranked>,
+    /** The models that take a language's recordings from the one in use (Models.besides). */
+    besides: List<Beside> = emptyList(),
 ) {
     val p = pk
     val res = LocalResources.current
@@ -927,109 +950,25 @@ fun AddModel(
     val langs = Models.languages.ifEmpty { listOf("en") }
     val list = remember(langs, offers, rank) { rank(langs) }
     val offer = { r: Ranked -> offers.find { it.name == r.name } }
-    val missing = list.filter { offer(it)?.have == false }
+    val absent = list.filter { offer(it)?.have == false }
+    val missing = absent.filter { it.takes }
     var choice by rememberSaveable(langs) { mutableStateOf("") }
     var editing by rememberSaveable { mutableStateOf(false) }
     var helping by rememberSaveable { mutableStateOf(false) }
-    // chosen to begin with: the recommended one, else the first that takes
-    // one of the person's languages; none where every model that does is
-    // here already, which a line says, Download waiting for a choice (it
-    // had chosen Parakeet v2 for Russian, which it lacks)
-    val takes = { r: Ranked -> r.dots.any { it.second != null } }
-    val none = missing.none(takes)
+    // none where every model for their languages is here already, which a line
+    // says, Download waiting for a change of languages
     val pick =
         missing.find { it.name == choice }
+            ?: missing.find { r -> r.beside != null && besides.any { it.name == r.name } }
             ?: missing.find { it.recommended }
-            ?: missing.firstOrNull(takes)
+            ?: missing.firstOrNull()
+    val pair = list.any { it.beside != null }
     val title = stringResource(R.string.add_title)
     BoxWithConstraints(Modifier.fillMaxSize().semantics { paneTitle = title }) {
-        val edge = if (maxWidth < 600.dp) 16.dp else 40.dp
-        Column(
-            Modifier.fillMaxSize()
-                .scrolls()
-                .padding(start = edge, end = edge, top = Space.space2, bottom = Space.space4)
-                .widthIn(max = 640.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(
-                    Icons.back,
-                    stringResource(R.string.back),
-                    onBack,
-                    Modifier.hang(start = inkInset(4f)),
-                    kind = Kind.Ghost,
-                )
-                SheetTitle(title, Modifier.padding(start = 8.dp))
-            }
-            // every model this build offers here already: a line says so,
-            // where the languages line has its words, and the way to a file
-            // of one's own 16 under it, ink to ink (the shot add-model-all)
-            if (missing.isEmpty()) {
-                Text(
-                    stringResource(
-                        Editions.kind(
-                            context,
-                            R.string.add_all_here_phone,
-                            R.string.add_all_here_tablet,
-                            R.string.add_all_here_computer,
-                        )
-                    ),
-                    style = Type.small,
-                    color = p.inkMuted,
-                    modifier = Modifier.padding(top = 16.dp),
-                )
-                LinkButton(
-                    stringResource(R.string.models_open_file),
-                    onOwnFile,
-                    Modifier.padding(top = 9.dp),
-                )
-                return@Column
-            }
-            // 16, and the 2 the line takes back over its letters
-            Box(Modifier.padding(top = 18.dp)) {
-                LanguagesLine(stringResource(R.string.add_ranked, listOfLanguages(res, langs))) {
-                    editing = true
-                }
-            }
-            // the cards' own note, 16 over them from its letters, the
-            // languages' part's 24 over it
-            if (none)
-                Text(
-                    stringResource(
-                        Editions.kind(
-                            context,
-                            R.string.add_have_langs_phone,
-                            R.string.add_have_langs_tablet,
-                            R.string.add_have_langs_computer,
-                        ),
-                        listOfLanguages(res, langs),
-                    ),
-                    style = Type.small,
-                    color = p.inkMuted,
-                    modifier = Modifier.padding(bottom = 13.dp),
-                )
-            Column(
-                // the languages line a part of its own, 24 over the cards; the
-                // cards 8 apart (space-2), the button 24 under the link under
-                // them and its own link 16 under it
-                Modifier.selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(Space.space2),
-            ) {
-                for (r in missing) {
-                    val o = offer(r) ?: continue
-                    ModelChoice(
-                        o,
-                        on = r.name == pick?.name,
-                        details = true,
-                        onTap = { choice = r.name },
-                    ) {
-                        RankLine(r)
-                    }
-                }
-            }
-            // 16 under the cards, less the link's line over its letters
-            RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
-            // Download, waiting for a choice where none is made (none), 24
-            // under the link's ink, less the link's line under its letters
+        val narrow = maxWidth < 600.dp
+        val edge = if (narrow) 16.dp else 40.dp
+        val foot: @Composable ColumnScope.() -> Unit = {
+            // Download, waiting where there is none to choose
             val o = pick?.let(offer)
             PkButton(
                 when {
@@ -1042,18 +981,109 @@ fun AddModel(
                     else -> stringResource(R.string.setup_download, sizeOf(res, o.bytes))
                 },
                 { if (o != null) onDownload(o) },
-                Modifier.fillMaxWidth().padding(top = 21.dp),
+                Modifier.padding(horizontal = edge)
+                    .padding(top = Space.space3, bottom = Space.space4)
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth(),
                 kind = Kind.Primary,
                 large = true,
                 enabled = o != null && download == null,
                 leading = Icons.download,
             )
-            LinkButton(
-                stringResource(R.string.models_open_file),
-                onOwnFile,
-                // 16 less the link's line over its letters: 17.5 under the button
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 13.dp),
-            )
+        }
+        Footed(fill = narrow, foot = if (absent.isEmpty()) null else foot) {
+            Column(
+                // the last link 24 over the button, 16 of them the foot's
+                Modifier.padding(horizontal = edge)
+                    .padding(top = Space.space2, bottom = Space.space2)
+                    .widthIn(max = 640.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconBtn(
+                        Icons.back,
+                        stringResource(R.string.back),
+                        onBack,
+                        Modifier.hang(start = inkInset(4f)),
+                        kind = Kind.Ghost,
+                    )
+                    SheetTitle(title, Modifier.padding(start = 8.dp))
+                }
+                // every model this build offers here already: a line says so,
+                // where the languages line has its words, and the way to a file
+                // of one's own 16 under it, ink to ink (the shot add-model-all)
+                if (absent.isEmpty()) {
+                    Text(
+                        stringResource(
+                            Editions.kind(
+                                context,
+                                R.string.add_all_here_phone,
+                                R.string.add_all_here_tablet,
+                                R.string.add_all_here_computer,
+                            )
+                        ),
+                        style = Type.small,
+                        color = p.inkMuted,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    LinkButton(
+                        stringResource(R.string.models_open_file),
+                        onOwnFile,
+                        Modifier.padding(top = 9.dp),
+                    )
+                    return@Column
+                }
+                // 16, and the 2 the line takes back over its letters
+                Box(Modifier.padding(top = 18.dp)) {
+                    LanguagesLine(
+                        stringResource(R.string.add_ranked, listOfLanguages(res, langs))
+                    ) {
+                        editing = true
+                    }
+                }
+                // in the cards' place, the languages' part's 24 over it
+                if (missing.isEmpty())
+                    Text(
+                        stringResource(
+                            Editions.kind(
+                                context,
+                                R.string.add_have_langs_phone,
+                                R.string.add_have_langs_tablet,
+                                R.string.add_have_langs_computer,
+                            ),
+                            listOfLanguages(res, langs),
+                        ),
+                        style = Type.small,
+                        color = p.inkMuted,
+                    )
+                else {
+                    Column(
+                        // the languages line a part of its own, 24 over the
+                        // cards; the cards 8 apart (space-2)
+                        Modifier.selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(Space.space2),
+                    ) {
+                        for (r in missing) {
+                            val o = offer(r) ?: continue
+                            ModelChoice(
+                                o,
+                                on = r.name == pick?.name,
+                                details = true,
+                                onTap = { choice = r.name },
+                            ) {
+                                RankLine(r, pair = pair)
+                            }
+                        }
+                    }
+                    // 16 under the cards, less the link's line over its letters
+                    RankHelpLink({ helping = true }, Modifier.padding(top = 13.dp))
+                }
+                // 16 under the words over it, ink to ink, as setup's
+                LinkButton(
+                    stringResource(R.string.models_open_file),
+                    onOwnFile,
+                    Modifier.padding(top = 10.dp),
+                )
+            }
         }
     }
     if (editing)

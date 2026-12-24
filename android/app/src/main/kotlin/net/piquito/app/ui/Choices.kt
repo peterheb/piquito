@@ -253,17 +253,19 @@ fun byLine(o: Offer): AnnotatedString {
  * it has no rate there); those it lacks together ("Lacks Chinese"); its speed here in bolts, where
  * it is offered for one of them, since a model that transcribes none of them is no choice for them
  * however fast; and the Recommended tag at the end, with why it is the one under the line where the
- * line does not say it already.
+ * line does not say it already. A model recommended beside that one has the tag too
+ * (Ranked.beside), and in a list with one (pair) neither says why: no reason is the general model's
+ * alone.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RankLine(r: Ranked, tag: Boolean = true) {
+fun RankLine(r: Ranked, tag: Boolean = true, pair: Boolean = false) {
     val p = pk
     val context = LocalContext.current
     val res = LocalResources.current
     val words = Type.small.copy(fontSize = 14.sp)
-    val tagged = tag && r.recommended
-    val why = if (tagged) whyLine(context, r, inList = true) else ""
+    val tagged = tag && (r.recommended || r.beside != null)
+    val why = if (tagged && !pair) whyLine(context, r, inList = true) else ""
     Column {
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -278,8 +280,10 @@ fun RankLine(r: Ranked, tag: Boolean = true) {
                 )
             for ((lang, n) in r.dots) {
                 if (n == null || lang in r.only) continue
-                val name = Redo.name(lang)
-                val said = if (n > 0) stringResource(R.string.models_accuracy_in, name, n) else name
+                val name = Redo.label(lang)
+                val said =
+                    if (n > 0) stringResource(R.string.models_accuracy_in, Redo.name(lang), n)
+                    else name
                 Row(
                     Modifier.clearAndSetSemantics { contentDescription = said },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -601,7 +605,7 @@ private fun DetailsRows(
         Spacer(Modifier.height(Space.space2))
         row(stringResource(R.string.details_languages)) {
             Text(
-                listOfLanguages(res, o.languages.sortedBy { Redo.name(it) }),
+                listOfLanguages(res, o.languages.sortedWith(Redo.byLabel())),
                 style = value,
                 color = p.inkMuted,
             )
@@ -708,15 +712,17 @@ fun TwoWay(
     val density = LocalDensity.current
     // the least a half takes with its longest word whole: the word, Material's 12 of padding each
     // side, and the check (18) and its 8 that the chosen half shows
-    val need =
+    val (need, whole) =
         remember(first, second, density) {
-            listOf(first, second)
-                .flatMap { it.split(' ', '\u00A0') }
-                .maxOf { measurer.measure(it, Type.ui, softWrap = false).size.width } +
-                with(density) { (2 * 12 + 18 + 8 + 2).dp.roundToPx() }
+            fun half(words: List<String>) =
+                words.maxOf { measurer.measure(it, Type.ui, softWrap = false).size.width } +
+                    with(density) { (2 * 12 + 18 + 8 + 2).dp.roundToPx() }
+            val both = listOf(first, second)
+            half(both.flatMap { it.split(' ', '\u00A0') }) to half(both)
         }
     // stacked by the width it is given, measured once laid out (Transcribe again sizes its
-    // Verbatim | Clean to its words, IntrinsicSize.Max, which a BoxWithConstraints can't answer)
+    // Verbatim | Clean to its words, by its intrinsic width, which a BoxWithConstraints can't
+    // answer)
     var stacked by remember { mutableStateOf(false) }
     Layout(
         content = {
@@ -772,15 +778,15 @@ fun TwoWay(
             }
         },
         modifier.fillMaxWidth().onSizeChanged { stacked = it.width / 2 < need },
-        remember(need) { WideEnough(2 * need) },
+        remember(whole) { WideEnough(2 * whole) },
     )
 }
 
 /**
  * TwoWay's one child, laid out as given, which says it is at least least wide: Transcribe again
- * sizes its Verbatim | Clean to its words (IntrinsicSize.Max), and Material's answer, the check
- * beside the chosen half's words alone, left the other half too narrow for its own and the switch
- * stacked at the default text size.
+ * sizes its Verbatim | Clean to its words, each on one line (Named), and Material's answer, the
+ * check beside the chosen half's words alone, left the other half too narrow for its own and the
+ * switch stacked at the default text size.
  */
 private class WideEnough(val least: Int) : MeasurePolicy {
     override fun MeasureScope.measure(

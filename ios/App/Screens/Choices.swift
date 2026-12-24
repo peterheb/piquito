@@ -132,13 +132,18 @@ func byLine(_ v: ModelView) -> AttributedString {
 /// for one of them, since a model that transcribes none of them is no
 /// choice for them however fast; and the Recommended tag at the end, with
 /// why it is the one under the line where the line does not say it already.
+///
+/// Recommended too on a model of one language beside the recommended one
+/// (Ranked.beside); of two together (paired) the line says no why, which
+/// holds of one alone.
 struct RankLine: View {
     let r: Ranked
     var tag = true
+    var paired = false
 
     var body: some View {
-        let tagged = tag && r.recommended
-        let why = tagged ? whyLine(r, inList: true) : ""
+        let tagged = tag && (r.recommended || r.beside != nil)
+        let why = tagged && r.recommended && !paired ? whyLine(r, inList: true) : ""
         VStack(alignment: .leading, spacing: Space.space1) {
             RowFlow(spacing: 12, lines: 4) {
                 if !r.only.isEmpty {
@@ -150,13 +155,13 @@ struct RankLine: View {
                     d in
                     HStack(spacing: 6) {
                         if let n = d.n, n > 0 { Meter(n: n) }
-                        Text(languageName(d.language))
+                        Text(languageLabel(d.language))
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
                         (d.n ?? 0) > 0
                             ? L("models_accuracy_in", languageName(d.language), d.n ?? 0)
-                            : languageName(d.language))
+                            : languageLabel(d.language))
                 }
                 if !r.lacks.isEmpty {
                     Text(L("models_lacks", languageList(r.lacks)))
@@ -385,8 +390,7 @@ struct ModelDetails: View {
                 (
                     L("details_languages"),
                     .text(
-                        ListFormatter.localizedString(
-                            byJoining: o.entry.languages.map(languageName).sorted()))
+                        listed(o.entry.languages.map(languageName).sorted()))
                 )
             ]
             + (o.entry.released.isEmpty
@@ -403,14 +407,16 @@ struct ModelDetails: View {
         VStack(alignment: .leading, spacing: 0) {
             Rectangle().fill(Pk.sunk).frame(height: 1).padding(.bottom, Space.space2)
             if beside {
-                Grid(
-                    alignment: .leadingFirstTextBaseline, horizontalSpacing: Space.space2,
-                    verticalSpacing: Space.space1
-                ) {
+                // not a Grid: iOS 27's gave the values half the width, where the
+                // languages wrapped early, and came out a row shorter than it
+                // drew, the last row over the card's edge (the iPhone 16e)
+                VStack(alignment: .leading, spacing: Space.space1) {
                     ForEach(rows, id: \.0) { k, v in
-                        GridRow {
+                        HStack(alignment: .firstTextBaseline, spacing: Space.space2) {
                             label(k).fixedSize()
-                            value(v)
+                                .frame(
+                                    width: labelWidth == 0 ? nil : labelWidth, alignment: .leading)
+                            value(v).frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
                 }
@@ -477,12 +483,17 @@ struct ModelDetails: View {
     /// "2026-12-07" as the person's calendar says a day, "December 7, 2026";
     /// a month alone as a month.
     private func released(_ s: String) -> String {
+        let here = AppLanguage.shared.locale
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"
-        if let d = f.date(from: s) { return d.formatted(date: .long, time: .omitted) }
+        if let d = f.date(from: s) {
+            return d.formatted(Date.FormatStyle(date: .long, time: .omitted, locale: here))
+        }
         f.dateFormat = "yyyy-MM"
-        if let d = f.date(from: s) { return d.formatted(.dateTime.month(.wide).year()) }
+        if let d = f.date(from: s) {
+            return d.formatted(.dateTime.month(.wide).year().locale(here))
+        }
         return s
     }
 }

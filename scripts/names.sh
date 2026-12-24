@@ -8,8 +8,10 @@
 #
 # TypeScript's checker reads ui/*.js together, as the window runs them: one
 # global scope, app.js loading the others (loadScript), with the browser's
-# own names (lib dom). Of all it reports, only a name it can't find fails
-# the check, TS2304 and TS2552 ("did you mean"). Its type complaints about
+# own names (lib dom). Of all it reports, two things fail the check: a name
+# it can't find, TS2304 and TS2552 ("did you mean"), and one declared twice,
+# TS2451 and TS2300, with which the window starts nothing at all (a second
+# `const named` in app.js, 2026-12-23). Its type complaints about
 # plain JavaScript (175 on 1.0.0's app.js, none of them a fault) are left
 # alone. scripts/fmt.sh --check runs it.
 set -u
@@ -23,7 +25,7 @@ if ! command -v npx >/dev/null; then
 fi
 out=$(npx --yes -p $TYPESCRIPT tsc --allowJs --checkJs --noEmit --target es2022 \
   --lib dom,dom.iterable,es2023 --skipLibCheck ui/*.js 2>&1)
-missing=$(printf '%s\n' "$out" | grep -E 'error TS(2304|2552):')
+missing=$(printf '%s\n' "$out" | grep -E 'error TS(2304|2552|2451|2300):')
 if [ -n "$missing" ]; then
   printf '%s\n' "$missing"
   exit 1

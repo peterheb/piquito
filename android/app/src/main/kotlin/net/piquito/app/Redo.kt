@@ -1,5 +1,7 @@
 package net.piquito.app
 
+import android.os.LocaleList
+import java.text.Collator
 import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
@@ -155,7 +157,7 @@ object Redo {
 
     /** The languages the catalog's models write, by their names (app.js, redoLangs). */
     fun languages(all: List<Offer>): List<String> =
-        all.flatMap { it.languages }.distinct().sortedBy { name(it) }
+        all.flatMap { it.languages }.distinct().sortedWith(byLabel())
 
     /**
      * The language the sheet starts on: the transcript's, else the system's, else English, of those
@@ -166,7 +168,31 @@ object Redo {
         return listOf(said, Locale.getDefault().language, "en").firstOrNull { it in langs } ?: "en"
     }
 
-    /** A language's name in English, the screen's language (app.js, langName; Setup.kt). */
+    /**
+     * The screen's language: the first of the system's (or the app's own, where its person chose
+     * one in Settings) that the app has words in, English and each res/values-*'s
+     * (BuildConfig.LANGUAGES), as Android picks its strings; English where none is.
+     */
+    fun screen(): Locale {
+        val have = BuildConfig.LANGUAGES.split(',').map { Locale.forLanguageTag(it).language }
+        val list = LocaleList.getDefault()
+        return (0 until list.size()).map { list[it] }.firstOrNull { it.language in have }
+            ?: Locale.ENGLISH
+    }
+
+    /**
+     * A language's name in the screen's language: [name] as a sentence has it (French's
+     * "allemand"), [label] as a menu, a chip or a row has it, on its own, its first letter a
+     * capital ("Allemand"). English's are the same (app.js, langName and langLabel).
+     */
     fun name(code: String): String =
-        Locale.forLanguageTag(code).getDisplayLanguage(Locale.ENGLISH).ifEmpty { code }
+        Locale.forLanguageTag(code).getDisplayLanguage(screen()).ifEmpty { code }
+
+    fun label(code: String): String = name(code).replaceFirstChar { it.titlecase(screen()) }
+
+    /** Languages in the order the screen's language sorts their labels. */
+    fun byLabel(): Comparator<String> {
+        val c = Collator.getInstance(screen())
+        return Comparator { a, b -> c.compare(label(a), label(b)) }
+    }
 }

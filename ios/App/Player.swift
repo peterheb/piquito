@@ -113,6 +113,8 @@ final class Player {
             player.pause()
             playing = false
         } else {
+            // set again, since About's bird sings in another (Chirp)
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
             try? AVAudioSession.sharedInstance().setActive(true)
             player.playImmediately(atRate: Float(speed))
             playing = true

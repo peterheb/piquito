@@ -39,6 +39,10 @@ char *pkapp_copy_of(uint64_t bytes, const char *sha);
 /* The models' credits, for About's Models: [{"name", "task", "by", "license",
  * "license_url", "source", and "changes" and "notice" where it has them}] */
 char *pkapp_credits(void);
+
+/* What About's bird sings when it is tapped, as a WAV file's bytes, *len of
+   them; the core keeps them, so they are not to be freed. */
+const uint8_t *pkapp_chirp(size_t *len);
 /* Once a launch, off the main thread: records for files from before 0.9.6,
  * swaps cut short finished, then the speed probe's answer, read back or
  * measured */
@@ -83,15 +87,18 @@ char *pkapp_use_ane(uint64_t handle, const char *path, const char *device);
  * model that takes one (Transcribe again); clean asks a model that writes
  * both ways for a clean transcript. */
 char *pkapp_transcribe(uint64_t handle, uint64_t diar, const char *path, const char *name,
-                       const char *voices, const char *language, bool clean, void *ctx,
+                       const char *voices, const char *language, const char *others, bool clean,
+                       void *ctx,
                        void (*audio)(void *ctx, double seconds, double fps, const uint8_t *peaks, size_t n),
                        void (*update)(void *ctx, double done, const char *segments));
 void pkapp_stop(void);
 void pkapp_quiet(void);
 
 /* {"text"}: a Transcript as txt, md, srt, vtt or json, with each turn's
- * speaker where speakers */
-char *pkapp_format(const char *transcript, const char *ext, const char *name, bool times, bool speakers);
+ * speaker where speakers; called, a JSON array: what the screen calls the
+ * speakers without names, "Other" first and then speaker n at n */
+char *pkapp_format(const char *transcript, const char *ext, const char *name, bool times, bool speakers,
+                   const char *called);
 
 /* The speaker models this build offers, a set: {"offer": {"name",
  * "license", "file", "bytes", "parts": [{"file", "bytes", "url"}], "kept",

@@ -13,16 +13,29 @@ const listen = T.event.listen;
 
 const $ = (id) => document.getElementById(id);
 
-/* The window's words: ui/locales/en.json, which main.rs hands over as
-   PK_STRINGS before this script runs (src-tauri/src/strings.rs). t fills a
-   key's {name}s from args; a key of plural forms picks one by args.n. The
-   page's own words go in by their data-t attributes (localize). */
-const WORDS = window.PK_STRINGS || {};
-const LANG = document.documentElement.lang || "en";
+/* The window's words: ui/locales/en.json with the system's language's
+   translation over it, which main.rs hands over as PK_STRINGS, and that
+   language as PK_LANG, before this script runs (src-tauri/src/strings.rs).
+   t fills a key's {name}s from args; a key of plural forms is several,
+   key_one, key_other and the language's others (key_few), of which args.n
+   picks one. The page's own words go in by their data-t attributes
+   (localize). Where Select language chose another in this run, the page has
+   loaded itself again, and that language's are in CHOSEN (chooseLanguage). */
+const CHOSEN = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem("pk-language"));
+  } catch {
+    return null;
+  }
+})();
+const WORDS = CHOSEN?.words || window.PK_STRINGS || {};
+const LANG = CHOSEN?.lang || window.PK_LANG || "en";
+document.documentElement.lang = LANG;
 const pluralOf = new Intl.PluralRules(LANG);
 function t(key, args = {}) {
   let w = WORDS[key];
-  if (w && typeof w === "object") w = w[pluralOf.select(args.n)] ?? w.other;
+  if (w === undefined && `${key}_other` in WORDS)
+    w = WORDS[`${key}_${pluralOf.select(args.n)}`] ?? WORDS[`${key}_other`];
   if (typeof w !== "string") return key;
   return w.replace(/\{(\w+)\}/g, (m, k) => (k in args ? args[k] : m));
 }
@@ -559,7 +572,9 @@ function offers() {
    kept (prefs.pending_offer, keepOffer), where it is the model the core
    recommends for their languages (st.ranked), not here, and has more
    accuracy units there than the model in use: GigaAM for Russian where
-   Ultra is in use (5 units to 4). A file of the person's own counts as
+   Ultra is in use (5 units to 4); or a model of one of their languages
+   alone, Haas for Japanese, announced for it wherever it is among them. A
+   file of the person's own counts as
    the catalog model it is a copy of (st.model_file_is); one that is no
    catalog model's, or none in use (setup's to choose), is offered
    nothing, and neither is a retired model, whose successor is offered as
@@ -571,19 +586,39 @@ function offers() {
 function moreAccurate() {
   const ranked = st.ranked || [];
   const used = st.model_file ? st.model_file_is : st.model;
-  const rec = ranked.find((r) => r.recommended);
-  if (!used || !rec || rec.name === used || rec.name === st.upgrade)
-    return null;
-  const m = entryOf(rec.name),
-    now = ranked.find((r) => r.name === used);
-  if (!m || m.have || m.partial || !now) return null;
-  if (begun.has(m.name)) return null; // a download of it begun this run
-  const langs = myLangs(),
-    first = langs[0];
-  if (!(m.announced || keptName() === m.name)) return null;
-  if (!(m.announce || []).includes(first)) return null;
+  const now = ranked.find((r) => r.name === used);
+  if (!used || !now) return null;
+  const langs = myLangs();
+  const fits = (r, first) => {
+    const m = entryOf(r.name);
+    return (
+      m &&
+      r.name !== used &&
+      r.name !== st.upgrade &&
+      !m.have &&
+      !m.partial &&
+      !begun.has(m.name) && // a download of it begun this run
+      (m.announced || keptName() === m.name) &&
+      (m.announce || []).includes(first)
+    );
+  };
+  // a model of one of their languages alone, wherever it is among them,
+  // where it takes that language's recordings from the one in use, or it
+  // is their only language: in use in place of one that lacks it, it would
+  // leave the others to no model
+  const own = ranked.find(
+    (r) =>
+      entryOf(r.name)?.languages.length === 1 &&
+      takes(r) &&
+      (langs.length === 1 || besides().some((b) => b.name === r.name)) &&
+      fits(r, entryOf(r.name).languages[0]),
+  );
+  const rec = own || ranked.find((r) => r.recommended);
+  const first = own ? entryOf(own.name).languages[0] : langs[0];
+  if (!rec || !fits(rec, first)) return null;
   const units = (r) => (r.dots.find(([l]) => l === first) || [])[1] || 0;
-  if (units(rec) <= units(now)) return null;
+  if (!own && units(rec) <= units(now)) return null;
+  const m = entryOf(rec.name);
   const also = rec.dots
     .filter(([l, n]) => l !== first && n != null)
     .map(([l]) => langName(l));
@@ -631,7 +666,7 @@ function keepOffer() {
 const begun = new Set();
 /* A model's download begun, from any of the screens that start one */
 async function downloadModel(args) {
-  begun.add(args.name);
+  for (const n of [args.name, ...(args.with || [])]) begun.add(n);
   if (keptName() === args.name) await setPref("pending_offer", null);
   return invoke("download_model", args);
 }
@@ -676,11 +711,24 @@ const live = (f) => f.step === "waiting" || busy(f);
 /* --------------------------------------------------------------- model -- */
 
 const inUse = () => st.catalog.find((m) => m.name === st.model);
-function modelLabel(long) {
+/* The models that take a language's recordings from the catalog model in
+   use (editions::beside: Haas, Japanese from nano), each { language, name,
+   here }: a recording that begins in that language is transcribed by its
+   own model once that is here. None beside a file of the person's own. */
+const besides = () => (st.model_file ? [] : inUse()?.beside || []);
+/* those that do, on this computer: none where the one in use is chosen for
+   every recording (st.alone). With any, the choice is Automatic. */
+const besideHere = () => (st.alone ? [] : besides().filter((b) => b.here));
+const isAutomatic = () => besideHere().length > 0;
+/* The header's, both on Automatic: "Cohere nano + Haas" */
+function modelLabel() {
   if (st.model_file) return ownLabel();
   const m = inUse();
   if (!m) return t("models.choose");
-  return long ? `${labelOf(m)}${DOT}${m.name}` : labelOf(m);
+  return besideHere().reduce(
+    (label, b) => t("models.pair", { label, other: labelOf(entryOf(b.name)) }),
+    labelOf(m),
+  );
 }
 
 /* a catalog model's name and what it transcribes, in the window's words;
@@ -715,13 +763,20 @@ const sizeOf = (bytes) =>
     ? t("models.size_gb", { gb: num(bytes / 1e9, 1) })
     : t("models.size_mb", { mb: num(mb(bytes)) });
 
-/* A download starts with what it already has; its first event follows at once. */
-async function startDownload(m) {
+/* A download starts with what it already has; its first event follows at
+   once. with, the models that come with m in the same download, setup's
+   for a language of its own. */
+async function startDownload(m, withThem = []) {
+  const set = [m, ...withThem];
+  const sum = (f) => set.reduce((n, x) => n + f(x), 0);
+  // of several, one here is what the same download brought before it was
+  // paused or the window closed (download.rs, Job::new)
   dl = {
     name: m.name,
+    with: withThem.map((x) => x.name),
     step: "downloading",
-    got: m.partial,
-    total: m.bytes,
+    got: sum((x) => (x.have ? x.bytes : x.partial)),
+    total: sum((x) => x.bytes),
     speed: 0,
     host: "",
     problem: null,
@@ -730,7 +785,7 @@ async function startDownload(m) {
   };
   render();
   try {
-    await downloadModel({ name: m.name });
+    await downloadModel({ name: m.name, with: dl.with });
   } catch (e) {
     dl = null;
     render();
@@ -750,10 +805,12 @@ async function useOwnFile() {
   }
 }
 
-/* A language's name in English, the window's language */
+/* A language's name in the window's language: langName as a sentence has
+   it (French's "allemand"), langLabel as a menu, a chip or a row has it, on
+   its own, its first letter a capital ("Allemand"). English's are the same. */
 const langNames = (() => {
   try {
-    return new Intl.DisplayNames(["en"], { type: "language" });
+    return new Intl.DisplayNames([LANG, "en"], { type: "language" });
   } catch {
     return null;
   }
@@ -767,22 +824,86 @@ const langName = (c) => {
   if (n && n !== c) return n;
   return typeof WORDS[`lang.${c}`] === "string" ? t(`lang.${c}`) : c;
 };
+const langLabel = (c) => {
+  const n = langName(c);
+  return n.charAt(0).toLocaleUpperCase(LANG) + n.slice(1);
+};
 const ownLang = () => (navigator.language || "en").slice(0, 2).toLowerCase();
 const langsOf = (m) =>
   m.languages
-    .map((c) => ({ c, n: langName(c) }))
-    .sort((a, b) => a.n.localeCompare(b.n));
+    .map((c) => ({ c, n: langLabel(c) }))
+    .sort((a, b) => a.n.localeCompare(b.n, LANG));
+
+/* Automatic, the first choice in the model menu and in Manage models where
+   models here divide the languages between them: the general one, m, that
+   in use, else the catalog's first here, and those that take a
+   language's recordings from it, its; null where none do. Each model is a
+   choice of its own under it, for every recording. Before, the menu had
+   Haas unticked under the general model's tick, "For recordings in
+   Japanese": choosing it looked like turning it on, and sent English
+   recordings to it too (2026-12-23). */
+function automatic() {
+  for (const m of [inUse(), ...st.catalog]) {
+    const its = m && m.have ? (m.beside || []).filter((b) => b.here) : [];
+    if (its.length) return { m, its };
+  }
+  return null;
+}
+/* Which model Automatic uses for which of the person's languages, "English:
+   Cohere nano · Japanese: Haas"; the general one's as the other languages
+   where they are more than three, or none of theirs; and those that neither
+   has: with GigaAM here for Russian, the line had left Russian out, and its
+   recordings go to nano, which lacks it (2026-12-23) */
+function automaticLine({ m, its }) {
+  const line = (langs, label) => {
+    const said = listOf(langs.map(langName));
+    return t("models.auto_lang", {
+      langs: said.charAt(0).toLocaleUpperCase(LANG) + said.slice(1),
+      label,
+    });
+  };
+  const label = labelOf(m),
+    own = its.map((b) => line([b.language], labelOf(entryOf(b.name)))),
+    rest = myLangs().filter(
+      (l) => m.languages.includes(l) && !its.some((b) => b.language === l),
+    ),
+    lacks = myLangs().filter(
+      (l) => !m.languages.includes(l) && !its.some((b) => b.language === l),
+    );
+  return [
+    ...(rest.length && rest.length <= 3
+      ? [line(rest, label), ...own]
+      : [...own, t("models.auto_rest", { label })]),
+    ...(lacks.length
+      ? [t("models.lacks", { langs: listOf(lacks.map(langName)) })]
+      : []),
+  ].join(DOT);
+}
+/* The model of that name in use, for every recording where Automatic is
+   offered in its place; or, "" for the name, Automatic. Says which. */
+async function useModel(name) {
+  const auto = automatic();
+  if (name) await invoke("choose_model", { name, alone: auto ? true : null });
+  else await invoke("choose_model", { name: auto.m.name, alone: false });
+  await refresh();
+  toast(
+    name
+      ? t("models.using", { label: labelOf(entryOf(name)) })
+      : t("models.auto_on"),
+  );
+}
 
 /* The model menu: what the model in use is asked, the models here to
-   choose from, and Manage models. Each model by its full name, its file's
+   choose from, Automatic first where models here divide the languages
+   (automatic), and Manage models. Each model by its full name, its file's
    name its tooltip; the check is the model in use. A retired model in use
    is its successor's row (main.rs, status), and is here. A file of the
    person's own in use is a row of its own, named as the header names it,
    its path under that. */
 function modelMenu(anchor, keys) {
   const using = st.model_file ? st.model_file_is : st.model;
-  const row = (attrs, label, on) =>
-    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${on}" ${attrs}><span>${esc(label)}</span>${on ? ICON.check : ""}</button>`;
+  const row = (attrs, label, on, small = "") =>
+    `<button class="pk-mi" type="button" role="menuitemradio" aria-checked="${on}" ${attrs}><span>${esc(label)}</span>${small ? `<small class="pk-sub">${esc(small)}</small>` : ""}${on ? ICON.check : ""}</button>`;
   const sep = `<div class="pk-menu-sep" aria-hidden="true"></div>`;
   const items = [];
   // the Transcript choice, where the model in use writes both ways (the
@@ -797,13 +918,29 @@ function modelMenu(anchor, keys) {
     );
   }
   // the models here: a menu of what can be chosen now. What each is for,
-  // the others to download and a model file of the person's own are
-  // Manage models' (openManage), where there is room to say so.
+  // which Automatic uses for which language, the others to download and a
+  // model file of the person's own are Manage models' (openManage), where
+  // there is room to say so; here, only that a model is for one language.
+  const auto = automatic();
+  if (auto)
+    items.push(
+      row(
+        'data-auto="1"',
+        t("models.auto"),
+        isAutomatic(),
+        t("models.auto_by"),
+      ),
+    );
+  const isOn = (m) => !st.model_file && !isAutomatic() && st.model === m.name;
   for (const m of st.catalog) {
-    const on = !st.model_file && st.model === m.name;
-    if (m.have || on)
+    if (m.have || isOn(m))
       items.push(
-        row(`data-model="${m.name}" title="${esc(m.name)}"`, fullOf(m), on),
+        row(
+          `data-model="${m.name}" title="${esc(m.name)}"`,
+          fullOf(m),
+          isOn(m),
+          m.languages.length === 1 ? aboutOf(m) : "",
+        ),
       );
   }
   if (st.model_file) {
@@ -840,16 +977,15 @@ function modelMenu(anchor, keys) {
         return openManage(anchor);
       }
       const entry = st.catalog.find((x) => x.name === b.dataset.model);
-      if (!entry || (!st.model_file && st.model === entry.name)) return;
-      if (!entry.have) {
+      if (b.getAttribute("aria-checked") === "true") return;
+      if (!entry && !b.dataset.auto) return;
+      if (entry && !entry.have) {
         closeMenu();
         return startDownload(entry);
       }
       try {
-        await invoke("choose_model", { name: entry.name });
-        await refresh();
+        await useModel(entry ? entry.name : "");
         again();
-        toast(t("models.using", { label: labelOf(entry) }));
       } catch (err) {
         toastErr(err);
       }
@@ -885,6 +1021,11 @@ const myLangs = () => {
    transcript's language's. */
 const rankedFor = (languages) => invoke("ranked", { languages });
 
+/* whether a model of the list takes one of the languages it is ranked for:
+   setup's and Add a model's leave out one that takes none (Haas for an
+   English speaker), which would only be passed over */
+const takes = (r) => r.dots.some(([, n]) => n != null);
+
 /* the languages changed: the lists ranked for them again */
 async function setLangs(list) {
   await setPref("languages", list);
@@ -913,16 +1054,25 @@ const listOf = (xs) => {
     return xs.join(", ");
   }
 };
-/* a list with no "and" in it, for one a count follows: "English, Chinese" */
+/* a list with no "and" in it, for one a count follows: "English, Chinese",
+   with what the language puts between the first two of three. (Intl's own
+   list without one, its "unit", is for "3 ft 7 in": Russian and Japanese
+   have a space in it and no comma.) */
 const listShort = (xs) => {
   try {
-    return new Intl.ListFormat(LANG, { style: "short", type: "unit" }).format(
-      xs,
-    );
+    const [, between] = new Intl.ListFormat(LANG).formatToParts([
+      "1",
+      "2",
+      "3",
+    ]);
+    return xs.join(between.value);
   } catch {
     return xs.join(", ");
   }
 };
+/* what goes between two sentences: a space, but in the languages written
+   without them */
+const GAP = /^(ja|zh|th|lo|km|my)\b/.test(LANG) ? "" : " ";
 
 /* Accuracy in a language as a meter of five units (editions::units): the
    part of a model's gap to the language's most accurate model that the
@@ -978,13 +1128,15 @@ function rankHtml(r) {
     );
   for (const [l, n] of r.dots) {
     if (n == null || only.includes(l)) continue;
-    const name = langName(l);
+    const label = langLabel(l);
     out.push(
       `<span class="pk-dlang">` +
         (n
-          ? meterHtml(n, t("models.accuracy_in", { language: name, n })) +
-            `<span aria-hidden="true">${esc(name)}</span>`
-          : `<span>${esc(name)}</span>`) +
+          ? meterHtml(
+              n,
+              t("models.accuracy_in", { language: langName(l), n }),
+            ) + `<span aria-hidden="true">${esc(label)}</span>`
+          : `<span>${esc(label)}</span>`) +
         `</span>`,
     );
   }
@@ -1029,6 +1181,12 @@ function detailsHtml(m) {
   );
 }
 
+/* A button's words, and the same as its aria-label, for one inside a row's or
+   a card's <label>: WebKit names a button there by the label's text, so
+   VoiceOver read Download as "Parakeet Ultra 580 MB Faster on this Mac"
+   (the accessibility tree on macOS 27.2, 2026-12-23). */
+const btnWords = (words) => `aria-label="${esc(words)}">${esc(words)}</button>`;
+
 /* A model as a card, setup's, Add a model's and Transcribe again's: its
    name, and its download's size or Downloaded; who made it and its
    catalog name; then o.line, or its meter in each language asked for and
@@ -1040,11 +1198,11 @@ function detailsHtml(m) {
 function cardHtml(r, o = {}) {
   const m = entryOf(r.name);
   const id = `${o.group || "rec"}-${m.key}`;
-  const tagged = r.recommended && !o.noTag && o.line == null;
+  const tagged = (r.recommended || r.beside) && !o.noTag && o.line == null;
   const marks = tagged
     ? `<span class="pk-tag">${esc(t("models.recommended"))}</span>`
     : "";
-  const why = tagged ? whyLine(r, true) : "";
+  const why = tagged && !r.beside && !o.pair ? whyLine(r, true) : "";
   // its catalog name in the line's words, in the mono of the files'
   const by = esc(t("models.by", { by: m.by, name: "⁣" })).replace(
     "⁣",
@@ -1068,7 +1226,7 @@ function cardHtml(r, o = {}) {
     (why ? `<span class="pk-whyline">${esc(why)}</span>` : "") +
     `</span>` +
     (o.details
-      ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}">${esc(t("models.details"))}</button>`
+      ? `<button class="pk-linkbtn pk-chev" type="button" data-details="${m.name}" aria-expanded="${!!o.open}" ${btnWords(t("models.details"))}`
       : "") +
     (o.open ? detailsHtml(m) : "") +
     `</${tag}>`
@@ -1084,6 +1242,15 @@ function coversLine(m, langs) {
   return more
     ? t("setup.covers_more", { langs: listShort(mine), n: more })
     : t("setup.covers", { langs: listOf(mine) });
+}
+
+/* and, of two recommended together, the languages neither transcribes,
+   which the general one's card says ("Lacks Russian."): the sentence under
+   the cards has which transcribes what (pairLine), where alone it says this
+   (whyLine) */
+function lacksLine(r) {
+  const lacks = r.dots.filter(([, n]) => n == null).map(([l]) => langName(l));
+  return lacks.length ? GAP + t("setup.lacks", { langs: listOf(lacks) }) : "";
 }
 
 /* Why the recommended model is the one, in a sentence: the languages it
@@ -1109,26 +1276,26 @@ function whyLine(r, inList) {
       // all of them; with Kazakh and English it says it covers both
       return inList && r.dots.every(([l]) => r.only.includes(l))
         ? ""
-        : t(many ? "setup.why_only_many" : "setup.why_only", { langs });
+        : t(many ? "setup.why_only_several" : "setup.why_only", { langs });
     case "runs_well":
       return many
-        ? t("setup.why_runs_well_many", { langs })
+        ? t("setup.why_runs_well_several", { langs })
         : t("setup.why_runs_well");
     case "fastest":
       return many
-        ? t("setup.why_fastest_many", { langs })
+        ? t("setup.why_fastest_several", { langs })
         : t("setup.why_fastest");
     case "accurate":
-      return t(many ? "setup.why_accurate_many" : "setup.why_accurate", {
+      return t(many ? "setup.why_accurate_several" : "setup.why_accurate", {
         langs,
       });
     case "faster":
       return many
-        ? t("setup.why_faster_many", { langs })
+        ? t("setup.why_faster_several", { langs })
         : t("setup.why_faster");
     case "smaller":
       return many
-        ? t("setup.why_smaller_many", { langs })
+        ? t("setup.why_smaller_several", { langs })
         : t("setup.why_smaller");
   }
   return inList ? "" : t("setup.why", { langs });
@@ -1156,7 +1323,7 @@ function langsHtml(where, lead) {
     langs
       .map(
         (l) =>
-          `<span class="pk-langchip">${esc(langName(l))}` +
+          `<span class="pk-langchip">${esc(langLabel(l))}` +
           (langs.length > 1
             ? `<button class="pk-langchip-x" type="button" data-drop-lang="${l}" aria-label="${esc(t("models.drop_lang", { language: langName(l) }))}">${ICON.x}</button>`
             : "") +
@@ -1236,7 +1403,8 @@ function addLangMenu(anchor, keys) {
 
 /* Add a model's download, in Manage models' list: its row says how far it
    has got, and once it is in it is the model in use, the one before kept
-   on this computer. */
+   on this computer; or takes its language's recordings from the one in
+   use (besides). */
 let pickDl = null; // { name, step, got, total }
 
 async function addModel(name) {
@@ -1260,14 +1428,27 @@ async function pickDownload(s) {
   if (s.step === "done") {
     const { name } = pickDl;
     pickDl = null;
+    // one that takes a language's recordings from the model in use leaves
+    // that in use
+    const its = besides().filter((b) => b.name === name);
     try {
-      await invoke("choose_model", { name });
+      if (!its.length) await invoke("choose_model", { name });
+      // and is for Automatic, where that one was for every recording
+      else if (st.alone)
+        await invoke("choose_model", { name: st.model, alone: false });
     } catch (e) {
       toastErr(e);
     }
     await refresh();
     if (!$("manage").hidden) renderManage();
     const m = entryOf(name);
+    if (its.length)
+      return toast(
+        t("models.ready_for", {
+          label: labelOf(m),
+          lang: listOf(its.map((b) => langName(b.language))),
+        }),
+      );
     toast(t("models.ready", { label: m ? labelOf(m) : name }));
     return;
   }
@@ -1280,7 +1461,8 @@ async function pickDownload(s) {
 
 /* Manage models, in every edition's model menu (the approved review's):
    the person's languages; the models on this computer as one list of
-   choices, the chosen one the model new transcriptions use, each with its
+   choices, Automatic first where they divide the languages (automatic),
+   the chosen one what new transcriptions use, each model with its
    size, its meter in their languages and its speed here (rankHtml) and a
    ⋯ menu of Details and Delete…,
    and a file of the person's own in use; under them what this build
@@ -1359,14 +1541,15 @@ function renderManage() {
   if (add) return renderAdd();
   const ranked = st.ranked || [];
   let used = 0;
-  // the models here, in the ranked order, the one Add a model is
-  // downloading among them
+  // Automatic, where models here divide the languages, and the models here,
+  // in the ranked order, the one Add a model is downloading among them
+  const auto = automatic();
   const rows = ranked
     .map((r) => ({ r, m: entryOf(r.name) }))
     .filter(({ m }) => m && (m.have || (pickDl && pickDl.name === m.name)))
     .map(({ r, m }) => {
       const d = pickDl && pickDl.name === m.name ? pickDl : null;
-      const on = !d && !st.model_file && st.model === m.name;
+      const on = !d && !st.model_file && !isAutomatic() && st.model === m.name;
       const id = `here-${m.key}`;
       if (!d) used += m.bytes;
       const pct = d ? Math.floor((100 * d.got) / (d.total || 1)) : 0;
@@ -1387,9 +1570,9 @@ function renderManage() {
         : rankHtml(r);
       const acts = d
         ? (d.step === "failed"
-            ? `<button class="pk-btn" type="button" data-pick-retry="1">${esc(t("download.try_again"))}</button>`
+            ? `<button class="pk-btn" type="button" data-pick-retry="1" ${btnWords(t("download.try_again"))}`
             : "") +
-          `<button class="pk-btn" type="button" data-pick-cancel="1">${esc(t("download.cancel"))}</button>`
+          `<button class="pk-btn" type="button" data-pick-cancel="1" ${btnWords(t("download.cancel"))}`
         : moreBtn(m.name, fullOf(m));
       return (
         `<li><label class="pk-mrow${on ? " is-on" : ""}">` +
@@ -1403,6 +1586,13 @@ function renderManage() {
         `</label></li>`
       );
     });
+  if (auto)
+    rows.unshift(
+      `<li><label class="pk-mrow${isAutomatic() ? " is-on" : ""}">` +
+        `<input type="radio" name="here" value="auto"${isAutomatic() ? " checked" : ""} aria-describedby="here-auto">` +
+        `<span class="pk-name">${esc(t("models.auto"))}</span><span class="pk-stamp"></span><span class="pk-mrow-acts"></span>` +
+        `<span class="pk-mrow-sub pk-small" id="here-auto"><span>${esc(t("models.auto_on"))}<br>${esc(automaticLine(auto))}</span></span></label></li>`,
+    );
   // a file of the person's own, in use: named as the header names it, its
   // path under that; another chosen lets it go (main.rs, choose_model)
   if (st.model_file)
@@ -1473,9 +1663,7 @@ function renderManage() {
       ? `<ul class="pk-mlist" role="radiogroup" aria-labelledby="here-label">${rows.join("")}</ul>`
       : `<p class="pk-small">${esc(t("manage.none"))}</p>`) +
     `<button class="pk-btn pk-btn-ghost pk-add" type="button" data-add="1">${ICON.plus}<span>${esc(t("manage.add"))}</span></button>` +
-    (spk.length
-      ? `<h3 class="pk-gl">${esc(t("manage.speakers_group"))}</h3><ul class="pk-mlist">${spk.join("")}</ul>`
-      : "");
+    (spk.length ? `<ul class="pk-mlist">${spk.join("")}</ul>` : "");
   // under the list: what they come to, and where they are, about 620 MB
   // each and the files the CLI takes with -m (in the model menu until
   // then, "not worthy of being a menu item"); not in the Store edition,
@@ -1502,25 +1690,35 @@ function renderManage() {
    With nothing left to add, one line says so. */
 function renderAdd() {
   const ranked = (st.ranked || []).filter((r) => entryOf(r.name));
-  const notHere = ranked.filter((r) => !entryOf(r.name).have);
-  // chosen to begin with: the recommended one, else the first that takes
-  // one of the person's languages; none where every model that does is
-  // here already, which a line says, Download waiting for a choice (it
-  // had chosen Parakeet v2 for Russian, which it lacks)
-  const takes = (r) => r.dots.some(([, n]) => n != null);
-  const none = !notHere.some(takes);
+  const all = ranked.filter((r) => !entryOf(r.name).have);
+  const notHere = all.filter(takes);
+  // chosen to begin with: one that would take a language's recordings from
+  // the model in use, else the recommended one, else the first; where
+  // every model for their languages is here already, a line says so,
+  // Download waiting for a change of languages
+  const none = !notHere.length;
+  const mate = (r) => r.beside && besides().some((b) => b.name === r.name);
   // a choice lasts until the languages change, as Android's does: one
   // made for Russian stayed chosen, and Download stayed on, under a line
   // saying every model for the new languages was here
   const langs = myLangs().join(",");
   if (langs !== addLangs || !notHere.some((r) => r.name === addPick))
-    addPick = (notHere.find((r) => r.recommended) || notHere.find(takes) || {})
-      .name;
+    addPick = (
+      notHere.find(mate) ||
+      notHere.find((r) => r.recommended) ||
+      notHere[0] ||
+      {}
+    ).name;
   addLangs = langs;
   const card = (r, o) =>
-    cardHtml(r, { ...o, details: true, open: manageOpen.has(r.name) });
+    cardHtml(r, {
+      ...o,
+      details: true,
+      open: manageOpen.has(r.name),
+      pair: ranked.some((x) => x.beside),
+    });
   // every model this build offers already here: one line says so
-  if (!notHere.length) {
+  if (!all.length) {
     $("manage-body").innerHTML =
       `<p class="pk-small pk-all-here">${esc(t("manage.add_all_here"))}</p>`;
     $("manage-foot").innerHTML =
@@ -1532,13 +1730,12 @@ function renderAdd() {
     langsHtml("add", "manage.ranked_for") +
     (none
       ? `<p class="pk-small pk-add-none">${esc(t("manage.add_have_langs", { langs: listOf(myLangs().map(langName)) }))}</p>`
-      : "") +
-    `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
-    notHere
-      .map((r) => card(r, { group: "add", on: r.name === addPick }))
-      .join("") +
-    `</div>` +
-    rankHelpHtml();
+      : `<div class="pk-cards" role="radiogroup" aria-label="${esc(t("manage.add_title"))}">` +
+        notHere
+          .map((r) => card(r, { group: "add", on: r.name === addPick }))
+          .join("") +
+        `</div>` +
+        rankHelpHtml());
   const m = entryOf(addPick);
   const busy = !!pickDl || !!dl;
   const goWords = !m
@@ -1651,7 +1848,7 @@ const rowLine = (text, button) =>
    In sunk alone, Update was lost among the rows' gray (the S24's Manage
    models, 2026-12-16). */
 const rowBtn = (attr, words, quiet) =>
-  `<button class="pk-btn pk-btn-sm${quiet || barUp() ? "" : " pk-btn-primary"}" type="button" ${attr}>${esc(t(words))}</button>`;
+  `<button class="pk-btn pk-btn-sm${quiet || barUp() ? "" : " pk-btn-primary"}" type="button" ${attr} ${btnWords(t(words))}`;
 
 /* The line of who's download in the job, on its row: under way (in going's
    words), stopped, or waiting its turn; "" where it isn't in the job. Stop
@@ -1685,7 +1882,8 @@ function jobLine(who, going) {
    approved PKT-69 review: the rows below the list repeated each model's
    name under a title and a button that both said Update): its newer files
    (editions::offer), the NPU's edition where the CPU's runs (Faster: on a
-   Mac its Neural Engine's, on Windows on Arm the PC's NPU's), or, for a
+   Mac its Neural Engine's, on Windows on Arm the PC's NPU's; on a Mac whose
+   GPU outruns its Neural Engine, the whole model for the GPU), or, for a
    retired model in use, its successor; and how the one asked for goes.
    Each only when asked for. */
 function offerLine(m) {
@@ -1902,19 +2100,16 @@ async function deleteSpeakerModel(part, from) {
   }
 }
 
-/* A model here chosen: the one new transcriptions use (main.rs,
+/* A model here chosen, or Automatic: what new transcriptions use (main.rs,
    choose_model), a file of the person's own let go */
 async function useHere(name) {
-  const m = entryOf(name);
-  if (!m) return;
+  if (name !== "auto" && !entryOf(name)) return;
   try {
-    await invoke("choose_model", { name });
-    await refresh();
+    await useModel(name === "auto" ? "" : name);
     renderManage();
     $("manage-body")
       .querySelector("input:checked")
       ?.focus({ preventScroll: true });
-    toast(t("models.using", { label: labelOf(m) }));
   } catch (e) {
     toastErr(e);
   }
@@ -2123,8 +2318,8 @@ const cleanOf = (f) => f.made?.asked?.style === "clean";
 
 const redoLangs = () =>
   [...new Set(st.catalog.flatMap((m) => m.languages))]
-    .map((c) => ({ c, n: langName(c) }))
-    .sort((a, b) => a.n.localeCompare(b.n));
+    .map((c) => ({ c, n: langLabel(c) }))
+    .sort((a, b) => a.n.localeCompare(b.n, LANG));
 
 /* the models that transcribe redo's language, in the ranked order */
 const redoTranscribe = () =>
@@ -2334,7 +2529,7 @@ function renderRedo() {
         : t("redo.kept", { model: made });
   $("redo-body").innerHTML =
     `<div class="pk-redo-lang"><span class="pk-small" id="redo-lang-label">${esc(t("redo.language"))}</span>` +
-    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langName(lang))}${ICON.down}</button>${style}</div>` +
+    `<button class="pk-btn pk-redo-chip" id="redo-lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-describedby="redo-lang-label"${going ? " disabled" : ""}>${esc(langLabel(lang))}${ICON.down}</button>${style}</div>` +
     scope +
     `<h3 class="pk-gl" id="redo-models-label">${esc(t("redo.models"))}</h3>` +
     `<div class="pk-cards" role="radiogroup" aria-labelledby="redo-models-label">` +
@@ -2751,7 +2946,7 @@ function renderSetup() {
     invoke("cancel_download").catch((e) => toastErr(e));
   if (mode === "failed") {
     $("dl-retry").onclick = () =>
-      downloadModel({ name: dl.name }).catch((e) => toastErr(e));
+      downloadModel({ name: dl.name, with: dl.with }).catch((e) => toastErr(e));
     $("dl-file").onclick = useOwnFile;
   } else {
     $("dl-pause").onclick = () =>
@@ -2759,7 +2954,7 @@ function renderSetup() {
         ? invoke("pause_download")
         : dl.speakers
           ? invoke("download_diarizer")
-          : downloadModel({ name: dl.name })
+          : downloadModel({ name: dl.name, with: dl.with })
       ).catch((e) => toastErr(e));
   }
   updateDownload();
@@ -2777,13 +2972,13 @@ function renderSetup() {
    recommendation when the languages change, unless the person chose in
    the list since (setupPicked). Change changes the languages in place. */
 let setupAll = false;
-let setupOpen = false; // the recommendation's details shown
+let setupOpen = ""; // the recommended model whose details are shown, by name
 let setupPicked = null; // { langs, name }: chosen in the list, for those languages
 
 /* the list for the person's languages, or, where the core's could not be
    asked, the catalog in its order, so that setup always has a model */
 function setupList(langs) {
-  if (st.ranked && st.ranked.length) return st.ranked;
+  if (st.ranked && st.ranked.length) return st.ranked.filter(takes);
   return st.catalog.map((m, i) => ({
     name: m.name,
     recommended: i === 0,
@@ -2793,6 +2988,25 @@ function setupList(langs) {
     bolts: 0,
     bytes: m.bytes,
   }));
+}
+
+/* The recommended model and those beside it for a language of their own,
+   in a sentence: which transcribes what */
+const pairLine = (rec, withThem) =>
+  t("setup.why_pair", {
+    label: labelOf(entryOf(rec.name)),
+    other: listOf(withThem.map((r) => labelOf(entryOf(r.name)))),
+    lang: listOf(withThem.map((r) => langName(r.beside))),
+  });
+
+/* The models setup's button downloads: the one chosen in the list, or the
+   recommended one and those beside it */
+function setupSet() {
+  const list = setupList(myLangs());
+  const names = setupAll ? [] : list.filter((r) => r.beside).map((r) => r.name);
+  return [choice, ...names]
+    .map((name) => ({ m: entryOf(name), r: list.find((x) => x.name === name) }))
+    .filter(({ m }) => m);
 }
 
 function chooseHtml() {
@@ -2808,13 +3022,22 @@ function chooseHtml() {
       ? setupPicked.name
       : null;
   choice = picked || rec.name;
+  const withThem = list.filter((r) => r.beside);
   const cards = !setupAll
-    ? cardHtml(rec, {
-        line: coversLine(entryOf(rec.name), langs),
-        details: true,
-        open: setupOpen,
-        noTag: true,
-      }) + `<p class="pk-small pk-why">${esc(whyLine(rec, false))}</p>`
+    ? `<div class="pk-cards">` +
+      [rec, ...withThem]
+        .map((r) =>
+          cardHtml(r, {
+            line:
+              coversLine(entryOf(r.name), langs) +
+              (withThem.length && r === rec ? lacksLine(r) : ""),
+            details: true,
+            open: setupOpen === r.name,
+            noTag: true,
+          }),
+        )
+        .join("") +
+      `</div><p class="pk-small pk-why">${esc(withThem.length ? pairLine(rec, withThem) : whyLine(rec, false))}</p>`
     : `<fieldset class="pk-choices"><legend>${esc(t("setup.legend"))}</legend>` +
       list
         .map((r) =>
@@ -2822,6 +3045,7 @@ function chooseHtml() {
             group: "model",
             on: r.name === choice,
             open: r.name === choice,
+            pair: withThem.length > 0,
           }),
         )
         .join("") +
@@ -2855,18 +3079,19 @@ function chooseHtml() {
 function updateChoose() {
   const m = entryOf(choice);
   if (!m) return;
-  const r = setupList(myLangs()).find((x) => x.name === choice);
-  const bytes = r ? r.bytes : m.bytes;
-  const go = m.have
+  const get = setupSet().filter(({ m }) => !m.have);
+  const kept = get.reduce((n, { m }) => n + (m.partial || 0), 0);
+  const bytes = get.reduce((n, { m, r }) => n + (r ? r.bytes : m.bytes), 0);
+  const go = !get.length
     ? t("setup.use", { label: labelOf(m) })
-    : m.partial
-      ? t("setup.download_rest", { size: sizeOf(bytes - m.partial) })
+    : kept
+      ? t("setup.download_rest", { size: sizeOf(bytes - kept) })
       : t("setup.download", { size: sizeOf(bytes) });
-  $("go").innerHTML = `${m.have ? ICON.check : ICON.download}${esc(go)}`;
+  $("go").innerHTML = `${get.length ? ICON.download : ICON.check}${esc(go)}`;
   const w = waiting();
   $("go-note").textContent = w
     ? t("setup.waiting", { n: w })
-    : !m.have && wantSpeakers()
+    : get.length && wantSpeakers()
       ? t("setup.then_speakers", { size: sizeOf(st.diarizer.need) })
       : "";
 }
@@ -2884,24 +3109,32 @@ $("setup-body").addEventListener("click", async (e) => {
     e.preventDefault();
     return invoke("open_link", { url: a.href }).catch(toastErr);
   }
-  if (e.target.closest(".pk-rec") && !setupAll) {
-    setupOpen = !setupOpen;
+  const card = e.target.closest(".pk-rec");
+  if (card && !setupAll) {
+    const name = card.dataset.card;
+    setupOpen = setupOpen === name ? "" : name;
     setupKey = "";
     renderSetup();
     $("setup-body")
-      .querySelector("[data-details]")
+      .querySelector(`[data-details="${name}"]`)
       ?.focus({ preventScroll: true });
   }
 });
 
 async function go() {
   const m = st.catalog.find((x) => x.name === choice);
-  if (!m.have) {
+  const set = setupSet().map((x) => x.m);
+  if (set.some((x) => !x.have)) {
     speakersNext = wantSpeakers();
-    return startDownload(m);
+    return startDownload(
+      m,
+      set.filter((x) => x !== m),
+    );
   }
   try {
-    await invoke("choose_model", { name: m.name });
+    // two are for Automatic
+    const alone = set.length > 1 ? false : null;
+    await invoke("choose_model", { name: m.name, alone });
     await refresh();
   } catch (e) {
     toastErr(e);
@@ -2926,14 +3159,19 @@ function shownDl() {
 
 function downloadHtml() {
   const name = dl.after ? dl.after.name : dl.name;
-  const m = st.catalog.find((x) => x.name === name);
+  const others = ((dl.after || dl).with || []).map(nameOfModel);
   const title =
     dl.speakers && !dl.after
       ? t("download.title_speakers")
-      : t("download.title", { label: m ? labelOf(m) : name });
+      : others.length
+        ? t("download.title_pair", {
+            label: nameOfModel(name),
+            other: listOf(others),
+          })
+        : t("download.title", { label: nameOfModel(name) });
   return `${WORDMARK()}
     <div class="pk-intro"><h1 class="pk-lead" tabindex="-1">${esc(title)}</h1>
-      <p class="pk-text">${t("download.from_html", { file: esc(dl.name), host: '<span id="dl-host"></span>' })}</p></div>
+      <p class="pk-text">${t("download.from_html", { file: esc(listOf([dl.name, ...(dl.with || [])])), host: '<span id="dl-host"></span>' })}</p></div>
     <div class="pk-dl">
       <div class="pk-spread" id="dl-spread"><span class="pk-figure" id="dl-pct"></span><span class="pk-stamp" id="dl-nums"></span></div>
       <div class="pk-bar" id="dl-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(t("download.bar"))}"><i></i></div>
@@ -3126,7 +3364,7 @@ listen("download", async (e) => {
         retry: false,
         trying: false,
         speakers: true,
-        after: { name: s.name, bytes: s.total },
+        after: { name: s.name, with: s.with, bytes: s.total },
       };
       setupKey = "";
       renderSetup();
@@ -3141,9 +3379,15 @@ listen("download", async (e) => {
     dl = null;
     setupKey = "";
     await refresh();
-    const m = st.catalog.find((x) => x.name === s.name);
     if (s.step === "done")
-      toast(t("models.ready", { label: m ? labelOf(m) : s.name }));
+      toast(
+        (s.with || []).length
+          ? t("models.ready_pair", {
+              label: nameOfModel(s.name),
+              other: listOf(s.with.map(nameOfModel)),
+            })
+          : t("models.ready", { label: nameOfModel(s.name) }),
+      );
     return;
   }
   dl = s;
@@ -3158,8 +3402,7 @@ listen("download", async (e) => {
 function renderReady() {
   // its name in a span, which app.css ends in an ellipsis where the side
   // is narrower than it
-  $("ready-model").innerHTML =
-    `<span>${esc(modelLabel(false))}</span>${ICON.down}`;
+  $("ready-model").innerHTML = `<span>${esc(modelLabel())}</span>${ICON.down}`;
   for (const b of [$("choose"), $("side-choose")]) {
     b.innerHTML = `${ICON.plus}${esc(t("ready.choose"))}`;
     b.title = tip(t("ready.choose_tip"), "O");
@@ -3191,6 +3434,22 @@ function renderReady() {
           `data-forget="${esc(r.id)}" aria-label="${esc(t("recent.remove", { name: r.name }))}" title="${esc(t("recent.remove_tip"))}">${ICON.x}</button></li>`,
       )
       .join("");
+  dateColumn();
+}
+
+/* The recent list's date column, the same in every row so that the lengths
+   beside it stay in line: 72px, which "Yesterday" and "Dec 21" are in, or
+   the widest date's where one is wider, as a date of another year is ("Dec
+   23, 2025", "2025年11月12日", which broke onto a second line). */
+function dateColumn() {
+  const ul = $("recent-list"),
+    text = document.createRange();
+  let w = 72;
+  for (const e of ul.querySelectorAll(".pk-when")) {
+    text.selectNodeContents(e);
+    w = Math.max(w, Math.ceil(text.getBoundingClientRect().width));
+  }
+  ul.style.setProperty("--when", `${w}px`);
 }
 
 const liveHtml = (f, open = false) =>
@@ -3221,10 +3480,12 @@ function batchRowHtml(open = false) {
 }
 
 /* the width the recent list's scrollbar takes from it, for app.css to give
-   back: Windows' does; macOS's float over the list and take none */
+   back: Windows' does; macOS's float over the list and take none. And its
+   dates measured, which a list not shown has no width of */
 new ResizeObserver(() => {
   const ul = $("recent-list");
   ul.style.setProperty("--sb", `${ul.offsetWidth - ul.clientWidth}px`);
+  dateColumn();
 }).observe($("recent-list"));
 
 function updateLive(f) {
@@ -4436,7 +4697,7 @@ function updateHead(f, mode) {
   if (!made.hidden) {
     const one = entryOf(f.model)?.languages;
     const lang = f.language || (one && one.length === 1 ? one[0] : "");
-    const words = lang ? langName(lang) : nameOfModel(f.model);
+    const words = lang ? langLabel(lang) : nameOfModel(f.model);
     made.innerHTML = `${esc(words)}${ICON.down}`;
     made.setAttribute(
       "aria-label",
@@ -6280,6 +6541,13 @@ const nameOf = (f, n) =>
    "speakers": [], as piquito-c's and piquito-cli's */
 const namesSaved = (f) =>
   spkShown(f) || (!!f && !f.hidden && !!f.diarizer) ? f.names || [] : null;
+/* what the window calls its speakers without their names, Other first and
+   then speaker n at n, for a saved file to say the same; the JSON's words
+   are piquito-c's in every language (format.rs, name_of) */
+const calledSaved = (f) =>
+  Array.from({ length: 1 + Math.max(0, ...present(f)) }, (_, n) =>
+    nameOf({}, n),
+  );
 const turnStarts = (segs, i) =>
   segs[i].speaker != null &&
   (i === 0 || segs[i - 1].speaker !== segs[i].speaker);
@@ -7385,14 +7653,15 @@ function spkChanged(f, row, joined) {
 
 /* A sentence a change of speaker cut, put back together once the change is
    undone in effect: where a sentence has no end of its
-   own (. ? ! or …, a closing quote or bracket after it) and the next is now
+   own (. ? ! or …, or another script's, as Japanese's 。, a closing quote or
+   bracket after it: libpiquito's sentences.c) and the next is now
    the same speaker's, the two are one again, and on along as many as follow,
    up to the 30 s libpiquito's pk_sentences holds a sentence to. Only around
    rows from to to, the ones just changed: elsewhere a cut without an end is
    pk_sentences' own. The row the others joined and how many words it had,
    or null where nothing joined. In four podcasts (2 h) the 8 such cuts
    joined into sentences of 1.4 to 15.9 s. */
-const ENDS = /[.?!…]["”’')\]]*$/;
+const ENDS = /[.?!…。．？！؟۔։]["”’')\]»›」』〉》】〕）］｝]*$/;
 function rejoin(f, from, to) {
   const segs = f.segments;
   let joined = null,
@@ -7412,7 +7681,8 @@ function rejoin(f, from, to) {
       segs.splice(k, 2, {
         ...a,
         end: b.end,
-        text: `${a.text} ${b.text}`,
+        // no space in Japanese or Chinese (transcribe.rs, Word's glued)
+        text: a.text + ((b.words || [])[0]?.glued ? "" : " ") + b.text,
         words: (a.words || []).concat(b.words || []),
       });
       last--;
@@ -7993,6 +8263,7 @@ const textOf = (f, ext, times = !!prefs.times) =>
     segments: f.segments,
     times,
     names: namesSaved(f),
+    called: calledSaved(f),
     diarizer: f.diarizer || null,
     made: f.made || null,
     marks: f.marks || [],
@@ -8453,6 +8724,55 @@ function loadScript(src) {
   return scripts[src];
 }
 
+/* What the bird sings when it is clicked: a second and a half of tune, as
+   long as the bubble it draws (chirp.rs, whose samples these are: 16-bit,
+   44,100 a second). Asked for as About opens, so that the first click is
+   answered at once. As loud as the player is set, and not at all where that
+   is muted; another click starts it again, as it does the bubble. */
+const CHIRP_RATE = 44100;
+let chirpBytes = null; // the samples, on their way or here
+let chirpOut = null; // the AudioContext, suspended while nothing sounds
+let chirpNow = null; // what sounds
+const loadChirp = () =>
+  (chirpBytes = chirpBytes || invoke("chirp").catch(() => (chirpBytes = null)));
+
+async function sing() {
+  const loud = muted ? 0 : volume();
+  if (!loud) return;
+  try {
+    // made and resumed in the click itself, before anything is waited for:
+    // WebKit lets a page sound only from there
+    chirpOut = chirpOut || new AudioContext();
+    const ready = chirpOut.resume();
+    const samples = new Int16Array(await loadChirp());
+    await ready;
+    if (!about) return void chirpOut.suspend();
+    const buffer = chirpOut.createBuffer(1, samples.length, CHIRP_RATE);
+    const heard = buffer.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) heard[i] = samples[i] / 32768;
+    hush();
+    const source = chirpOut.createBufferSource(),
+      gain = chirpOut.createGain();
+    source.buffer = buffer;
+    gain.gain.value = loud;
+    source.connect(gain).connect(chirpOut.destination);
+    source.onended = () => {
+      if (chirpNow === source) chirpNow = null;
+      if (!chirpNow) chirpOut.suspend();
+    };
+    chirpNow = source;
+    source.start();
+  } catch {
+    // no sound on this computer: the bubble still shows
+  }
+}
+
+function hush() {
+  const source = chirpNow;
+  chirpNow = null;
+  if (source) source.stop();
+}
+
 /* About's scene (mascot.js), the first time About opens: about 20 KB of
    the app's assets, compressed. */
 function loadMascot() {
@@ -8460,7 +8780,7 @@ function loadMascot() {
     mascotFiles ||
     loadScript("mascot.js")
       .then(() => {
-        mascot = drawMascot($("about-stage"), $("mascot"));
+        mascot = drawMascot($("about-stage"), $("mascot"), { onChirp: sing });
       })
       .catch(() => {
         mascot = null;
@@ -8492,8 +8812,8 @@ let gpu;
 
 // About's version line: the engine's code for this processor by its name, all of
 // "neon-dp (ARMv8.2: SDOT)" in the tooltip; ", ANE" on a Mac whose Neural Engine runs the encoder,
-// as Android adds its NPU (PKT-39); ", CUDA" or ", Vulkan", the API the engine runs it through, where a
-// GPU runs the transcription's encoder, with the GPU by its name, its driver and its arithmetic in
+// as Android adds its NPU (PKT-39); ", CUDA", ", Metal" or ", Vulkan", the API the engine runs it through, where a
+// GPU runs the transcription's encoder (not on a Mac whose Neural Engine does: its GPU has the speakers' model), with the GPU by its name, its driver and its arithmetic in
 // the tooltip. A GPU that runs the speakers' model alone (one sharing the CPU's memory may) is in
 // the tooltip and not on the line. The arithmetic in words, not the engine's tier: "tier1-w8a16
 // (coop_matrix)" told nobody outside gpu/CLIMB.md what the GPU does, and its Vulkan version doesn't
@@ -8501,7 +8821,7 @@ let gpu;
 // tier, "tier1-q8-tc (mma.sync)": int8 weights and activations on the tensor cores, which Vulkan's
 // tier 1 (16-bit) is not, so it has words of its own
 const GPU_TIER = /^tier([123])-/;
-const GPU_API = { cuda: "CUDA", vulkan: "Vulkan" };
+const GPU_API = { cuda: "CUDA", metal: "Metal", vulkan: "Vulkan" };
 function aboutVersion() {
   const on = gpu?.status === "active";
   $("about-version").textContent = t(
@@ -8515,7 +8835,7 @@ function aboutVersion() {
       backend:
         st.backend.split(" (")[0] +
         (st.neural ? ", ANE" : "") +
-        (on && gpu.asr ? `, ${GPU_API[gpu.api] ?? gpu.api}` : ""),
+        (on && gpu.asr && !st.neural ? `, ${GPU_API[gpu.api] ?? gpu.api}` : ""),
     },
   );
   const tier = on && GPU_TIER.exec(gpu.tier);
@@ -8539,8 +8859,8 @@ async function openAbout() {
   aboutVersion();
   // the engine's probe of this machine's GPU, asked the first time About opens: its first answer in a
   // run of the app can take a moment (it opens Vulkan, and times a GPU it has no record of), so
-  // the line is drawn without it and again when it comes. The Mac's build has no GPU path
-  if (gpu === undefined && st.platform !== "macos") {
+  // the line is drawn without it and again when it comes
+  if (gpu === undefined) {
     gpu = null;
     invoke("gpu")
       .then((g) => {
@@ -8552,6 +8872,7 @@ async function openAbout() {
   document.body.classList.add("is-about");
   $("about").hidden = false;
   $("about-back").focus({ preventScroll: true });
+  loadChirp();
   await loadMascot();
   $("about").classList.toggle("no-stage", !mascot);
   fitStage();
@@ -8563,6 +8884,7 @@ function closeAbout() {
   if (!about) return false;
   about = false;
   closeSheet();
+  hush();
   if (mascot) mascot.hide();
   document.body.classList.remove("is-about");
   $("about").hidden = true;
@@ -8693,7 +9015,7 @@ function creditsHtml(models) {
     tasks
       .map(
         (k) =>
-          `<h3>${esc(t(known.includes(k) ? `credits.task_${k}` : "credits.task_other"))}</h3>` +
+          `<h3>${esc(t(known.includes(k) ? `credits.task.${k}` : "credits.task.other"))}</h3>` +
           all
             .filter((m) => m.task === k)
             .map(one)
@@ -8853,6 +9175,21 @@ document.addEventListener("keydown", (e) => {
     return;
   }
   if (!st) return;
+  // Select language, by the key's place or its letter: Option types another
+  // (Ò) on a Mac. AltGr is Ctrl+Alt on Windows, and with Shift+L it types a
+  // Polish Ł, so not with it
+  if (
+    e.ctrlKey &&
+    e.altKey &&
+    e.shiftKey &&
+    !e.metaKey &&
+    !e.getModifierState("AltGraph") &&
+    (e.code === "KeyL" || key === "l")
+  ) {
+    e.preventDefault();
+    if (!e.repeat) openLanguages();
+    return;
+  }
   // a toast's Undo, from the keyboard: it is out of the keys' way
   if (
     (e.ctrlKey || e.metaKey) &&
@@ -8873,6 +9210,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
     if (
+      closeLanguages() ||
       closeAsk() ||
       closeMenu() ||
       closeRankHelp() ||
@@ -8981,6 +9319,98 @@ async function installCli() {
   }
 }
 
+/* ------------------------------------------------------- select language -- */
+
+/* The window in another of the languages it has words in, to look at a
+   translation without a change to the system's: Ctrl+Alt+Shift+L
+   (Ctrl+Option+Shift+L on a Mac), and named nowhere, as it is for whoever
+   works on the translations. The phones have the same (Android's
+   Languages.kt, iOS's AppLanguage.swift). Its own few words are English in
+   every language, so that whoever is lost in one they can't read finds the
+   way back. */
+let languagesFrom = null;
+async function openLanguages() {
+  if ($("languages")) return;
+  const l = await invoke("languages").catch(toastErr);
+  if (!l || $("languages")) return;
+  // a file being transcribed is this page's: loaded again, it would lose it
+  const held = running || files.some((f) => busy(f) || f.diarizing);
+  // a language's own name for itself, on its own and so capitalized
+  const own = (tag) => {
+    if (tag === "en-XA") return "Pseudo-language";
+    const n = new Intl.DisplayNames([tag], { type: "language" }).of(tag);
+    return n.charAt(0).toLocaleUpperCase(tag) + n.slice(1);
+  };
+  const choice = (tag, name, small) =>
+    `<button class="pk-mi" type="button" role="radio" aria-checked="${tag === l.chosen}" data-tag="${esc(tag || "")}"${held ? " disabled" : ""}>` +
+    `<span>${esc(name)}</span><span class="pk-small">${esc(small)}</span>${tag === l.chosen ? ICON.check : ""}</button>`;
+  const box = document.createElement("div");
+  box.className = "pk-notices";
+  box.id = "languages";
+  box.lang = "en";
+  box.innerHTML =
+    `<div class="pk-notices-box pk-languages-box" role="dialog" aria-modal="true" aria-labelledby="languages-title">` +
+    `<div class="pk-notices-head"><h2 class="pk-ui" id="languages-title">Select language</h2>` +
+    `<button class="pk-btn pk-btn-ghost pk-btn-ico" type="button" aria-label="Close" data-close="1">${ICON.x}</button></div>` +
+    `<div class="pk-notices-body"><div role="radiogroup" aria-labelledby="languages-title">` +
+    choice(null, "System", own(l.system)) +
+    l.have.map((tag) => choice(tag, own(tag), tag)).join("") +
+    `</div>${held ? `<p class="pk-small">Not while a file is being transcribed.</p>` : ""}</div></div>`;
+  box.onclick = (e) => {
+    const b = e.target.closest("[data-tag]");
+    if (b) chooseLanguage(b.dataset.tag || null);
+    else if (e.target === box || e.target.closest("[data-close]"))
+      closeLanguages();
+  };
+  box.onkeydown = (e) => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key],
+      all = [...box.querySelectorAll("[data-tag]:not(:disabled)")];
+    if (!step || !all.length) return holdTab(box, e);
+    e.preventDefault();
+    e.stopPropagation();
+    const i = all.indexOf(document.activeElement);
+    all[(i + step + all.length) % all.length].focus();
+  };
+  languagesFrom = document.activeElement;
+  document.body.append(box);
+  (
+    box.querySelector('[aria-checked="true"]:not(:disabled)') ||
+    box.querySelector("[data-close]")
+  ).focus();
+}
+
+/* false if it was not open */
+function closeLanguages() {
+  const box = $("languages");
+  if (!box) return false;
+  box.remove();
+  if (languagesFrom?.isConnected) languagesFrom.focus({ preventScroll: true });
+  languagesFrom = null;
+  return true;
+}
+
+/* The page loaded again in the language, on what it showed: a transcript of
+   the recent list's, or About. Everything else it says it reads again. */
+async function chooseLanguage(tag) {
+  try {
+    const [lang, words] = await invoke("choose_language", { tag });
+    const f = home ? null : current();
+    sessionStorage.setItem(
+      "pk-language",
+      JSON.stringify({
+        lang,
+        words: JSON.parse(words),
+        recent: f?.recentId || null,
+        about,
+      }),
+    );
+    location.reload();
+  } catch (e) {
+    closeLanguages();
+    toastErr(e);
+  }
+}
+
 /* --------------------------------------------------------------- start -- */
 
 async function start() {
@@ -9036,8 +9466,12 @@ async function start() {
     recent = [];
   }
   render();
+  if (CHOSEN?.recent) await openRecent(CHOSEN.recent);
+  if (CHOSEN?.about) openAbout();
   upgrade();
-  const given = await invoke("initial_files");
+  // the files the app was started with, once: a page loaded again for its
+  // language (chooseLanguage) had them before
+  const given = CHOSEN ? [] : await invoke("initial_files");
   if (given.length) await openPaths(given);
 }
 

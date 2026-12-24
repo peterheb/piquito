@@ -8,6 +8,7 @@
 //! "Transcribing a recording"); on AliceBench both models' tokens came out
 //! of libpiquito's the same as of this file's own, every one (2026-10-29).
 
+use crate::editions;
 use crate::engine::{self, Asr, Diar, Done, Model, Span, TWord};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -242,11 +243,11 @@ fn marks_of(model: &Model, asked: Option<&str>, words: &[TWord], speech: &[Span]
         .collect()
 }
 
-/// The language of a transcript's words, as marks_of has it: English for
-/// a model of English alone (model's name), else pk_language_guess's.
+/// The language of a transcript's words, as marks_of has it: its own for
+/// a model of one language (model's name), else pk_language_guess's.
 pub fn language_of(model: &str, segments: &[Segment]) -> Option<String> {
-    if crate::model::any_entry(model).is_some_and(|e| e.languages == ["en"]) {
-        return Some("en".into());
+    if let Some(l) = crate::model::any_entry(model).and_then(editions::only_language) {
+        return Some(l.into());
     }
     let words: Vec<TWord> = segments
         .iter()
@@ -810,7 +811,8 @@ pub fn run(
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
 ) -> Result<(Vec<Segment>, bool), String> {
-    run_windows(model, asr, x, speakers, progress, stop).map(|(segs, _, _, whole)| (segs, whole))
+    run_windows(model, asr, x, None, speakers, progress, stop)
+        .map(|(segs, _, _, whole)| (segs, whole))
 }
 
 /// A chunk the engine transcribed, for measuring its cuts (piquito-cli's
@@ -866,18 +868,95 @@ fn window(model: &Model, c: &Done, words: usize) -> Window {
 /// likely failed, and whether it went to the end.
 pub type Ran = (Vec<Segment>, Vec<Window>, Vec<Mark>, bool);
 
-/// run(), and each chunk's window.
+/// run(), and each chunk's window; with opening, one in a language another
+/// model here transcribes ends as soon as that is known (run_growing).
 pub fn run_windows(
     model: &Model,
     asr: &mut Asr,
     x: &[f32],
+    opening: Option<&mut Opening>,
     speakers: Option<&mut Speakers>,
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
 ) -> Result<Ran, String> {
     let asked = asr.asking(model).language;
     let call = |each: &mut dyn FnMut(&Done) -> bool| asr.transcribe(x, each);
-    run_with(model, &x, asked, call, speakers, progress, stop, || 0)
+    run_with(
+        model,
+        &x,
+        asked,
+        call,
+        opening,
+        speakers,
+        progress,
+        stop,
+        || 0,
+    )
+}
+
+/// How a recording begins, where another model here transcribes a language
+/// better than the one in use (editions::beside): the model in use starts
+/// on it, the words it writes tell the language (pk_language_guess), and one
+/// in such a language ends the run there, its own model to transcribe it
+/// from the start. Any other goes on with nothing lost. What is transcribed
+/// while it is not known yet is held back, so that nothing shows of a run
+/// that ends so.
+///
+/// Nano's guess from the first 30 s was right for 664 of 666 Japanese
+/// recordings, and said nothing of 2; for 184 in English it never said
+/// Japanese, and said nothing of 34 (2026-12-22). One it says nothing of
+/// stays with the model in use, after HEARS chunks with words in them.
+pub struct Opening {
+    languages: Vec<String>,
+    words: Vec<TWord>,
+    chunks: usize,
+    held: Vec<Segment>,
+    known: bool,
+    /// the language it is in, where that is one of languages: the run
+    /// ended, for that language's model
+    pub other: Option<String>,
+}
+
+/// The chunks with words, about 30 s each, an opening is told by
+const HEARS: usize = 3;
+
+impl Opening {
+    /// For the languages another model here transcribes, None for none.
+    pub fn of<S: Into<String>>(languages: impl IntoIterator<Item = S>) -> Option<Opening> {
+        let languages: Vec<String> = languages.into_iter().map(Into::into).collect();
+        (!languages.is_empty()).then(|| Opening {
+            languages,
+            words: Vec::new(),
+            chunks: 0,
+            held: Vec::new(),
+            known: false,
+            other: None,
+        })
+    }
+
+    /// A chunk's words heard: true where the run ends for another model.
+    fn hear(&mut self, words: Vec<TWord>, last: bool) -> bool {
+        if self.known {
+            return false;
+        }
+        self.chunks += usize::from(!words.is_empty());
+        self.words.extend(words);
+        let l = engine::language(&self.words);
+        self.known = l.is_some() || self.chunks >= HEARS || last;
+        self.other = l.filter(|l| self.languages.contains(l));
+        self.other.is_some()
+    }
+
+    /// The segments to show now: none while the language is not known,
+    /// then those held and new.
+    fn show(&mut self, new: &[Segment]) -> Vec<Segment> {
+        let mut out = std::mem::take(&mut self.held);
+        out.extend_from_slice(new);
+        if !self.known {
+            self.held = std::mem::take(&mut out);
+        }
+        out
+    }
 }
 
 /// run() of a recording still being read (LIB-8): its sentences as the
@@ -887,19 +966,30 @@ pub fn run_windows(
 /// run() makes it from the decoded array: the same sentences, words and
 /// speakers, a provisional chunk's retried words in their places, which
 /// the apps put in place of what they showed (the transcript at the end).
+/// With opening, one in a language another model here transcribes ends as
+/// soon as that is known, not whole, opening.other the language.
 pub fn run_growing(
     model: &Model,
     asr: &mut Asr,
     x: &engine::Growing,
+    opening: Option<&mut Opening>,
     speakers: Option<&mut Speakers>,
     progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
 ) -> Result<(Vec<Segment>, Vec<Mark>, bool), String> {
     let asked = asr.asking(model).language;
     let call = |each: &mut dyn FnMut(&Done) -> bool| asr.transcribe_growing(x, each);
-    run_with(model, &x, asked, call, speakers, progress, stop, || {
-        x.estimate()
-    })
+    run_with(
+        model,
+        &x,
+        asked,
+        call,
+        opening,
+        speakers,
+        progress,
+        stop,
+        || x.estimate(),
+    )
     .map(|(segs, _, marks, whole)| (segs, marks, whole))
 }
 
@@ -924,6 +1014,7 @@ fn run_with<X: Recording>(
     x: &X,
     asked: Option<String>,
     call: impl FnOnce(&mut dyn FnMut(&Done) -> bool) -> Result<bool, String>,
+    mut opening: Option<&mut Opening>,
     speakers: Option<&mut Speakers>,
     mut progress: impl FnMut(f64, &[Segment]),
     stop: impl Fn() -> bool,
@@ -962,6 +1053,12 @@ fn run_with<X: Recording>(
             again = true;
             return !c.last && stop();
         }
+        // in a language another model here transcribes: this run ends
+        if let Some(o) = opening.as_deref_mut() {
+            if o.hear(c.heard.twords(c.start, model.rate()), c.last) {
+                return true;
+            }
+        }
         let stopping = !c.last && stop();
         let held = open.words.len();
         // the recording's end, or where it stops: the sentence still open ends
@@ -987,12 +1084,18 @@ fn run_with<X: Recording>(
             0 => (c.end as f64 / estimate().max(1) as f64).min(0.99),
             total => c.done as f64 / total as f64,
         };
-        progress(done, &segs);
+        match opening.as_deref_mut() {
+            Some(o) => progress(done, &o.show(&segs)),
+            None => progress(done, &segs),
+        }
         all.extend(segs);
         stopping
     })?;
     if let Some(why) = failed {
         return Err(why);
+    }
+    if opening.is_some_and(|o| o.other.is_some()) {
+        return Ok((Vec::new(), Vec::new(), Vec::new(), false));
     }
     // the passages where the model likely failed, of a run heard to its
     // end: from every chunk as it came last
@@ -1445,6 +1548,61 @@ fn sentences(
 }
 
 #[cfg(test)]
+mod opening {
+    use super::{Opening, Segment, TWord, HEARS};
+
+    /// What an opening's words tell, and what it holds back: one in Japanese
+    /// ends the run for the model of Japanese, one in English goes on and
+    /// shows what it held, and one that says nothing of its language goes on
+    /// after HEARS chunks with words.
+    #[test]
+    fn an_opening_tells_the_language() {
+        let words = |text: &str, glued: bool| -> Vec<TWord> {
+            text.split(' ')
+                .map(|w| TWord {
+                    text: w.into(),
+                    glued,
+                    ..Default::default()
+                })
+                .collect()
+        };
+        let ja = "この 地域 の 医療 人材 を 計画的 に 育成 して いく こと が 重要 で ございます";
+        let en =
+            "this is what we have been told and it is not the first time that they have said so";
+        let line = |t: &str| Segment {
+            start: 0.0,
+            end: 1.0,
+            text: t.into(),
+            words: Vec::new(),
+            speaker: None,
+        };
+        assert!(Opening::of([""; 0]).is_none());
+
+        let mut o = Opening::of(["ja"]).unwrap();
+        assert!(o.hear(words(ja, true), false));
+        assert_eq!(o.other.as_deref(), Some("ja"));
+
+        let mut o = Opening::of(["ja"]).unwrap();
+        assert!(!o.hear(Vec::new(), false));
+        assert!(o.show(&[]).is_empty());
+        assert!(!o.hear(words("okay", false), false));
+        assert!(o.show(&[line("okay")]).is_empty());
+        assert!(!o.hear(words(en, false), false));
+        assert_eq!(o.show(&[line("this")]).len(), 2);
+        assert_eq!(o.show(&[line("is")]).len(), 1);
+        assert_eq!(o.other, None);
+        // told once: words in Japanese later change nothing
+        assert!(!o.hear(words(ja, true), false));
+
+        let mut o = Opening::of(["ja"]).unwrap();
+        for n in 1..=HEARS {
+            assert!(!o.hear(words("okay", false), false));
+            assert_eq!(o.show(&[line("okay")]).len(), if n < HEARS { 0 } else { n });
+        }
+    }
+}
+
+#[cfg(test)]
 mod passage {
     use super::{passage_cut, splice, Segment, Stretch, Word};
 
@@ -1649,9 +1807,16 @@ mod files {
             .as_ref()
             .zip(diar.as_mut())
             .map(|(h, d)| super::Speakers::new(h, d));
-        let (segs, marks, whole) =
-            super::run_growing(&model, &mut asr, &g, speakers.as_mut(), |_, _| {}, || false)
-                .unwrap();
+        let (segs, marks, whole) = super::run_growing(
+            &model,
+            &mut asr,
+            &g,
+            None,
+            speakers.as_mut(),
+            |_, _| {},
+            || false,
+        )
+        .unwrap();
         assert!(whole && speakers.as_ref().is_none_or(|s| s.heard));
         let (name, by) = (model.name(), heard.as_ref().map(|h| h.name()));
         let file = speech.file_name().unwrap().to_string_lossy();
@@ -1661,6 +1826,7 @@ mod files {
             model: Some(&name),
             segments: &segs,
             names: heard.as_ref().map(|_| &[][..]),
+            called: &[],
             diarizer: by.as_deref(),
             name_lone: false,
             made: Some(&made),
@@ -1688,7 +1854,7 @@ mod files {
         let run = |m: &'static str, x: &[f32]| {
             let model = crate::engine::Model::load(&var(m)).unwrap();
             let mut asr = crate::engine::Asr::new(&model, super::threads_wanted()).unwrap();
-            super::run_windows(&model, &mut asr, x, None, |_, _| {}, || false).unwrap()
+            super::run_windows(&model, &mut asr, x, None, None, |_, _| {}, || false).unwrap()
         };
         let x = crate::decode::decode(&var("PKAPP_SPEECH")).unwrap();
         let rate = crate::decode::RATE as f64;
@@ -1865,6 +2031,7 @@ mod files {
                     &model,
                     &mut asr,
                     &g,
+                    None,
                     speakers.then_some(&mut s),
                     |_, _| {},
                     || false,

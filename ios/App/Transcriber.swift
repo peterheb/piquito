@@ -180,6 +180,11 @@ final class Transcriber {
     /// model is what the screen gives once it is done.
     private(set) var using = ""
 
+    /// Whether a transcription running has the catalog model name in its
+    /// hands: the one loaded, or the one it is loading, with none loaded
+    /// meanwhile. Manage models' Delete refuses it.
+    func has(_ name: String) -> Bool { running && (loadedName == name || using == name) }
+
     /// What a run transcribes with: Transcribe again's model, else the one
     /// in use (Models.usable), named as model() loads it.
     private func runs(_ again: String?) -> String {
@@ -328,10 +333,28 @@ final class Transcriber {
     /// Not while a transcription runs, whose engine a load would sit beside,
     /// two models in memory, and whose files an update waiting would replace
     /// under it (model): the next transcription loads it then.
-    func prepare() {
+    /// others, models just downloaded that take a language's recordings from
+    /// the one in use (Models.besides): each first, where Core ML has yet to
+    /// compile its encoder here, and the one in use after them, which stays.
+    func prepare(with others: [String] = []) {
         guard !running else { return }
-        Task { _ = try? await model() }
+        let new = others.filter { name in
+            Models.shared.offer(name).map {
+                $0.entry.runs?.neuralEngine == true && !Editions.compiled($0.entry)
+            } ?? false
+        }
+        preparingMore = !new.isEmpty
+        Task {
+            for name in new { _ = try? await engine(named: name) }
+            preparingMore = false
+            _ = try? await model()
+        }
     }
+
+    /// More than one model to prepare, one after another (prepare): the
+    /// setup screen stays from the first to the last, not left for the
+    /// moment between them.
+    private(set) var preparingMore = false
 
     /// An update of name that checked put in place now (Core.settle), where
     /// no engine holds name's files: another model is loaded or none, and
@@ -603,6 +626,10 @@ final class Transcriber {
         // with the switch on (or, again, as the transcript had them) and the
         // speaker model here, who said what, heard in the same pass (Speakers)
         let diarizer = (again != nil ? spoken : Speakers.shared.on) ? Speakers.shared.file : nil
+        // the models here that take a language's recordings from the one in
+        // use (Models.takers), by how the recording begins; none where the
+        // person chose this run's model or said its language
+        let besides = again == nil && told.isEmpty ? Models.shared.takers : []
         UIApplication.shared.isIdleTimerDisabled = true
         Continued.begin(id: id)
         trace("transcribe: \(name)")
@@ -615,98 +642,128 @@ final class Transcriber {
                 Continued.end(done: step == .done)
             }
             let began = Date()
+            // the model the recording's language is, once a pass has heard it
+            var its: String?
             do {
-                // Loading wherever the run loads an engine: Transcribe again
-                // with another model loaded said Reading the audio through
-                // that model's load and compile
-                if loads(again) {
-                    step = .loading
+                // one pass of the recording, by the model named, or the one in
+                // use: nil where it begins in a language another model here
+                // transcribes (others), which the next pass is by
+                @MainActor func pass(by: String?, others: String) async throws
+                    -> (Transcript, URL?, RecentTranscript?)?
+                {
+                    // Loading wherever the run loads an engine: Transcribe again
+                    // with another model loaded said Reading the audio through
+                    // that model's load and compile
+                    if loads(by) {
+                        step = .loading
+                        Continued.update()
+                    }
+                    let engine: Engine
+                    if let by {
+                        engine = try await self.engine(named: by)
+                    } else {
+                        engine = try await model()
+                    }
+                    step = .reading
                     Continued.update()
-                }
-                let engine: Engine
-                if let again {
-                    engine = try await self.engine(named: again)
-                } else {
-                    engine = try await model()
-                }
-                step = .reading
-                Continued.update()
-                let progress = Engine.Progress()
-                // the clock starts with the engine's call (below), as
-                // Android's does, not with the first chunk's audio, which
-                // comes once that chunk is done: a 2 min WAV on the Neural
-                // Engine, whose chunks end together, read 0.17 s and 700x
-                // real time for nano (the 16e, 2026-12-16)
-                let box = TimeBox()
-                // with each chunk while the recording is read (the length the
-                // track gives, the loudness so far) and at the end with its own
-                progress.audio = { duration, fps, peaks in
-                    Task { @MainActor in
-                        self.duration = duration
-                        self.fps = fps
-                        self.peaks = peaks
-                        self.diarizing = diarizer != nil
-                        self.step = .transcribing
-                        Continued.update()
+                    let progress = Engine.Progress()
+                    // the clock starts with the engine's call (below), as
+                    // Android's does, not with the first chunk's audio, which
+                    // comes once that chunk is done: a 2 min WAV on the Neural
+                    // Engine, whose chunks end together, read 0.17 s and 700x
+                    // real time for nano (the 16e, 2026-12-16)
+                    let box = TimeBox()
+                    // with each chunk while the recording is read (the length the
+                    // track gives, the loudness so far) and at the end with its own
+                    progress.audio = { duration, fps, peaks in
+                        Task { @MainActor in
+                            self.duration = duration
+                            self.fps = fps
+                            self.peaks = peaks
+                            self.diarizing = diarizer != nil
+                            self.step = .transcribing
+                            Continued.update()
+                        }
                     }
-                }
-                progress.update = { done, segs in
-                    let spent = box.since()
-                    Task { @MainActor in
-                        self.done = done
-                        // a chunk under way when speakers were turned off comes with them still (quiet)
-                        self.segments += self.diarizing ? segs : segs.map { $0.by(nil) }
-                        self.chunk(spent, done * self.duration)
-                        Continued.update()
+                    progress.update = { done, segs in
+                        let spent = box.since()
+                        Task { @MainActor in
+                            self.done = done
+                            // a chunk under way when speakers were turned off comes with them still (quiet)
+                            self.segments += self.diarizing ? segs : segs.map { $0.by(nil) }
+                            self.chunk(spent, done * self.duration)
+                            Continued.update()
+                        }
                     }
-                }
-                let (t, moved, opened) = try await Task.detached(priority: .userInitiated) {
-                    () throws -> (Transcript, URL?, RecentTranscript?) in
-                    let scoped = url.startAccessingSecurityScopedResource()
-                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                    let v = try? url.resourceValues(forKeys: [
-                        .fileSizeKey, .contentModificationDateKey,
-                    ])
-                    // a copy sent to Piquito is kept itself (Recents.keep)
-                    let bookmark = Recents.held(url) ? nil : try? url.bookmarkData()
-                    var t =
-                        try diarizer.map { file in
-                            try Speakers.with(file) {
+                    let ran = Task.detached(priority: .userInitiated) {
+                        () throws -> (Transcript, URL?, RecentTranscript?) in
+                        let scoped = url.startAccessingSecurityScopedResource()
+                        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                        let v = try? url.resourceValues(forKeys: [
+                            .fileSizeKey, .contentModificationDateKey,
+                        ])
+                        // a copy sent to Piquito is kept itself (Recents.keep)
+                        let bookmark = Recents.held(url) ? nil : try? url.bookmarkData()
+                        var t =
+                            try diarizer.map { file in
+                                try Speakers.with(file) {
+                                    box.start()
+                                    return try engine.transcribe(
+                                        url, name: name, diar: $0, language: told, others: others,
+                                        clean: clean, progress: progress)
+                                }
+                            }
+                            ?? {
                                 box.start()
                                 return try engine.transcribe(
-                                    url, name: name, diar: $0, language: told, clean: clean,
-                                    progress: progress)
+                                    url, name: name, diar: nil, language: told, others: others,
+                                    clean: clean, progress: progress)
+                            }()
+                        if t.complete {
+                            let item = RecentItem(
+                                id: id, path: path, name: name, duration: t.duration,
+                                finished: UInt64(Date().timeIntervalSince1970),
+                                took: Date().timeIntervalSince(began),
+                                transcribed: box.since(), model: t.model, fps: progress.fps,
+                                size: UInt64(v?.fileSize ?? 0),
+                                modified: UInt64(
+                                    v?.contentModificationDate?.timeIntervalSince1970 ?? 0)
+                            )
+                            let kept = Recents.keep(
+                                item, transcript: t, peaks: progress.peaks, recording: url,
+                                bookmark: bookmark, again: again != nil)
+                            // the names its speakers were given by hand in the
+                            // transcript of this file it takes the place of
+                            if let c = kept.carried {
+                                t.segments = c.segments
+                                t.names = c.names
+                                t.stretches = c.stretches
                             }
+                            return (t, kept.moved, kept.opened)
                         }
-                        ?? {
-                            box.start()
-                            return try engine.transcribe(
-                                url, name: name, diar: nil, language: told, clean: clean,
-                                progress: progress)
-                        }()
-                    if t.complete {
-                        let item = RecentItem(
-                            id: id, path: path, name: name, duration: t.duration,
-                            finished: UInt64(Date().timeIntervalSince1970),
-                            took: Date().timeIntervalSince(began),
-                            transcribed: box.since(), model: t.model, fps: progress.fps,
-                            size: UInt64(v?.fileSize ?? 0),
-                            modified: UInt64(v?.contentModificationDate?.timeIntervalSince1970 ?? 0)
-                        )
-                        let kept = Recents.keep(
-                            item, transcript: t, peaks: progress.peaks, recording: url,
-                            bookmark: bookmark, again: again != nil)
-                        // the names its speakers were given by hand in the
-                        // transcript of this file it takes the place of
-                        if let c = kept.carried {
-                            t.segments = c.segments
-                            t.names = c.names
-                            t.stretches = c.stretches
-                        }
-                        return (t, kept.moved, kept.opened)
+                        return (t, nil, nil)
                     }
-                    return (t, nil, nil)
-                }.value
+                    do {
+                        return try await ran.value
+                    } catch let o as Engine.Other {
+                        // in a language another model here transcribes: again from
+                        // the start with that one, for this run alone; or, where
+                        // it was deleted since the run began, with the one in use
+                        // after all (Android's TranscribeService)
+                        guard let b = besides.first(where: { $0.language == o.language }) else {
+                            throw CoreError(L("no_model"))
+                        }
+                        let here = (try? Core.catalog())?.first { $0.name == b.name }?.runs != nil
+                        trace("transcribe: in \(o.language), by \(here ? b.name : self.using)")
+                        if here { (its, self.using) = (b.name, b.name) }
+                        (self.done, self.transcribed, self.pace, self.lately) = (0, 0, 0, [])
+                        return nil
+                    }
+                }
+                let others = besides.map(\.language).joined(separator: ",")
+                var last = try await pass(by: again, others: others)
+                if last == nil { last = try await pass(by: its, others: "") }
+                guard let (t, moved, opened) = last else { throw CoreError(L("no_model")) }
                 if let moved { self.url = moved }
                 transcript = t
                 marks = t.marks

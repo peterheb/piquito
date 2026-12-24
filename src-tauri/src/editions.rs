@@ -90,6 +90,12 @@ pub struct Device {
     /// computer's CPU editions are of the GPU's class (class).
     #[serde(default)]
     pub gpu: bool,
+    /// It outruns this machine's NPU too (pk_gpu_info.asr 2, a Mac's with a
+    /// large GPU): the whole model, on the GPU, is then the edition to have
+    /// (fit), and the Neural Engine's runs only where it is what's here
+    /// (runs).
+    #[serde(default)]
+    pub gpu_first: bool,
     /// The memory the device reports, in GiB rounded down, 0 for not known:
     /// an edition's fast_memory is held to it. An 8 GB iPhone or iPad
     /// reports a little under 8.
@@ -125,6 +131,7 @@ impl Device {
         THIS.get_or_init(|| {
             let system = std::env::consts::OS.to_string();
             let os = os_version();
+            let gpu = crate::engine::gpu();
             let cores = std::thread::available_parallelism().map_or(0, |n| n.get() as u32);
             // the system's version where it is read (macOS), not a 0.0 that
             // reads as one: "windows 1.0.0-rc.1 build 28000.3784 npu ..."
@@ -150,7 +157,8 @@ impl Device {
                 // measured and 18.5x on the slowest CPU. main.rs asks for this
                 // device off the window's thread at start, so the probe is
                 // done before a list needs it
-                gpu: crate::engine::gpu().asr,
+                gpu: gpu.asr,
+                gpu_first: gpu.outruns_npu,
                 // not read: only a Core ML edition asks for memory
                 // (fast_memory), and every Mac with a Neural Engine has 8 GB
                 // or more; 0, not known, the rule takes as enough
@@ -356,9 +364,11 @@ mod reg {
 /// How well edition fits device: 3 for one built for it (Core ML on a
 /// system at least its floor, QNN for its exact chip), 2 for QNN built for
 /// another SoC of its Hexagon with no more VTCM than it has, which QNN may
-/// run or refuse, 1 for the CPU's, 0 for none.
+/// run or refuse, 1 for the CPU's, or 4 where a GPU that outruns the NPU runs
+/// it (Device::gpu_first), 0 for none.
 pub fn fit(edition: &Edition, d: &Device) -> u8 {
     match edition.runtime {
+        Runtime::Cpu if d.gpu_first => 4,
         Runtime::Cpu => 1,
         Runtime::CoreMl { macos, ios } => match d.system.as_str() {
             "macos" if d.os >= macos => 3,
@@ -734,6 +744,19 @@ pub fn recommend<'a, 'l>(
     d: &Device,
     r: &Refusals,
 ) -> Option<Recommended<'a, 'l>> {
+    weigh(catalog, languages, &[], d, r)
+}
+
+/// recommend's rule with the languages of apart left out of the accuracy:
+/// each has a model of its own beside the one this gives (recommend_set),
+/// which still covers them, to hear that a recording is in one.
+fn weigh<'a, 'l>(
+    catalog: &'a [Entry],
+    languages: &[&'l str],
+    apart: &[&str],
+    d: &Device,
+    r: &Refusals,
+) -> Option<Recommended<'a, 'l>> {
     if languages.is_empty() || languages.len() > MAX_LANGUAGES {
         return None;
     }
@@ -752,6 +775,12 @@ pub fn recommend<'a, 'l>(
     if want == 0 {
         return None;
     }
+    let judged = languages
+        .iter()
+        .take(MAX_LANGUAGES)
+        .enumerate()
+        .filter(|(_, l)| apart.contains(l))
+        .fold(want, |w, (k, _)| w & !(1 << (MAX_LANGUAGES - 1 - k)));
     let max_x = list_max(catalog, languages, d, r);
     let candidates: Vec<Candidate> = catalog
         .iter()
@@ -775,7 +804,7 @@ pub fn recommend<'a, 'l>(
     let kept = |c: &&Candidate| !any_well || c.bolts >= RUNS_WELL;
     let mut best: Option<&Candidate> = None;
     for c in candidates.iter().filter(kept) {
-        if best.is_none_or(|b| before(c, b, languages, want, any_well)) {
+        if best.is_none_or(|b| before(c, b, languages, judged, any_well)) {
             best = Some(c);
         }
     }
@@ -793,7 +822,7 @@ pub fn recommend<'a, 'l>(
         .filter(|c| !std::ptr::eq(c.entry, best.entry));
     let (mut slow_better, mut level, mut level_slower) = (false, false, false);
     for c in others {
-        let a = accuracy(c.entry, best.entry, languages, want);
+        let a = accuracy(c.entry, best.entry, languages, judged);
         let slower = if any_well {
             c.shown < best.shown
         } else {
@@ -831,14 +860,93 @@ pub fn recommend<'a, 'l>(
     })
 }
 
+/// The language of a model of one language, None for one of several.
+pub fn only_language(e: &Entry) -> Option<&'static str> {
+    match e.languages {
+        [l] => Some(l),
+        _ => None,
+    }
+}
+
+/// The models to start on for several languages: recommend's, or, where
+/// recommend gives one of them alone a model of that language only (Haas for
+/// Japanese), that model beside a general one, which covers it too and is
+/// chosen by its accuracy in the rest. The general one hears each recording's
+/// opening, and one in such a language is transcribed by its own model
+/// (beside, transcribe::Opening): someone who speaks Japanese and English
+/// gets nano and Haas, 1.1 GB on a Mac, where the 2B alone is 2.2 GB and
+/// less accurate in Japanese than Haas. For one language, and where no
+/// general model covers the language, recommend's alone.
+pub fn recommend_set<'a, 'l>(
+    catalog: &'a [Entry],
+    languages: &[&'l str],
+    d: &Device,
+    r: &Refusals,
+) -> Option<(Recommended<'a, 'l>, Vec<&'a Entry>)> {
+    let alone = recommend(catalog, languages, d, r)?;
+    if languages.len() < 2 {
+        return Some((alone, Vec::new()));
+    }
+    let own: Vec<(&str, &Entry)> = languages
+        .iter()
+        .filter_map(|&l| {
+            let e = recommend(catalog, &[l], d, r)?.entry;
+            only_language(e).map(|_| (l, e))
+        })
+        .collect();
+    let apart: Vec<&str> = own.iter().map(|(l, _)| *l).collect();
+    // general where it covers each of those and another of the languages
+    let covers = |e: &Entry| {
+        apart.iter().all(|l| e.languages.contains(l))
+            && languages
+                .iter()
+                .any(|l| !apart.contains(l) && e.languages.contains(l))
+    };
+    match weigh(catalog, languages, &apart, d, r) {
+        Some(general) if !own.is_empty() && covers(general.entry) => {
+            Some((general, own.into_iter().map(|(_, e)| e).collect()))
+        }
+        _ => Some((alone, Vec::new())),
+    }
+}
+
+/// The models of one language that take its recordings from general, a model
+/// of several in use, once they are here: each language general covers whose
+/// most accurate model, of the whole catalog, is one of that language alone
+/// (the lowest everyday rate). Whatever its speed here: someone who
+/// downloaded it did for its accuracy. Parakeet v2, English alone, is not
+/// the most accurate in English, so one left here by an earlier version takes
+/// nothing.
+pub fn beside<'a>(catalog: &'a [Entry], general: &Entry) -> Vec<(&'static str, &'a Entry)> {
+    if only_language(general).is_some() {
+        return Vec::new();
+    }
+    general
+        .languages
+        .iter()
+        .filter_map(|&l| {
+            let best = catalog
+                .iter()
+                .filter(|e| e.languages.contains(&l))
+                .filter_map(|e| everyday(e, l).map(|x| (e, x)))
+                .min_by(|a, b| a.1.total_cmp(&b.1))?
+                .0;
+            only_language(best).map(|_| (l, best))
+        })
+        .collect()
+}
+
 /// A model in the list the screens show for some languages: setup's, Add a
 /// model's and Transcribe again's.
 #[derive(Clone, Debug, Serialize)]
 pub struct Ranked {
     pub name: &'static str,
-    /// recommend's model, and why it took it (None for the others)
+    /// recommend_set's general model, and why it took it (None for the
+    /// others)
     pub recommended: bool,
     pub why: Option<Why>,
+    /// recommend_set's model of one language beside it: that language
+    pub beside: Option<&'static str>,
     /// Its accuracy units in each language, 0 to 5 (units), None where it is
     /// not offered for it (the screens say "Lacks ..."), 0 where it has no
     /// rate. Named dots, as the screens before units read it.
@@ -859,15 +967,17 @@ pub struct Ranked {
 }
 
 /// The catalog for languages, in the order the screens list it: the
-/// recommended model first, then those offered for more of the languages
-/// (the first language breaking a tie), then the more accurate (accuracy:
+/// recommended model first, then those recommended beside it for a language
+/// of their own (recommend_set), then those offered for more of the
+/// languages (the first language breaking a tie), then the more accurate (accuracy:
 /// units in the first language, then over the others), then the more
 /// bolts it shows, then the smaller download, then the catalog's order.
 /// Where the probe has run on d, the bolts it shows weigh each model's
 /// speed against the fastest of those offered for one of the languages,
 /// the rows the screens draw bolts on (hybrid_bolts); slow stays bolts'.
 pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -> Vec<Ranked> {
-    let rec = recommend(catalog, languages, d, r);
+    let (rec, with) = recommend_set(catalog, languages, d, r).unzip();
+    let with = with.unwrap_or_default();
     let rec_bolts = rec
         .as_ref()
         .map_or(0, |p| bolts(p.entry, choose(p.entry, d, r), d));
@@ -893,6 +1003,10 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 .map(|l| l.to_string())
                 .collect();
             let rec = rec.as_ref().filter(|p| std::ptr::eq(p.entry, e));
+            let beside = with
+                .iter()
+                .find(|w| std::ptr::eq(**w, e))
+                .and_then(|w| only_language(w));
             let ed = choose(e, d, r);
             let bolts = bolts(e, ed, d);
             let shown = hybrid_bolts(speed(e, ed, d), max_x);
@@ -901,6 +1015,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
                 name: e.name,
                 recommended: rec.is_some(),
                 why: rec.map(|p| p.why),
+                beside,
                 dots,
                 only,
                 bolts: shown,
@@ -916,6 +1031,7 @@ pub fn ranked(catalog: &[Entry], languages: &[&str], d: &Device, r: &Refusals) -
     list.sort_by(|a, b| {
         b.2.recommended
             .cmp(&a.2.recommended)
+            .then(b.2.beside.is_some().cmp(&a.2.beside.is_some()))
             .then((b.1.count_ones(), b.1).cmp(&(a.1.count_ones(), a.1)))
             .then(accuracy(b.0, a.0, languages, all))
             .then(b.2.bolts.cmp(&a.2.bolts))
@@ -1287,9 +1403,19 @@ pub fn here_of(dir: &Path, e: &Entry, ed: &'static Edition) -> Option<Runs> {
 }
 
 /// What e runs on here: the chosen edition where it is here, else the
-/// CPU's where its file is; None for nothing to run.
+/// CPU's where its file is, else, where the CPU's is the one chosen for its
+/// GPU, the NPU's that is here: what a version before 1.2.0 downloaded on an
+/// M5 Ultra still runs on its Neural Engine. None for nothing to run.
 pub fn runs(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Runs> {
-    here_of(dir, e, choose(e, d, r)).or_else(|| here_of(dir, e, e.cpu()))
+    here_of(dir, e, choose(e, d, r))
+        .or_else(|| here_of(dir, e, e.cpu()))
+        .or_else(|| {
+            e.editions
+                .iter()
+                .filter(|ed| d.gpu_first && ed.npu() && fit(ed, d) > 0)
+                .filter(|ed| r.holds(e, ed, d).is_none())
+                .find_map(|ed| here_of(dir, e, ed))
+        })
 }
 
 /// What Manage models offers for a model.
@@ -1298,7 +1424,8 @@ pub fn runs(dir: &Path, e: &Entry, d: &Device, r: &Refusals) -> Option<Runs> {
 pub enum Kind {
     /// Nothing runs: the chosen edition's files.
     Download,
-    /// The CPU's runs and an NPU's is chosen: its slim file and encoder.
+    /// The CPU's runs and an NPU's is chosen: its slim file and encoder. Or
+    /// the NPU's runs and the whole model is chosen for the GPU: its file.
     Faster,
     /// The chosen one runs and a file of it is Older: the catalog's.
     Update,
@@ -1387,6 +1514,28 @@ pub fn ran(dir: &Path, e: &Entry, ed: &Edition, model: &Path) -> bool {
     true
 }
 
+/// A transcription ran on the GPU with e's whole .pkf at model, where the GPU
+/// outruns the NPU (Device::gpu_first): the NPU's edition that ran before it,
+/// its slim file and its encoder, goes, as the whole file goes once an NPU's
+/// has run (ran). Whether anything went.
+pub fn ran_on_gpu(dir: &Path, e: &Entry, d: &Device, model: &Path) -> bool {
+    let whole = e.whole();
+    if !d.gpu_first
+        || !model::same_file(model, &dir.join(whole.file))
+        || have(dir, whole) != Have::Current
+    {
+        return false;
+    }
+    let mut went = false;
+    for ed in e.editions.iter().filter(|ed| ed.npu()) {
+        for p in [Some(&ed.model), ed.encoder.as_ref()].into_iter().flatten() {
+            went |= have(dir, p).here();
+            remove_part(dir, p);
+        }
+    }
+    went
+}
+
 /// Every trace of p in dir: in place (file or folder), its record, its
 /// download's part, and a replacement waiting or half put in place.
 pub fn remove_part(dir: &Path, p: &Part) {
@@ -1433,9 +1582,21 @@ pub struct View {
     /// Why the NPU refused the edition that fits best, where it did here.
     pub refused: Option<String>,
     pub offer: Option<OfferView>,
+    /// The models that take a language's recordings from this one where it
+    /// is in use (beside), here or to download.
+    pub beside: Vec<Beside>,
     /// The bytes it takes here, where it runs: its files here. Where
     /// nothing runs, the chosen edition's, which its Download fetches.
     pub bytes: u64,
+}
+
+/// A model of one language, for the one that covers it too (View::beside).
+#[derive(Clone, Debug, Serialize)]
+pub struct Beside {
+    pub language: &'static str,
+    pub name: &'static str,
+    /// It runs here, and so takes that language's recordings.
+    pub here: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -1493,8 +1654,30 @@ pub fn view(dir: &Path, e: &'static Entry, d: &Device) -> View {
             kept: o.kept,
             files: o.files.iter().map(|p| p.file).collect(),
         }),
+        beside: beside(model::CATALOG, e)
+            .into_iter()
+            .map(|(language, e)| Beside {
+                language,
+                name: e.name,
+                here: self::runs(dir, e, d, &r).is_some(),
+            })
+            .collect(),
         bytes,
     }
+}
+
+/// beside's models for general that run in dir, each with its language and
+/// its model file here.
+pub fn beside_here(
+    dir: &Path,
+    general: &Entry,
+    d: &Device,
+    r: &Refusals,
+) -> Vec<(&'static str, &'static Entry, PathBuf)> {
+    beside(model::CATALOG, general)
+        .into_iter()
+        .filter_map(|(l, e)| runs(dir, e, d, r).map(|x| (l, e, x.model)))
+        .collect()
 }
 
 #[cfg(test)]
@@ -1521,6 +1704,7 @@ mod tests {
             cores: 0,
             arm: false,
             gpu: false,
+            gpu_first: false,
             memory: 0,
             probed: Vec::new(),
         }
@@ -1580,12 +1764,20 @@ mod tests {
                 .expect("editions.tsv: an os, major.minor");
             let os = (major.parse().unwrap(), minor.parse().unwrap());
             let qnn = (f[3] != "-").then_some(f[3]);
-            let want = head[4..]
+            // editions.tsv's gpu column, which editions-rules.tsv has not
+            let first = 4 + usize::from(head[4] == "gpu");
+            let gpu = if first > 4 { f[4] } else { "-" };
+            let want = head[first..]
                 .iter()
-                .zip(&f[4..])
+                .zip(&f[first..])
                 .map(|(m, id)| (m.to_string(), id.to_string()))
                 .collect();
-            (f[0].to_string(), device(f[1], os, qnn), want)
+            let d = Device {
+                gpu: gpu != "-",
+                gpu_first: gpu == "gpu+",
+                ..device(f[1], os, qnn)
+            };
+            (f[0].to_string(), d, want)
         })
         .collect()
     }
@@ -1706,14 +1898,15 @@ mod tests {
     }
 
     /// A device as libpiquito's best and bolts tables write one: system, os,
-    /// qnn, cores ("-" not known), arm ("arm" or "-"), gpu ("gpu" or "-"),
-    /// memory in GiB ("-" not known)
+    /// qnn, cores ("-" not known), arm ("arm" or "-"), gpu ("gpu", "gpu+" where
+    /// it outruns the NPU too, or "-"), memory in GiB ("-" not known)
     fn device_of(f: &[&str]) -> Device {
         let (major, minor) = f[1].split_once('.').expect("an os, major.minor");
         Device {
             cores: f[3].parse().unwrap_or(0),
             arm: f[4] == "arm",
-            gpu: f[5] == "gpu",
+            gpu: f[5].starts_with("gpu"),
+            gpu_first: f[5] == "gpu+",
             memory: f[6].parse().unwrap_or(0),
             ..device(
                 f[0],
@@ -1830,6 +2023,70 @@ mod tests {
         assert!(n > 0);
     }
 
+    /// Japanese and another language: a general model and Haas beside it, on
+    /// a Mac nano, whose English is as accurate as the 2B's by the units and
+    /// whose download is smaller; Haas alone for Japanese alone; and no
+    /// other language has a model of its own that recommend gives.
+    #[test]
+    fn a_language_with_a_model_of_its_own_gets_it_beside_a_general_one() {
+        let r = Refusals::default();
+        let mac = Device {
+            cores: 12,
+            arm: true,
+            memory: 16,
+            ..device("macos", (26, 0), None)
+        };
+        let set = |langs: &[&str], d: &Device| {
+            let (g, with) = recommend_set(CATALOG, langs, d, &r).unwrap();
+            let with: Vec<&str> = with.iter().map(|e| e.name).collect();
+            (g.entry.name, with)
+        };
+        let (nano, haas) = ("cohere-transcribe-2.0-nano", "haas-ja-v1.5");
+        assert_eq!(set(&["ja", "en"], &mac), (nano, vec![haas]));
+        assert_eq!(set(&["en", "ja"], &mac), (nano, vec![haas]));
+        assert_eq!(set(&["en", "ja", "ko"], &mac).1, [haas]);
+        assert_eq!(set(&["ja"], &mac), (haas, vec![]));
+        assert_eq!(set(&["en"], &mac).1, [""; 0]);
+        // no general model covers Japanese and Russian
+        assert_eq!(set(&["ja", "ru"], &mac).1, [""; 0]);
+        // a Pi, where Haas is under 2 bolts and recommend gives nano
+        let pi = Device {
+            cores: 4,
+            arm: true,
+            memory: 4,
+            ..device("linux", (0, 0), None)
+        };
+        assert_eq!(set(&["ja", "en"], &pi), (nano, vec![]));
+        for l in CATALOG.iter().flat_map(|e| e.languages) {
+            let own = only_language(recommend(CATALOG, &[l], &mac, &r).unwrap().entry);
+            assert_eq!(own, (*l == "ja").then_some("ja"), "{l}");
+        }
+        // and the list says so: the general one first, then Haas
+        let list = ranked(CATALOG, &["ja", "en"], &mac, &r);
+        assert_eq!((list[0].name, list[0].recommended), (nano, true));
+        assert_eq!((list[1].name, list[1].beside), (haas, Some("ja")));
+        assert!(list[2..].iter().all(|m| m.beside.is_none()));
+        let list = ranked(CATALOG, &["ja"], &mac, &r);
+        assert_eq!((list[0].name, list[0].beside), (haas, None));
+    }
+
+    /// The models that take a language's recordings from the one in use:
+    /// Haas from the two that cover Japanese, and none from another, nor
+    /// Parakeet v2's English from any.
+    #[test]
+    fn haas_takes_japanese_from_the_models_that_cover_it() {
+        for e in CATALOG {
+            let got: Vec<_> = beside(CATALOG, e)
+                .iter()
+                .map(|(l, e)| (*l, e.name))
+                .collect();
+            match e.languages.contains(&"ja") && e.languages.len() > 1 {
+                true => assert_eq!(got, [("ja", "haas-ja-v1.5")], "{}", e.name),
+                false => assert!(got.is_empty(), "{}", e.name),
+            }
+        }
+    }
+
     /// Where the probe has run, a list shows each model's bolts beside the
     /// fastest of those offered for the languages, and slow stays the
     /// absolute count. An M4 Pro's CPU on macOS 14 (no Core ML; the probe,
@@ -1927,7 +2184,7 @@ mod tests {
     /// nano at 4 dots above three 5-dot models before units), then by units,
     /// bolts and download the others offered for German, all at 3 bolts
     /// (the 2B at the 16e's 82.6x): Ultra's 580 MB before GigaAM's 718 MB
-    /// and the 2B's 2,014 MB, then v2, which is not;
+    /// and the 2B's 2,014 MB, then v2 and Haas, which are not;
     /// on a four-core laptop, a small computer, nano for Chinese, which runs
     /// well there (21.7x on a Pi 5), and the 2B, more accurate at 5.3x, slow;
     /// and on the 7c, eight Arm cores and no NPU QNN runs on, also a small
@@ -1951,14 +2208,15 @@ mod tests {
                 "gigaam-multilingual-v2",
                 "cohere-transcribe-2.0",
                 "parakeet-tdt-0.6b-v2",
+                "haas-ja-v1.5",
             ]
         );
         assert_eq!(list[0].why, Some(Why::Smaller));
         assert!(list[1..].iter().all(|r| r.why.is_none()));
         let units: Vec<Option<u8>> = list.iter().map(|r| r.dots[0].1).collect();
-        assert_eq!(units, [Some(5), Some(5), Some(5), Some(5), None]);
+        assert_eq!(units, [Some(5), Some(5), Some(5), Some(5), None, None]);
         let bolts: Vec<u8> = list.iter().map(|r| r.bolts).collect();
-        assert_eq!(bolts, [3, 3, 3, 3, 3]);
+        assert_eq!(bolts, [3; 6]);
         assert!(list.iter().all(|r| !r.slow));
         let laptop = Device {
             cores: 4,
@@ -2329,6 +2587,65 @@ mod tests {
         );
         assert!(!ran(&dir, v2, coreml, &dir.join(v2.whole().file)));
         assert!(dir.join(v2.whole().file).exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// An M5 Ultra, whose GPU outruns its Neural Engine: what an earlier
+    /// version downloaded still runs there, the whole model is offered as
+    /// faster, and once that has run on the GPU the Neural Engine's goes. A
+    /// base M6, whose GPU doesn't, is any other Mac.
+    #[test]
+    fn a_mac_whose_gpu_comes_first() {
+        let dir = scratch("gpu-first");
+        let e = crate::model::entry("parakeet-ultra").unwrap();
+        let r = Refusals::default();
+        let m6 = Device {
+            gpu: true,
+            ..device("macos", (27, 2), None)
+        };
+        let ultra = Device {
+            gpu_first: true,
+            ..m6.clone()
+        };
+        let ne = choose(e, &m6, &r);
+        let enc = ne.encoder.as_ref().unwrap();
+        assert_eq!((ne.id, choose(e, &ultra, &r).id), ("coreml", "cpu"));
+        // a new download there: the whole model alone
+        let o = offer(&dir, e, &ultra, &r).unwrap();
+        assert_eq!((o.kind, o.bytes), (Kind::Download, e.whole().bytes));
+        // the Neural Engine's, from before
+        put(&dir, &ne.model, Some(ne.model.sha256));
+        put_encoder(&dir, enc, Some(enc.sha256));
+        let now = runs(&dir, e, &ultra, &r).unwrap();
+        assert_eq!(
+            (now.edition.id, now.model_part.file),
+            ("coreml", ne.model.file)
+        );
+        assert!(now.encoder.is_some());
+        let o = offer(&dir, e, &ultra, &r).unwrap();
+        assert_eq!(
+            (o.kind, o.files.len(), o.files[0].file),
+            (Kind::Faster, 1, e.whole().file)
+        );
+        assert!(offer(&dir, e, &m6, &r).is_none());
+        // the whole model here: it runs, with no encoder of the Neural
+        // Engine's, and nothing is offered
+        put(&dir, e.whole(), Some(e.whole().sha256));
+        let whole = dir.join(e.whole().file);
+        let now = runs(&dir, e, &ultra, &r).unwrap();
+        assert_eq!((now.edition.id, &now.model), ("cpu", &whole));
+        assert!(now.encoder.is_none());
+        assert!(offer(&dir, e, &ultra, &r).is_none());
+        // it ran on the GPU: a base M6 keeps both, an M5 Ultra the whole
+        assert!(!ran_on_gpu(&dir, e, &m6, &whole));
+        assert_eq!(have(&dir, enc), Have::Current);
+        assert!(ran_on_gpu(&dir, e, &ultra, &whole));
+        assert_eq!(
+            (have(&dir, &ne.model), have(&dir, enc)),
+            (Have::Absent, Have::Absent)
+        );
+        assert_eq!(have(&dir, e.whole()), Have::Current);
+        assert!(!ran_on_gpu(&dir, e, &ultra, &whole));
         let _ = fs::remove_dir_all(&dir);
     }
 

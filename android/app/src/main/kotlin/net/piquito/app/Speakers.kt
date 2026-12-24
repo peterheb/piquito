@@ -214,6 +214,15 @@ object Speakers {
                 ?: res.getString(R.string.speakers_default, n)
 
     /**
+     * What the screen calls the speakers of segs without their names, Other first and then speaker
+     * n at n, for a saved file to say the same (Engine.format), as a JSON array.
+     */
+    fun called(res: Resources, segs: List<Seg>): String {
+        val last = segs.maxOfOrNull { it.speaker ?: 0 } ?: 0
+        return JSONArray((0..last).map { nameOf(res, emptyList(), it) }).toString()
+    }
+
+    /**
      * Whether a numbered speaker is left with turn u given to Other: with none, no speakers show.
      */
     fun leaves(segs: List<Seg>, u: Turn): Boolean =
@@ -440,7 +449,7 @@ object Speakers {
     }
 
     /** A sentence's end: its stop, and the quotes and brackets closing after it (app.js, ENDS). */
-    private val ENDS = Regex("[.?!…][\"”’')\\]]*$")
+    private val ENDS = Regex("[.?!…。．？！؟۔։][\"”’')\\]»›」』〉》】〕）］｝]*$")
 
     /** The longest a sentence made one again runs: pk_sentences' 30 s, a caption's most. */
     private const val LONGEST = 30.0
@@ -466,7 +475,10 @@ object Speakers {
                     b.end - a.start <= LONGEST
             ) {
                 if (joined?.first != k) joined = k to a.words.size
-                segs[k] = Seg(a.start, b.end, "${a.text} ${b.text}", a.words + b.words, a.speaker)
+                // no space in Japanese or Chinese (Word's glued)
+                val between = if (b.words.firstOrNull()?.glued == true) "" else " "
+                segs[k] =
+                    Seg(a.start, b.end, a.text + between + b.text, a.words + b.words, a.speaker)
                 segs.removeAt(k + 1)
                 last--
             } else k++

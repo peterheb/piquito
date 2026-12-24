@@ -3,6 +3,7 @@ package net.piquito.app
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.LocaleList
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isDialog
@@ -52,6 +54,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import java.io.File
+import java.util.Locale
 import kotlinx.coroutines.awaitCancellation
 import net.piquito.app.ui.About
 import net.piquito.app.ui.AddModel
@@ -60,6 +63,7 @@ import net.piquito.app.ui.AgainSheet
 import net.piquito.app.ui.Confirm
 import net.piquito.app.ui.Finder
 import net.piquito.app.ui.Follow
+import net.piquito.app.ui.Garden
 import net.piquito.app.ui.Hit
 import net.piquito.app.ui.Manage
 import net.piquito.app.ui.ManageActions
@@ -69,6 +73,7 @@ import net.piquito.app.ui.PiquitoTheme
 import net.piquito.app.ui.Ready
 import net.piquito.app.ui.ReadyActions
 import net.piquito.app.ui.SavedSpeakers
+import net.piquito.app.ui.SelectLanguage
 import net.piquito.app.ui.Setup
 import net.piquito.app.ui.SetupActions
 import net.piquito.app.ui.Side
@@ -97,6 +102,9 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** The translation the shots are drawn in, or none for English. */
+private val LANG: String? = System.getenv("SHOTS_LANG")
+
 /**
  * The screens drawn on the JVM, Robolectric's native graphics with the app's own fonts, into
  * build/shots: each state of each screen, light and dark, a phone's width and a laptop window's, to
@@ -105,6 +113,9 @@ import org.robolectric.annotation.GraphicsMode
  * Nothing is asserted: the pictures are for a person.
  *
  * ./gradlew testDebugUnitTest --tests net.piquito.app.Shots
+ *
+ * SHOTS_LANG=ja (a values- folder's qualifier) draws them in that translation, into build/shots-ja;
+ * a shot whose act finds its button by its English words has no picture there, and fails.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -113,6 +124,35 @@ class Shots {
     @get:Rule val compose = createComposeRule()
 
     private fun resource(name: String) = javaClass.getResourceAsStream("/$name")!!.readBytes()
+
+    /**
+     * A text of the screen's, given in English, as LANG has it: what an act finds its button by.
+     * With part, the text around what goes in it: "More for" of "More for Ada".
+     */
+    private fun said(en: String, part: Boolean = false): String {
+        if (LANG.isNullOrEmpty()) return en
+        val app = RuntimeEnvironment.getApplication()
+        val english =
+            app.createConfigurationContext(
+                Configuration(app.resources.configuration).apply { setLocale(Locale.ENGLISH) }
+            )
+        val gap = Regex("%(\\d\\$)?[sd]")
+        // the text with the most words of its own, where two could be it
+        val (was, now) =
+            R.string::class
+                .java
+                .fields
+                .map { it.getInt(null).let { id -> english.getString(id) to app.getString(id) } }
+                .filter { (was, _) ->
+                    if (part) was.replace(gap, "").trim() == en
+                    else Regex(was.split(gap).joinToString("(.+)") { Regex.escape(it) }).matches(en)
+                }
+                .maxByOrNull { (was, _) -> was.replace(gap, "").length } ?: return en
+        if (part) return now.split(gap).maxBy { it.length }.trim()
+        val put = Regex(was.split(gap).joinToString("(.+)") { Regex.escape(it) }).matchEntire(en)!!
+        var k = 0
+        return now.replace(gap) { said(put.groupValues[++k]) }
+    }
 
     private val segments = Transcriber.parse(String(resource("alice-segments.json")))
     private val peaks = resource("alice-peaks.bin")
@@ -163,6 +203,11 @@ class Shots {
         )
         RuntimeEnvironment.setQualifiers(if (dark) "+night" else "+notnight")
         if (xa) RuntimeEnvironment.setQualifiers("+en-rXA")
+        else if (!LANG.isNullOrEmpty()) {
+            RuntimeEnvironment.setQualifiers("+$LANG")
+            // and what the languages' names and the dates go by (Redo.screen)
+            LocaleList.setDefault(LocaleList.forLanguageTags(LANG))
+        }
         // the text size set where the app reads it, the density's, which a fontScale in
         // LocalConfiguration alone left at 1: the "large" shots came out at the default size
         RuntimeEnvironment.setFontScale(scale)
@@ -177,7 +222,10 @@ class Shots {
                 PiquitoTheme { Box(Modifier.fillMaxSize().background(pk.ground)) { content() } }
             }
         }
-        val dir = File("build/shots").apply { mkdirs() }
+        val dir =
+            File(if (LANG.isNullOrEmpty()) "build/shots" else "build/shots-$LANG").apply {
+                mkdirs()
+            }
         val size =
             if (tab == 1) "-tab-land"
             else if (tab == 2) "-tab-port"
@@ -498,7 +546,7 @@ class Shots {
         shot("recent-menu", false, act = removeMenu) { Ready(recent, readyActions, models) }
 
     private val askClear = {
-        compose.onNodeWithText("Clear").performClick()
+        compose.onNodeWithText(said("Clear")).performClick()
         // the question must be up: without it the shot was the list alone, and passed
         compose.onNode(isDialog()).assertExists()
     }
@@ -605,10 +653,10 @@ class Shots {
     private val manageUp = { compose.onAllNodes(isDialog()).onFirst() }
     private val askDelete = {
         compose
-            .onAllNodesWithContentDescription("More for", substring = true)
+            .onAllNodesWithContentDescription(said("More for", part = true), substring = true)
             .onFirst()
             .performClick()
-        compose.onNodeWithText("Delete…").performClick()
+        compose.onNodeWithText(said("Delete…")).performClick()
         compose.onAllNodes(isDialog()).onLast()
     }
 
@@ -628,10 +676,10 @@ class Shots {
 
     private val askLast = {
         compose
-            .onAllNodesWithContentDescription("More for", substring = true)
+            .onAllNodesWithContentDescription(said("More for", part = true), substring = true)
             .onLast()
             .performClick()
-        compose.onNodeWithText("Delete…").performClick()
+        compose.onNodeWithText(said("Delete…")).performClick()
         compose.onAllNodes(isDialog()).onLast()
     }
 
@@ -755,7 +803,7 @@ class Shots {
 
     // the setup screen in each of its modes, a download a third of the way, as the desktop's
     // stand-in has it
-    private val setupActions = SetupActions({}, {}, {}, {}, {}, {}, {}, {})
+    private val setupActions = SetupActions({ _, _ -> }, {}, {}, {}, {}, {}, {}, {})
 
     private fun download(
         step: String,
@@ -903,7 +951,7 @@ class Shots {
     // the person's languages, which Change beside them opens (1.0's first run
     // has no count link on a card)
     private val languagesOpen = {
-        compose.onNodeWithText("Change").performClick()
+        compose.onNodeWithText(said("Change")).performClick()
         compose.onRoot()
     }
 
@@ -985,7 +1033,7 @@ class Shots {
         shot("download-checking", false) { setupScreen(download("checking", 624_480_196)) }
 
     private val details = {
-        compose.onNodeWithText("Details").performClick()
+        compose.onNodeWithText(said("Details")).performClick()
         compose.onRoot()
     }
 
@@ -1013,11 +1061,211 @@ class Shots {
             setupScreen(copying = Copy("parakeet-tdt-0.6b-v3.pkf", 302_000_000, 647_552_644))
         }
 
+    // English and Japanese: Cohere nano and Haas beside it (Pair.kt)
+    @After
+    fun forgetLanguages() {
+        Models.languages = emptyList()
+        Downloads.preview(null)
+    }
+
+    @Composable
+    private fun pairSetup(vararg here: String, kept: Long = 0, d: Download? = null) {
+        val o = pairOffers(*here, kept = kept)
+        Setup(o, d, null, 0, SPEAKER_SET, setupActions, { pairRank(o, it) })
+    }
+
+    private fun english(vararg more: String) {
+        Models.languages = listOf("en") + more
+    }
+
+    @Test
+    fun setupPair() {
+        english("ja")
+        shot("setup-pair", false) { pairSetup() }
+    }
+
+    @Test
+    fun setupPairDark() {
+        english("ja")
+        shot("setup-pair", true) { pairSetup() }
+    }
+
+    @Test
+    fun setupPairNarrow() {
+        english("ja")
+        shot("setup-pair-360", false, narrow = true) { pairSetup(NANO, kept = 312_000_000) }
+    }
+
+    @Test
+    fun setupPairXa() {
+        english("ja")
+        shot("setup-pair-360", false, narrow = true, xa = true, scale = 1.15f) { pairSetup() }
+    }
+
+    @Test
+    fun setupPairHere() {
+        english("ja")
+        shot("setup-pair-here", false) { pairSetup(NANO, HAAS) }
+    }
+
+    @Test
+    fun setupPairAll() {
+        english("ja")
+        shot("setup-pair-all", false, act = allModels) { pairSetup() }
+    }
+
+    /** The two as one download, nano's 479 MB here and Haas's under way, 262 MB in. */
+    private fun pairDownload(step: String, speed: Double = 0.0): Download {
+        english("ja")
+        val o = pairOffers()
+        Downloads.preview(Together.of(listOf(o[0], o[4]), null).done(o[0].name))
+        return Download(
+            o[4].name,
+            step,
+            262_144_000,
+            o[4].bytes,
+            speed,
+            "models.piquito.net",
+            null,
+            retry = false,
+            trying = false,
+        )
+    }
+
+    @Test
+    fun downloadingPair() {
+        val d = pairDownload("downloading", 11.8e6)
+        shot("downloading-pair", false) { pairSetup(d = d) }
+    }
+
+    @Test
+    fun downloadPausedPairNarrow() {
+        val d = pairDownload("paused")
+        shot("download-paused-pair-360", false, narrow = true) { pairSetup(d = d) }
+    }
+
+    private val pairModels =
+        @Composable {
+            ModelButton(
+                pairOffers(NANO, HAAS),
+                "cohere-transcribe-2.0-nano",
+                null,
+                false,
+                {},
+                {},
+                {},
+            )
+        }
+
+    private val pairMenu = {
+        compose.onNodeWithText("Cohere nano + Haas").performClick()
+        compose.onNode(isPopup())
+    }
+
+    @Test fun readyPair() = shot("ready-pair", false) { Ready(recent, readyActions, pairModels) }
+
+    @Test
+    fun readyPairLarge() =
+        shot("ready-pair-large", false, narrow = true, scale = 2f) {
+            Ready(recent, readyActions, pairModels)
+        }
+
+    @Test
+    fun modelMenuPair() =
+        shot("models-pair", false, act = pairMenu) { Ready(emptyList(), readyActions, pairModels) }
+
+    @Test
+    fun managePair() {
+        english("ja")
+        shot("manage-pair", false, act = manageUp) {
+            val o = pairOffers(NANO, HAAS)
+            Manage(
+                o,
+                "cohere-transcribe-2.0-nano",
+                null,
+                null,
+                false,
+                null,
+                null,
+                false,
+                18_400_000_000,
+                null,
+                true,
+                ManageActions({}, {}, {}, {}, {}, {}, {}, {}, {}),
+                rank = { pairRank(o, it) },
+            )
+        }
+    }
+
+    /** Haas chosen to begin with, beside nano, which is in use. */
+    @Test
+    fun addModelPair() {
+        english("ja")
+        shot("add-model-pair", false, screen = "w384dp-h1100dp-xxhdpi") {
+            val o = pairOffers(NANO)
+            AddModel(o, null, {}, {}, {}, { pairRank(o, it) }, o[0].beside)
+        }
+    }
+
+    /** Every model for Japanese here, others of the catalog's not. */
+    @Test
+    fun addModelNone() {
+        Models.languages = listOf("ja")
+        shot("add-model-none", false, screen = "w384dp-h749dp-xxhdpi") {
+            val o = pairOffers(NANO, TWO_B, HAAS)
+            AddModel(o, null, {}, {}, {}, { pairRank(o, it) }, o[0].beside)
+        }
+    }
+
     private val about = @Composable { About("Version 0.9.2 · neon-dp", {}, {}) }
 
     @Test fun about() = shot("about", false, content = about)
 
     @Test fun aboutDark() = shot("about", true, content = about)
+
+    // an L drawn on the garden, from the tree's top down and along the ground to the flowers,
+    // opens Select language; it is no tap, and a tap on the tree opens nothing
+    @Test
+    fun selectLanguage() {
+        var asked by mutableStateOf(0)
+        val garden = Garden.here
+        fun finger(vararg at: Pair<Double, Double>) =
+            compose.onNodeWithContentDescription(words(R.string.about_mascot)).performTouchInput {
+                down(garden.at(at[0].first, at[0].second))
+                at.toList().zipWithNext { a, b ->
+                    for (i in 1..12) {
+                        val t = i / 12.0
+                        moveTo(
+                            garden.at(
+                                a.first + (b.first - a.first) * t,
+                                a.second + (b.second - a.second) * t,
+                            )
+                        )
+                    }
+                }
+                up()
+            }
+        shot(
+            "select-language",
+            false,
+            act = {
+                // drawn once, which is when the garden is told the stage's size
+                compose.onRoot().captureToImage()
+                val x = garden.treeX()
+                finger(x to 80.0)
+                finger(x to 80.0, x to 212.0)
+                compose.waitForIdle()
+                assertEquals("a tap and a scroll", 0, asked)
+                finger(x to 80.0, x to 212.0, 200.0 to 212.0)
+                compose.waitForIdle()
+                assertEquals("the L", 1, asked)
+                compose.onNode(isDialog())
+            },
+        ) {
+            About("Version 0.9.2 · neon-dp", {}, {}, { asked++ })
+            if (asked > 0) SelectLanguage(null, {}, {})
+        }
+    }
 
     @Test fun aboutNarrow() = shot("about-360", false, narrow = true, content = about)
 
@@ -1029,7 +1277,7 @@ class Shots {
 
     // the sheets, each alone, as About opens it
     private fun sheet(link: String) = {
-        compose.onNodeWithText(link).performClick()
+        compose.onNodeWithText(said(link)).performClick()
         compose.onNodeWithTag("sheet")
     }
 
@@ -1085,7 +1333,7 @@ class Shots {
         shot("done", true, wide = true) { work("done", 1.0, position = 30.0, playing = true) }
 
     private val shareMenu = {
-        compose.onNodeWithText("Share").performClick()
+        compose.onNodeWithText(said("Share")).performClick()
         compose.onNode(isPopup())
     }
     private val speedMenu = {
@@ -1170,7 +1418,7 @@ class Shots {
     // the time menu as the desktop's stand-in has it (an audio file, 25 fps chosen, at the start),
     // and a 29.97 video's in frames at its own rate, drop-frame, half a minute in
     private fun timeMenu(time: String) = {
-        compose.onNodeWithText(time).performClick()
+        compose.onNodeWithText(said(time)).performClick()
         compose.onNode(isPopup())
     }
 
@@ -1538,7 +1786,9 @@ class Shots {
     fun speakersFindWords() {
         val (f, h, _) = foundWords(2, "to")
         shot("speakers-find-words", false) { talk(find = f, hits = h) }
-        compose.onNodeWithContentDescription("Remove Speaker 2 from the search").performClick()
+        compose
+            .onNodeWithContentDescription(said("Remove Speaker 2 from the search"))
+            .performClick()
         assertEquals(0, f.who)
         assertEquals("to", f.query)
     }
@@ -1568,7 +1818,7 @@ class Shots {
         shot("speakers-only", false) {
             talk(find = f, hits = h, view = shownRows(talkRows, h, "", 2), a = a)
         }
-        compose.onNodeWithText("Only matches").performClick()
+        compose.onNodeWithText(said("Only matches")).performClick()
         assertEquals(1, asked)
     }
 
@@ -1627,13 +1877,15 @@ class Shots {
             "speakers-find-who",
             false,
             act = {
-                compose.onNodeWithText("Speakers").performClick()
+                compose.onNodeWithText(said("Speakers")).performClick()
                 compose.onNode(isPopup())
             },
         ) {
             talk(onFind = { asked += it })
         }
-        compose.onNodeWithContentDescription("Speaker 2: find where they speak").performClick()
+        compose
+            .onNodeWithContentDescription(said("Speaker 2: find where they speak"))
+            .performClick()
         assertEquals(listOf(2), asked)
     }
 
@@ -1658,7 +1910,7 @@ class Shots {
         compose.waitForIdle()
         held
             .filterIsInstance<TextContextMenuItem>()
-            .first { it.label == "Change speaker" }
+            .first { it.label == said("Change speaker") }
             .onClick(
                 object : TextContextMenuSession {
                     override fun close() {}
@@ -1678,7 +1930,7 @@ class Shots {
             }
         }
         // the third sentence alone, of Speaker 2's turn of two, given to Speaker 1
-        compose.onNodeWithText("Speaker 1").performClick()
+        compose.onNodeWithText(said("Speaker 1")).performClick()
         val (u, to) = moved.single()
         assertEquals(listOf(2, 2, 2, 1), listOf(u.from, u.to, u.speaker, to))
     }
@@ -1703,7 +1955,7 @@ class Shots {
             }
         }
         assertTrue(held.isNotEmpty())
-        assertTrue(held.none { it is TextContextMenuItem && it.label == "Change speaker" })
+        assertTrue(held.none { it is TextContextMenuItem && it.label == said("Change speaker") })
     }
 
     @Test fun speakers() = shot("speakers", false) { talk() }
@@ -1828,7 +2080,7 @@ class Shots {
     private val eight = talkRows.mapIndexed { k, r -> r.by(k % Speakers.MOST + 1) }
     private val eightBar = eight.map { Stretch(it.start, it.end, it.speaker!!) }
     private val limitNote = {
-        compose.onNodeWithContentDescription("Up to 8 speakers").performClick()
+        compose.onNodeWithContentDescription(said("Up to 8 speakers")).performClick()
         compose.onNode(isPopup())
     }
 
@@ -1843,7 +2095,7 @@ class Shots {
     @Test
     fun speakersEightWho() {
         shot("speakers-eight-who", false, act = whoDialog) { talk(rows = eight, bar = eightBar) }
-        compose.onNodeWithText("New speaker").assertDoesNotExist()
+        compose.onNodeWithText(said("New speaker")).assertDoesNotExist()
     }
 
     @Test
@@ -1865,7 +2117,10 @@ class Shots {
     // a turn's name in its text, a link (Sentence): on a phone Who's speaking is a dialog, on a
     // tablet a menu under the name
     private fun tapName(name: String) =
-        compose.onAllNodesWithText("$name:", substring = true).onFirst().performFirstLinkClick()
+        compose
+            .onAllNodesWithText("${said(name)}:", substring = true)
+            .onFirst()
+            .performFirstLinkClick()
 
     private val whoDialog = {
         tapName("Speaker 2")
@@ -2031,7 +2286,7 @@ class Shots {
 
     // a phone's Speakers menu: Recognized under the name, Saved speakers… after the speakers
     private val speakersMenu = {
-        compose.onNodeWithText("Speakers").performClick()
+        compose.onNodeWithText(said("Speakers")).performClick()
         compose.onNode(isPopup())
     }
 
@@ -2054,14 +2309,14 @@ class Shots {
             false,
             act = {
                 compose
-                    .onNodeWithContentDescription("Ben Okafor: find another speaker")
+                    .onNodeWithContentDescription(said("Ben Okafor: find another speaker"))
                     .performClick()
                 compose.onNode(isPopup())
             },
         ) {
             talk(named, find = f, hits = h, recognized = listOf(2), rename = { asked += it })
         }
-        compose.onNodeWithText("Rename Ben Okafor…").performClick()
+        compose.onNodeWithText(said("Rename Ben Okafor…")).performClick()
         assertEquals(listOf(2), asked)
     }
 
@@ -2171,7 +2426,7 @@ class Shots {
             "voices-saved-more",
             false,
             act = {
-                compose.onNodeWithContentDescription("More for Ada Lovelace").performClick()
+                compose.onNodeWithContentDescription(said("More for Ada Lovelace")).performClick()
                 compose.onNode(isPopup())
             },
         ) {
@@ -2180,8 +2435,8 @@ class Shots {
     }
 
     private fun openVoices(more: String = "More for Ada Lovelace", voices: String = "Voices") = {
-        compose.onNodeWithContentDescription(more).performClick()
-        compose.onNodeWithText(voices).performClick()
+        compose.onNodeWithContentDescription(said(more)).performClick()
+        compose.onNodeWithText(said(voices)).performClick()
         compose.onAllNodes(isDialog()).onLast()
     }
 
@@ -2220,8 +2475,8 @@ class Shots {
             "voices-merge",
             false,
             act = {
-                compose.onNodeWithContentDescription("More for Bea Arthur").performClick()
-                compose.onNodeWithText("Rename").performClick()
+                compose.onNodeWithContentDescription(said("More for Bea Arthur")).performClick()
+                compose.onNodeWithText(said("Rename")).performClick()
                 compose.onAllNodes(isDialog()).onLast()
             },
         ) {
@@ -2449,7 +2704,7 @@ class Shots {
             "again-whole-clean",
             false,
             act = {
-                compose.onNodeWithText("Clean").performClick()
+                compose.onNodeWithText(said("Clean")).performClick()
                 sheetUp()
             },
         ) {
@@ -2469,6 +2724,30 @@ class Shots {
             againSheet(null, made = "parakeet-tdt-0.6b-v2")
         }
 
+    // Verbatim | Clean in longer words than the line holds: under its name, which stays on one line
+    // (beside the switch it had been a letter wide)
+    @Test fun againWholeXa() = againWholeXa("again-whole", false)
+
+    @Test fun againWholeXa360() = againWholeXa("again-whole-360", true)
+
+    private fun againWholeXa(name: String, narrow: Boolean) =
+        shot(
+            name,
+            false,
+            narrow = narrow,
+            xa = true,
+            act = {
+                val box =
+                    compose
+                        .onNodeWithText("Țřąńșčřįpț", substring = true)
+                        .getUnclippedBoundsInRoot()
+                assertTrue("its name on one line: $box", box.bottom - box.top < 28.dp)
+                sheetUp()
+            },
+        ) {
+            againSheet(null)
+        }
+
     // from a mark, Whole recording chosen: the switch comes under the passage | whole switch
     @Test
     fun againMarkWhole() =
@@ -2476,7 +2755,7 @@ class Shots {
             "again-mark-whole",
             false,
             act = {
-                compose.onNodeWithText("Whole recording").performClick()
+                compose.onNodeWithText(said("Whole recording")).performClick()
                 sheetUp()
             },
         ) {
@@ -2499,7 +2778,7 @@ class Shots {
             "again-versions",
             false,
             act = {
-                compose.onNodeWithText("English").performClick()
+                compose.onNodeWithText(said("English")).performClick()
                 compose.onNode(isPopup())
             },
         ) {

@@ -39,9 +39,11 @@ rm -f "$dst/core/cli.c" "$dst/core/catalog.c" "$dst/core/editions.c" "$dst/core/
 cp "$src"/npu/*.h "$src"/npu/*.c "$src"/npu/*.m "$dst/npu/"
 # the encoders on a GPU through CUDA (cu_*.c, with their kernels compiled
 # into kernels_ptx.h) and Vulkan (vk_*.c, with their shaders compiled into
-# shaders_spv.h), which build.rs compiles for Linux and Windows; gpu.c,
-# what core/ calls, is in every build and says "no GPU" in the others
-cp "$src"/gpu/*.h "$src"/gpu/*.c "$dst/gpu/"
+# shaders_spv.h), which build.rs compiles for Linux and Windows, and Metal
+# (mtl_*.m, with their shaders' source in kernels_mtl.h, which the Mac
+# compiles when it first opens its GPU), for the Mac; gpu.c, what core/
+# calls, is in every build and says "no GPU" in the others
+cp "$src"/gpu/*.h "$src"/gpu/*.c "$src"/gpu/*.m "$dst/gpu/"
 cp "$src/backend/kernels.h" "$src/backend/kernels.c" "$dst/backend/"
 for b in "$src"/backend/*/; do
   name=$(basename "$b")

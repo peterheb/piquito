@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// One thing the app keeps as a row of Manage models: its id (its kind and
-/// its name, "have:", "part:", "own:", "retired:" or "more:"), its name, its
+/// its name, "auto:", "have:", "part:", "own:", "retired:" or "more:"), its name, its
 /// size, the line under it (its dots in the person's languages, or words),
 /// what is offered for it on a line of its own under that, whether it is a
 /// choice (a model here, the one in use chosen), the button a download has
@@ -37,8 +37,9 @@ private struct Line {
 /// desktop's and Android's the same inside, each platform's own frame):
 /// the person's languages, with Change; Update all, where two or more
 /// models have newer files, and the one figure of the downloads asked for
-/// while two or more go; the models on this device as choices, the one
-/// chosen the one new transcriptions use, each with its dots in those
+/// while two or more go; the models on this device as choices, Automatic
+/// first where they divide the languages between them, the one
+/// chosen what new transcriptions use, each with its dots in those
 /// languages, a menu of its details and its Delete, and on its row what
 /// the core offers for it (a newer build, the Neural Engine's edition, a
 /// retired model's successor) and how that download goes; a download under
@@ -329,6 +330,16 @@ struct Manage: View {
         let single = Downloads.shared.job.count < 2
         let ranked = m.ranked()
         var out: [Row] = []
+        // Automatic, where models here divide the languages, and which it
+        // uses for which
+        let onAuto = !m.takers.isEmpty
+        if let auto = m.automatic {
+            out.append(
+                Row(
+                    id: "auto:", title: L("models_auto"),
+                    note: L("models_auto_on") + "\n" + m.automaticLine(auto), on: onAuto,
+                    choose: { m.choose(nil) }))
+        }
         for r in ranked {
             guard let o = m.offer(r.name) else { continue }
             // the row's name is the full one, the model menu's; a sentence's the short
@@ -360,7 +371,7 @@ struct Manage: View {
                         size: sizeText(bytes), note: old.name, line: better, offer: old,
                         on: inUse,
                         delete: (q.0, q.1, { s.deleted(m.delete(old)) }),
-                        deletable: !(t.running && (inUse || t.loadedName == old.name)),
+                        deletable: !(t.running && inUse || t.has(old.name)),
                         bytes: bytes))
             }
             if o.have {
@@ -370,14 +381,10 @@ struct Manage: View {
                 out.append(
                     Row(
                         id: "have:" + o.name, title: title, size: sizeText(bytes), ranked: r,
-                        line: more(o, dl), offer: o, on: inUse,
-                        choose: {
-                            Models.shared.use(o.name)
-                            Transcriber.shared.prepare()
-                            s.say(L("models_using", name))
-                        },
+                        line: more(o, dl), offer: o, on: inUse && !onAuto,
+                        choose: { m.choose(o) },
                         delete: (q.0, q.1, { s.deleted(m.delete(o)) }),
-                        deletable: !(t.running && (inUse || t.loadedName == o.name)),
+                        deletable: !(t.running && inUse || t.has(o.name)),
                         bytes: bytes))
             } else if successor && dl != nil {
                 // said on the retired model's row, above
@@ -534,7 +541,8 @@ struct Manage: View {
                 button: (L("manage_update_get"), get))
         }
         return Line(
-            text: L("manage_faster_row_ios", sizeText(bytes)), button: (L("manage_get"), get))
+            text: L("manage_faster_row_ios", deviceKind, sizeText(bytes)),
+            button: (L("manage_get"), get))
     }
 
     /// How a download Manage models asked for goes, on its row (app.js,
@@ -648,12 +656,12 @@ private struct UpdatesBar: View {
 /// Add a model, inside Manage models (its back returns there): setup's
 /// list, ranked by the core for the person's languages, of the models not
 /// on the device, as choices, the recommended one chosen where it isn't
-/// here yet, with How do I select a model? under them (RankHelp); Download,
-/// which returns to Manage models, where the new model shows how its
-/// download goes and is then the one in use, the one before it staying;
-/// and a model file of one's own. The models already here are Manage
-/// models' list, the page before this one, as Android's AddModel says; with
-/// every model here, one line says so.
+/// here yet, with How do I select a model? under them (RankHelp) and a model
+/// file of one's own; and Download, in sight whatever the list's length
+/// (Footed), which returns to Manage models, where the new model shows how
+/// its download goes and is then the one in use, the one before it staying.
+/// The models already here are Manage models' list, the page before this
+/// one, as Android's AddModel says; with every model here, one line says so.
 private struct AddModel: View {
     let done: () -> Void
     @State private var choice: String?
@@ -665,39 +673,46 @@ private struct AddModel: View {
     var body: some View {
         let m = Models.shared
         let list = m.ranked()
-        let missing = list.filter { m.offer($0.name)?.have == false }
-        // chosen to begin with: the recommended one, else the first that
-        // takes one of the person's languages; none where every model that
-        // does is here already, which a line says, Download waiting for a
-        // choice (it had chosen Parakeet v2 for Russian, which it lacks)
-        let takes = { (r: Ranked) in r.dots.contains { $0.n != nil } }
-        let none = !missing.contains(where: takes)
+        let away = list.filter { m.offer($0.name)?.have == false }
+        // those that take one of the person's languages: none where every
+        // model that does is here already, which a line says, Download
+        // waiting for a change of languages
+        let missing = away.filter(\.takes)
+        // chosen to begin with: one that would take a language's recordings
+        // from the model in use, else the recommended one, else the first
         let pick =
-            missing.first { $0.name == choice } ?? missing.first { $0.recommended }
-            ?? missing.first(where: takes)
-        ScrollView {
+            missing.first { $0.name == choice }
+            ?? missing.first { r in
+                r.beside != nil && m.besides.contains { $0.name == r.name }
+            } ?? missing.first { $0.recommended } ?? missing.first
+        Footed {
             VStack(alignment: .leading, spacing: 0) {
-                if missing.isEmpty {
+                if away.isEmpty {
                     // every model this build offers here already: a line
-                    // says so, and the way to a file of one's own under it
+                    // says so
                     Text(L("add_all_here_ios", deviceKind))
                         .pk(PkType.small)
                         .foregroundStyle(Pk.inkMuted)
                         .fixedSize(horizontal: false, vertical: true)
-                    LinkButton(text: L("models_open_file")) { picking = true }
-                        // its target's 8 over and under its words outside
-                        // the stack, 16 under the line
-                        .padding(.horizontal, -4)
-                        .padding(.vertical, -Space.space2)
-                        .padding(.top, Space.space3)
                 } else {
-                    choices(missing, pick: pick, none: none)
+                    choices(
+                        missing, pick: pick, paired: list.contains { $0.beside != nil })
                 }
+                // a file of one's own under either: its target's 8 over and
+                // under its words outside the stack, 16 under what is over it
+                LinkButton(text: L("models_open_file")) { picking = true }
+                    .padding(.horizontal, -4)
+                    .padding(.vertical, -Space.space2)
+                    .padding(.top, Space.space3)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, sheetEdge(size))
-            .padding(.vertical, Space.space3)
+            .padding(.top, Space.space3)
+            // the last link 24 over the button, 16 of them the foot's
+            .padding(.bottom, Space.space2)
+        } foot: {
+            if !away.isEmpty { download(pick) }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .background(Pk.ground)
         .navigationTitle(L("add_title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -717,39 +732,10 @@ private struct AddModel: View {
         }
     }
 
-    /// The models to add, their Download and the way to a file of one's own.
-    @ViewBuilder
-    private func choices(_ missing: [Ranked], pick: Ranked?, none: Bool) -> some View {
-        let m = Models.shared
-        // the languages line a part of its own, 24 over the cards; the cards
-        // 8 apart (space-2), the button 24 under the link and its own link
-        // 16 under it (space-3)
-        LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
-            editing = true
-        }
-        // the cards' own note, 16 over them, the languages' part's 24 over it
-        if none {
-            Text(L("add_have_langs_ios", languageList(m.languages), deviceKind))
-                .pk(PkType.small)
-                .foregroundStyle(Pk.inkMuted)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, Space.space3)
-        }
-        VStack(spacing: Space.space2) {
-            ForEach(missing) { r in
-                if let o = m.offer(r.name) {
-                    ModelChoice(
-                        o: o, on: r.name == pick?.name, details: true,
-                        tap: { choice = r.name }
-                    ) { RankLine(r: r) }
-                }
-            }
-        }
-        // 16 under the cards, its target's 8 outside the stack
-        RankHelpLink { helping = true }.padding(.top, Space.space3)
-        // Download, waiting for a choice where none is made (none)
-        let o = pick.flatMap { m.offer($0.name) }
-        PkButton(
+    /// The model chosen, downloaded; waiting where there is none to choose.
+    private func download(_ pick: Ranked?) -> some View {
+        let o = pick.flatMap { Models.shared.offer($0.name) }
+        return PkButton(
             text: o.map {
                 $0.partial > 0
                     ? L("setup_download_rest", sizeText($0.bytes - $0.partial))
@@ -763,14 +749,39 @@ private struct AddModel: View {
             }
         }
         .disabled(o == nil || Downloads.shared.running)
-        .padding(.top, Space.space4)
-        LinkButton(text: L("models_open_file")) { picking = true }
-            // its target's 8 over and under its words outside the stack, as
-            // Android's LinkButton: 16 under the button
-            .padding(.horizontal, -4)
-            .padding(.vertical, -Space.space2)
-            .frame(maxWidth: .infinity)
-            .padding(.top, Space.space3)
+        .padding(.horizontal, sheetEdge(size))
+        .padding(.vertical, Space.space3)
+    }
+
+    /// The models to add, and how they are ranked.
+    @ViewBuilder
+    private func choices(_ missing: [Ranked], pick: Ranked?, paired: Bool) -> some View {
+        let m = Models.shared
+        // the languages line a part of its own, 24 over the cards; the cards
+        // 8 apart (space-2), the link 16 under them (space-3)
+        LanguagesLine(text: L("add_ranked", languageList(m.languages))) {
+            editing = true
+        }
+        // the cards' own note, 16 over them, the languages' part's 24 over it
+        if missing.isEmpty {
+            Text(L("add_have_langs_ios", languageList(m.languages), deviceKind))
+                .pk(PkType.small)
+                .foregroundStyle(Pk.inkMuted)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, Space.space3)
+        }
+        VStack(spacing: Space.space2) {
+            ForEach(missing) { r in
+                if let o = m.offer(r.name) {
+                    ModelChoice(
+                        o: o, on: r.name == pick?.name, details: true,
+                        tap: { choice = r.name }
+                    ) { RankLine(r: r, paired: paired) }
+                }
+            }
+        }
+        // 16 under the cards, its target's 8 outside the stack
+        RankHelpLink { helping = true }.padding(.top, Space.space3)
     }
 }
 

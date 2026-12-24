@@ -23,7 +23,9 @@ func mb(_ bytes: Int64) -> String { String(Int64((Double(bytes) / 1e6).rounded()
 
 /// The same with the locale's grouping, as a row of Manage models says
 /// them: "Stopped at 10 of 2,186 MB" (app.js, num(mb())).
-func megabytes(_ bytes: Int64) -> String { Int64((Double(bytes) / 1e6).rounded()).formatted() }
+func megabytes(_ bytes: Int64) -> String {
+    Int64((Double(bytes) / 1e6).rounded()).formatted(.number.locale(AppLanguage.shared.locale))
+}
 
 /// The fraction done, as a whole percent, down (app.js, percent).
 func percent(_ x: Double) -> Int { Int(min(max(x, 0), 1) * 100) }
@@ -92,6 +94,7 @@ func label(_ key: String) -> String {
     case "cohere-nano": return L("catalog_cohere_nano")
     case "cohere": return L("catalog_cohere")
     case "gigaam": return L("catalog_gigaam")
+    case "haas": return L("catalog_haas")
     default: return key
     }
 }
@@ -106,6 +109,7 @@ func full(_ key: String) -> String {
     case "cohere-nano": return L("catalog_cohere_nano_full")
     case "cohere": return L("catalog_cohere_full")
     case "gigaam": return L("catalog_gigaam_full")
+    case "haas": return L("catalog_haas_full")
     default: return label(key)
     }
 }
@@ -117,6 +121,7 @@ func about(_ key: String) -> String {
     case "cohere-nano": return L("catalog_cohere_nano_about")
     case "cohere": return L("catalog_cohere_about")
     case "gigaam": return L("catalog_gigaam_about")
+    case "haas": return L("catalog_haas_about")
     default: return ""
     }
 }

@@ -83,7 +83,12 @@ impl Transcript {
     /// with none where the diarizer heard the recording and no one spoke,
     /// which the screen has no switch for: the JSON's "speakers": [], as
     /// piquito-c's and piquito-cli's.
-    fn formatted<'t>(&'t self, name: &'t str, speakers: bool) -> format::Transcript<'t> {
+    fn formatted<'t>(
+        &'t self,
+        name: &'t str,
+        speakers: bool,
+        called: &'t [String],
+    ) -> format::Transcript<'t> {
         let speakers =
             speakers || format::no_one_spoke(&self.diarizer, self.hidden, &self.segments);
         format::Transcript {
@@ -92,6 +97,7 @@ impl Transcript {
             model: Some(&self.model),
             segments: &self.segments,
             names: speakers.then_some(&self.names[..]),
+            called,
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
             made: self.made.as_ref(),
@@ -375,6 +381,11 @@ pub extern "system" fn Java_net_piquito_app_Engine_npu<'a>(
 /// are cut for Engine.hear (stash). language, where it is not "", is told to
 /// a model that takes one (Transcribe again), as the window's job tells it;
 /// clean, a model that writes both ways asked for clean (engine::style_for).
+/// others, the languages another model here transcribes (the catalog's
+/// beside), comma-separated, "" for none: a recording that begins in one of
+/// them ends the run as soon as that is known, nothing of it said, and the
+/// answer is {"other": its language}, for that model to transcribe
+/// (transcribe::Opening).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
     mut unowned: EnvUnowned<'a>,
@@ -386,6 +397,7 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
     kept: JObject<'a>,
     voices: JString<'a>,
     language: JString<'a>,
+    others: JString<'a>,
     clean: jboolean,
     progress: JObject<'a>,
 ) -> JObject<'a> {
@@ -393,6 +405,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             let l = unsafe { &mut *(handle as *mut Loaded) };
             let kept = kept_as(env, &kept)?;
+            let others = others.try_to_string(env)?;
+            let mut opening = transcribe::Opening::of(others.split(',').filter(|l| !l.is_empty()));
             // Transcribe again's language, told to a model that takes one;
             // "" for each chunk's own; and the style. Set every run so that
             // what one run was told is not the next one's.
@@ -493,6 +507,7 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
                     &l.model,
                     &mut l.asr,
                     &x,
+                    opening.as_mut(),
                     speakers.as_mut(),
                     |done, segs| {
                         if failed.is_some() {
@@ -529,6 +544,10 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
                     },
                     || STOP.load(Ordering::Relaxed),
                 );
+                // another model's: the decoder goes no further
+                if opening.as_ref().is_some_and(|o| o.other.is_some()) {
+                    x.cancel();
+                }
                 // the decoder ends x whatever happens, so this returns
                 let decoded = match decoder {
                     Some(d) => d.join().unwrap_or(Err(decode::DecodeError::Stopped)),
@@ -550,6 +569,10 @@ pub extern "system" fn Java_net_piquito_app_Engine_transcribe<'a>(
                     let why = serde_json::json!({ "key": p.key, "detail": p.detail });
                     return throw(env, &why.to_string()).map(|_| JObject::null());
                 }
+            }
+            if let Some(l) = opening.and_then(|o| o.other) {
+                let other = serde_json::json!({ "other": l });
+                return Ok(env.new_string(other.to_string())?.into());
             }
             // stopped before the decoder's end: the length the container
             // gives, and the waveform as far as it got
@@ -672,7 +695,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_quiet<'a>(
 /// Engine.format(transcript, ext, name, times, speakers): a Transcript's
 /// JSON as a file of the kind ext names (txt, md, srt, vtt, json), the
 /// desktop's; times puts each sentence's time before it in txt and md, and
-/// speakers each turn's name, where the switch shows them.
+/// speakers each turn's name, where the switch shows them; called, a JSON
+/// array, what the screen calls each speaker unnamed (format::Transcript).
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
     mut unowned: EnvUnowned<'a>,
@@ -682,6 +706,7 @@ pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
     name: JString<'a>,
     times: jboolean,
     speakers: jboolean,
+    called: JString<'a>,
 ) -> JObject<'a> {
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
@@ -692,7 +717,8 @@ pub extern "system" fn Java_net_piquito_app_Engine_format<'a>(
                 Ok(t) => t,
                 Err(e) => return throw(env, &e.to_string()).map(|_| JObject::null()),
             };
-            let text = format::text(&t.formatted(&name, speakers), &ext, times);
+            let called = format::called(&called.try_to_string(env)?);
+            let text = format::text(&t.formatted(&name, speakers, &called), &ext, times);
             match text {
                 Ok(text) => Ok(env.new_string(text)?.into()),
                 Err(why) => throw(env, &why).map(|_| JObject::null()),
@@ -1422,6 +1448,24 @@ pub extern "system" fn Java_net_piquito_app_Engine_credits<'a>(
     unowned
         .with_env(|env| -> jni::errors::Result<JObject<'a>> {
             Ok(env.new_string(model::CREDITS)?.into())
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// Engine.chirp(): what About's bird sings when it is tapped (chirp.rs), its
+/// samples 16-bit little-endian at chirp::RATE, one channel.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_net_piquito_app_Engine_chirp<'a>(
+    mut unowned: EnvUnowned<'a>,
+    _class: JClass<'a>,
+) -> JByteArray<'a> {
+    unowned
+        .with_env(|env| -> jni::errors::Result<JByteArray<'a>> {
+            let bytes: Vec<u8> = crate::chirp::samples()
+                .iter()
+                .flat_map(|x| x.to_le_bytes())
+                .collect();
+            env.byte_array_from_slice(&bytes)
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }

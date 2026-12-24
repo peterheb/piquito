@@ -35,11 +35,14 @@ private struct Failed: Decodable {
 }
 private struct Nothing: Decodable {}
 
-/// A word of a transcript, its times in seconds.
+/// A word of a transcript, its times in seconds; glued where no space goes
+/// between it and the word before, as in Japanese and Chinese, and left out
+/// of the JSON elsewhere (transcribe.rs, Word).
 struct Word: Codable, Hashable {
     let start: Double
     let end: Double
     let text: String
+    let glued: Bool?
 }
 
 /// A sentence, or 20 s of one (transcribe.rs), with its words; with
@@ -306,13 +309,19 @@ enum Core {
     static func delete(_ name: String) { pkapp_delete(Store.models.path, name) }
 
     /// transcript as a file of the kind ext names: txt, md, srt, vtt, json;
-    /// with speakers, each turn's name, where the switch shows them.
+    /// with speakers, each turn's name, where the switch shows them, and
+    /// "Speaker 1" for one without a name in the app's language (the JSON's
+    /// stay English: format.rs, name_of).
     static func format(
         _ transcript: Transcript, ext: String, name: String, times: Bool, speakers: Bool
     ) throws -> String {
         struct Text: Decodable { let text: String }
         let json = String(decoding: try JSONEncoder().encode(transcript), as: UTF8.self)
-        return try take(pkapp_format(json, ext, name, times, speakers), as: Text.self).text
+        let last = transcript.segments.compactMap(\.speaker).max() ?? 0
+        let called = String(
+            decoding: try JSONEncoder().encode((0...last).map { Speakers.nameOf([], $0) }),
+            as: UTF8.self)
+        return try take(pkapp_format(json, ext, name, times, speakers, called), as: Text.self).text
     }
 
     /// The speaker model this build offers, as the models folder has it;
@@ -514,17 +523,19 @@ final class Engine: @unchecked Sendable {
     /// on the recent list. language, unless "", is told to a model that takes
     /// one (Transcribe again); "" has each chunk heard in its own. clean asks
     /// a model that writes both ways for a clean transcript (engine.rs,
-    /// style_for).
+    /// style_for). others, the languages another model here transcribes
+    /// (Models.besides), comma-separated: a recording that begins in one of
+    /// them throws Other as soon as that is known, nothing of it said.
     func transcribe(
-        _ file: URL, name: String, diar: Diarizer?, language: String = "", clean: Bool = false,
-        progress: Progress
+        _ file: URL, name: String, diar: Diarizer?, language: String = "", others: String = "",
+        clean: Bool = false, progress: Progress
     ) throws -> Transcript {
         let ctx = Unmanaged.passRetained(progress)
         defer { ctx.release() }
         let answer = file.withUnsafeFileSystemRepresentation { path in
             pkapp_transcribe(
                 handle, diar?.handle ?? 0, path, name, diar == nil ? "" : Recents.data.path,
-                language, clean, ctx.toOpaque(),
+                language, others, clean, ctx.toOpaque(),
                 { ctx, seconds, fps, peaks, n in
                     let p = Unmanaged<Progress>.fromOpaque(ctx!).takeUnretainedValue()
                     p.heard(
@@ -540,7 +551,31 @@ final class Engine: @unchecked Sendable {
                     p.update(done, segs ?? [])
                 })
         }
-        return try take(answer, as: Transcript.self)
+        switch try take(answer, as: Ran.self) {
+        case .transcript(let t): return t
+        case .other(let language): throw Other(language: language)
+        }
+    }
+
+    /// A recording in a language another model here transcribes.
+    struct Other: Error { let language: String }
+
+    /// What pkapp_transcribe answers: the transcript, or {"other"}.
+    private enum Ran: Decodable {
+        case transcript(Transcript)
+        case other(String)
+
+        private enum Key: CodingKey { case other }
+
+        init(from d: Decoder) throws {
+            if let l = try d.container(keyedBy: Key.self).decodeIfPresent(
+                String.self, forKey: .other)
+            {
+                self = .other(l)
+            } else {
+                self = .transcript(try Transcript(from: d))
+            }
+        }
     }
 
     /// Transcribe again for a passage (recent.rs, hear_again): transcript id

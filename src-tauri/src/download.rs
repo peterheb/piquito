@@ -17,6 +17,9 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Serialize)]
 pub struct State {
     pub name: String,
+    /// The models that come with it, setup's for a language of its own
+    /// (editions::recommend_set), counted in one with it; none for most.
+    pub with: Vec<&'static str>,
     /// "downloading", "checking", "paused", "failed", "done" or "cancelled"
     pub step: &'static str,
     pub got: u64,
@@ -40,16 +43,65 @@ pub struct Job {
     /// the bytes of the files before the one under way, where a download
     /// is of several (model::wanted): its progress is the whole's
     before: AtomicU64,
+    /// the models of it that were not here when it began, which Cancel
+    /// deletes whole, one already in too
+    fresh: Vec<&'static Entry>,
+    /// the bytes of those of its models all here before it began, that the
+    /// download it goes on with brought: counted as come
+    came: u64,
     state: Mutex<State>,
 }
 
 impl Job {
     /// A job for what Manage models offers for e on this computer
     /// (model::wanted, editions::offer): a download, Faster's or an
-    /// update's, its files counted as one. None where nothing is offered.
-    pub fn new(e: &Entry, dir: &Path) -> Option<Job> {
-        let files = model::wanted(dir, e);
-        (!files.is_empty()).then(|| Job::files(&files))
+    /// update's, its files counted as one, and with it each of with, setup's
+    /// second model, in the same count. None where nothing is offered. With
+    /// first, no model is in use yet: those of a set already here are what
+    /// it brought before it was paused or the app closed, so they count in
+    /// its figure and are Cancel's to delete.
+    pub fn new(e: &'static Entry, with: &[&'static Entry], dir: &Path, first: bool) -> Option<Job> {
+        let set = || std::iter::once(e).chain(with.iter().copied());
+        let files: Vec<Wanted> = set().flat_map(|e| model::wanted(dir, e)).collect();
+        if files.is_empty() {
+            return None;
+        }
+        let mut job = Job::files(&files);
+        let ours = first && !with.is_empty();
+        job.fresh = set()
+            .filter(|e| ours || model::runs(dir, e).is_none())
+            .collect();
+        job.came = set()
+            .filter(|_| ours)
+            .filter(|e| model::wanted(dir, e).is_empty())
+            .map(|e| editions::view(dir, e, editions::Device::this()).bytes)
+            .sum();
+        // named for e, whose files may all be here already
+        let came = job.came;
+        job.set(|s| {
+            (s.name, s.with) = (e.name.into(), with.iter().map(|e| e.name).collect());
+            (s.got, s.total) = (s.got + came, s.total + came);
+        });
+        Some(job)
+    }
+
+    /// What it had deleted, for a cancel: what each of its models' stopped
+    /// download kept, and of a set the models that came with it whole.
+    pub fn undo(&self, dir: &Path) {
+        let st = self.state();
+        for e in model::entry(&st.name)
+            .into_iter()
+            .chain(st.with.iter().filter_map(|n| model::entry(n)))
+        {
+            let whole = !st.with.is_empty() && self.fresh.iter().any(|f| f.name == e.name);
+            if whole {
+                for p in editions::parts(e) {
+                    editions::remove_part(dir, p);
+                }
+            } else {
+                let _ = model::remove_parts(dir, e);
+            }
+        }
     }
 
     /// A job for files of one model's, in turn, counted as one: what the
@@ -75,8 +127,11 @@ impl Job {
             now: AtomicBool::new(false),
             alive: AtomicBool::new(false),
             before: AtomicU64::new(0),
+            fresh: Vec::new(),
+            came: 0,
             state: Mutex::new(State {
                 name: w.name.clone(),
+                with: Vec::new(),
                 step: "downloading",
                 got: w.partial(),
                 total: w.bytes,
@@ -117,7 +172,6 @@ impl Job {
     /// (progress at most ten times a second); `done` gets the checked file.
     pub fn start(
         self: &std::sync::Arc<Job>,
-        e: &'static Entry,
         dir: PathBuf,
         tell: impl Fn(&State) + Send + 'static,
         done: impl FnOnce(PathBuf) + Send + 'static,
@@ -134,7 +188,7 @@ impl Job {
         thread::spawn(move || {
             let over = Over(job);
             let job = &over.0;
-            if let Some(p) = job.run(e, &dir, &tell) {
+            if let Some(p) = job.run(&dir, &tell) {
                 done(p);
             }
             tell(&job.state());
@@ -195,40 +249,50 @@ impl Job {
         });
     }
 
-    /// The download on this thread: `tell` hears each change of state as it
-    /// goes, and state() says how it ended; the checked file, or None where
-    /// it stopped short. start runs it on a thread of its own.
-    pub fn run(&self, e: &'static Entry, dir: &Path, tell: &impl Fn(&State)) -> Option<PathBuf> {
-        let files = model::wanted(dir, e);
-        let mut before = 0;
-        for w in &files {
-            if !w.here() {
-                self.before.store(before, Ordering::Relaxed);
-                if self.run_file(w, tell).is_none() {
-                    // cancelled: what it had of the files before goes too
-                    if self.state().step == "cancelled" {
-                        let _ = model::remove_parts(dir, e);
+    /// The download of its models (new) on this thread: `tell` hears each
+    /// change of state as it goes, and state() says how it ended; the first
+    /// model's checked file, or None where it stopped short. start runs it on
+    /// a thread of its own.
+    fn run(&self, dir: &Path, tell: &impl Fn(&State)) -> Option<PathBuf> {
+        let st = self.state();
+        let e = model::entry(&st.name)?;
+        let set: Vec<&'static Entry> = std::iter::once(e)
+            .chain(st.with.iter().filter_map(|n| model::entry(n)))
+            .collect();
+        let files: Vec<(&Entry, Vec<Wanted>)> =
+            set.iter().map(|e| (*e, model::wanted(dir, e))).collect();
+        let mut before = self.came;
+        for (e, files) in &files {
+            for w in files {
+                if !w.here() {
+                    self.before.store(before, Ordering::Relaxed);
+                    if self.run_file(w, tell).is_none() {
+                        // cancelled: what it had of the files before goes too
+                        if self.state().step == "cancelled" {
+                            self.undo(dir);
+                        }
+                        return None;
                     }
+                }
+                before += w.bytes;
+            }
+            // a new Neural Engine encoder out of its archive (v2's 547 MB in
+            // 0.24 s on the M4 Pro, 2026-11-08), said as the download is, at
+            // its end, not as a step of its own (PKT-67); one that replaces
+            // an encoder waits for it to be let go (editions::settle)
+            if editions::pending(dir, e) {
+                self.set(|s| s.step = "checking");
+                if let Err(why) = editions::settle_new(dir, e) {
+                    self.set(|s| {
+                        (s.step, s.speed, s.retry, s.trying) = ("failed", 0.0, false, false);
+                        s.problem = Some(Problem::new("download.damaged").detail(why));
+                    });
                     return None;
                 }
             }
-            before += w.bytes;
         }
         self.before.store(0, Ordering::Relaxed);
-        // a new Neural Engine encoder out of its archive (v2's 547 MB in
-        // 0.24 s on the M4 Pro, 2026-11-08), said as the download is, at
-        // its end, not as a step of its own (PKT-67); one that replaces an
-        // encoder waits for it to be let go (editions::settle)
-        if editions::pending(dir, e) {
-            if let Err(why) = editions::settle_new(dir, e) {
-                self.set(|s| {
-                    (s.step, s.speed, s.retry, s.trying) = ("failed", 0.0, false, false);
-                    s.problem = Some(Problem::new("download.damaged").detail(why));
-                });
-                return None;
-            }
-            self.set(|s| s.step = "done");
-        }
+        self.set(|s| s.step = "done");
         model::file_of(dir, e)
     }
 
@@ -362,5 +426,56 @@ impl Job {
 
     fn set(&self, f: impl FnOnce(&mut State)) {
         f(&mut self.state.lock().unwrap());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::editions::{Device, Refusals};
+    use std::fs;
+
+    /// Setup's two models as one download, gone on with after the first of
+    /// them came: with no model in use yet, the first counts in the figure
+    /// and Cancel deletes it; with one in use, it was here before, and it
+    /// stays.
+    #[test]
+    fn a_set_gone_on_with_counts_and_undoes_what_it_brought() {
+        let nano = model::entry("cohere-transcribe-2.0-nano").unwrap();
+        let haas = model::entry("haas-ja-v1.5").unwrap();
+        let ed = |e| editions::choose(e, Device::this(), &Refusals::default());
+        let parts = |e| {
+            [Some(&ed(e).model), ed(e).encoder.as_ref()]
+                .into_iter()
+                .flatten()
+        };
+        let bytes = |e| parts(e).map(|p| p.bytes).sum::<u64>();
+        for first in [true, false] {
+            let dir = std::env::temp_dir().join(format!(
+                "piquito-download-set-{first}-{}",
+                std::process::id()
+            ));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            let files: Vec<PathBuf> = parts(nano).map(|p| editions::installed(&dir, p)).collect();
+            for (f, p) in files.iter().zip(parts(nano)) {
+                if f.extension().is_some_and(|x| x == "mlmodelc") {
+                    fs::create_dir(f).unwrap();
+                    fs::write(f.join("model.mil"), b"here").unwrap();
+                } else {
+                    fs::write(f, b"here").unwrap();
+                }
+                fs::write(format!("{}.sha256", f.display()), p.sha256).unwrap();
+            }
+            assert!(model::wanted(&dir, nano).is_empty());
+            let job = Job::new(nano, &[haas], &dir, first).unwrap();
+            let st = job.state();
+            assert_eq!((st.name.as_str(), st.with), (nano.name, vec![haas.name]));
+            let came = if first { bytes(nano) } else { 0 };
+            assert_eq!((st.got, st.total), (came, came + bytes(haas)));
+            job.undo(&dir);
+            assert!(files.iter().all(|f| f.exists() != first), "first {first}");
+            fs::remove_dir_all(&dir).unwrap();
+        }
     }
 }

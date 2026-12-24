@@ -85,6 +85,7 @@ import net.piquito.app.ui.ReadyActions
 import net.piquito.app.ui.STEADY
 import net.piquito.app.ui.Said
 import net.piquito.app.ui.SavedSpeakers
+import net.piquito.app.ui.SelectLanguage
 import net.piquito.app.ui.Setup
 import net.piquito.app.ui.SetupActions
 import net.piquito.app.ui.Side
@@ -220,6 +221,9 @@ class MainActivity : ComponentActivity() {
     private var waiting by mutableStateOf<Uri?>(null)
     /** The search of the transcript on the screen. */
     private val finder = Finder()
+
+    /** in the language chosen for the app, before Android 13 (Languages) */
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(Languages.wrap(base))
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -709,11 +713,7 @@ class MainActivity : ComponentActivity() {
                     Models.own?.let(Models::labelOf),
                     Models.clean,
                     // a model here: the menu lists no other, a download being Manage models'
-                    onPick = { o ->
-                        Models.use(this@MainActivity, o.name)
-                        Models.refresh(this@MainActivity)
-                        toast = getString(R.string.models_using, Models.label(resources, o.key))
-                    },
+                    onPick = { toast = Models.choose(this@MainActivity, it) },
                     // what the choice does, since its two words alone do not say it
                     onClean = { c ->
                         Models.setClean(this@MainActivity, c)
@@ -723,6 +723,7 @@ class MainActivity : ComponentActivity() {
                             )
                     },
                     onManage = { managing = true },
+                    alone = Models.alone,
                 )
             }
         // the speakers whose names were recognized from other recordings (Voices), marked
@@ -752,7 +753,7 @@ class MainActivity : ComponentActivity() {
                                 val language = t.language.ifEmpty { one ?: "" }
                                 val words =
                                     when {
-                                        language.isNotEmpty() -> Redo.name(language)
+                                        language.isNotEmpty() -> Redo.label(language)
                                         o != null -> Models.label(resources, o.key)
                                         else ->
                                             t.model.substringAfterLast('/').substringBeforeLast('.')
@@ -1011,7 +1012,13 @@ class MainActivity : ComponentActivity() {
             // slides (ime alone would pad nothing while it is under the
             // navigation bar, the root's bottom then the bar less it)
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-                if (about) About(version, onBack = { about = false }, onLink = ::link)
+                if (about)
+                    About(
+                        version,
+                        onBack = { about = false },
+                        onLink = ::link,
+                        onL = { Languages.asking = true },
+                    )
                 else if (adding)
                     AddModel(
                         Models.offers,
@@ -1026,6 +1033,7 @@ class MainActivity : ComponentActivity() {
                             pickModel.launch(arrayOf("*/*"))
                         },
                         rank,
+                        Models.besides(Models.offers, Models.model, Models.own != null),
                     )
                 else if (t.step.isEmpty() && setup)
                     Setup(
@@ -1035,9 +1043,10 @@ class MainActivity : ComponentActivity() {
                         if (waiting != null) 1 else 0,
                         Speakers.offer?.takeUnless { it.have }?.bytes ?: 0,
                         SetupActions(
-                            download = ::download,
+                            download = { o, with -> download(o, with) },
                             use = {
-                                Models.use(this@MainActivity, it.name)
+                                // of setup's two, for Automatic
+                                Models.use(this@MainActivity, it.name, alone = false)
                                 Models.refresh(this@MainActivity)
                             },
                             pause = { Downloads.pause(this@MainActivity) },
@@ -1157,10 +1166,16 @@ class MainActivity : ComponentActivity() {
                             askToNotify()
                         },
                         cancelDownload = { Downloads.cancel(this@MainActivity) },
-                        retryDownload = { Downloads.retry(this@MainActivity) },
+                        retryDownload = { Downloads.retry(this@MainActivity, only = true) },
                         close = { againOpen = false },
                     ),
                     rank,
+                )
+            if (Languages.asking)
+                SelectLanguage(
+                    chosen = Languages.chosen(this@MainActivity),
+                    onChoose = { Languages.choose(this@MainActivity, it) },
+                    onClose = { Languages.asking = false },
                 )
             // Saved speakers, from the Speakers menu, the names' line and the line under them
             if (Voices.showing)
@@ -1213,17 +1228,14 @@ class MainActivity : ComponentActivity() {
                             Downloads.ask(this@MainActivity, it)
                             askToNotify()
                         },
-                        use = { o ->
-                            Models.use(this@MainActivity, o.name)
-                            Models.refresh(this@MainActivity)
-                            toast = getString(R.string.models_using, Models.label(resources, o.key))
-                        },
+                        use = { toast = Models.choose(this@MainActivity, it) },
                         add = { adding = true },
                         close = { managing = false },
                     ),
                     retired = Models.retired,
                     rank = rank,
                     job = Downloads.job,
+                    alone = Models.alone,
                 )
             }
         }
@@ -1282,6 +1294,18 @@ class MainActivity : ComponentActivity() {
         if (event.action != KeyEvent.ACTION_DOWN) return false
         val ctrl = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
         val char = event.unicodeChar.toChar()
+        // Select language, on any screen (Languages); not AltGr, which with
+        // Shift+L types a Polish Ł
+        if (
+            event.keyCode == KeyEvent.KEYCODE_L &&
+                event.isCtrlPressed &&
+                event.isShiftPressed &&
+                event.isAltPressed &&
+                !event.isMetaPressed
+        ) {
+            Languages.asking = true
+            return true
+        }
         if (about || adding) {
             if (event.keyCode != KeyEvent.KEYCODE_ESCAPE) return false
             about = false
@@ -1387,11 +1411,14 @@ class MainActivity : ComponentActivity() {
     private fun failed(e: Throwable): String =
         Engine.problem(e)?.let { words(resources, it) } ?: (e.message ?: e.toString())
 
-    /** A catalog model's download, its progress in a notification as a transcription's is. */
-    private fun download(o: Offer) {
+    /**
+     * A catalog model's download, with those that come with it in setup, its progress in a
+     * notification as a transcription's is.
+     */
+    private fun download(o: Offer, with: List<Offer> = emptyList()) {
         // the first model brings the speaker models after it (Downloads.start),
         // as the setup screen says under its button
-        Downloads.start(this, o, speakers = Models.ready == null)
+        Downloads.start(this, o, speakers = Models.ready == null, with = with)
         askToNotify()
     }
 
@@ -1472,7 +1499,8 @@ class MainActivity : ComponentActivity() {
         // the names with any voice: format.rs leaves a lone one out of the text, as the screen
         // does, and the JSON keeps it
         val spoken = !Transcriber.hidden && Speakers.present(Transcriber.segments).isNotEmpty()
-        return Engine.format(tr, ext, Transcriber.name, times, spoken)
+        val called = Speakers.called(resources, Transcriber.segments)
+        return Engine.format(tr, ext, Transcriber.name, times, spoken, called)
     }
 
     /**

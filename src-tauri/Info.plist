@@ -7,9 +7,18 @@
      hand_over and use_file): a viewer of them, so not their editor. The
      type's identifier keeps net.pktito.model, the format's name (.pkf),
      not the app's, as Windows's pktito.model and Linux's
-     application/x-pktito-model do. -->
+     application/x-pktito-model do. CFBundleLocalizations: the languages
+     the window has words in, English and each ui/locales translation
+     (strings.rs, whose test holds the list to the folder), so that macOS's
+     own parts of the window, the file dialogs' buttons and the app menu's
+     Services and Hide, speak the one the window does. -->
 <plist version="1.0">
 <dict>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>ja</string>
+	</array>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
 		<dict>

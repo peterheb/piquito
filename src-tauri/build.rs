@@ -650,6 +650,42 @@ fn base(os: &str, root: &Path) -> cc::Build {
     b
 }
 
+/// The window's translations, which strings.rs chooses among by the system's
+/// language: every ui/locales/*.json but English, which the binary has
+/// whole, and the pseudo-language, which only a debug build has. None on
+/// Android and iOS, whose words are their own (strings.xml, Localizable.xcstrings).
+fn locales(dir: &Path, os: &str, out: &Path) {
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut found = vec![];
+    if os != "android" && os != "ios" {
+        for e in std::fs::read_dir(dir).expect("ui/locales").flatten() {
+            let path = e.path();
+            let Some(tag) = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .and_then(|n| n.strip_suffix(".json"))
+            else {
+                continue;
+            };
+            if tag != "en" && tag != "en-XA" {
+                found.push((tag.to_string(), path.canonicalize().unwrap()));
+            }
+        }
+    }
+    found.sort();
+    let mut rs = String::from("const LOCALES: &[(&str, &str)] = &[\n");
+    for (tag, path) in &found {
+        writeln!(
+            rs,
+            "    ({tag:?}, include_str!({:?})),",
+            path.display().to_string()
+        )
+        .unwrap();
+    }
+    rs.push_str("];\n");
+    std::fs::write(out, rs).expect("OUT_DIR/locales.rs");
+}
+
 fn main() {
     let manifest = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let os = env::var("CARGO_CFG_TARGET_OS").unwrap();
@@ -669,6 +705,11 @@ fn main() {
         &root.join("tests/editions-rules.json"),
         engine,
         &out.join("rules.rs"),
+    );
+    locales(
+        &manifest.join("../ui/locales"),
+        &os,
+        &out.join("locales.rs"),
     );
     // Qualcomm's AI Runtime SDK, where QNN_SDK names it: the encoder on a
     // Snapdragon's NPU too (npu/qnn.c), on Android's Arm64 and Windows's.
@@ -799,6 +840,31 @@ fn main() {
                     .flag("-fobjc-arc")
                     .compile_intermediates(),
             );
+            // The encoders on the Mac's GPU through Metal 4 (libpiquito's
+            // METAL=1), for GPUs with Neural Accelerators (M5 and later) on
+            // macOS 26: their shaders are compiled in as source
+            // (gpu/kernels_mtl.h), which the system compiles when the GPU is
+            // first opened, and keeps. Every other Mac's GPU is declined
+            // before that. Not iOS: a GPU stops for an app in the background.
+            if os == "macos" {
+                let mut metal = base(&os, &root);
+                for f in [
+                    "mtl_device.m",
+                    "mtl_parakeet.m",
+                    "mtl_diar.m",
+                    "mtl_cohere.m",
+                    "mtl_qwen.m",
+                    "mtl_gigaam.m",
+                ] {
+                    metal.file(root.join("gpu").join(f));
+                }
+                objects.extend(
+                    metal
+                        .define("PK_METAL", None)
+                        .flag("-fobjc-arc")
+                        .compile_intermediates(),
+                );
+            }
             // the Mac App Store copy's bookmarks; an iPhone has no such scope
             if os == "macos" {
                 objects.extend(
@@ -829,11 +895,14 @@ fn main() {
     }
     core.file(root.join("backend/ref/kernels.c"))
         .file(root.join("backend/kernels.c"))
-        // what core/ calls for a GPU: the CUDA and Vulkan encoders where
-        // they are built, "no GPU" elsewhere
+        // what core/ calls for a GPU: the CUDA and Vulkan encoders, or
+        // Metal's, where they are built, "no GPU" elsewhere
         .file(root.join("gpu/gpu.c"));
+    if os == "macos" {
+        core.define("PK_METAL", None);
+    }
     // The encoders on a GPU, where libpiquito's Makefile builds them (CUDA=1,
-    // VULKAN=1): Linux and Windows, not the Mac, iOS or Android. gpu.c tries
+    // VULKAN=1): Linux and Windows, not the Mac (Metal's, above), iOS or Android. gpu.c tries
     // CUDA first, on an NVIDIA GPU from Ampere on, and Vulkan for any GPU
     // CUDA does not take. Neither needs an SDK to build with (gpu/cu_min.h,
     // gpu/vk_min.h) or anything installed to run: the driver's library is
@@ -921,6 +990,8 @@ fn main() {
     // which formats AVFoundation opens (native/decode_macos.m), the Mac's alone
     if os == "macos" {
         println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
+        // the GPU's encoders (libpiquito's gpu/mtl_*.m)
+        println!("cargo:rustc-link-lib=framework=Metal");
     }
     // clang's runtime on the Mac, for npu/ane.m's @available(macOS 15.0):
     // under a deployment target of 15 it is a call to compiler-rt's

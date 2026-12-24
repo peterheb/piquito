@@ -69,7 +69,12 @@ impl Transcript {
     /// What format.rs takes of it, named name: with its speakers where the
     /// switch shows them (speakers), as android.rs's has it, and with none
     /// where the diarizer heard no one.
-    fn formatted<'t>(&'t self, name: &'t str, speakers: bool) -> format::Transcript<'t> {
+    fn formatted<'t>(
+        &'t self,
+        name: &'t str,
+        speakers: bool,
+        called: &'t [String],
+    ) -> format::Transcript<'t> {
         let speakers =
             speakers || format::no_one_spoke(&self.diarizer, self.hidden, &self.segments);
         format::Transcript {
@@ -78,6 +83,7 @@ impl Transcript {
             model: Some(&self.model),
             segments: &self.segments,
             names: speakers.then_some(&self.names[..]),
+            called,
             diarizer: Some(self.diarizer.as_str()).filter(|d| !d.is_empty()),
             name_lone: false,
             made: self.made.as_ref(),
@@ -311,6 +317,18 @@ pub extern "C" fn pkapp_credits() -> *mut c_char {
     give(model::CREDITS.to_string())
 }
 
+/// What About's bird sings when it is tapped (chirp.rs), as a WAV file's
+/// bytes, *len of them: the core's own, never freed.
+///
+/// # Safety
+/// len is a valid pointer to write to.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn pkapp_chirp(len: *mut usize) -> *const u8 {
+    let wav = crate::chirp::wav();
+    unsafe { *len = wav.len() };
+    wav.as_ptr()
+}
+
 /// The files in dir from before 0.9.6 given their records, and swaps cut
 /// short finished (editions::adopt). Once a launch, off the main thread: a
 /// whole .pkf takes about 2 s.
@@ -528,6 +546,11 @@ pub extern "C" fn pkapp_use_ane(
 /// complete transcript's speakers are cut for pkapp_hear (stash). language,
 /// where it is not "", is told to a model that takes one (Transcribe again);
 /// clean, a model that writes both ways asked for clean (engine::style_for).
+/// others, the languages another model here transcribes (Core.catalog's
+/// beside), comma-separated, "" for none: a recording that begins in one of
+/// them ends the run as soon as that is known, nothing of it said, and the
+/// answer is {"other": its language}, for that model to transcribe
+/// (transcribe::Opening).
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_transcribe(
     handle: u64,
@@ -536,6 +559,7 @@ pub extern "C" fn pkapp_transcribe(
     name: *const c_char,
     voices: *const c_char,
     language: *const c_char,
+    others: *const c_char,
     clean: bool,
     ctx: *mut c_void,
     audio_fn: extern "C" fn(*mut c_void, f64, f64, *const u8, usize),
@@ -545,6 +569,7 @@ pub extern "C" fn pkapp_transcribe(
     let name = arg(name);
     let voices = arg(voices);
     let language = arg(language);
+    let mut opening = transcribe::Opening::of(arg(others).split(',').filter(|l| !l.is_empty()));
     answer(|| {
         let l = unsafe { &mut *(handle as usize as *mut Loaded) };
         // Transcribe again's language, told to a model that takes one; "" for
@@ -579,6 +604,7 @@ pub extern "C" fn pkapp_transcribe(
                 &l.model,
                 &mut l.asr,
                 &x,
+                opening.as_mut(),
                 speakers.as_mut(),
                 |done, segs| {
                     let estimate = x.estimate();
@@ -606,8 +632,9 @@ pub extern "C" fn pkapp_transcribe(
                     stop
                 },
             );
-            // the transcription failed: the reader goes no further
-            if run.is_err() {
+            // the transcription failed, or is another model's: the reader
+            // goes no further
+            if run.is_err() || opening.as_ref().is_some_and(|o| o.other.is_some()) {
                 x.cancel();
             }
             // the reader ends x whatever happens, so this returns
@@ -628,6 +655,9 @@ pub extern "C" fn pkapp_transcribe(
                 };
                 return Ok(json!({ "error": line, "key": p.key, "detail": p.detail }));
             }
+        }
+        if let Some(l) = opening.and_then(|o| o.other) {
+            return Ok(json!({ "other": l }));
         }
         // stopped before the reader's end: the length the track gives, and
         // the waveform as far as it got
@@ -695,8 +725,9 @@ fn parse(transcript: *const c_char) -> Result<Transcript, String> {
 
 /// A Transcript's JSON as a file of the kind ext names (txt, md, srt, vtt,
 /// json), the desktop's; times puts each sentence's time before it in txt
-/// and md, and speakers each turn's name, where the switch shows them.
-/// {"text"}.
+/// and md, and speakers each turn's name, where the switch shows them;
+/// called, a JSON array, what the screen calls each speaker unnamed
+/// (format::Transcript). {"text"}.
 #[unsafe(no_mangle)]
 pub extern "C" fn pkapp_format(
     transcript: *const c_char,
@@ -704,11 +735,12 @@ pub extern "C" fn pkapp_format(
     name: *const c_char,
     times: bool,
     speakers: bool,
+    called: *const c_char,
 ) -> *mut c_char {
-    let (ext, name) = (arg(ext), arg(name));
+    let (ext, name, called) = (arg(ext), arg(name), format::called(&arg(called)));
     answer(|| {
         let t = parse(transcript)?;
-        let text = format::text(&t.formatted(&name, speakers), &ext, times)?;
+        let text = format::text(&t.formatted(&name, speakers, &called), &ext, times)?;
         Ok(json!({ "text": text }))
     })
 }

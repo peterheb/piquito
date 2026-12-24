@@ -737,6 +737,21 @@ h1[tabindex="-1"]:focus {
   color: var(--ink);
   --unlit: color-mix(in srgb, var(--ink-muted) 50%, var(--ground));
 }
+/* a web view without color-mix (macOS 12's) leaves out a colour that comes of
+   it through a property of ours, whose plain one before it doesn't hold: the
+   units not lit, and Find's matches (.pk-hit). The same mixes, worked out */
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .pk-meter,
+  .pk-bolts {
+    --unlit: #9fa6b4;
+  }
+  @media (prefers-color-scheme: dark) {
+    .pk-meter,
+    .pk-bolts {
+      --unlit: #525c70;
+    }
+  }
+}
 .pk-meter {
   gap: 3px;
 }
@@ -916,7 +931,7 @@ h1[tabindex="-1"]:focus {
 #manage-body {
   padding: 21px 24px 24px; /* 24 under the head and above the foot */
 }
-#manage-body > .pk-add + .pk-gl {
+#manage-body > .pk-add + .pk-mlist {
   margin-top: 14px; /* 24, past Add a model…'s padding */
 }
 
@@ -1185,10 +1200,12 @@ html[data-side="open"] .pk-empty-bird {
   margin: -4px calc(-4px - min(var(--sb, 0px), 16px)) -4px -4px;
 }
 .pk-recent .pk-row {
-  grid-template-columns: 16px minmax(0, 1fr) auto 72px;
+  grid-template-columns: 16px minmax(0, 1fr) auto var(--when, 72px);
 }
+/* --when is the widest date's in the list (app.js, dateColumn) */
 .pk-when {
   text-align: right;
+  white-space: nowrap;
 }
 /* a recent row's ×, as a batch row's, over its date */
 .pk-recent .pk-qi:hover .pk-row .pk-stamp {
@@ -1504,9 +1521,11 @@ html:not([data-chrome="win"]) .pk-head > #stop {
    control it has no room for, 16 under the row as Find's rows wrap. At the
    window's least, 480, Save as lay 60 px past its edge once Transcribe
    again… joined the row, and in the pseudo-language Transcribe again…
-   with it (the desktop sweep, 2026-12-18); the name has moved under them
-   by then (app.js, placeFind) */
-#head {
+   with it (the desktop sweep, 2026-12-18). Only once the name has moved
+   under them (app.js, placeFind): in a row that wraps, a long name takes a
+   line of its own before it gives way, and Back was left alone on the
+   first, at its right end (1.1.0, a 100-character name at 609 and 900 px) */
+#head:not(:has(> #title)) {
   flex-wrap: wrap;
   justify-content: flex-end;
   row-gap: var(--space-3);
@@ -2054,7 +2073,10 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 /* each bar its share (--v, app.js's drawWave) of the waveform's height less
    7 px, over 3, in whole pixels where round() is had: the tallest 4 under
    the top, which the playhead alone reaches. So the bars follow the
-   waveform's height as it changes, drawn once. */
+   waveform's height as it changes, drawn once. The test is of a round()
+   with a percentage in it: macOS 12's and 13's web view has round() for
+   lengths alone, and there every bar was 0 high (macOS 13.7.4 in a
+   virtual machine, 2026-12-23). */
 .pk-wave i {
   display: block;
   flex: none;
@@ -2062,7 +2084,7 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   height: calc(3px + var(--v, 0) * (100% - 7px));
   background: var(--wave);
 }
-@supports (height: round(1.5px, 1px)) {
+@supports (height: round(calc(3px + 0.5 * (100% - 7px)), 1px)) {
   .pk-wave i {
     height: round(calc(3px + var(--v, 0) * (100% - 7px)), 1px);
   }
@@ -2483,6 +2505,29 @@ html:not([data-chrome="win"]) .pk-head > #stop {
 .pk-privacy p {
   margin: 0 0 12px;
   max-width: 560px;
+}
+/* Select language: a list as wide as a menu's, over whatever is open */
+#languages {
+  z-index: 60;
+}
+.pk-languages-box {
+  height: auto;
+  max-height: min(560px, 100%);
+  width: min(360px, 100%);
+}
+/* 4 over the first, for the focus ring's 2 and its 2 off the row */
+.pk-languages-box .pk-notices-body {
+  padding: 4px 14px 14px;
+}
+/* its tag at the end of its name's line, the check after it where it is on */
+.pk-languages-box .pk-mi {
+  grid-template-columns: minmax(0, 1fr) auto 16px;
+}
+.pk-languages-box .pk-mi > .pk-ico {
+  grid-column: 3;
+}
+.pk-languages-box p {
+  margin: 8px 10px 0;
 }
 .pk-privacy ul {
   margin: 0 0 12px;
@@ -3406,6 +3451,16 @@ html:not([data-chrome="win"]) .pk-head > #stop {
   box-shadow: var(--ring);
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
+}
+@supports not (color: color-mix(in srgb, red, blue)) {
+  .pk-hit {
+    --hl: #b7e0f7;
+  }
+  @media (prefers-color-scheme: dark) {
+    .pk-hit {
+      --hl: #376280;
+    }
+  }
 }
 /* A match across words is a mark a piece (a word, the space after it). A
    piece after the first draws its ring above, below and to the right only,

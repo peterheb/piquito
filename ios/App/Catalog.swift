@@ -41,6 +41,14 @@ struct Get: Decodable {
     let parts: [Part]
 }
 
+/// A model of one language for the recordings in it (editions.rs, Beside):
+/// here, it takes them from the model in use.
+struct Beside: Decodable, Equatable {
+    let language: String
+    let name: String
+    let here: Bool
+}
+
 /// A model the catalog lists, as the core sees it in the models folder for
 /// this device (editions.rs, View; docs/EDITIONS.md), which decides for
 /// every platform: the edition chosen, what runs, why the Neural Engine
@@ -76,6 +84,9 @@ struct ModelView: Decodable, Identifiable {
     /// system and build, with this encoder; nil where it didn't
     let refused: String?
     let offer: Get?
+    /// the models of one language that take that language's recordings from
+    /// this one where it is in use, here or to download (editions.rs, beside)
+    let beside: [Beside]
     /// the bytes its files take here, where it runs; where nothing does,
     /// the chosen edition's, which its Download fetches
     let bytes: Int64
@@ -110,7 +121,9 @@ struct ModelView: Decodable, Identifiable {
 /// A model in the list the screens show for the person's languages, in
 /// the core's order (editions.rs, Ranked): whether it is the recommended
 /// one and why ("only", "runs_well", "fastest", "accurate", "faster",
-/// "smaller"; nil for the others); its accuracy units in each language, 0
+/// "smaller"; nil for the others); the language of its own it is
+/// recommended for beside that one (recommend_set), nil for the others; its
+/// accuracy units in each language, 0
 /// to 5, nil for one it lacks, 0 for one it has no rate in; the person's
 /// languages it alone is offered for, which show no meter; its speed on
 /// this device in bolts, 1 to 3; and its download here.
@@ -129,12 +142,18 @@ struct Ranked: Decodable, Identifiable {
     let name: String
     let recommended: Bool
     let why: String?
+    let beside: String?
     let dots: [Dots]
     let only: [String]
     let bolts: Int
     let bytes: Int64
 
     var id: String { name }
+
+    /// whether it transcribes one of them: setup's list and Add a model's
+    /// leave out one that doesn't (Haas for an English speaker), which
+    /// would only be passed over
+    var takes: Bool { dots.contains { $0.n != nil } }
 
     /// the person's languages it doesn't transcribe
     var lacks: [String] { dots.filter { $0.n == nil }.map(\.language) }

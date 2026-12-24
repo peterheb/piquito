@@ -4,8 +4,7 @@ Piquito is a free, open-source app that turns speech into text on your own
 computer or phone. Drop in a recording or a video and read its transcript as
 it fills in, then play it back with each word marked as it is spoken, search
 it, and save it as text or subtitles. Everything runs on your device with
-open speech models from Cohere and NVIDIA, so your recordings are never
-uploaded anywhere.
+open speech models, so your recordings are never uploaded anywhere.
 
 ![Piquito on a Mac, showing a transcript of the first chapter of Alice's Adventures in Wonderland beside its audio](design/screenshots/mac-light.png)
 
@@ -42,6 +41,9 @@ The links always point to the newest version, built from this repository.
   Piquito recognizes that voice in later recordings.
 - Covers 41 languages with its recommended models, and asks for your
   languages on first run to suggest the right one.
+- Can keep a model made for Japanese beside the one for your other languages,
+  and chooses between them for each recording.
+- Is in English and Japanese, following your system's language.
 - Works offline once a model is downloaded. The app downloads a model only
   when you ask it to.
 
@@ -53,6 +55,7 @@ The links always point to the newest version, built from this repository.
 | Cohere 2B                   | 2.2 GB | The same 14, more accurate and slower                                                                                                                                                       | Cohere                            |
 | Parakeet Ultra              | 648 MB | 24 European languages                                                                                                                                                                       | Moondream, from NVIDIA's Parakeet |
 | GigaAM                      | 792 MB | 20: Russian, Kazakh, Uzbek, Kyrgyz, Belarusian, Bashkir, Georgian, Armenian, Azerbaijani, Tajik, Turkmen, Tatar, Romanian, English, French, Spanish, German, Italian, Polish and Portuguese | ai-sage                           |
+| Haas                        | 626 MB | Japanese, the most accurate on everyday recordings                                                                                                                                          | Third Intelligence                |
 | Parakeet v2                 | 624 MB | English                                                                                                                                                                                     | NVIDIA                            |
 
 Telling speakers apart adds two small models, 109 MB together: NVIDIA's

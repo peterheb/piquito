@@ -4,6 +4,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
 
 /**
  * The start screen's offer of a more accurate model for the person's languages (moreAccurate): the
@@ -12,6 +14,7 @@ import org.junit.Test
  * a phone that runs GigaAM well (editions.rs, ranked): GigaAM 5 in Russian, Ultra 4; in German nano
  * and Ultra both 5; in English nano 5, GigaAM and Ultra 4.
  */
+@RunWith(RobolectricTestRunner::class)
 class OffersTest {
     private fun ranked(name: String, recommended: Boolean, vararg dots: Pair<String, Int?>) =
         Ranked(name, recommended, null, dots.toList(), emptyList(), 3, 1)
@@ -230,5 +233,81 @@ class OffersTest {
                 ranked("cohere-transcribe-2.0-nano", false, "zh" to 3, "ru" to null),
             )
         assertNull(moreAccurate(lacking, "cohere-transcribe-2.0-nano", "zh") { false })
+    }
+
+    /**
+     * offeredFor as the start screen asks it: used in use, Haas announced for Japanese and GigaAM
+     * for Russian, and no other.
+     */
+    private fun offer(used: String, vararg languages: String): Pair<String, String>? {
+        val offers = pairOffers(used)
+        val announced = mapOf(HAAS to "ja", GIGAAM to "ru")
+        return offeredFor(
+                pairRank(offers, languages.toList()),
+                used,
+                languages.toList(),
+                Models.besides(offers, used, false),
+                { name -> offers.first { it.name == name }.languages.singleOrNull() },
+            ) { name, language ->
+                name == used || announced[name] != language
+            }
+            ?.let { (r, language) -> r.name to language }
+    }
+
+    /** Haas is offered for Japanese wherever it is among the person's languages */
+    @Test
+    fun aModelOfOneLanguageIsOfferedWhereverItsLanguageIs() {
+        assertEquals(HAAS to "ja", offer(NANO, "ja", "en"))
+        assertEquals(HAAS to "ja", offer(NANO, "en", "ja"))
+        assertEquals(HAAS to "ja", offer(NANO, "en", "fr", "ja"))
+        assertEquals(HAAS to "ja", offer(TWO_B, "en", "ja"))
+        // not to someone without it
+        assertNull(offer(NANO, "en"))
+        assertNull(offer(NANO, "en", "fr"))
+    }
+
+    /**
+     * Ultra has no Japanese to hand on: Haas would be in use in its place, and leave English to no
+     * model, so it is offered only where Japanese is the one language
+     */
+    @Test
+    fun aModelOfOneLanguageIsNotOfferedInPlaceOfOneForTheOthers() {
+        assertNull(offer(ULTRA, "en", "ja"))
+        assertNull(offer(ULTRA, "ja", "en"))
+        assertEquals(HAAS to "ja", offer(ULTRA, "ja"))
+        assertEquals(HAAS to "ja", offer(NANO, "ja"))
+    }
+
+    /** a model of several languages is still the first one's, by moreAccurate's rule */
+    @Test
+    fun theOthersAreOfferedByTheFirstLanguageStill() {
+        val only = { _: String -> null }
+        val skip = { _: String, _: String -> false }
+        assertEquals(
+            "gigaam-multilingual-v2" to "ru",
+            offeredFor(russian, "parakeet-ultra", listOf("ru"), emptyList(), only, skip)?.let {
+                it.first.name to it.second
+            },
+        )
+        assertNull(offeredFor(english, NANO, listOf("en"), emptyList(), only, skip))
+        assertNull(offeredFor(russian, null, listOf("ru"), emptyList(), only, skip))
+        assertNull(offeredFor(russian, "parakeet-ultra", emptyList(), emptyList(), only, skip))
+    }
+
+    /** not again once a download of it was begun, here in part, or said no to (skip) */
+    @Test
+    fun aModelOfOneLanguagePassedOverIsNotOffered() {
+        val offers = pairOffers(NANO)
+        assertNull(
+            offeredFor(
+                pairRank(offers, listOf("en", "ja")),
+                NANO,
+                listOf("en", "ja"),
+                Models.besides(offers, NANO, false),
+                { name -> offers.first { it.name == name }.languages.singleOrNull() },
+            ) { _, _ ->
+                true
+            }
+        )
     }
 }

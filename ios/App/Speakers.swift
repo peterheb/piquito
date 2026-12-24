@@ -199,7 +199,7 @@ final class Speakers {
     /// voices the held run kept from a number, named at their turns as a
     /// speaker is and a choice in Who's speaking, but not one voice, so no
     /// one to find or rename (app.js, slotOf).
-    static func nameOf(_ names: [String], _ n: Int) -> String {
+    nonisolated static func nameOf(_ names: [String], _ n: Int) -> String {
         if n == 0 { return L("speakers_other") }
         let given =
             n >= 1 && n <= names.count ? names[n - 1].trimmingCharacters(in: .whitespaces) : ""
@@ -430,7 +430,7 @@ final class Speakers {
 
     /// A sentence's end: its stop, and the quotes and brackets closing after
     /// it (app.js, ENDS).
-    private static let ends = #/[.?!…]["”’')\]]*$/#
+    private static let ends = #/[.?!…。．？！؟۔։]["”’')\]»›」』〉》】〕）］｝]*$/#
 
     /// The longest a sentence made one again runs: pk_sentences' 30 s, a
     /// caption's most.
@@ -453,8 +453,10 @@ final class Speakers {
             let open = a.text.trimmingCharacters(in: .whitespaces).firstMatch(of: ends) == nil
             if a.speaker != nil && a.speaker == b.speaker && open && b.end - a.start <= longest {
                 if joined?.0 != k { joined = (k, a.words.count) }
+                // no space in Japanese or Chinese (Word's glued)
+                let between = b.words.first?.glued == true ? "" : " "
                 segs[k] = Segment(
-                    start: a.start, end: b.end, text: "\(a.text) \(b.text)",
+                    start: a.start, end: b.end, text: a.text + between + b.text,
                     words: a.words + b.words, speaker: a.speaker)
                 segs.remove(at: k + 1)
                 last -= 1

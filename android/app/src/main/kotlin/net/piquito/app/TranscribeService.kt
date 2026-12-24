@@ -123,24 +123,10 @@ class TranscribeService : Service() {
         // again's switch, else the model menu's choice
         val clean = again?.clean ?: Models.asksClean(this)
         val notes = getSystemService(NotificationManager::class.java)
-        // the model loaded, its NPU graph read in and, on a chip of its Hexagon it was not made
-        // for, checked once (Engine.npu), said as loading on the screen and in the notification,
-        // which said Reading the audio until the decoder's first percent
-        if (!Transcriber.loaded(this, chosen)) {
-            val loading = SystemClock.elapsedRealtime()
-            Transcriber.post {
-                step = "loading"
-                since = loading
-            }
-            notes.notify(NOTE, note(getString(R.string.status_loading), -1))
-            Transcriber.model(this, chosen)
-            Transcriber.post {
-                step = "reading"
-                since = 0L
-            }
-            notes.notify(NOTE, note(getString(R.string.status_reading), -1))
-        }
-        val handle = Transcriber.model(this, chosen)
+        val handle = load(chosen)
+        // the models here that take a language's recordings from the one in use, each by how the
+        // recording begins (Engine.transcribe, others)
+        val others = others(Models.usable(this), chosen, told)
         // set by begin, before this thread
         val id = Transcriber.id
         val name = Transcriber.name
@@ -152,6 +138,8 @@ class TranscribeService : Service() {
         // finished transcript's time
         var began = 0L
         var heard = false
+        // whether this run finds the speakers has been said to the screen
+        var placed = false
         // kept on the recent list, and with names carried from an earlier transcript of the file
         var listed = false
         var carried = false
@@ -198,7 +186,8 @@ class TranscribeService : Service() {
                     // waveform as far as the decoder has got; once more at
                     // the end, the recording's own
                     override fun audio(duration: Double, fps: Double, peaks: ByteArray) {
-                        val first = !heard
+                        val first = !placed
+                        placed = true
                         heard = true
                         video = fps
                         loudness = peaks
@@ -237,26 +226,46 @@ class TranscribeService : Service() {
                         }
                     }
                 }
+            // with diar, its speakers' clips cut for Voices.hear, below
+            val run = { handle: Long, diar: Long, others: String ->
+                began = SystemClock.elapsedRealtime()
+                Engine.transcribe(
+                    handle,
+                    diar,
+                    pfd.fd,
+                    name,
+                    kept,
+                    if (diar == 0L) "" else voices,
+                    told,
+                    others,
+                    clean,
+                    progress,
+                )
+            }
+            // a recording in a language another model here transcribes is that model's from the
+            // start, loaded for this run alone as Transcribe again's is: the next run loads the
+            // model in use again. Where that one was deleted since the run began, the model in use
+            // transcribes it after all
+            val hear = { diar: Long ->
+                val t = run(handle, diar, others.joinToString(",") { it.language })
+                val other = otherIn(t)
+                if (other == null) t
+                else {
+                    val its =
+                        others
+                            .find { it.language == other }
+                            ?.name
+                            ?.takeIf { Transcriber.runs(this, it) != null }
+                    Log.i(TAG, "$name begins in $other: ${its ?: "no model of its own here"}")
+                    heard = false
+                    shown = 0L
+                    Transcriber.post { handOn(its ?: model) }
+                    run(load(its), diar, "")
+                }
+            }
             val t =
-                if (diarizer == null) {
-                    began = SystemClock.elapsedRealtime()
-                    Engine.transcribe(handle, 0L, pfd.fd, name, kept, "", told, clean, progress)
-                } else
-                    Speakers.with(this, diarizer) { diar ->
-                        began = SystemClock.elapsedRealtime()
-                        // its speakers' clips cut for Voices.hear, below
-                        Engine.transcribe(
-                            handle,
-                            diar,
-                            pfd.fd,
-                            name,
-                            kept,
-                            voices,
-                            told,
-                            clean,
-                            progress,
-                        )
-                    }
+                if (diarizer == null) hear(0L)
+                else Speakers.with(this, diarizer) { diar -> hear(diar) }
             val o = JSONObject(t)
             val complete = o.getBoolean("complete")
             // for adb's logcat: what was done, and how fast
@@ -332,6 +341,30 @@ class TranscribeService : Service() {
             // thread, the service's, before the next recording's clips take these ones' place
             if (listed && bar.isNotEmpty()) Voices.hear(this, id)
         }
+    }
+
+    /**
+     * The model a run transcribes with (Transcriber.model) loaded, its NPU graph read in and, on a
+     * chip of its Hexagon it was not made for, checked once (Engine.npu), said as loading on the
+     * screen and in the notification, which said Reading the audio until the decoder's first
+     * percent. Its handle.
+     */
+    private fun load(chosen: String?): Long {
+        if (Transcriber.loaded(this, chosen)) return Transcriber.model(this, chosen)
+        val notes = getSystemService(NotificationManager::class.java)
+        val loading = SystemClock.elapsedRealtime()
+        Transcriber.post {
+            step = "loading"
+            since = loading
+        }
+        notes.notify(NOTE, note(getString(R.string.status_loading), -1))
+        val handle = Transcriber.model(this, chosen)
+        Transcriber.post {
+            step = "reading"
+            since = 0L
+        }
+        notes.notify(NOTE, note(getString(R.string.status_reading), -1))
+        return handle
     }
 
     private fun stop(startId: Int) {

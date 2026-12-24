@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="prepare_title">この%1$sでPiquitoを使う準備をしています…</string>
+    <string name="prepare_why">Neural Engine用に音声認識モデルをコンパイルしています。</string>
+    <string name="prepare_cpu">この%1$sのNeural Engineではこのモデルを実行できないため、プロセッサを使用します。</string>
+    <string name="prepare_cpu_get">この%1$sのNeural Engineではこのモデルを実行できません。プロセッサ用のモデル（%2$s&#160;MB）をダウンロードする必要があります。</string>
+    <string name="prepare_slow">プロセッサで文字起こしをしているため、通常より時間がかかります。多くの場合、%1$sを再起動すると解消します。</string>
+    <string name="manage_faster_row_ios">この%1$sで高速化&#160;· %2$s</string>
+    <string name="offers_faster_ios">この%1$sで%2$sをさらに高速に実行できます。</string>
+    <string name="play_cant_ios">iOSではこのファイルを再生できません</string>
+    <string name="play_preparing">再生の準備中</string>
+    <string name="about_else_list_ios">SwiftUI、Rustのクレート、フォント、アイコンなど</string>
+    <string name="notices_libraries_ios">ライブラリ</string>
+    <string name="privacy_stores_ios"><![CDATA[<b>アプリストア：</b>App StoreからPiquitoを入手した場合、ストアのポリシーとユーザーの設定に応じて、インストール数、利用統計、クラッシュレポートがストアからPiquitoの開発元に提供されることがあります。Piquito自体はこれらの情報を一切送信しません。]]></string>
+    <string name="privacy_choice_uninstall_ios">Piquitoを削除すると、設定、モデル、最近の文字起こし結果もこの端末から削除されます。</string>
+    <string name="setup_why_runs_well_ios">この%1$sで快適に動作するモデルの中で、精度は最高です。</string>
+    <string name="setup_why_fastest_ios">この%1$sではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。</string>
+    <string name="setup_why_runs_well_many_ios">%1$sのすべてに対応し、この%2$sで快適に動作するモデルの中で、精度は最高です。</string>
+    <string name="setup_why_fastest_many_ios">%1$sのすべてに対応するモデルの中で、この%2$sではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。</string>
+    <string name="add_have_langs_ios">%1$sに対応するモデルはすべてこの%2$sにあります。</string>
+    <string name="add_all_here_ios">Piquitoで提供しているモデルはすべてこの%1$sにあります。</string>
+    <string name="manage_here_ios">この%1$s内</string>
+    <string name="rotor_turns">話者識別</string>
+    <string name="rotor_matches">一致箇所</string>
+</resources>

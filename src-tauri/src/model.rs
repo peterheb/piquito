@@ -114,9 +114,15 @@ fn hushed<T>(f: impl FnOnce() -> T) -> T {
 /// (pk_model_caps' styles, which the Engine asks of a loaded file):
 /// models.json names each model's family "so an app knows what a model can
 /// be asked without loading it" (libpiquito, tools/catalog.py). Cohere's
-/// do; Parakeet's write verbatim alone (core/model.c, pk_model_caps_get).
+/// and Haas's do; Parakeet's and GigaAM's write verbatim alone
+/// (core/model.c, pk_model_caps_get).
 pub const fn writes_clean(family: &str) -> bool {
-    let (a, b) = (family.as_bytes(), b"cohere-asr");
+    is(family, "cohere-asr") || is(family, "haas-tdt")
+}
+
+/// a == b, in a const
+const fn is(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
     if a.len() != b.len() {
         return false;
     }
@@ -351,7 +357,8 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// better in 23 of them), and on long recordings 18% below v3's with the
 /// retry on (libpiquito's PKT-47, Studio, 2026-11-17).
 ///
-/// Cohere Transcribe 2 from 1.0, GigaAM Multilingual v2 from 1.1. Which one
+/// Cohere Transcribe 2 from 1.0, GigaAM Multilingual v2 from 1.1,
+/// Haas-ja-v1.5 from 1.2. Which one
 /// a person starts on is editions::recommend's, libpiquito's ed_best: of
 /// those offered for their languages, the ones that run well here (2 bolts
 /// or more), then the most accurate by units, then the fastest, then the
@@ -359,6 +366,7 @@ include!(concat!(env!("OUT_DIR"), "/catalog.rs"));
 /// and most of the fourteen; the 2B for Chinese, Greek, Polish, Portuguese
 /// and Arabic where it runs well; GigaAM for Russian and Romanian where it
 /// runs well (Ultra elsewhere) and for the CIS languages only it lists;
+/// Haas for Japanese alone where it runs well (nano elsewhere);
 /// Ultra for the European languages only Parakeet lists. The table is
 /// libpiquito's tests/best.tsv.
 ///
@@ -443,6 +451,25 @@ pub const CATALOG: &[Entry] = &[
         announce_since: GIGAAM_MULTILINGUAL_V2_ANNOUNCE_SINCE,
         announce: GIGAAM_MULTILINGUAL_V2_ANNOUNCE,
         editions: GIGAAM_MULTILINGUAL_V2,
+    },
+    Entry {
+        name: "haas-ja-v1.5",
+        key: "haas",
+        label: "Haas",
+        about: "Japanese only",
+        languages: HAAS_JA_V1_5_LANGUAGES,
+        accuracy: "",
+        measured: HAAS_JA_V1_5_MEASURED,
+        released: HAAS_JA_V1_5_RELEASED,
+        family: HAAS_JA_V1_5_FAMILY,
+        by: HAAS_JA_V1_5_BY,
+        clean: writes_clean(HAAS_JA_V1_5_FAMILY),
+        everyday: HAAS_JA_V1_5_EVERYDAY,
+        units: HAAS_JA_V1_5_UNITS,
+        speed: HAAS_JA_V1_5_SPEED,
+        announce_since: HAAS_JA_V1_5_ANNOUNCE_SINCE,
+        announce: HAAS_JA_V1_5_ANNOUNCE,
+        editions: HAAS_JA_V1_5,
     },
     Entry {
         name: "parakeet-tdt-0.6b-v2",
@@ -699,7 +726,9 @@ pub fn encoder_of(data: &Path, path: &Path) -> Option<PathBuf> {
     }
     let s = load_settings(data);
     let own = s.model_file.as_deref().is_some_and(|f| same_file(f, path));
-    let e = any_entry(s.model_file_is.as_deref().filter(|_| neural() && own)?)?;
+    // a copy of the user's own, whole, runs on a GPU that outruns the NPU
+    let npu = neural() && !Device::this().gpu_first;
+    let e = any_entry(s.model_file_is.as_deref().filter(|_| npu && own)?)?;
     have_encoder(&dir, e).then(|| encoder_in(&dir, e))
 }
 
@@ -711,6 +740,16 @@ pub fn ran_on_npu(data: &Path, path: &Path) {
         if let Some(r) = runs(&dir, e).filter(|r| same_file(&r.model, path)) {
             editions::ran(&dir, e, r.edition, path);
         }
+    }
+}
+
+/// A transcription ran with the model file at path on the GPU: where that
+/// outruns the NPU and the file is a catalog model's whole .pkf, the NPU's
+/// edition of it goes (editions::ran_on_gpu).
+pub fn ran_on_gpu(data: &Path, path: &Path) {
+    let dir = data.join("models");
+    for e in CATALOG {
+        editions::ran_on_gpu(&dir, e, Device::this(), path);
     }
 }
 
@@ -771,6 +810,23 @@ pub fn usable(data: &Path, s: &Settings) -> Option<PathBuf> {
     }
     let dir = data.join("models");
     file_of(&dir, in_use(&dir, s.model.as_deref()?)?)
+}
+
+/// The models here that take a language's recordings from the one at path
+/// (editions::beside_here), where that is the catalog model in use and not
+/// chosen for every recording (Settings::alone): a file of the person's own
+/// is theirs to try, on whatever they give it.
+pub fn others(data: &Path, s: &Settings, path: &Path) -> Vec<(&'static str, PathBuf)> {
+    if s.model_file.is_some() || s.alone {
+        return Vec::new();
+    }
+    let dir = data.join("models");
+    catalog_file(data, path).map_or(Vec::new(), |e| {
+        editions::beside_here(&dir, e, Device::this(), &Refusals::read(&dir))
+            .into_iter()
+            .map(|(l, _, p)| (l, p))
+            .collect()
+    })
 }
 
 /// e's model file in dir that runs here (runs), if one does.
@@ -992,6 +1048,11 @@ mod apple_archive {
 #[serde(default)]
 pub struct Settings {
     pub model: Option<String>,
+    /// The model in use is for every recording, chosen by itself where
+    /// Automatic was offered in its place. False is Automatic: a recording
+    /// that begins in a language another model here takes from the one in
+    /// use (editions::beside_here) is that one's (others).
+    pub alone: bool,
     pub model_file: Option<PathBuf>,
     /// The catalog model model_file is a copy of, where it is one (copy_of).
     pub model_file_is: Option<String>,
@@ -1001,6 +1062,9 @@ pub struct Settings {
     /// A retired model's successor the person said Not now to: the window
     /// stops offering it on the start screen, and Manage models still does.
     pub declined: Option<String>,
+    /// The window's language where one was chosen in Select language
+    /// (strings.rs, choose), by its tag; None for the system's.
+    pub language: Option<String>,
     pub prefs: Prefs,
     pub window: Option<[f64; 2]>,
     /// The app version that ran here last (ran_before): what a new model's
@@ -1217,6 +1281,8 @@ pub fn delete(data: &Path, e: &Entry) -> Result<Option<&'static Entry>, String> 
         .iter()
         .find(|x| x.name != e.name && have_any(&dir, x));
     s.model = next.map(|x| x.name.to_string());
+    // chosen for every recording, it was; the next one was not
+    s.alone = false;
     save_settings(data, &s)?;
     Ok(next.filter(|_| s.model_file.is_none()))
 }
@@ -1910,6 +1976,52 @@ mod tests {
         );
         delete(&data, entry("parakeet-tdt-0.6b-v2").unwrap()).unwrap();
         assert!(!w.dst.exists() && !marker_of(&w.dst).exists());
+        let _ = fs::remove_dir_all(&data);
+    }
+
+    /// Automatic: nano's Japanese recordings are Haas's where both are here,
+    /// from settings written before alone too; none are where nano is for
+    /// every recording, or a file of the person's own is in use; and Haas
+    /// alone hands on none. Deleting the one chosen alone leaves the next as
+    /// Automatic has it.
+    #[test]
+    fn a_model_chosen_alone_hands_no_recording_on() {
+        let data = scratch("alone");
+        let dir = data.join("models");
+        fs::create_dir_all(&dir).unwrap();
+        let (nano, haas) = (
+            entry("cohere-transcribe-2.0-nano").unwrap(),
+            entry("haas-ja-v1.5").unwrap(),
+        );
+        for e in [nano, haas] {
+            fs::write(file_in(&dir, e), b"its bytes").unwrap();
+        }
+        let set = |json: &str| {
+            fs::write(settings_path(&data), json).unwrap();
+            load_settings(&data)
+        };
+        let to = |s: &Settings, e: &Entry| -> Vec<&str> {
+            others(&data, s, &file_in(&dir, e))
+                .iter()
+                .map(|(l, _)| *l)
+                .collect()
+        };
+        let s = set(r#"{"model": "cohere-transcribe-2.0-nano"}"#);
+        assert!(!s.alone);
+        assert_eq!(to(&s, nano), ["ja"]);
+        let mut s = set(r#"{"model": "cohere-transcribe-2.0-nano", "alone": true}"#);
+        assert_eq!(to(&s, nano), [""; 0]);
+        s.alone = false;
+        s.model_file = Some(dir.join("own.pkf"));
+        assert_eq!(to(&s, nano), [""; 0]);
+        let s = set(r#"{"model": "haas-ja-v1.5", "alone": true}"#);
+        assert_eq!(to(&s, haas), [""; 0]);
+        assert_eq!(
+            delete(&data, haas).unwrap().map(|e| e.name),
+            Some(nano.name)
+        );
+        let s = load_settings(&data);
+        assert_eq!((s.model.as_deref(), s.alone), (Some(nano.name), false));
         let _ = fs::remove_dir_all(&data);
     }
 
