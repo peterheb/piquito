@@ -1200,10 +1200,12 @@ html[data-side="open"] .pk-empty-bird {
   margin: -4px calc(-4px - min(var(--sb, 0px), 16px)) -4px -4px;
 }
 .pk-recent .pk-row {
-  grid-template-columns: 16px minmax(0, 1fr) auto 72px;
+  grid-template-columns: 16px minmax(0, 1fr) auto var(--when, 72px);
 }
+/* --when is the widest date's in the list (app.js, dateColumn) */
 .pk-when {
   text-align: right;
+  white-space: nowrap;
 }
 /* a recent row's ×, as a batch row's, over its date */
 .pk-recent .pk-qi:hover .pk-row .pk-stamp {

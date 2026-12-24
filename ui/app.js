@@ -3436,6 +3436,22 @@ function renderReady() {
           `data-forget="${esc(r.id)}" aria-label="${esc(t("recent.remove", { name: r.name }))}" title="${esc(t("recent.remove_tip"))}">${ICON.x}</button></li>`,
       )
       .join("");
+  dateColumn();
+}
+
+/* The recent list's date column, the same in every row so that the lengths
+   beside it stay in line: 72px, which "Yesterday" and "Dec 21" are in, or
+   the widest date's where one is wider, as a date of another year is ("Dec
+   23, 2025", "2025年11月12日", which broke onto a second line). */
+function dateColumn() {
+  const ul = $("recent-list"),
+    text = document.createRange();
+  let w = 72;
+  for (const e of ul.querySelectorAll(".pk-when")) {
+    text.selectNodeContents(e);
+    w = Math.max(w, Math.ceil(text.getBoundingClientRect().width));
+  }
+  ul.style.setProperty("--when", `${w}px`);
 }
 
 const liveHtml = (f, open = false) =>
@@ -3466,10 +3482,12 @@ function batchRowHtml(open = false) {
 }
 
 /* the width the recent list's scrollbar takes from it, for app.css to give
-   back: Windows' does; macOS's float over the list and take none */
+   back: Windows' does; macOS's float over the list and take none. And its
+   dates measured, which a list not shown has no width of */
 new ResizeObserver(() => {
   const ul = $("recent-list");
   ul.style.setProperty("--sb", `${ul.offsetWidth - ul.clientWidth}px`);
+  dateColumn();
 }).observe($("recent-list"));
 
 function updateLive(f) {
