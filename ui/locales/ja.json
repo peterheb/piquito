@@ -150,7 +150,6 @@
   "manage.more": "{label}のその他の操作",
   "manage.details_hide": "詳細を隠す",
   "manage.delete_more": "削除…",
-  "manage.speakers_group": "話者識別",
   "manage.paused": "ダウンロード一時停止中 · {got} / {total} MB",
   "manage.used_mb": "{mb} MB使用中",
   "manage.used_gb": "{gb} GB使用中",

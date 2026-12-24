@@ -1663,9 +1663,7 @@ function renderManage() {
       ? `<ul class="pk-mlist" role="radiogroup" aria-labelledby="here-label">${rows.join("")}</ul>`
       : `<p class="pk-small">${esc(t("manage.none"))}</p>`) +
     `<button class="pk-btn pk-btn-ghost pk-add" type="button" data-add="1">${ICON.plus}<span>${esc(t("manage.add"))}</span></button>` +
-    (spk.length
-      ? `<h3 class="pk-gl">${esc(t("manage.speakers_group"))}</h3><ul class="pk-mlist">${spk.join("")}</ul>`
-      : "");
+    (spk.length ? `<ul class="pk-mlist">${spk.join("")}</ul>` : "");
   // under the list: what they come to, and where they are, about 620 MB
   // each and the files the CLI takes with -m (in the model menu until
   // then, "not worthy of being a menu item"); not in the Store edition,

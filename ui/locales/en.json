@@ -161,7 +161,6 @@
   "manage.more": "More for {label}",
   "manage.details_hide": "Hide details",
   "manage.delete_more": "Delete…",
-  "manage.speakers_group": "Speakers",
   "manage.paused": "Paused download\u00a0· {got} of {total}\u00a0MB",
   "manage.used_mb": "{mb}\u00a0MB\u00a0used",
   "manage.used_gb": "{gb}\u00a0GB\u00a0used",
