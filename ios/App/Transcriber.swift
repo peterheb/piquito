@@ -180,6 +180,11 @@ final class Transcriber {
     /// model is what the screen gives once it is done.
     private(set) var using = ""
 
+    /// Whether a transcription running has the catalog model name in its
+    /// hands: the one loaded, or the one it is loading, with none loaded
+    /// meanwhile. Manage models' Delete refuses it.
+    func has(_ name: String) -> Bool { running && (loadedName == name || using == name) }
+
     /// What a run transcribes with: Transcribe again's model, else the one
     /// in use (Models.usable), named as model() loads it.
     private func runs(_ again: String?) -> String {
@@ -637,6 +642,8 @@ final class Transcriber {
                 Continued.end(done: step == .done)
             }
             let began = Date()
+            // the model the recording's language is, once a pass has heard it
+            var its: String?
             do {
                 // one pass of the recording, by the model named, or the one in
                 // use: nil where it begins in a language another model here
@@ -740,19 +747,22 @@ final class Transcriber {
                         return try await ran.value
                     } catch let o as Engine.Other {
                         // in a language another model here transcribes: again from
-                        // the start with that one, for this run alone
+                        // the start with that one, for this run alone; or, where
+                        // it was deleted since the run began, with the one in use
+                        // after all (Android's TranscribeService)
                         guard let b = besides.first(where: { $0.language == o.language }) else {
                             throw CoreError(L("no_model"))
                         }
-                        trace("transcribe: in \(o.language), by \(b.name)")
-                        self.using = b.name
+                        let here = (try? Core.catalog())?.first { $0.name == b.name }?.runs != nil
+                        trace("transcribe: in \(o.language), by \(here ? b.name : self.using)")
+                        if here { (its, self.using) = (b.name, b.name) }
                         (self.done, self.transcribed, self.pace, self.lately) = (0, 0, 0, [])
                         return nil
                     }
                 }
                 let others = besides.map(\.language).joined(separator: ",")
                 var last = try await pass(by: again, others: others)
-                if last == nil { last = try await pass(by: self.using, others: "") }
+                if last == nil { last = try await pass(by: its, others: "") }
                 guard let (t, moved, opened) = last else { throw CoreError(L("no_model")) }
                 if let moved { self.url = moved }
                 transcript = t

@@ -371,7 +371,7 @@ struct Manage: View {
                         size: sizeText(bytes), note: old.name, line: better, offer: old,
                         on: inUse,
                         delete: (q.0, q.1, { s.deleted(m.delete(old)) }),
-                        deletable: !(t.running && (inUse || t.loadedName == old.name)),
+                        deletable: !(t.running && inUse || t.has(old.name)),
                         bytes: bytes))
             }
             if o.have {
@@ -384,7 +384,7 @@ struct Manage: View {
                         line: more(o, dl), offer: o, on: inUse && !onAuto,
                         choose: { m.choose(o) },
                         delete: (q.0, q.1, { s.deleted(m.delete(o)) }),
-                        deletable: !(t.running && (inUse || t.loadedName == o.name)),
+                        deletable: !(t.running && inUse || t.has(o.name)),
                         bytes: bytes))
             } else if successor && dl != nil {
                 // said on the retired model's row, above

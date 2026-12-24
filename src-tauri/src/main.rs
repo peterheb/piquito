@@ -1890,14 +1890,19 @@ fn job(app: &AppHandle, id: u32, path: &Path, again_with: Again) {
             continue;
         }
         // in a language another model here transcribes: the job again, from
-        // the start, with that one, which no other takes it from
+        // the start, with that one, which no other takes it from; or, where
+        // it was deleted since the run began, with the one in use after all
+        // (Android's TranscribeService)
         let theirs = opening
             .and_then(|o| o.other)
             .and_then(|l| others.iter().position(|(m, _)| *m == l));
         if let Some(i) = theirs {
-            model_path = others.swap_remove(i).1;
+            let its = others.swap_remove(i).1;
             others.clear();
-            *state.transcribing.lock().unwrap() = Some(model_path.clone());
+            if its.is_file() {
+                model_path = its;
+                *state.transcribing.lock().unwrap() = Some(model_path.clone());
+            }
             continue;
         }
         break (x, got);

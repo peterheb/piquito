@@ -456,7 +456,7 @@ final class Models {
         // a retired model in use is in use as its successor (refresh)
         let by = o.entry.retired_by
         let inUse = own == nil && (model == o.name || (by != nil && model == by))
-        if Transcriber.shared.running && (inUse || Transcriber.shared.loadedName == o.name) {
+        if Transcriber.shared.running && inUse || Transcriber.shared.has(o.name) {
             return L("manage_cant_delete")
         }
         if Downloads.shared.state?.name == o.name { Downloads.shared.cancel() }
