@@ -9,6 +9,12 @@
             "state": "translated",
             "value": "Copyright (c) 2026 Peter Hebert, under the [MIT license](https://github.com/peterheb/piquito/blob/main/LICENSE)"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copyright (c) 2026 Peter Hebert（[MITライセンス](https://github.com/peterheb/piquito/blob/main/LICENSE)）"
+          }
         }
       }
     },
@@ -20,6 +26,12 @@
             "state": "translated",
             "value": "Documentation"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ドキュメント"
+          }
         }
       }
     },
@@ -30,6 +42,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Everything else"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
           }
         }
       }
@@ -43,6 +61,12 @@
             "state": "translated",
             "value": "Jetpack Compose, Rust crates, typefaces, icons, etc."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetpack Compose、Rustのクレート、フォント、アイコンなど"
+          }
         }
       }
     },
@@ -55,6 +79,12 @@
             "state": "translated",
             "value": "SwiftUI, Rust crates, typefaces, icons, etc."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SwiftUI、Rustのクレート、フォント、アイコンなど"
+          }
         }
       }
     },
@@ -65,6 +95,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Licenses"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライセンス"
           }
         }
       }
@@ -78,6 +114,12 @@
             "state": "translated",
             "value": "Piquito's mascot, a budgie at its birdhouse in a garden. Tap it and it chirps, and the birdhouse, the tree, the daisy and the sky each answer a tap."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "庭の巣箱にいるセキセイインコは、Piquitoのマスコットです。タップすると鳴きます。巣箱、木、ヒナギク、空もそれぞれタップすると反応します。"
+          }
         }
       }
     },
@@ -90,6 +132,12 @@
             "state": "translated",
             "value": "Models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル"
+          }
         }
       }
     },
@@ -101,6 +149,12 @@
             "state": "translated",
             "value": "Model credits"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルの開発元"
+          }
         }
       }
     },
@@ -111,6 +165,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito runs models made by others, each under its own license."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoは、ほかの開発者が作成したモデルをそれぞれのライセンスに従って使用しています。"
           }
         }
       }
@@ -124,6 +184,12 @@
             "state": "translated",
             "value": "About Piquito"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoについて"
+          }
         }
       }
     },
@@ -134,6 +200,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Privacy"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー"
           }
         }
       }
@@ -147,6 +219,12 @@
             "state": "translated",
             "value": "Speech to text on this device, with open models."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開モデルを使ってこの端末で文字起こし。"
+          }
         }
       }
     },
@@ -157,6 +235,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version %1$@ · %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "バージョン%1$@ · %2$@"
           }
         }
       }
@@ -170,6 +254,12 @@
             "state": "translated",
             "value": "Every model Piquito offers is on this computer."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoで提供しているモデルはすべてこのパソコンにあります。"
+          }
         }
       }
     },
@@ -181,6 +271,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every model Piquito offers is on this %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoで提供しているモデルはすべてこの%1$@にあります。"
           }
         }
       }
@@ -194,6 +290,12 @@
             "state": "translated",
             "value": "Every model Piquito offers is on this phone."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoで提供しているモデルはすべてこのスマートフォンにあります。"
+          }
         }
       }
     },
@@ -204,6 +306,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every model Piquito offers is on this tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoで提供しているモデルはすべてこのタブレットにあります。"
           }
         }
       }
@@ -217,6 +325,12 @@
             "state": "translated",
             "value": "Every model for %1$@ is already on this computer."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応するモデルはすべてこのパソコンにあります。"
+          }
         }
       }
     },
@@ -228,6 +342,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every model for %1$@ is already on this %2$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応するモデルはすべてこの%2$@にあります。"
           }
         }
       }
@@ -241,6 +361,12 @@
             "state": "translated",
             "value": "Every model for %1$@ is already on this phone."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応するモデルはすべてこのスマートフォンにあります。"
+          }
         }
       }
     },
@@ -251,6 +377,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Every model for %1$@ is already on this tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応するモデルはすべてこのタブレットにあります。"
           }
         }
       }
@@ -264,6 +396,12 @@
             "state": "translated",
             "value": "Ranked for %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@での評価順"
+          }
         }
       }
     },
@@ -275,6 +413,12 @@
             "state": "translated",
             "value": "Add a model"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを追加"
+          }
         }
       }
     },
@@ -282,6 +426,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquito"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Piquito"
@@ -297,6 +447,12 @@
             "state": "translated",
             "value": "Cancel"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンセル"
+          }
         }
       }
     },
@@ -307,6 +463,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて削除"
           }
         }
       }
@@ -319,6 +481,12 @@
             "state": "translated",
             "value": "All recent transcripts will be permanently deleted. Your original audio and video files, and any transcripts you saved, are not affected."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一覧にある文字起こし結果はすべて完全に削除され、元に戻せません。元の音声・動画ファイルや、別途保存した文字起こし結果は削除されません。"
+          }
         }
       }
     },
@@ -329,6 +497,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear the recent list?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近の文字起こしをすべて削除しますか？"
           }
         }
       }
@@ -342,6 +516,12 @@
             "state": "translated",
             "value": "Back"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "戻る"
+          }
         }
       }
     },
@@ -349,6 +529,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere 2B"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Cohere 2B"
@@ -364,6 +550,12 @@
             "state": "translated",
             "value": "14 languages, more accurate than nano"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "14言語に対応、nanoより高精度"
+          }
         }
       }
     },
@@ -371,6 +563,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere Transcribe 2 (2B)"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Cohere Transcribe 2 (2B)"
@@ -386,6 +584,12 @@
             "state": "translated",
             "value": "Cohere nano"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere nano"
+          }
         }
       }
     },
@@ -397,6 +601,12 @@
             "state": "translated",
             "value": "14 languages, including Chinese and Japanese"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中国語と日本語を含む14言語"
+          }
         }
       }
     },
@@ -404,6 +614,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cohere Transcribe 2 Nano"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Cohere Transcribe 2 Nano"
@@ -420,6 +636,12 @@
             "state": "translated",
             "value": "Parakeet v2"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v2"
+          }
         }
       }
     },
@@ -431,6 +653,12 @@
             "state": "translated",
             "value": "English only"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英語のみ"
+          }
         }
       }
     },
@@ -439,6 +667,12 @@
       "comment": "each model's full name, a list's: the model menu's rows, Manage models' and the cards' (catalog.KEY.full); the short names above are the button's and a sentence's",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet TDT 0.6B v2"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet TDT 0.6B v2"
@@ -454,6 +688,12 @@
             "state": "translated",
             "value": "GigaAM"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GigaAM"
+          }
         }
       }
     },
@@ -465,6 +705,12 @@
             "state": "translated",
             "value": "20 languages, including Russian and Kazakh"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ロシア語とカザフ語を含む20言語"
+          }
         }
       }
     },
@@ -472,6 +718,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GigaAM Multilingual v2"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "GigaAM Multilingual v2"
@@ -487,6 +739,12 @@
             "state": "translated",
             "value": "Haas"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haas"
+          }
         }
       }
     },
@@ -498,6 +756,12 @@
             "state": "translated",
             "value": "Japanese only"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日本語のみ"
+          }
         }
       }
     },
@@ -505,6 +769,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Haas-ja-v1.5"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Haas-ja-v1.5"
@@ -520,6 +790,12 @@
             "state": "translated",
             "value": "Parakeet Ultra"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet Ultra"
+          }
         }
       }
     },
@@ -531,6 +807,12 @@
             "state": "translated",
             "value": "24 European languages"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ヨーロッパの24言語"
+          }
         }
       }
     },
@@ -538,6 +820,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet Ultra"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet Ultra"
@@ -554,6 +842,12 @@
             "state": "translated",
             "value": "Parakeet v3"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3"
+          }
         }
       }
     },
@@ -561,6 +855,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet TDT 0.6B v3"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Parakeet TDT 0.6B v3"
@@ -577,6 +877,12 @@
             "state": "translated",
             "value": "Transcribing"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし"
+          }
         }
       }
     },
@@ -589,6 +895,12 @@
             "state": "translated",
             "value": "Model download"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルのダウンロード"
+          }
         }
       }
     },
@@ -599,6 +911,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose a file…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを選択…"
           }
         }
       }
@@ -612,6 +930,12 @@
             "state": "translated",
             "value": "Copied"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コピーしました"
+          }
         }
       }
     },
@@ -623,6 +947,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキストをコピー"
           }
         }
       }
@@ -636,6 +966,12 @@
             "state": "translated",
             "value": "Opening the model file"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルファイルを開いています"
+          }
         }
       }
     },
@@ -646,6 +982,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Today"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今日"
           }
         }
       }
@@ -658,6 +1000,12 @@
             "state": "translated",
             "value": "Yesterday"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "昨日"
+          }
         }
       }
     },
@@ -668,6 +1016,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't convert this audio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この音声を変換できません"
           }
         }
       }
@@ -680,6 +1034,12 @@
             "state": "translated",
             "value": "No audio track"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声トラックがありません"
+          }
         }
       }
     },
@@ -691,6 +1051,12 @@
             "state": "translated",
             "value": "File not found"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルが見つかりません"
+          }
         }
       }
     },
@@ -701,6 +1067,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not audio or video"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声・動画ファイルではありません"
           }
         }
       }
@@ -714,6 +1086,12 @@
             "state": "translated",
             "value": "Can't read this file"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルを読み込めません"
+          }
         }
       }
     },
@@ -726,6 +1104,12 @@
             "state": "translated",
             "value": "Languages"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語"
+          }
         }
       }
     },
@@ -737,6 +1121,12 @@
             "state": "translated",
             "value": "License"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライセンス"
+          }
         }
       }
     },
@@ -747,6 +1137,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Released"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公開日"
           }
         }
       }
@@ -760,6 +1156,12 @@
             "state": "translated",
             "value": "Model page"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルのページ"
+          }
         }
       }
     },
@@ -770,6 +1172,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Model download"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルのダウンロード"
           }
         }
       }
@@ -782,6 +1190,12 @@
             "state": "translated",
             "value": "Model download, stopped"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルのダウンロードが停止しました"
+          }
         }
       }
     },
@@ -792,6 +1206,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Cancel"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "キャンセル"
           }
         }
       }
@@ -804,6 +1224,12 @@
             "state": "translated",
             "value": "Couldn't check the download"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルを確認できませんでした"
+          }
         }
       }
     },
@@ -814,6 +1240,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't reach %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に接続できません"
           }
         }
       }
@@ -826,6 +1258,12 @@
             "state": "translated",
             "value": "Couldn't save the model"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを保存できませんでした"
+          }
         }
       }
     },
@@ -836,6 +1274,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Checking"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "確認中"
           }
         }
       }
@@ -848,6 +1292,12 @@
             "state": "translated",
             "value": "Connection lost"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続が切れました"
+          }
         }
       }
     },
@@ -858,6 +1308,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The download was damaged"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードしたファイルが破損しています"
           }
         }
       }
@@ -870,6 +1326,12 @@
             "state": "translated",
             "value": "Details"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細"
+          }
         }
       }
     },
@@ -880,6 +1342,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not enough disk space"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が足りません"
           }
         }
       }
@@ -893,6 +1361,12 @@
             "state": "translated",
             "value": "%1$@ from %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（配信元：%2$@）"
+          }
         }
       }
     },
@@ -903,6 +1377,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ isn't answering"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@から応答がありません"
           }
         }
       }
@@ -915,6 +1395,12 @@
             "state": "translated",
             "value": "Model not found"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルが見つかりません"
+          }
         }
       }
     },
@@ -925,6 +1411,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing downloaded yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "まだダウンロードされていません"
           }
         }
       }
@@ -937,6 +1429,12 @@
             "state": "translated",
             "value": "Pause"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止"
+          }
         }
       }
     },
@@ -947,6 +1445,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ of %2$@ MB"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ / %2$@ MB"
           }
         }
       }
@@ -959,6 +1463,12 @@
             "state": "translated",
             "value": "%1$@ of %2$@ MB · paused"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ / %2$@ MB · 一時停止中"
+          }
         }
       }
     },
@@ -969,6 +1479,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ of %2$@ MB · %3$@ MB/s · %4$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ / %2$@ MB · %3$@ MB/s · %4$@"
           }
         }
       }
@@ -981,6 +1497,12 @@
             "state": "translated",
             "value": "Resume"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再開"
+          }
         }
       }
     },
@@ -991,6 +1513,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Retrying automatically"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動で再試行中"
           }
         }
       }
@@ -1003,6 +1531,12 @@
             "state": "translated",
             "value": "Stopped at %1$@ of %2$@ MB"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ / %2$@ MBで停止"
+          }
         }
       }
     },
@@ -1013,6 +1547,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Downloading the %1$@ model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@をダウンロード中"
           }
         }
       }
@@ -1026,6 +1566,12 @@
             "state": "translated",
             "value": "Downloading the %1$@ and %2$@ models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@と%2$@をダウンロード中"
+          }
         }
       }
     },
@@ -1038,6 +1584,12 @@
             "state": "translated",
             "value": "Downloading the speaker models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルをダウンロード中"
+          }
         }
       }
     },
@@ -1048,6 +1600,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ sent too much"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@から受信したデータが本来のファイルサイズを超えています"
           }
         }
       }
@@ -1060,6 +1618,12 @@
             "state": "translated",
             "value": "Try again"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行"
+          }
         }
       }
     },
@@ -1070,6 +1634,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trying…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再試行中…"
           }
         }
       }
@@ -1083,6 +1653,12 @@
             "state": "translated",
             "value": "Waiting for a connection"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワーク接続を待機中"
+          }
         }
       }
     },
@@ -1093,6 +1669,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close find"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索を閉じる"
           }
         }
       }
@@ -1106,6 +1688,12 @@
             "state": "translated",
             "value": "Find in transcript"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし結果を検索"
+          }
         }
       }
     },
@@ -1117,6 +1705,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Next match"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次の一致箇所"
           }
         }
       }
@@ -1130,6 +1724,12 @@
             "state": "translated",
             "value": "Only matches"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致のみ"
+          }
         }
       }
     },
@@ -1141,6 +1741,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show the whole transcript"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし結果をすべて表示"
           }
         }
       }
@@ -1154,6 +1760,12 @@
             "state": "translated",
             "value": "No matches"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致する箇所はありません"
+          }
         }
       }
     },
@@ -1165,6 +1777,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show only the sentences found"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致した文だけを表示"
           }
         }
       }
@@ -1178,6 +1796,12 @@
             "state": "translated",
             "value": "Find"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索"
+          }
         }
       }
     },
@@ -1190,6 +1814,12 @@
             "state": "translated",
             "value": "Previous match"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前の一致箇所"
+          }
         }
       }
     },
@@ -1200,6 +1830,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@: find another speaker"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の話者は%1$@です。別の話者を検索します。"
           }
         }
       }
@@ -1213,6 +1849,12 @@
             "state": "translated",
             "value": "Remove %1$@ from the search"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@での絞り込みを解除"
+          }
         }
       }
     },
@@ -1223,6 +1865,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Back to the playhead, %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生位置（%1$@）に戻る"
           }
         }
       }
@@ -1235,6 +1883,12 @@
             "state": "translated",
             "value": "JSON with word timings"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "単語ごとの時刻付きJSON"
+          }
         }
       }
     },
@@ -1242,6 +1896,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Markdown"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "Markdown"
@@ -1257,6 +1917,12 @@
             "state": "translated",
             "value": "Markdown with times"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイムスタンプ付きMarkdown"
+          }
         }
       }
     },
@@ -1267,6 +1933,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Subtitles"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "字幕"
           }
         }
       }
@@ -1279,6 +1951,12 @@
             "state": "translated",
             "value": "Text"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "テキスト"
+          }
         }
       }
     },
@@ -1289,6 +1967,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Text with times"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "タイムスタンプ付きテキスト"
           }
         }
       }
@@ -1301,6 +1985,12 @@
             "state": "translated",
             "value": "Podcast and web subtitles"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ポッドキャスト・ウェブ用字幕"
+          }
         }
       }
     },
@@ -1312,6 +2002,12 @@
             "state": "translated",
             "value": "Language: %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語：%1$@"
+          }
         }
       }
     },
@@ -1322,6 +2018,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't open %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@を開けませんでした"
           }
         }
       }
@@ -1335,6 +2037,12 @@
             "state": "translated",
             "value": "Add a model…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを追加…"
+          }
         }
       }
     },
@@ -1345,6 +2053,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Frees %1$@. It's your only model. Your original file stays."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。削除すると、使用できるモデルがなくなります。元のファイルは残ります。"
           }
         }
       }
@@ -1357,6 +2071,12 @@
             "state": "translated",
             "value": "Frees %1$@. Piquito will use the %2$@ model. Your original file stays."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。今後はPiquitoで%2$@を使用します。元のファイルは残ります。"
+          }
         }
       }
     },
@@ -1367,6 +2087,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete the copy of %1$@?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」のコピーを削除しますか？"
           }
         }
       }
@@ -1379,6 +2105,12 @@
             "state": "translated",
             "value": "Frees %1$@. The download starts over."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。次回は最初からダウンロードします。"
+          }
         }
       }
     },
@@ -1389,6 +2121,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete the paused download?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止中のダウンロードを削除しますか？"
           }
         }
       }
@@ -1401,6 +2139,12 @@
             "state": "translated",
             "value": "Frees %1$@. The download starts over."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。次回は最初からダウンロードします。"
+          }
         }
       }
     },
@@ -1411,6 +2155,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Frees %1$@. Transcripts keep their speakers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。文字起こし結果の話者情報は残ります。"
           }
         }
       }
@@ -1423,6 +2173,12 @@
             "state": "translated",
             "value": "Delete the speaker models?"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルを削除しますか？"
+          }
         }
       }
     },
@@ -1433,6 +2189,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Frees %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。"
           }
         }
       }
@@ -1445,6 +2207,12 @@
             "state": "translated",
             "value": "Frees %1$@. It's your only model."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。削除すると、使用できるモデルがなくなります。"
+          }
         }
       }
     },
@@ -1456,6 +2224,12 @@
             "state": "translated",
             "value": "Frees %1$@. Piquito will use the %2$@ model."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が%1$@増えます。今後はPiquitoで%2$@を使用します。"
+          }
         }
       }
     },
@@ -1466,6 +2240,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete the %1$@ model?"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル「%1$@」を削除しますか？"
           }
         }
       }
@@ -1479,6 +2259,12 @@
             "state": "translated",
             "value": "%1$@ is more accurate · %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の方が高精度です · %2$@"
+          }
         }
       }
     },
@@ -1490,6 +2276,12 @@
             "state": "translated",
             "value": "Couldn't delete the model"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを削除できませんでした"
+          }
         }
       }
     },
@@ -1500,6 +2292,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
           }
         }
       }
@@ -1513,6 +2311,12 @@
             "state": "translated",
             "value": "Delete…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除…"
+          }
         }
       }
     },
@@ -1525,6 +2329,12 @@
             "state": "translated",
             "value": "Downloaded · %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード済み · %1$@"
+          }
         }
       }
     },
@@ -1536,6 +2346,12 @@
             "state": "translated",
             "value": "Downloading · %1$@ of %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード中 · %1$@ / %2$@"
+          }
         }
       }
     },
@@ -1546,6 +2362,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Faster on this computer · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコンで高速化 · %1$@"
           }
         }
       }
@@ -1559,6 +2381,12 @@
             "state": "translated",
             "value": "Faster on this %1$@ · %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@で高速化 · %2$@"
+          }
         }
       }
     },
@@ -1571,6 +2399,12 @@
             "state": "translated",
             "value": "Faster on this phone · %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンで高速化 · %1$@"
+          }
         }
       }
     },
@@ -1581,6 +2415,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Faster on this tablet · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレットで高速化 · %1$@"
           }
         }
       }
@@ -1594,6 +2434,12 @@
             "state": "translated",
             "value": "%1$@ free"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量%1$@"
+          }
         }
       }
     },
@@ -1605,6 +2451,12 @@
             "state": "translated",
             "value": "Download"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード"
+          }
         }
       }
     },
@@ -1615,6 +2467,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "On this computer"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコン内"
           }
         }
       }
@@ -1628,6 +2486,12 @@
             "state": "translated",
             "value": "On this %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@内"
+          }
         }
       }
     },
@@ -1640,6 +2504,12 @@
             "state": "translated",
             "value": "On this phone"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォン内"
+          }
         }
       }
     },
@@ -1650,6 +2520,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "On this tablet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレット内"
           }
         }
       }
@@ -1662,6 +2538,12 @@
             "state": "translated",
             "value": "No models downloaded"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード済みのモデルはありません"
+          }
         }
       }
     },
@@ -1672,6 +2554,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Paused download · %1$@ of %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード一時停止中 · %1$@ / %2$@"
           }
         }
       }
@@ -1685,6 +2573,12 @@
             "state": "translated",
             "value": "More for %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のその他の操作"
+          }
         }
       }
     },
@@ -1696,6 +2590,12 @@
             "state": "translated",
             "value": "Speaker models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデル"
+          }
         }
       }
     },
@@ -1706,6 +2606,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The speaker models are in use."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルは使用中です。"
           }
         }
       }
@@ -1719,6 +2625,12 @@
             "state": "translated",
             "value": "Speakers"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別"
+          }
         }
       }
     },
@@ -1730,6 +2642,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update required · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新が必要です · %1$@"
           }
         }
       }
@@ -1743,6 +2661,12 @@
             "state": "translated",
             "value": "Manage models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを管理"
+          }
         }
       }
     },
@@ -1755,6 +2679,12 @@
             "state": "translated",
             "value": "Update all"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて更新"
+          }
         }
       }
     },
@@ -1765,6 +2695,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
           }
         }
       }
@@ -1777,6 +2713,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "A newer version is available · %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいバージョンがあります · %1$@"
           }
         }
       }
@@ -1798,6 +2740,18 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld models updated"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "モデル%lld件を更新しました"
                 }
               }
             }
@@ -1826,6 +2780,18 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "更新できるモデルが%1$lld件あります · %2$@"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1837,6 +2803,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stopped at %1$@ of %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ / %2$@で停止"
           }
         }
       }
@@ -1858,6 +2830,18 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "Updating %1$lld models · %2$@ of %3$@"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "モデル%1$lld件を更新中 · %2$@ / %3$@"
                 }
               }
             }
@@ -1885,6 +2869,18 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "モデル%1$lld件を更新中 · %2$@ / %3$@ · %4$@"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1897,6 +2893,12 @@
             "state": "translated",
             "value": "Updating · %1$@ of %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新中 · %1$@ / %2$@"
+          }
         }
       }
     },
@@ -1907,6 +2909,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ used"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@使用中"
           }
         }
       }
@@ -1920,6 +2928,12 @@
             "state": "translated",
             "value": "Waiting · %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中 · %1$@"
+          }
         }
       }
     },
@@ -1931,6 +2945,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "No words for %1$@ of speech"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発話あり（%1$@）、文字起こしなし"
           }
         }
       }
@@ -1944,6 +2964,12 @@
             "state": "translated",
             "value": "Repeated words for %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同じ言葉の繰り返し（%1$@）"
+          }
         }
       }
     },
@@ -1955,6 +2981,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Few words for %1$@ of speech"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発話の長さ（%1$@）に対して文字数が少なめです"
           }
         }
       }
@@ -1968,6 +3000,12 @@
             "state": "translated",
             "value": "Try another model"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "別のモデルを試す"
+          }
         }
       }
     },
@@ -1978,6 +3016,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't open the model file"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルファイルを開けません"
           }
         }
       }
@@ -1990,6 +3034,12 @@
             "state": "translated",
             "value": "Model file incomplete or damaged"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルファイルが不完全か、破損しています"
+          }
         }
       }
     },
@@ -2001,6 +3051,12 @@
             "state": "translated",
             "value": "Needs a newer version of Piquito"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しいバージョンのPiquitoが必要です"
+          }
         }
       }
     },
@@ -2011,6 +3067,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not a Piquito model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoのモデルではありません"
           }
         }
       }
@@ -2024,6 +3086,12 @@
             "state": "translated",
             "value": "Model: %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル：%1$@"
+          }
         }
       }
     },
@@ -2035,6 +3103,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Accuracy in %1$@: %2$lld of 5"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の精度：5段階中%2$lld"
           }
         }
       }
@@ -2048,6 +3122,12 @@
             "state": "translated",
             "value": "Automatic"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自動"
+          }
         }
       }
     },
@@ -2059,6 +3139,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Chosen by language"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語に応じて選択"
           }
         }
       }
@@ -2072,6 +3158,12 @@
             "state": "translated",
             "value": "%1$@: %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
+          }
         }
       }
     },
@@ -2083,6 +3175,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito picks the model by each recording’s language"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "録音・録画の言語に応じてモデルを選択します"
           }
         }
       }
@@ -2096,6 +3194,12 @@
             "state": "translated",
             "value": "Other languages: %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他の言語：%1$@"
+          }
         }
       }
     },
@@ -2107,6 +3211,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "By %1$@, under %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開発元：%1$@（%2$@）"
           }
         }
       }
@@ -2120,6 +3230,12 @@
             "state": "translated",
             "value": "Modified by Piquito: partly quantized to int8."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoによる変更：一部をint8に量子化"
+          }
         }
       }
     },
@@ -2130,6 +3246,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clean"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フィラー・重複なし"
           }
         }
       }
@@ -2142,6 +3264,12 @@
             "state": "translated",
             "value": "New transcripts leave out “uh”, “um” and repeated words"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今後の文字起こしでは「えー」「あの」などの言葉や繰り返しを省きます"
+          }
         }
       }
     },
@@ -2152,6 +3280,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Downloaded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード済み"
           }
         }
       }
@@ -2165,6 +3299,12 @@
             "state": "translated",
             "value": "How do I select a model?"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルの選び方"
+          }
         }
       }
     },
@@ -2176,6 +3316,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "**Accuracy:** How well a model transcribes everyday speech in your language, relative to the other models on the list. Ties mean they perform about the same."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**精度：**選択した言語の日常会話をどれだけ正確に文字起こしできるかを、一覧のほかのモデルと比較したものです。評価が同じなら、精度もほぼ同じです。"
           }
         }
       }
@@ -2189,6 +3335,12 @@
             "state": "translated",
             "value": "How models are ranked:"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルの評価基準"
+          }
         }
       }
     },
@@ -2200,6 +3352,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The recommended model provides a balance of speed and accuracy for your device. Not happy with the results? Try a different model."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末で速度と精度のバランスがよいモデルをおすすめしています。思うような結果が得られない場合は、別のモデルをお試しください。"
           }
         }
       }
@@ -2213,6 +3371,12 @@
             "state": "translated",
             "value": "**Speed:** How fast it runs on this device, relative to the other models on the list."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**速度：**この端末での処理の速さを、一覧のほかのモデルと比較したものです。"
+          }
         }
       }
     },
@@ -2223,6 +3387,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito uses these models. Each is provided as is, without warranties. Piquito is not affiliated with or endorsed by their makers."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoは以下のモデルを使用しています。各モデルは現状のまま提供され、いかなる保証もありません。Piquitoは各モデルの開発元と提携しておらず、開発元からの推奨も受けていません。"
           }
         }
       }
@@ -2236,6 +3406,12 @@
             "state": "translated",
             "value": "Lacks %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非対応：%1$@"
+          }
         }
       }
     },
@@ -2248,6 +3424,12 @@
             "state": "translated",
             "value": "Your languages"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用言語"
+          }
         }
       }
     },
@@ -2258,6 +3440,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Manage models…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを管理…"
           }
         }
       }
@@ -2271,6 +3459,12 @@
             "state": "translated",
             "value": "The only model for %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応する唯一のモデル"
+          }
         }
       }
     },
@@ -2282,6 +3476,12 @@
             "state": "translated",
             "value": "Open a model file…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルファイルを開く…"
+          }
         }
       }
     },
@@ -2290,6 +3490,12 @@
       "comment": "the model button at the top where a second model transcribes one language's recordings (models.pair); %1$s is the model in use, \"Cohere nano\", %2$s the second one, \"Haas\"",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ + %2$@"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ + %2$@"
@@ -2305,6 +3511,12 @@
             "state": "translated",
             "value": "%1$@ model ready"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@を使用できます"
+          }
         }
       }
     },
@@ -2316,6 +3528,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ ready for recordings in %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@の録音・録画に%1$@を使用できます"
           }
         }
       }
@@ -2329,6 +3547,12 @@
             "state": "translated",
             "value": "%1$@ and %2$@ models ready"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@と%2$@の準備ができました"
+          }
         }
       }
     },
@@ -2340,6 +3564,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recommended"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おすすめ"
           }
         }
       }
@@ -2353,6 +3583,12 @@
             "state": "translated",
             "value": "%1$@ replaces Parakeet v3"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3に代わり%1$@を使用します"
+          }
         }
       }
     },
@@ -2364,6 +3600,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speed: slow"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度：遅い"
           }
         }
       }
@@ -2377,6 +3619,12 @@
             "state": "translated",
             "value": "Speed: medium"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度：普通"
+          }
         }
       }
     },
@@ -2389,6 +3637,12 @@
             "state": "translated",
             "value": "Speed: fast"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速度：速い"
+          }
         }
       }
     },
@@ -2399,6 +3653,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speakers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別"
           }
         }
       }
@@ -2411,6 +3671,12 @@
             "state": "translated",
             "value": "Other"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
         }
       }
     },
@@ -2421,6 +3687,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speech to text"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし"
           }
         }
       }
@@ -2433,6 +3705,12 @@
             "state": "translated",
             "value": "Voice detection"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発話検出"
+          }
         }
       }
     },
@@ -2443,6 +3721,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Models"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル"
           }
         }
       }
@@ -2456,6 +3740,12 @@
             "state": "translated",
             "value": "Transcript"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしの形式"
+          }
         }
       }
     },
@@ -2466,6 +3756,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Using the %1$@ model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル「%1$@」を使用中"
           }
         }
       }
@@ -2478,6 +3774,12 @@
             "state": "translated",
             "value": "Using %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を使用中"
+          }
         }
       }
     },
@@ -2488,6 +3790,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verbatim"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話したとおり"
           }
         }
       }
@@ -2500,6 +3808,12 @@
             "state": "translated",
             "value": "New transcripts keep “uh”, “um” and repeated words"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今後の文字起こしでは「えー」「あの」などの言葉や繰り返しを残します"
+          }
         }
       }
     },
@@ -2510,6 +3824,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "No speech model yet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声認識モデル未設定"
           }
         }
       }
@@ -2522,6 +3842,12 @@
             "state": "translated",
             "value": "No speech in this file"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルに発話はありません"
+          }
         }
       }
     },
@@ -2533,6 +3859,12 @@
             "state": "translated",
             "value": "This build of Piquito includes the following software and libraries:"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このビルドのPiquitoには、以下のソフトウェアとライブラリが含まれています。"
+          }
         }
       }
     },
@@ -2543,6 +3875,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Libraries (Android)"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリ（Android）"
           }
         }
       }
@@ -2556,6 +3894,12 @@
             "state": "translated",
             "value": "Libraries"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライブラリ"
+          }
         }
       }
     },
@@ -2566,6 +3910,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "License texts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライセンス全文"
           }
         }
       }
@@ -2579,6 +3929,12 @@
             "state": "translated",
             "value": "Licenses"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ライセンス"
+          }
         }
       }
     },
@@ -2589,6 +3945,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Typefaces and icons"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォントとアイコン"
           }
         }
       }
@@ -2601,6 +3963,12 @@
             "state": "translated",
             "value": "This computer's NPU can't run this model. Using the processor."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコンのNPUではこのモデルを実行できないため、プロセッサを使用します。"
+          }
         }
       }
     },
@@ -2611,6 +3979,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This computer's NPU can't run this model. The processor version is a %1$@ MB download."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコンのNPUではこのモデルを実行できません。プロセッサ用のモデル（%1$@ MB）をダウンロードする必要があります。"
           }
         }
       }
@@ -2624,6 +3998,12 @@
             "state": "translated",
             "value": "This phone's NPU can't run this model. The processor version is a %1$@ MB download."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンのNPUではこのモデルを実行できません。プロセッサ用のモデル（%1$@ MB）をダウンロードする必要があります。"
+          }
         }
       }
     },
@@ -2634,6 +4014,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tablet's NPU can't run this model. The processor version is a %1$@ MB download."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレットのNPUではこのモデルを実行できません。プロセッサ用のモデル（%1$@ MB）をダウンロードする必要があります。"
           }
         }
       }
@@ -2647,6 +4033,12 @@
             "state": "translated",
             "value": "This phone's NPU can't run this model. Using the processor."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンのNPUではこのモデルを実行できないため、プロセッサを使用します。"
+          }
         }
       }
     },
@@ -2657,6 +4049,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This tablet's NPU can't run this model. Using the processor."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレットのNPUではこのモデルを実行できないため、プロセッサを使用します。"
           }
         }
       }
@@ -2670,6 +4068,12 @@
             "state": "translated",
             "value": "%1$@, more accurate for %2$@, is available."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@の文字起こし精度がより高い%1$@を利用できます。"
+          }
         }
       }
     },
@@ -2681,6 +4085,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, which is more accurate for %2$@ and also covers %3$@, is available."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@の文字起こし精度がより高い%1$@を利用できます。%3$@にも対応しています。"
           }
         }
       }
@@ -2694,6 +4104,12 @@
             "state": "translated",
             "value": "Parakeet Ultra, more accurate than Parakeet v3, is available."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Parakeet v3より高精度なParakeet Ultraを利用できます。"
+          }
         }
       }
     },
@@ -2704,6 +4120,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The %1$@ model can run faster on this computer."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコンで%1$@をさらに高速に実行できます。"
           }
         }
       }
@@ -2717,6 +4139,12 @@
             "state": "translated",
             "value": "The %2$@ model can run faster on this %1$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@で%2$@をさらに高速に実行できます。"
+          }
         }
       }
     },
@@ -2729,6 +4157,12 @@
             "state": "translated",
             "value": "The %1$@ model can run faster on this phone."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンで%1$@をさらに高速に実行できます。"
+          }
         }
       }
     },
@@ -2739,6 +4173,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The %1$@ model can run faster on this tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレットで%1$@をさらに高速に実行できます。"
           }
         }
       }
@@ -2764,6 +4204,18 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "更新できるモデルが%lld件あります。"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -2774,6 +4226,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speakers needs a model update."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別にはモデルの更新が必要です。"
           }
         }
       }
@@ -2786,6 +4244,12 @@
             "state": "translated",
             "value": "An update to the %1$@ model is available."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のアップデートがあります。"
+          }
         }
       }
     },
@@ -2797,6 +4261,12 @@
             "state": "translated",
             "value": "Pause"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時停止"
+          }
         }
       }
     },
@@ -2807,6 +4277,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Play"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生"
           }
         }
       }
@@ -2820,6 +4296,12 @@
             "state": "translated",
             "value": "Android can't play this file"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Androidではこのファイルを再生できません"
+          }
         }
       }
     },
@@ -2832,6 +4314,12 @@
             "state": "translated",
             "value": "iOS can't play this file"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iOSではこのファイルを再生できません"
+          }
         }
       }
     },
@@ -2842,6 +4330,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Original changed since transcribing"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし後に元のファイルが変更されました"
           }
         }
       }
@@ -2855,6 +4349,12 @@
             "state": "translated",
             "value": "Play from %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@から再生"
+          }
         }
       }
     },
@@ -2866,6 +4366,12 @@
             "state": "translated",
             "value": "Locate…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを探す…"
+          }
         }
       }
     },
@@ -2876,6 +4382,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Original not found"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のファイルが見つかりません"
           }
         }
       }
@@ -2889,6 +4401,12 @@
             "state": "translated",
             "value": "Shared file, no longer available"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有ファイルにアクセスできなくなりました"
+          }
         }
       }
     },
@@ -2899,6 +4417,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "That's not the file transcribed: its size is different"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "サイズが異なるため、文字起こししたファイルとは別のファイルです"
           }
         }
       }
@@ -2912,6 +4436,12 @@
             "state": "translated",
             "value": "Getting the recording ready to play"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生の準備中"
+          }
         }
       }
     },
@@ -2923,6 +4453,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This %1$@'s Neural Engine can't run this model. Using the processor."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@のNeural Engineではこのモデルを実行できないため、プロセッサを使用します。"
           }
         }
       }
@@ -2936,6 +4472,12 @@
             "state": "translated",
             "value": "This %1$@'s Neural Engine can't run this model. The processor version is a %2$@ MB download."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@のNeural Engineではこのモデルを実行できません。プロセッサ用のモデル（%2$@ MB）をダウンロードする必要があります。"
+          }
         }
       }
     },
@@ -2947,6 +4489,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcribing on the processor, which is slower. Restarting the %1$@ usually fixes it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロセッサで文字起こしをしているため、通常より時間がかかります。多くの場合、%1$@を再起動すると解消します。"
           }
         }
       }
@@ -2960,6 +4508,12 @@
             "state": "translated",
             "value": "Preparing Piquito for this %1$@…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@でPiquitoを使う準備をしています…"
+          }
         }
       }
     },
@@ -2970,6 +4524,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Compiling the speech model for the Neural Engine."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neural Engine用に音声認識モデルをコンパイルしています。"
           }
         }
       }
@@ -2982,6 +4542,12 @@
             "state": "translated",
             "value": "Ask by email, at [privacy@piquito.net](mailto:privacy@piquito.net), or on [GitHub](https://github.com/peterheb/piquito/issues). The full policy is at [piquito.net/privacy](https://piquito.net/privacy)."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ご質問はメール（[privacy@piquito.net](mailto:privacy@piquito.net)）または[GitHub](https://github.com/peterheb/piquito/issues)でお寄せください。プライバシーポリシーの全文は[piquito.net/privacy](https://piquito.net/privacy)でご覧いただけます。"
+          }
         }
       }
     },
@@ -2992,6 +4558,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "To skip the download, use a model file you already have: choose “Open a model file…”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードを省くには、「モデルファイルを開く…」を選択して、お手持ちのモデルファイルを使用してください。"
           }
         }
       }
@@ -3005,6 +4577,12 @@
             "state": "translated",
             "value": "To recognize the speakers you name, Piquito keeps a short clip of each speaker on this device, and never sends them anywhere. You can turn this off, or forget them, in Saved speakers."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoは、名前を付けた話者を認識するため、話者ごとに短い音声サンプルをこの端末に保存します。サンプルを外部に送信することは一切ありません。「登録済みの話者」で、この機能をオフにしたり、話者の登録を解除したりできます。"
+          }
         }
       }
     },
@@ -3015,6 +4593,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Uninstalling Piquito deletes its settings, its models and its recent transcripts from this device."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoをアンインストールすると、設定、モデル、最近の文字起こし結果もこの端末から削除されます。"
           }
         }
       }
@@ -3028,6 +4612,12 @@
             "state": "translated",
             "value": "Deleting Piquito deletes its settings, its models and its recent transcripts from this device."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoを削除すると、設定、モデル、最近の文字起こし結果もこの端末から削除されます。"
+          }
         }
       }
     },
@@ -3038,6 +4628,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your choices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ご自身で選べること"
           }
         }
       }
@@ -3050,6 +4646,12 @@
             "state": "translated",
             "value": "**Downloading a model.** Piquito downloads AI models from models.piquito.net, hosted on a content delivery network. The server logs your IP address, the time, the file requested and a standard user-agent string, but no name, account or device identifier. These logs are used to keep the service secure and to count downloads in aggregate. We don't use them to identify you, combine them with other data, or sell or share them."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**モデルのダウンロード：**Piquitoは、コンテンツ配信ネットワーク上のmodels.piquito.netからAIモデルをダウンロードします。サーバーには、IPアドレス、アクセス時刻、リクエストされたファイル、標準のユーザーエージェント文字列が記録されます。氏名、アカウント、端末識別子は記録されません。これらのログは、サービスの安全性の維持とダウンロード数の集計に使用します。ログを使って個人を特定したり、ほかのデータと組み合わせたり、ログを販売・共有したりすることはありません。"
+          }
         }
       }
     },
@@ -3060,6 +4662,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Your files"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルの取り扱い"
           }
         }
       }
@@ -3072,6 +4680,12 @@
             "state": "translated",
             "value": "Piquito can't look through your recordings, photos or other files, because it never asks for access to your storage. It reads only a file you pick, open with it or share to it, and saves only where you choose."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoはストレージへのアクセス権限を求めないため、録音・録画、写真、その他のファイルを調べることはできません。読み込むのは、ご自身で選択したファイル、Piquitoで開いたファイル、Piquitoに共有したファイルだけです。保存先もご自身で指定した場所に限られます。"
+          }
         }
       }
     },
@@ -3082,6 +4696,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "What reaches the internet"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "インターネットに送信される情報"
           }
         }
       }
@@ -3094,6 +4714,12 @@
             "state": "translated",
             "value": "Piquito is local transcription software — it turns speech into text on this device. Your media files are not uploaded to cloud servers, and Piquito has no accounts, ads or tracking."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoは、この端末で音声をテキストに変換する文字起こしソフトです。音声や動画のファイルがクラウドサーバーにアップロードされることはありません。Piquitoにはアカウント機能も広告もなく、ユーザーの追跡も行いません。"
+          }
         }
       }
     },
@@ -3105,6 +4731,12 @@
             "state": "translated",
             "value": "**Links.** Links in Piquito open in your browser, and each site's own privacy policy applies there."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**リンク：**Piquito内のリンクはブラウザで開きます。リンク先では各サイトのプライバシーポリシーが適用されます。"
+          }
         }
       }
     },
@@ -3115,6 +4747,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Questions"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "お問い合わせ"
           }
         }
       }
@@ -3128,6 +4766,12 @@
             "state": "translated",
             "value": "**App stores.** If you got Piquito from Google Play, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**アプリストア：**Google PlayからPiquitoを入手した場合、ストアのポリシーとユーザーの設定に応じて、インストール数、利用統計、クラッシュレポートがストアからPiquitoの開発元に提供されることがあります。Piquito自体はこれらの情報を一切送信しません。"
+          }
         }
       }
     },
@@ -3139,6 +4783,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "**App stores.** If you got Piquito from the App Store, the store may share install counts, usage statistics and crash reports with us, under its own policies and your settings. Piquito itself sends none."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**アプリストア：**App StoreからPiquitoを入手した場合、ストアのポリシーとユーザーの設定に応じて、インストール数、利用統計、クラッシュレポートがストアからPiquitoの開発元に提供されることがあります。Piquito自体はこれらの情報を一切送信しません。"
           }
         }
       }
@@ -3152,6 +4802,12 @@
             "state": "translated",
             "value": "Privacy"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プライバシー"
+          }
         }
       }
     },
@@ -3162,6 +4818,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Last updated December 14, 2026"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最終更新日：2026年12月14日"
           }
         }
       }
@@ -3174,6 +4836,12 @@
             "state": "translated",
             "value": "Not enough memory. Close other apps and try again."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メモリが足りません。ほかのアプリを閉じてから、もう一度お試しください。"
+          }
         }
       }
     },
@@ -3184,6 +4852,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Something went wrong"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "エラーが発生しました"
           }
         }
       }
@@ -3197,6 +4871,12 @@
             "state": "translated",
             "value": "Transcribe audio or video"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声や動画を文字起こし"
+          }
         }
       }
     },
@@ -3209,6 +4889,12 @@
             "state": "translated",
             "value": "%1$@× real time"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "実時間の%1$@倍速"
+          }
         }
       }
     },
@@ -3220,6 +4906,12 @@
             "state": "translated",
             "value": "Clear"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて削除"
+          }
         }
       }
     },
@@ -3230,6 +4922,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clear the recent list"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近の文字起こしをすべて削除"
           }
         }
       }
@@ -3243,6 +4941,12 @@
             "state": "translated",
             "value": "Deleted the transcript of %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」の文字起こし結果を削除しました"
+          }
         }
       }
     },
@@ -3253,6 +4957,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Delete the transcript of %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」の文字起こし結果を削除"
           }
         }
       }
@@ -3266,6 +4976,12 @@
             "state": "translated",
             "value": "Delete transcript"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし結果を削除"
+          }
         }
       }
     },
@@ -3277,6 +4993,12 @@
             "state": "translated",
             "value": "Your original file isn't deleted"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元のファイルは削除されません"
+          }
         }
       }
     },
@@ -3285,6 +5007,12 @@
       "comment": "a recent transcript's row to a screen reader: its name, its length in words, and when it was transcribed",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, %3$@"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, %2$@, %3$@"
@@ -3301,6 +5029,12 @@
             "state": "translated",
             "value": "Recent"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近の文字起こし"
+          }
         }
       }
     },
@@ -3311,6 +5045,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Can't read this transcript"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この文字起こし結果を読み込めません"
           }
         }
       }
@@ -3324,6 +5064,12 @@
             "state": "translated",
             "value": "Download and transcribe"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロードして文字起こし"
+          }
         }
       }
     },
@@ -3335,6 +5081,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcribe"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし"
           }
         }
       }
@@ -3348,6 +5100,12 @@
             "state": "translated",
             "value": "Transcribing the passage…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この区間を文字起こし中…"
+          }
         }
       }
     },
@@ -3360,6 +5118,12 @@
             "state": "translated",
             "value": "The current version, from %1$@, is kept in Earlier versions."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@で文字起こしした現在の結果は「以前のバージョン」に残ります。"
+          }
         }
       }
     },
@@ -3371,6 +5135,12 @@
             "state": "translated",
             "value": "The current version, from %1$@, clean, is kept in Earlier versions."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の結果（%1$@、フィラー・重複なし）は「以前のバージョン」に残ります。"
+          }
         }
       }
     },
@@ -3381,6 +5151,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Only this passage changes. The current version, from %1$@, is kept in Earlier versions."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更されるのはこの区間だけです。%1$@で文字起こしした現在の結果は「以前のバージョン」に残ります。"
           }
         }
       }
@@ -3394,6 +5170,12 @@
             "state": "translated",
             "value": "The current version, from %1$@, verbatim, is kept in Earlier versions."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "現在の結果（%1$@、話したとおり）は「以前のバージョン」に残ります。"
+          }
         }
       }
     },
@@ -3405,6 +5187,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Language"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "言語"
           }
         }
       }
@@ -3418,6 +5206,12 @@
             "state": "translated",
             "value": "Model"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデル"
+          }
         }
       }
     },
@@ -3429,6 +5223,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show %1$lld more"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "さらに%1$lld件表示"
           }
         }
       }
@@ -3442,6 +5242,12 @@
             "state": "translated",
             "value": "No other model here transcribes %1$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この端末には、%1$@を文字起こしできるモデルがほかにありません。"
+          }
         }
       }
     },
@@ -3453,6 +5259,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "This passage"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この区間"
           }
         }
       }
@@ -3466,6 +5278,12 @@
             "state": "translated",
             "value": "What to transcribe"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしの範囲"
+          }
         }
       }
     },
@@ -3477,6 +5295,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcribe again"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度文字起こし"
           }
         }
       }
@@ -3490,6 +5314,12 @@
             "state": "translated",
             "value": "Whole recording"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全体"
+          }
         }
       }
     },
@@ -3501,6 +5331,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Matches"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致箇所"
           }
         }
       }
@@ -3514,6 +5350,12 @@
             "state": "translated",
             "value": "Speakers"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別"
+          }
         }
       }
     },
@@ -3525,6 +5367,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Couldn't save %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を保存できませんでした"
           }
         }
       }
@@ -3538,6 +5386,12 @@
             "state": "translated",
             "value": "Save file"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイルを保存"
+          }
         }
       }
     },
@@ -3549,6 +5403,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Timestamps in .txt and .md"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ".txtと.mdにタイムスタンプを付ける"
           }
         }
       }
@@ -3562,6 +5422,12 @@
             "state": "translated",
             "value": "Saved %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を保存しました"
+          }
         }
       }
     },
@@ -3573,6 +5439,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finished transcribing %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」の文字起こしが完了しました"
           }
         }
       }
@@ -3586,6 +5458,12 @@
             "state": "translated",
             "value": "Couldn't transcribe %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」の文字起こしができませんでした"
+          }
         }
       }
     },
@@ -3597,6 +5475,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld%% transcribed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld%%まで文字起こし済み"
           }
         }
       }
@@ -3610,6 +5494,12 @@
             "state": "translated",
             "value": "Transcribing %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を文字起こし中"
+          }
         }
       }
     },
@@ -3621,6 +5511,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "by %1$@, %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開発元：%1$@（%2$@）"
           }
         }
       }
@@ -3634,6 +5530,12 @@
             "state": "translated",
             "value": "Change"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "変更"
+          }
         }
       }
     },
@@ -3645,6 +5547,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Covers %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応しています。"
           }
         }
       }
@@ -3670,6 +5578,18 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$@のほか、%2$lld言語に対応しています。"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3681,6 +5601,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Details"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "詳細"
           }
         }
       }
@@ -3694,6 +5620,12 @@
             "state": "translated",
             "value": "Download · %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード · %1$@"
+          }
         }
       }
     },
@@ -3705,6 +5637,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Resume · %1$@ left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再開 · 残り%1$@"
           }
         }
       }
@@ -3718,6 +5656,12 @@
             "state": "translated",
             "value": "Lacks %1$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@には対応していません。"
+          }
         }
       }
     },
@@ -3728,6 +5672,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Speech model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声認識モデル"
           }
         }
       }
@@ -3741,6 +5691,12 @@
             "state": "translated",
             "value": "All models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてのモデル"
+          }
         }
       }
     },
@@ -3753,6 +5709,12 @@
             "state": "translated",
             "value": "Recommended"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "おすすめ"
+          }
         }
       }
     },
@@ -3760,6 +5722,12 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ MB"
+          }
+        },
+        "ja": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ MB"
@@ -3775,6 +5743,12 @@
             "state": "translated",
             "value": "%1$@ GB"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ GB"
+          }
         }
       }
     },
@@ -3785,6 +5759,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "+ speaker models, %1$@ MB"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+ 話者識別モデル（%1$@ MB）"
           }
         }
       }
@@ -3798,6 +5778,12 @@
             "state": "translated",
             "value": "Set up transcription"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしの設定"
+          }
         }
       }
     },
@@ -3808,6 +5794,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Use %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@を使用"
           }
         }
       }
@@ -3832,6 +5824,18 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ファイル%lld件が待機中"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3843,6 +5847,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The most accurate model for %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の文字起こしで最も精度の高いモデルです。"
           }
         }
       }
@@ -3856,6 +5866,12 @@
             "state": "translated",
             "value": "The most accurate model that covers %1$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応するモデルの中で、精度は最高です。"
+          }
         }
       }
     },
@@ -3867,6 +5883,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The fastest of the most accurate models."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最高精度のモデルの中で最も高速です。"
           }
         }
       }
@@ -3880,6 +5902,12 @@
             "state": "translated",
             "value": "The fastest of the most accurate models that cover %1$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応する最高精度のモデルの中で最も高速です。"
+          }
         }
       }
     },
@@ -3891,6 +5919,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The fastest model on this computer, where more accurate models would be slower."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコンではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
           }
         }
       }
@@ -3904,6 +5938,12 @@
             "state": "translated",
             "value": "The fastest model on this %1$@, where more accurate models would be slower."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@ではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
+          }
         }
       }
     },
@@ -3916,6 +5956,12 @@
             "state": "translated",
             "value": "The fastest model on this computer that covers %1$@, where more accurate models would be slower."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応するモデルの中で、このパソコンではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
+          }
         }
       }
     },
@@ -3926,6 +5972,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The fastest model on this %2$@ that covers %1$@, where more accurate models would be slower."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応するモデルの中で、この%2$@ではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
           }
         }
       }
@@ -3938,6 +5990,12 @@
             "state": "translated",
             "value": "The fastest model on this phone that covers %1$@, where more accurate models would be slower."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応するモデルの中で、このスマートフォンではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
+          }
         }
       }
     },
@@ -3948,6 +6006,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The fastest model on this tablet that covers %1$@, where more accurate models would be slower."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応するモデルの中で、このタブレットではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
           }
         }
       }
@@ -3961,6 +6025,12 @@
             "state": "translated",
             "value": "The fastest model on this phone, where more accurate models would be slower."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
+          }
         }
       }
     },
@@ -3971,6 +6041,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The fastest model on this tablet, where more accurate models would be slower."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレットではこのモデルが最速です。さらに精度の高いモデルは処理に時間がかかります。"
           }
         }
       }
@@ -3984,6 +6060,12 @@
             "state": "translated",
             "value": "No model covers all of your languages, and this one covers the most of them."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択した言語すべてに対応するモデルはありません。選択した言語のうち、最も多くの言語に対応しているのがこのモデルです。"
+          }
         }
       }
     },
@@ -3995,6 +6077,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The only model for %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に対応しているのはこのモデルだけです。"
           }
         }
       }
@@ -4008,6 +6096,12 @@
             "state": "translated",
             "value": "The only model that covers %1$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応しているのはこのモデルだけです。"
+          }
         }
       }
     },
@@ -4019,6 +6113,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito uses %1$@ for recordings in %2$@, and %3$@ for the rest."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoは%2$@の録音・録画には%1$@を、それ以外には%3$@を使用します。"
           }
         }
       }
@@ -4032,6 +6132,12 @@
             "state": "translated",
             "value": "The most accurate model that runs well on this computer."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このパソコンで快適に動作するモデルの中で、精度は最高です。"
+          }
         }
       }
     },
@@ -4043,6 +6149,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The most accurate model that runs well on this %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この%1$@で快適に動作するモデルの中で、精度は最高です。"
           }
         }
       }
@@ -4056,6 +6168,12 @@
             "state": "translated",
             "value": "The most accurate model that covers %1$@ and runs well on this computer."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応し、このパソコンで快適に動作するモデルの中で、精度は最高です。"
+          }
         }
       }
     },
@@ -4068,6 +6186,12 @@
             "state": "translated",
             "value": "The most accurate model that covers %1$@ and runs well on this %2$@."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応し、この%2$@で快適に動作するモデルの中で、精度は最高です。"
+          }
         }
       }
     },
@@ -4079,6 +6203,12 @@
             "state": "translated",
             "value": "The most accurate model that covers %1$@ and runs well on this phone."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応し、このスマートフォンで快適に動作するモデルの中で、精度は最高です。"
+          }
         }
       }
     },
@@ -4089,6 +6219,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The most accurate model that covers %1$@ and runs well on this tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応し、このタブレットで快適に動作するモデルの中で、精度は最高です。"
           }
         }
       }
@@ -4102,6 +6238,12 @@
             "state": "translated",
             "value": "The most accurate model that runs well on this phone."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このスマートフォンで快適に動作するモデルの中で、精度は最高です。"
+          }
         }
       }
     },
@@ -4112,6 +6254,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The most accurate model that runs well on this tablet."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このタブレットで快適に動作するモデルの中で、精度は最高です。"
           }
         }
       }
@@ -4125,6 +6273,12 @@
             "state": "translated",
             "value": "The smallest download of the most accurate and fastest models."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "精度と速度がともに最高のモデルの中で、ダウンロードサイズが最小です。"
+          }
         }
       }
     },
@@ -4136,6 +6290,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The smallest download of the most accurate and fastest models that cover %1$@."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のすべてに対応し、精度と速度がともに最高のモデルの中で、ダウンロードサイズが最小です。"
           }
         }
       }
@@ -4149,6 +6309,12 @@
             "state": "translated",
             "value": "Your languages: %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用言語：%1$@"
+          }
         }
       }
     },
@@ -4159,6 +6325,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Share"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有"
           }
         }
       }
@@ -4171,6 +6343,12 @@
             "state": "translated",
             "value": "Couldn't share %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」を共有できませんでした"
+          }
         }
       }
     },
@@ -4181,6 +6359,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閉じる"
           }
         }
       }
@@ -4194,6 +6378,12 @@
             "state": "translated",
             "value": "Speakers needs a %1$@ MB download. It handles up to %2$lld speakers."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別には%1$@ MBのダウンロードが必要です。最大%2$lld人の話者を識別できます。"
+          }
         }
       }
     },
@@ -4206,6 +6396,12 @@
             "state": "translated",
             "value": "Speakers needs a %1$@ MB update."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別には%1$@ MBの更新が必要です。"
+          }
         }
       }
     },
@@ -4217,6 +6413,12 @@
             "state": "translated",
             "value": "Download the speaker models"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルをダウンロード"
+          }
         }
       }
     },
@@ -4227,6 +6429,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Who talks when"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者ごとの発言区間"
           }
         }
       }
@@ -4240,6 +6448,12 @@
             "state": "translated",
             "value": "Who is this?"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "誰の声ですか？"
+          }
         }
       }
     },
@@ -4252,6 +6466,12 @@
             "state": "translated",
             "value": "Change speaker"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者を変更"
+          }
         }
       }
     },
@@ -4262,6 +6482,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@: find where they speak"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の発言箇所を検索"
           }
         }
       }
@@ -4274,6 +6500,12 @@
             "state": "translated",
             "value": "Speaker %1$lld"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者%1$lld"
+          }
         }
       }
     },
@@ -4284,6 +6516,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Download"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ダウンロード"
           }
         }
       }
@@ -4296,6 +6534,12 @@
             "state": "translated",
             "value": "Downloading the speaker models, %1$lld%%"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルをダウンロード中、%1$lld%%"
+          }
         }
       }
     },
@@ -4306,6 +6550,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Finding the speakers…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者を識別中…"
           }
         }
       }
@@ -4318,6 +6568,12 @@
             "state": "translated",
             "value": "Hide speakers"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者を非表示"
+          }
         }
       }
     },
@@ -4329,6 +6585,12 @@
             "state": "translated",
             "value": "Joined %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@と同じ話者にまとめました"
+          }
         }
       }
     },
@@ -4339,6 +6601,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Joins %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@と同じ話者にまとめます"
           }
         }
       }
@@ -4352,6 +6620,12 @@
             "state": "translated",
             "value": "Up to %1$lld speakers"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最大%1$lld人"
+          }
         }
       }
     },
@@ -4362,6 +6636,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito can tell up to %1$lld speakers apart. With more voices than that, some get mixed up."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoは最大%1$lld人の話者を識別できます。それより人数が多いと、話者を取り違えることがあります。"
           }
         }
       }
@@ -4374,6 +6654,12 @@
             "state": "translated",
             "value": "Moved to %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者を%1$@に変更しました"
+          }
         }
       }
     },
@@ -4384,6 +6670,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前"
           }
         }
       }
@@ -4396,6 +6688,12 @@
             "state": "translated",
             "value": "%1$@: who’s speaking"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者：%1$@"
+          }
         }
       }
     },
@@ -4407,6 +6705,12 @@
             "state": "translated",
             "value": "New speaker"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい話者"
+          }
         }
       }
     },
@@ -4417,6 +6721,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "The speaker models aren’t downloaded"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルがダウンロードされていません"
           }
         }
       }
@@ -4430,6 +6740,12 @@
             "state": "translated",
             "value": "Other"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その他"
+          }
         }
       }
     },
@@ -4441,6 +6757,12 @@
             "state": "translated",
             "value": "Speaker models ready"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別モデルの準備ができました"
+          }
         }
       }
     },
@@ -4451,6 +6773,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename %1$@…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の名前を変更…"
           }
         }
       }
@@ -4464,6 +6792,12 @@
             "state": "translated",
             "value": "Rename"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を変更"
+          }
         }
       }
     },
@@ -4475,6 +6809,12 @@
             "state": "translated",
             "value": "Rename"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を変更"
+          }
         }
       }
     },
@@ -4485,6 +6825,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rename %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の名前を変更"
           }
         }
       }
@@ -4498,6 +6844,12 @@
             "state": "translated",
             "value": "in this transcript"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この文字起こしに登場"
+          }
         }
       }
     },
@@ -4508,6 +6860,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Show who said what"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "発言ごとに話者を表示"
           }
         }
       }
@@ -4521,6 +6879,12 @@
             "state": "translated",
             "value": "Speakers"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別"
+          }
         }
       }
     },
@@ -4533,6 +6897,12 @@
             "state": "translated",
             "value": "Transcribing takes longer"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしに時間がかかります"
+          }
         }
       }
     },
@@ -4543,6 +6913,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn off speakers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者識別をオフにする"
           }
         }
       }
@@ -4555,6 +6931,12 @@
             "state": "translated",
             "value": "Transcribes faster"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしが速くなります"
+          }
         }
       }
     },
@@ -4565,6 +6947,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Undo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "元に戻す"
           }
         }
       }
@@ -4578,6 +6966,12 @@
             "state": "translated",
             "value": "Goes back to %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@に戻ります"
+          }
         }
       }
     },
@@ -4588,6 +6982,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Who’s speaking"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この発言の話者"
           }
         }
       }
@@ -4601,6 +7001,12 @@
             "state": "translated",
             "value": "Faster"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "速くする"
+          }
         }
       }
     },
@@ -4612,6 +7018,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playback speed"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生速度"
           }
         }
       }
@@ -4625,6 +7037,12 @@
             "state": "translated",
             "value": "Playback speed, %1$@ times"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生速度、%1$@倍"
+          }
         }
       }
     },
@@ -4637,6 +7055,12 @@
             "state": "translated",
             "value": "Slower"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遅くする"
+          }
         }
       }
     },
@@ -4647,6 +7071,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Off"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オフ"
           }
         }
       }
@@ -4660,6 +7090,12 @@
             "state": "translated",
             "value": "On"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "オン"
+          }
         }
       }
     },
@@ -4671,6 +7107,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcribed by %3$@ in %1$@, %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%3$@で文字起こし（所要時間%1$@、%2$@）"
           }
         }
       }
@@ -4684,6 +7126,12 @@
             "state": "translated",
             "value": "Done"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完了"
+          }
         }
       }
     },
@@ -4696,6 +7144,12 @@
             "state": "translated",
             "value": "Couldn't transcribe"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こしができませんでした"
+          }
         }
       }
     },
@@ -4706,6 +7160,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Loading the model"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを読み込み中"
           }
         }
       }
@@ -4719,6 +7179,12 @@
             "state": "translated",
             "value": "Preparing the model"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "モデルを準備中"
+          }
         }
       }
     },
@@ -4729,6 +7195,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Reading the audio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声を読み込み中"
           }
         }
       }
@@ -4741,6 +7213,12 @@
             "state": "translated",
             "value": "Reading the audio %1$lld%%"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音声を読み込み中 %1$lld%%"
+          }
         }
       }
     },
@@ -4752,6 +7230,12 @@
             "state": "translated",
             "value": "Stopped at %1$lld%%"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld%%で停止"
+          }
         }
       }
     },
@@ -4762,6 +7246,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Transcribing %1$lld%%"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字起こし中 %1$lld%%"
           }
         }
       }
@@ -4775,6 +7265,12 @@
             "state": "translated",
             "value": "Stop"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止"
+          }
         }
       }
     },
@@ -4786,6 +7282,12 @@
             "state": "translated",
             "value": "about %1$lld min left"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残り約%1$lld分"
+          }
         }
       }
     },
@@ -4796,6 +7298,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "about %1$lld s left"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残り約%1$lld秒"
           }
         }
       }
@@ -4809,6 +7317,12 @@
             "state": "translated",
             "value": "%1$@s"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@秒"
+          }
         }
       }
     },
@@ -4820,6 +7334,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "choose seconds or frames"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秒またはフレームを選択"
           }
         }
       }
@@ -4833,6 +7353,12 @@
             "state": "translated",
             "value": "Frames"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フレーム"
+          }
         }
       }
     },
@@ -4844,6 +7370,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ at %2$@ fps"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（%2$@ fps）"
           }
         }
       }
@@ -4857,6 +7389,12 @@
             "state": "translated",
             "value": "%1$@ at %2$@ fps, the video's"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@（元の動画と同じ%2$@ fps）"
+          }
         }
       }
     },
@@ -4868,6 +7406,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Frames a second"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1秒あたりのフレーム数"
           }
         }
       }
@@ -4881,6 +7425,12 @@
             "state": "translated",
             "value": "Seconds"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秒"
+          }
         }
       }
     },
@@ -4892,6 +7442,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Seconds or frames"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "秒またはフレーム"
           }
         }
       }
@@ -4905,6 +7461,12 @@
             "state": "translated",
             "value": "Video · %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "動画 · %1$@"
+          }
         }
       }
     },
@@ -4916,6 +7478,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not now"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "後で"
           }
         }
       }
@@ -4929,6 +7497,12 @@
             "state": "translated",
             "value": "Shown now"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表示中"
+          }
         }
       }
     },
@@ -4941,6 +7515,12 @@
             "state": "translated",
             "value": "partly by %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一部に%1$@を使用"
+          }
         }
       }
     },
@@ -4951,6 +7531,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "All saved speakers"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済みの話者一覧"
           }
         }
       }
@@ -4963,6 +7549,12 @@
             "state": "translated",
             "value": "Forget all"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべて解除"
+          }
         }
       }
     },
@@ -4973,6 +7565,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito will forget every saved voice and its clips. The names stay in your transcripts."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録した声と音声サンプルがすべて削除されます。文字起こし結果には名前が残ります。"
           }
         }
       }
@@ -4985,6 +7583,12 @@
             "state": "translated",
             "value": "Forget all saved speakers?"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての話者の登録を解除しますか？"
+          }
         }
       }
     },
@@ -4995,6 +7599,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito will forget their voice and stop recognizing them. The name stays in your transcripts."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録した声が削除され、Piquitoはこの話者を声で認識しなくなります。文字起こし結果には名前が残ります。"
           }
         }
       }
@@ -5007,6 +7617,12 @@
             "state": "translated",
             "value": "Forget %1$@?"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の登録を解除しますか？"
+          }
         }
       }
     },
@@ -5017,6 +7633,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Forget"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録を解除"
           }
         }
       }
@@ -5030,6 +7652,12 @@
             "state": "translated",
             "value": "From %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」から"
+          }
         }
       }
     },
@@ -5041,6 +7669,12 @@
             "state": "translated",
             "value": "From a transcript no longer in your list"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一覧から削除された文字起こし結果から"
+          }
         }
       }
     },
@@ -5051,6 +7685,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Got it"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "了解"
           }
         }
       }
@@ -5075,6 +7715,18 @@
               }
             }
           }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld件の文字起こしに登場"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5085,6 +7737,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voices Piquito recognizes in new transcripts. Play a clip to check who it is."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今後の文字起こしでPiquitoが声から識別できる話者です。音声サンプルを再生して誰の声か確認できます。"
           }
         }
       }
@@ -5098,6 +7756,12 @@
             "state": "translated",
             "value": "Same person as %1$@. Their voices will be combined."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@と同じ話者として、声のデータをまとめます。"
+          }
         }
       }
     },
@@ -5108,6 +7772,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "More for %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@のその他の操作"
           }
         }
       }
@@ -5120,6 +7790,12 @@
             "state": "translated",
             "value": "No saved speakers yet. Name a speaker in a transcript, and Piquito gives them that name wherever it hears the same voice."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済みの話者はいません。文字起こし結果で話者に名前を付けると、今後は同じ声に自動でその名前が付きます。"
+          }
         }
       }
     },
@@ -5130,6 +7806,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Piquito recognizes %1$@ by these voices. If one is someone else, remove it."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Piquitoはこれらの声をもとに%1$@を認識します。別の人の声が含まれている場合は削除してください。"
           }
         }
       }
@@ -5143,6 +7825,12 @@
             "state": "translated",
             "value": "Saved speakers…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済みの話者…"
+          }
         }
       }
     },
@@ -5153,6 +7841,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pause %1$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の声の再生を一時停止"
           }
         }
       }
@@ -5166,6 +7860,12 @@
             "state": "translated",
             "value": "Play %1$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@の声を再生"
+          }
         }
       }
     },
@@ -5177,6 +7877,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recognized"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "認識済み"
           }
         }
       }
@@ -5190,6 +7896,12 @@
             "state": "translated",
             "value": "Names with this mark were recognized from your other transcripts."
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このマークが付いた名前は、ほかの文字起こし結果をもとに認識したものです。"
+          }
         }
       }
     },
@@ -5200,6 +7912,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, recognized from your other transcripts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@、ほかの文字起こし結果をもとに認識"
           }
         }
       }
@@ -5213,6 +7931,12 @@
             "state": "translated",
             "value": "Recognizing speakers…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "話者を認識中…"
+          }
         }
       }
     },
@@ -5223,6 +7947,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Remove"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除"
           }
         }
       }
@@ -5235,6 +7965,12 @@
             "state": "translated",
             "value": "Rename"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名前を変更"
+          }
         }
       }
     },
@@ -5245,6 +7981,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "検索"
           }
         }
       }
@@ -5257,6 +7999,12 @@
             "state": "translated",
             "value": "Saved speakers"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済みの話者"
+          }
         }
       }
     },
@@ -5267,6 +8015,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Recognize speakers in new transcripts"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい文字起こしで登録済みの話者を認識"
           }
         }
       }
@@ -5280,6 +8034,12 @@
             "state": "translated",
             "value": "Updating saved speakers…"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録済みの話者を更新中…"
+          }
         }
       }
     },
@@ -5290,6 +8050,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Voices"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登録した声"
           }
         }
       }
@@ -5303,6 +8069,12 @@
             "state": "translated",
             "value": "Volume"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音量"
+          }
         }
       }
     },
@@ -5314,6 +8086,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mute"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュート"
           }
         }
       }
@@ -5327,6 +8105,12 @@
             "state": "translated",
             "value": "Unmute"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ミュートを解除"
+          }
         }
       }
     },
@@ -5339,6 +8123,12 @@
             "state": "translated",
             "value": "%1$@ of %2$@"
           }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@のうち%1$@"
+          }
         }
       }
     },
@@ -5350,6 +8140,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "Playback position"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再生位置"
           }
         }
       }

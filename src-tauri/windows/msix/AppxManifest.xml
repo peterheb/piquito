@@ -37,6 +37,7 @@
   </Dependencies>
   <Resources>
     <Resource Language="en-us" />
+    <Resource Language="ja" />
   </Resources>
   <Applications>
     <Application Id="pktito" Executable="piquito.exe" EntryPoint="Windows.FullTrustApplication" desktop4:SupportsMultipleInstances="true">

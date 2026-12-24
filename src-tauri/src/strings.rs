@@ -497,7 +497,7 @@ mod tests {
     /// The Mac's bundle declares English and every translation, so that
     /// macOS's own parts of the window are in the window's language.
     #[test]
-    fn the_mac_bundle_names_every_translation() {
+    fn the_store_packages_name_every_translation() {
         let plist = include_str!("../Info.plist");
         let at = plist
             .find("<key>CFBundleLocalizations</key>")
@@ -513,6 +513,18 @@ mod tests {
         assert_eq!(
             named, have,
             "src-tauri/Info.plist's CFBundleLocalizations is not ui/locales'"
+        );
+        // and the Microsoft Store's package, by which the store lists them
+        let manifest = include_str!("../windows/msix/AppxManifest.xml");
+        let named: Vec<&str> = manifest
+            .split("<Resource Language=\"")
+            .skip(1)
+            .filter_map(|s| s.split('"').next())
+            .collect();
+        have[0] = "en-us";
+        assert_eq!(
+            named, have,
+            "AppxManifest.xml's Resources are not ui/locales'"
         );
     }
 

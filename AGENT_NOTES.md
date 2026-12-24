@@ -329,7 +329,8 @@ Translations come from Weblate, which reads the three English files and
 writes each language's beside them in a pull request: Android's first, whose
 comments tell a translator where each string appears, then iOS's own, then
 the desktop's, most of whose sentences are Android's and are filled from
-them. A new language needs nothing else but its tag in `Info.plist`.
+them. A new language needs nothing else but its tag in `Info.plist` and in
+`windows/msix/AppxManifest.xml`, which a test holds to `ui/locales`.
 
 The name is Piquito with a capital P in sentences and in the UI, lowercase
 in identifiers (design/README.md). The store ids (`net.pktito.app`, the
