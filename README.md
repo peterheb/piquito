@@ -55,7 +55,7 @@ The links always point to the newest version, built from this repository.
 | Cohere 2B                   | 2.2 GB | The same 14, more accurate and slower                                                                                                                                                       | Cohere                            |
 | Parakeet Ultra              | 648 MB | 24 European languages                                                                                                                                                                       | Moondream, from NVIDIA's Parakeet |
 | GigaAM                      | 792 MB | 20: Russian, Kazakh, Uzbek, Kyrgyz, Belarusian, Bashkir, Georgian, Armenian, Azerbaijani, Tajik, Turkmen, Tatar, Romanian, English, French, Spanish, German, Italian, Polish and Portuguese | ai-sage                           |
-| Haas                        | 626 MB | Japanese, the most accurate in it                                                                                                                                                           | Third Intelligence                |
+| Haas                        | 626 MB | Japanese, the most accurate on everyday recordings                                                                                                                                          | Third Intelligence                |
 | Parakeet v2                 | 624 MB | English                                                                                                                                                                                     | NVIDIA                            |
 
 Telling speakers apart adds two small models, 109 MB together: NVIDIA's
